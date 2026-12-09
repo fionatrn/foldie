@@ -141,6 +141,53 @@ describe("crafting zone: picking and zooming", () => {
     expect(Math.abs(turn())).toBe(180);
   });
 
+  it("keeps the picked page the right way up when zooming out again", async () => {
+    const user = userEvent.setup();
+    render(<CraftingZone slug="cube" />);
+    await user.dblClick(page("Back"));
+
+    fireEvent.wheel(surface(), { deltaY: 300, clientX: 300, clientY: 300 });
+
+    expect(Math.abs(turn())).toBe(180);
+  });
+
+  it("turns the net a quarter at a time with the turn dial", async () => {
+    const user = userEvent.setup();
+    render(<CraftingZone slug="cube" />);
+    const dial = screen.getByRole("button", { name: "Turn" });
+
+    await user.click(dial);
+    expect(turn()).toBe(90);
+    await user.click(dial);
+    expect(Math.abs(turn())).toBe(180);
+  });
+
+  it("turns the net freely when the dial is dragged, settling on a straight turn nearby", () => {
+    render(<CraftingZone slug="cube" />);
+    const dial = screen.getByRole("button", { name: "Turn" });
+    const press = (type: "pointerDown" | "pointerMove", x: number) =>
+      fireEvent[type](dial, { pointerId: 7, clientX: x, clientY: 0, button: 0 });
+
+    press("pointerDown", 100);
+    press("pointerMove", 150); // 30°
+    expect(turn()).toBe(30);
+    press("pointerMove", 245); // 87°: close enough to settle on 90°
+    expect(turn()).toBe(90);
+    fireEvent.click(dial);
+    expect(turn()).toBe(90);
+  });
+
+  it("turns the net with two fingers on a touch screen", () => {
+    render(<CraftingZone slug="cube" />);
+    const touch = (type: "pointerDown" | "pointerMove", id: number, x: number, y: number) =>
+      fireEvent[type](surface(), { pointerId: id, pointerType: "touch", clientX: x, clientY: y, button: 0 });
+
+    touch("pointerDown", 1, 260, 300);
+    touch("pointerDown", 2, 340, 300);
+    touch("pointerMove", 2, 300, 340); // the line between the fingers turns 45°... and the first finger stays
+    expect(turn()).toBe(45);
+  });
+
   it("glides on to a neighbouring page clicked while zoomed in", async () => {
     const user = userEvent.setup();
     render(<CraftingZone slug="cube" />);

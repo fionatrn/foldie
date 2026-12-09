@@ -10,9 +10,11 @@ import {
   frameMatrix,
   invert,
   multiply,
+  nextQuarter,
   panBy,
-  turnAt,
+  snapTurn,
   viewMatrix,
+  wrap,
   zoomAbout,
   type Camera,
   type Matrix,
@@ -53,6 +55,8 @@ const SLOP = 4;
 /** How far in and out you can go, relative to the whole net filling the view. */
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 14;
+/** Degrees the view turns per pixel dragged sideways on the turn dial. */
+const DIAL = 0.6;
 
 const reducedMotion = () =>
   typeof window === "undefined" || !window.matchMedia || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -62,8 +66,10 @@ const easeOut = (t: number) => 1 - (1 - t) ** 3;
 /**
  * The working surface: the whole flat net, zoomable and movable with a mouse
  * wheel, a trackpad (pinch to zoom, two fingers to move) or touch (pinch,
- * drag). Zoomed in on the selected page the view turns so the page reads
- * upright, and its text can be placed, sized, turned and written in place.
+ * drag). Picking a page glides to it, turned so it reads the right way up,
+ * and its text can be placed, sized, turned and written in place. The view
+ * can also be turned by hand (the turn dial, two fingers), settling on 0, 90,
+ * 180 or 270 degrees when it comes close.
  * Every page but the selected one is faded back; clicking the paper around
  * the net picks nothing.
  */
@@ -78,10 +84,6 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
   const [cam, setCamState] = useState<Camera>(() => fitNet(net, FALLBACK, FALLBACK));
   const camRef = useRef(cam);
   const sizeRef = useRef(size);
-  const faceRef = useRef(face);
-  useEffect(() => {
-    faceRef.current = face;
-  }, [face]);
   const glide = useRef<number | null>(null);
 
   const setCam = useCallback((next: Camera) => {
@@ -138,7 +140,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
     const base = fitNet(net, ...sizeRef.current).s;
     return [base * MIN_ZOOM, base * MAX_ZOOM] as const;
   };
-  /** Zoom by `factor` about screen point `at`, turning towards the selected page on the way in. */
+  /** Zoom by `factor` about screen point `at`, keeping the view turned as it is. */
   const zoomBy = useCallback(
     (factor: number, at?: Vec2) => {
       stopGlide();
@@ -146,25 +148,31 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
       const c = camRef.current;
       const [lo, hi] = zoomLimits();
       const s = Math.min(hi, Math.max(lo, c.s * factor));
-      const r = turnAt(s, faceRef.current, net, vw, vh);
-      setCam(zoomAbout(c, s, r, at ?? [vw / 2, vh / 2], vw, vh));
+      setCam(zoomAbout(c, s, c.r, at ?? [vw / 2, vh / 2], vw, vh));
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- zoomLimits reads refs only
     [net, setCam],
   );
+  /** Turn the view to `deg` about screen point `at` (the middle by default). */
+  const turnTo = useCallback(
+    (deg: number, at?: Vec2) => {
+      stopGlide();
+      const [vw, vh] = sizeRef.current;
+      const c = camRef.current;
+      setCam(zoomAbout(c, c.s, deg, at ?? [vw / 2, vh / 2], vw, vh));
+    },
+    [setCam],
+  );
 
-  // A new page picked: glide to it, centred, upright and filling the view, however far out you were.
-  // Nothing picked: stay where you are, just turn the view back to suit no page.
+  // A new page picked: glide to it, centred, the right way up and filling the view, however far out you were.
+  // Nothing picked: the view stays as it is.
   const shownFace = useRef(face);
   useEffect(() => {
     const prev = shownFace.current;
     shownFace.current = face;
-    if (prev === face) return;
-    const [vw, vh] = sizeRef.current;
-    const c = camRef.current;
-    if (face) glideTo(fitPage(face, vw, vh));
-    else glideTo(zoomAbout(c, c.s, turnAt(c.s, face, net, vw, vh), [vw / 2, vh / 2], vw, vh));
-  }, [face, net, glideTo]);
+    if (prev === face || !face) return;
+    glideTo(fitPage(face, ...sizeRef.current));
+  }, [face, glideTo]);
 
   // Wheel and Safari's pinch gestures need non-passive listeners to keep the page itself from zooming.
   useEffect(() => {
@@ -189,14 +197,17 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
       setCam(panBy(camRef.current, [-dx, -dy]));
     };
     let gestureStart = 1;
+    let gestureTurn = 0;
     const onGestureStart = (e: Event) => {
       e.preventDefault();
       gestureStart = camRef.current.s;
+      gestureTurn = camRef.current.r;
     };
     const onGestureChange = (e: Event) => {
       e.preventDefault();
-      const g = e as Event & { scale: number; clientX: number; clientY: number };
+      const g = e as Event & { scale: number; rotation: number; clientX: number; clientY: number };
       zoomBy((gestureStart * g.scale) / camRef.current.s, local(g));
+      turnTo(snapTurn(gestureTurn + (g.rotation || 0)), local(g));
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     el.addEventListener("gesturestart", onGestureStart);
@@ -206,7 +217,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
       el.removeEventListener("gesturestart", onGestureStart);
       el.removeEventListener("gesturechange", onGestureChange);
     };
-  }, [zoomBy, setCam]);
+  }, [zoomBy, turnTo, setCam]);
 
   // ---- Pointers: panning and pinching the view, or dragging an element ----
 
@@ -217,6 +228,10 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
   const pressStart = useRef<Vec2 | null>(null);
   /** The press turned into a pan or pinch: the click that follows picks nothing. */
   const moved = useRef(false);
+  /** The turn the fingers or the turn dial ask for, before it settles on a straight one. */
+  const turnRaw = useRef(0);
+  /** A press on the turn dial: where it started, the turn then, and whether it has become a drag. */
+  const dial = useRef<{ x: number; from: number; dragged: boolean } | null>(null);
   const drag = useRef<Drag | null>(null);
   // The element last pressed. A double-click is read from here rather than from
   // its target: once the SVG holds pointer capture, browsers send clicks to it.
@@ -254,6 +269,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
       moved.current = false;
     } else {
       moved.current = true; // a second finger: this is a pinch, not a tap
+      turnRaw.current = camRef.current.r;
       setPanning(true);
     }
   };
@@ -281,8 +297,11 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
       const mid0: Vec2 = [(a0[0] + b0[0]) / 2, (a0[1] + b0[1]) / 2];
       const mid: Vec2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
       const ratio = Math.hypot(a[0] - b[0], a[1] - b[1]) / Math.max(1, Math.hypot(a0[0] - b0[0], a0[1] - b0[1]));
+      const angle = (p: Vec2, q: Vec2) => (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI;
+      turnRaw.current += wrap(angle(a, b) - angle(a0, b0));
       setCam(panBy(camRef.current, [mid[0] - mid0[0], mid[1] - mid0[1]]));
       zoomBy(ratio, mid);
+      turnTo(snapTurn(turnRaw.current), mid);
       return;
     }
     const start = pressStart.current!;
@@ -398,6 +417,40 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
         <ZoomButton label="Whole net" onClick={() => glideTo(fitNet(net, w, h))}>
           <path d="M3 7V3h4M11 3h4v4M15 11v4h-4M7 15H3v-4" />
         </ZoomButton>
+        <button
+          type="button"
+          aria-label="Turn"
+          title="Turn a quarter · drag sideways to turn freely"
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            dial.current = { x: e.clientX, from: camRef.current.r, dragged: false };
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }}
+          onPointerMove={(e) => {
+            const d = dial.current;
+            if (!d) return;
+            const dx = e.clientX - d.x;
+            if (!d.dragged && Math.abs(dx) < SLOP) return;
+            d.dragged = true;
+            turnTo(snapTurn(d.from + dx * DIAL));
+          }}
+          onPointerCancel={() => (dial.current = null)}
+          onClick={() => {
+            // A drag on the dial ends in a click too: only a plain click (or Enter) turns a quarter.
+            const dragged = dial.current?.dragged;
+            dial.current = null;
+            if (dragged) return;
+            const c = camRef.current;
+            glideTo(zoomAbout(c, c.s, nextQuarter(c.r), [w / 2, h / 2], w, h));
+          }}
+          className="grid size-8 cursor-ew-resize touch-none place-items-center rounded-full text-ink transition-colors hover:bg-[#E7EDF3] hover:text-dusk"
+        >
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth={LINE} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            {/* A circling arrow, clockwise: turn */}
+            <path d="M14.5 9A5.5 5.5 0 1 1 9 3.5h2.5" />
+            <path d="M9.5 1.5l2 2-2 2" />
+          </svg>
+        </button>
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apply, blend, fitNet, fitPage, panBy, turnAt, viewMatrix, zoomAbout, type Camera } from "./camera";
+import { apply, blend, fitNet, fitPage, nextQuarter, panBy, snapTurn, viewMatrix, zoomAbout, type Camera } from "./camera";
 import { getTemplate } from "./templates";
 
 const cube = getTemplate("cube")!;
@@ -27,13 +27,28 @@ describe("camera", () => {
     expect([x1 - x0, y1 - y0].map((n) => Math.round(n))).toEqual([30, -10]);
   });
 
-  it("turns towards an upside-down page only as you zoom in on it", () => {
-    const net = fitNet(cube, 600, 600).s;
+  it("fits an upside-down page turned all the way upright", () => {
     const page = fitPage(face("back"), 600, 600);
     expect(Math.abs(page.r)).toBe(180);
-    expect(turnAt(net, face("back"), cube, 600, 600)).toBe(0);
-    expect(Math.abs(turnAt(page.s, face("back"), cube, 600, 600))).toBe(180);
-    expect(turnAt(page.s, null, cube, 600, 600)).toBe(0);
+    expect(page.s).toBeGreaterThan(fitNet(cube, 600, 600).s);
+  });
+
+  it("settles a turn on 0, 90, 180 or 270 degrees when it comes close", () => {
+    expect(snapTurn(5)).toBe(0);
+    expect(snapTurn(-6)).toBe(0);
+    expect(snapTurn(84)).toBe(90);
+    expect(snapTurn(186)).toBe(180);
+    expect(snapTurn(272)).toBe(-90);
+    expect(snapTurn(40)).toBe(40);
+  });
+
+  it("turns a quarter on clockwise, straightening a crooked turn first", () => {
+    expect(nextQuarter(0)).toBe(90);
+    expect(nextQuarter(90)).toBe(180);
+    expect(nextQuarter(180)).toBe(-90);
+    expect(nextQuarter(-90)).toBe(0);
+    expect(nextQuarter(37)).toBe(90);
+    expect(nextQuarter(-170)).toBe(-90);
   });
 
   it("glides the short way round", () => {
