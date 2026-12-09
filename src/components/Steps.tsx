@@ -36,8 +36,8 @@ export function Steps({ current, hrefs = [] }: { current: number; hrefs?: (strin
               <span className="flex items-center gap-2">{inner}</span>
             )}
             {i < STEPS.length - 1 && (
-              <svg width="28" height="8" viewBox="0 0 28 8" aria-hidden className="text-ink-soft/60">
-                <path d="M1 4 Q7 1 14 4 T27 4" fill="none" stroke="currentColor" strokeWidth={LINE} strokeDasharray="3 3" strokeLinecap="round" />
+              <svg width="48" height="8" viewBox="0 0 48 8" aria-hidden className="text-ink-soft/60">
+                <path d="M1 4 Q6.75 1 12.5 4 T24 4 T35.5 4 T47 4" fill="none" stroke="currentColor" strokeWidth={LINE} strokeDasharray="3 3" strokeLinecap="round" />
               </svg>
             )}
           </li>
