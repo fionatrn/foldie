@@ -118,9 +118,8 @@ export function TemplatePicker() {
               <li>
                 <Link href="/templates/new" className="group block text-center">
                   <span className="relative block aspect-square overflow-hidden rounded-[12px] border-2 border-dashed border-ink-soft/25 bg-[#FFFCFA] transition-[transform,border-color] duration-200 ease-out group-hover:-translate-y-0.5 group-hover:border-dusk">
-                    <span className="absolute inset-0 flex flex-col items-center justify-center gap-1.5">
-                      <img alt="" src="/templates/blank-net.svg" width={47} height={47} />
-                      <span className="text-[13px]">blank net</span>
+                    <span className="absolute inset-0 grid place-items-center">
+                      <img alt="" src="/templates/blank-net.svg" width={47} height={47} className="h-auto w-[40%]" />
                     </span>
                   </span>
                   <span className="mt-2.5 block text-[18px]">Create your own</span>
