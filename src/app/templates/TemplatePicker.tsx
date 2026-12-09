@@ -20,6 +20,9 @@ const panel = "rounded-[16px] bg-white shadow-[0_18px_40px_-24px_rgba(58,56,54,0
 /** Card headings: Sunshiney, a step up from the Figma 28 px. */
 const title = "font-display text-[36px] leading-[42px]";
 
+/** Running text: one size for the blurb, facts, tile names and the fold slider labels. */
+const text = "text-[20px] leading-[26px]";
+
 /** A panel whose body scrolls on large screens: the bar stays clear of the rounded corners, thin and light. */
 const scrollPanel = `${panel} lg:flex lg:flex-col lg:overflow-hidden lg:py-3 lg:pr-1`;
 const scrollBody = [
@@ -78,9 +81,9 @@ export function TemplatePicker() {
 
       <main className="grid w-full flex-1 gap-5 px-6 pb-6 pt-2 sm:px-16 sm:pt-[22px] lg:min-h-0 lg:grid-cols-[300px_minmax(0,1fr)_340px] lg:grid-rows-[minmax(0,1fr)]">
         <aside aria-label="Selected template" className={scrollPanel}>
-          <div className={`p-5 text-[16px] lg:pb-5 lg:pr-4 lg:pt-2 ${scrollBody}`}>
+          <div className={`p-5 ${text} lg:pb-5 lg:pr-4 lg:pt-2 ${scrollBody}`}>
             <h2 className={title}>{selected.name}</h2>
-            <p className="mt-3 leading-[22px]">{selected.blurb}</p>
+            <p className="mt-3">{selected.blurb}</p>
             <dl className="mt-6 border-b-[length:var(--line)] border-dashed border-ink-soft/40">
               <Fact label="Pages" value={selected.faces.length} />
               <Fact label="Size" value={foldedSize(selected)} />
@@ -102,7 +105,7 @@ export function TemplatePicker() {
                       <img alt="" src="/templates/blank-net.svg" width={47} height={47} className="h-auto w-[40%]" />
                     </span>
                   </span>
-                  <span className="mt-2.5 block text-[18px]">Create your own</span>
+                  <span className={`mt-2.5 block ${text}`}>Create your own</span>
                 </Link>
               </li>
               {TEMPLATES.map((t) => {
@@ -145,7 +148,7 @@ export function TemplatePicker() {
                           className="absolute inset-[8%] h-[84%] w-[84%] opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100"
                         />
                       </span>
-                      <span className="mt-2.5 block text-[18px]">{t.name}</span>
+                      <span className={`mt-2.5 block ${text}`}>{t.name}</span>
                     </button>
                   </li>
                 );
@@ -171,7 +174,7 @@ export function TemplatePicker() {
                 design={EXAMPLE_DESIGNS[selected.slug]}
                 idPrefix={`folded-${selected.slug}`}
                 label={`${selected.name}, folded`}
-                className="mx-auto mt-2 max-w-[300px] lg:[&>div:first-child]:mx-auto lg:[&>div:first-child]:max-w-[clamp(120px,calc(100svh-480px),300px)] [&_label]:mt-4 [&_label]:text-[14px] [&_label]:text-ink"
+                className="mx-auto mt-2 max-w-[300px] lg:[&>div:first-child]:mx-auto lg:[&>div:first-child]:max-w-[clamp(120px,calc(100svh-480px),300px)] [&_label]:mt-4 [&_label]:text-[20px] [&_label]:leading-[26px] [&_label]:text-ink [&_label_span]:w-auto"
               />
               {!turned && <TurnHint />}
             </div>
