@@ -522,9 +522,11 @@ function ElementBox({
         <>
           <line y1={-h / 2} y2={-h / 2 - handle * 2} stroke="#6A83A3" strokeWidth={LINE} vectorEffect="non-scaling-stroke" />
           <Handle label="Turn text" cx={0} cy={-h / 2 - handle * 3} r={handle} cursor="grab" onDrag={(e) => onDrag(e, "turn")}>
-            {/* A circling arrow: turn */}
-            <path d="M0 -4.5A4.5 4.5 0 1 1 -4.5 0" />
-            <path d="M-6.8 0.6L-4.5 -1.8L-2.2 0.6" />
+            {/* A circling arrow, its head at the lower right: turn */}
+            <g transform="rotate(-135)">
+              <path d="M0 -4.5A4.5 4.5 0 1 1 -4.5 0" />
+              <path d="M-6.8 0.6L-4.5 -1.8L-2.2 0.6" />
+            </g>
           </Handle>
           <Handle label="Resize text" cx={w / 2} cy={h / 2} r={handle} cursor="nwse-resize" onDrag={(e) => onDrag(e, "resize")}>
             {/* A two-headed arrow along the corner: size */}
