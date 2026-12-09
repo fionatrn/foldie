@@ -56,7 +56,8 @@ export function FoldViewer({ net, design, idPrefix, selected, onSelect, spin, la
           const dx = e.clientX - d.x;
           const dy = e.clientY - d.y;
           if (Math.abs(dx) + Math.abs(dy) > 3) d.moved = true;
-          setYaw(d.yaw + dx * 0.5);
+          // Minus: the yaw turns the shape the other way round on screen, so dragging left turns it left.
+          setYaw(d.yaw - dx * 0.5);
           setPitch(Math.max(-15, Math.min(85, d.pitch + dy * 0.4)));
         }}
         onPointerUp={() => {
