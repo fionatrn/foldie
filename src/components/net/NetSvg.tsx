@@ -9,6 +9,7 @@ type Props = {
   idPrefix: string;
   /** True-scale output in millimetres, with print line weights. */
   print?: boolean;
+  /** The page being worked on: every other page and tab is faded back. */
   selected?: string | null;
   onSelect?: (faceId: string) => void;
   className?: string;
@@ -27,6 +28,17 @@ export function NetSvg({ net, design, idPrefix, print, selected, onSelect, class
   const edges = classifyEdges(net);
   const vb = [b.minX - margin, b.minY - margin, b.w + margin * 2, b.h + margin * 2];
   const line = print ? { strokeWidth: 0.3 } : { strokeWidth: LINE, vectorEffect: "non-scaling-stroke" as const };
+  const focus = selected && faces.has(selected) ? selected : null;
+  /** Paper-coloured veil over what is not being worked on. */
+  const veil = (points: string, on: boolean) =>
+    !print && (
+      <polygon
+        points={points}
+        fill="#F8F4EF"
+        className="pointer-events-none transition-opacity duration-200"
+        opacity={on ? 0.62 : 0}
+      />
+    );
 
   return (
     <svg
@@ -39,22 +51,22 @@ export function NetSvg({ net, design, idPrefix, print, selected, onSelect, class
     >
       {edges
         .filter((e) => e.kind === "tab")
-        .map((e) => (
-          <polygon
-            key={`tab-${e.face}-${e.edge}`}
-            points={tabPolygon(faces.get(e.face)!, e.a, e.b)
-              .map((p) => p.join(","))
-              .join(" ")}
-            fill="#FFFFFF"
-            stroke="#3A3836"
-            strokeLinejoin="round"
-            {...line}
-          />
-        ))}
+        .map((e) => {
+          const points = tabPolygon(faces.get(e.face)!, e.a, e.b)
+            .map((p) => p.join(","))
+            .join(" ");
+          return (
+            <g key={`tab-${e.face}-${e.edge}`}>
+              <polygon points={points} fill="#FFFFFF" stroke="#3A3836" strokeLinejoin="round" {...line} />
+              {veil(points, !!focus)}
+            </g>
+          );
+        })}
 
       {net.faces.map((face) => (
         <g
           key={face.id}
+          data-face={face.id}
           {...(onSelect && {
             role: "button",
             "aria-label": face.name,
@@ -70,6 +82,7 @@ export function NetSvg({ net, design, idPrefix, print, selected, onSelect, class
           className={onSelect ? "cursor-pointer outline-none [&:focus-visible>.face-hover]:opacity-100 [&:hover>.face-hover]:opacity-100" : undefined}
         >
           <FaceArt face={face} design={design[face.id] ?? BLANK_FACE} clipId={`${idPrefix}-${face.id}`} />
+          {veil(face.points.map((p) => p.join(",")).join(" "), !!focus && face.id !== focus)}
           {onSelect && (
             <polygon
               className="face-hover opacity-0 transition-opacity"
@@ -94,20 +107,6 @@ export function NetSvg({ net, design, idPrefix, print, selected, onSelect, class
         />
       ))}
 
-      {selected && faces.get(selected) && (
-        <polygon
-          points={faces
-            .get(selected)!
-            .points.map((p) => p.join(","))
-            .join(" ")}
-          fill="none"
-          stroke="#6A83A3"
-          strokeWidth={LINE * 1.5}
-          strokeLinejoin="round"
-          vectorEffect="non-scaling-stroke"
-          pointerEvents="none"
-        />
-      )}
     </svg>
   );
 }

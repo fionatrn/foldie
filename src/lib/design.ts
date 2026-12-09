@@ -10,7 +10,7 @@ export const PALETTE: Swatch[] = [
   { id: "mist", name: "Mist", hex: "#CFD9E4", dark: false },
   { id: "dusk", name: "Dusk", hex: "#6A83A3", dark: true },
   { id: "graphite", name: "Graphite", hex: "#3A3836", dark: true },
-  { id: "blush", name: "Blush", hex: "#EBD9D6", dark: false },
+  { id: "blush", name: "Blush", hex: "#F2C4CE", dark: false },
   { id: "butter", name: "Butter", hex: "#EFD58A", dark: false },
 ];
 
@@ -111,8 +111,23 @@ function isElement(e: unknown): e is FaceElement {
   );
 }
 
+/** A palette colour as it is, or any other `#rrggbb` read as dark or light by its luminance. */
 export function swatchFor(hex: string): Swatch {
-  return PALETTE.find((s) => s.hex.toLowerCase() === hex.toLowerCase()) ?? PALETTE[0];
+  const known = PALETTE.find((s) => s.hex.toLowerCase() === hex.toLowerCase());
+  if (known) return known;
+  if (!isHex(hex)) return PALETTE[0];
+  return { id: hex.toLowerCase(), name: hex.toUpperCase(), hex: hex.toUpperCase(), dark: luminance(hex) < 0.36 };
+}
+
+export const isHex = (s: string) => /^#[0-9a-f]{6}$/i.test(s);
+
+/** Relative luminance (WCAG) of a `#rrggbb` colour, 0 black to 1 white. */
+export function luminance(hex: string) {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
 /** Colour for patterns and text drawn on top of a fill. */
@@ -128,6 +143,25 @@ export function accentOn(hex: string) {
 
 const designKey = (slug: string) => `foldie:design:${slug}`;
 export const CUSTOM_NET_KEY = "foldie:custom-net";
+const COLOURS_KEY = "foldie:colours";
+
+/** Colours the user mixed and saved, newest first. */
+export function loadColours(): string[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(COLOURS_KEY) ?? "[]");
+    return Array.isArray(raw) ? raw.filter((c): c is string => typeof c === "string" && isHex(c)) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveColours(colours: string[]) {
+  try {
+    localStorage.setItem(COLOURS_KEY, JSON.stringify(colours));
+  } catch {
+    // Not kept past this visit; the colours still work now.
+  }
+}
 
 /** The stored design for `slug`, migrated to the current shape for these faces. */
 export function loadDesign(slug: string, faces: Face[]): Design | null {

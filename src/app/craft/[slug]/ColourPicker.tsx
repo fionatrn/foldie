@@ -1,0 +1,140 @@
+"use client";
+
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
+import { outlinePill, panel, text } from "@/components/appStyles";
+import { isHex } from "@/lib/design";
+
+type Hsv = { h: number; s: number; v: number };
+
+function hsvToHex({ h, s, v }: Hsv) {
+  const f = (n: number) => {
+    const k = (n + h / 60) % 6;
+    return v - v * s * Math.max(0, Math.min(k, 4 - k, 1));
+  };
+  return `#${[f(5), f(3), f(1)].map((c) => Math.round(c * 255).toString(16).padStart(2, "0")).join("")}`.toUpperCase();
+}
+
+function hexToHsv(hex: string): Hsv {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b);
+  const d = max - Math.min(r, g, b);
+  let h = 0;
+  if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return { h: (h * 60 + 360) % 360, s: max ? d / max : 0, v: max };
+}
+
+const clamp = (n: number) => Math.min(1, Math.max(0, n));
+
+/**
+ * The popup under the "+" swatch: mix a colour on a saturation/brightness
+ * field and a hue strip (or type its hex), then save it to the colour row.
+ */
+export function ColourPicker({
+  start,
+  onSave,
+  onClose,
+  trigger,
+}: {
+  start: string;
+  /** The button that opens the popup: pressing it is not a press outside. */
+  trigger: RefObject<HTMLElement | null>;
+  onSave: (hex: string) => void;
+  onClose: () => void;
+}) {
+  const [hsv, setHsv] = useState<Hsv>(() => hexToHsv(isHex(start) ? start : "#6A83A3"));
+  const hex = hsvToHex(hsv);
+  const [typed, setTyped] = useState<string | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLDivElement>(null);
+
+  // Close on Escape or a press outside; the trigger takes focus back (see CraftingZone).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (!root.current?.contains(t) && !trigger.current?.contains(t)) onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onDown);
+    };
+  }, [onClose, trigger]);
+
+  const pickAt = (e: ReactPointerEvent) => {
+    const r = field.current!.getBoundingClientRect();
+    setHsv((c) => ({ ...c, s: clamp((e.clientX - r.left) / r.width), v: 1 - clamp((e.clientY - r.top) / r.height) }));
+    setTyped(null);
+  };
+
+  return (
+    <div
+      ref={root}
+      role="dialog"
+      aria-label="Mix a colour"
+      className={`${panel} absolute left-0 top-full z-20 mt-2 w-[248px] p-3.5 ${text} motion-safe:animate-[pop_160ms_ease-out] origin-top-left`}
+    >
+      <div
+        ref={field}
+        aria-hidden
+        className="relative h-[132px] cursor-crosshair touch-none overflow-hidden rounded-[10px]"
+        style={{
+          background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(${hsv.h} 100% 50%))`,
+        }}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          pickAt(e);
+        }}
+        onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && pickAt(e)}
+      >
+        <span
+          className="pointer-events-none absolute size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_0_0_1px_rgba(0,0,0,0.3)]"
+          style={{ left: `${hsv.s * 100}%`, top: `${(1 - hsv.v) * 100}%`, background: hex }}
+        />
+      </div>
+
+      <input
+        type="range"
+        min={0}
+        max={359}
+        value={Math.round(hsv.h)}
+        aria-label="Hue"
+        onChange={(e) => {
+          setHsv((c) => ({ ...c, h: Number(e.target.value), s: c.s || 0.6, v: c.v || 0.8 }));
+          setTyped(null);
+        }}
+        className="mt-3 block h-3 w-full cursor-pointer appearance-none rounded-full [&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:bg-transparent [&::-moz-range-thumb]:shadow-[0_0_0_1px_rgba(0,0,0,0.3)] [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:shadow-[0_0_0_1px_rgba(0,0,0,0.3)]"
+        style={{
+          background: "linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)",
+        }}
+      />
+
+      <div className="mt-3 flex items-center gap-2.5">
+        <span aria-hidden className="size-[34px] shrink-0 rounded-full border-[length:var(--line)] border-ink-soft/30" style={{ background: hex }} />
+        <input
+          aria-label="Hex code"
+          value={typed ?? hex}
+          spellCheck={false}
+          maxLength={8}
+          onChange={(e) => {
+            const v = `#${e.target.value.replace(/^#+/, "").trim()}`;
+            setTyped(v);
+            if (isHex(v)) setHsv(hexToHsv(v));
+          }}
+          onBlur={() => setTyped(null)}
+          className="min-w-0 flex-1 rounded-[8px] border-[length:var(--line)] border-ink-soft/30 px-2.5 py-1 font-mono text-[16px] uppercase outline-none focus:border-dusk"
+        />
+      </div>
+
+      <div className="mt-3.5 flex items-center justify-end gap-4">
+        <button type="button" onClick={onClose} className="text-ink-soft hover:text-dusk">
+          Cancel
+        </button>
+        <button type="button" onClick={() => onSave(hex)} className={`${outlinePill} border-dusk text-dusk`}>
+          Save colour
+        </button>
+      </div>
+    </div>
+  );
+}
