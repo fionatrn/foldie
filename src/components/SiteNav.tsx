@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { ViewTransition, type ReactNode } from "react";
+import { onHandOff, TO_HOME, TO_TEMPLATES } from "@/lib/pageTransitions";
 import { Logo, type LogoTone } from "./Logo";
 
 const LINKS = [
@@ -15,9 +16,11 @@ const LINKS = [
 export function SiteHeader({ tone = "graphite", children }: { tone?: LogoTone; children?: ReactNode }) {
   return (
     <header className="relative z-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-4 px-6 pt-6 pb-4 sm:px-16 sm:pt-[38px]">
-      <Link href="/" aria-label="foldie home" className="shrink-0">
-        <Logo tone={tone} />
-      </Link>
+      <ViewTransition name="site-logo" share={onHandOff("logo-swap")} default="none">
+        <Link href="/" aria-label="foldie home" className="shrink-0" transitionTypes={[TO_HOME]}>
+          <Logo tone={tone} />
+        </Link>
+      </ViewTransition>
       {children}
     </header>
   );
@@ -40,6 +43,7 @@ export function SiteNav({ tone = "graphite" }: { tone?: LogoTone }) {
             <Link
               key={l.href}
               href={l.href}
+              transitionTypes={l.href === "/templates" ? [TO_TEMPLATES] : undefined}
               aria-current={active ? "page" : undefined}
               className="nav-link whitespace-nowrap"
             >

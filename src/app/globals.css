@@ -8,11 +8,13 @@
   --color-mist-soft: #e8eef4;
   --color-dusk: #6a83a3;
   --color-butter: #efd58a;
+  --color-blush: #f7d4db;
   --font-display: var(--font-sunshiney), cursive;
   --font-sans: var(--font-swanky), cursive;
 }
 
 :root {
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.23 0 0 0 0 0.22 0 0 0 0 0.21 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='6' viewBox='0 0 24 6'%3E%3Cpath d='M0 3 Q6 0 12 3 T24 3' fill='none' stroke='%236A83A3' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 
@@ -28,6 +30,47 @@ body {
   line-height: 1.5;
 }
 
+/* Painterly mist behind every page: soft Monet water, muted. */
+.mist {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(60% 45% at 18% 22%, rgba(236, 222, 228, 0.95), transparent 70%),
+    radial-gradient(50% 40% at 82% 18%, rgba(207, 217, 228, 0.95), transparent 70%),
+    radial-gradient(55% 50% at 70% 78%, rgba(196, 210, 214, 0.9), transparent 72%),
+    radial-gradient(45% 40% at 25% 80%, rgba(214, 222, 236, 0.95), transparent 70%),
+    radial-gradient(35% 30% at 50% 50%, rgba(245, 240, 236, 0.9), transparent 70%),
+    linear-gradient(180deg, #e7ecf2 0%, #d8e1ea 55%, #cfd9e4 100%);
+}
+.mist::before {
+  content: "";
+  position: absolute;
+  inset: -10%;
+  background:
+    radial-gradient(12% 6% at 30% 62%, rgba(106, 131, 163, 0.18), transparent 70%),
+    radial-gradient(16% 5% at 64% 40%, rgba(106, 131, 163, 0.14), transparent 70%),
+    radial-gradient(10% 4% at 78% 66%, rgba(235, 217, 214, 0.6), transparent 70%),
+    radial-gradient(14% 5% at 18% 44%, rgba(255, 255, 255, 0.55), transparent 70%);
+  filter: blur(18px);
+}
+.mist::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--grain);
+  opacity: 0.9;
+}
+
+/* White paper sheet with a little grain. */
+.sheet {
+  background-color: #fff;
+  background-image: var(--grain);
+  box-shadow:
+    0 1px 0 rgba(58, 56, 54, 0.04),
+    0 18px 40px -24px rgba(58, 56, 54, 0.35);
+}
+
 .wavy {
   background-image: var(--wave);
   background-repeat: repeat-x;
@@ -36,9 +79,67 @@ body {
   padding-bottom: 6px;
 }
 
+.foldie-range {
+  appearance: none;
+  height: 2px;
+  background: var(--color-mist);
+  border-radius: 2px;
+}
+.foldie-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1.5px solid var(--color-dusk);
+  cursor: pointer;
+}
+.foldie-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1.5px solid var(--color-dusk);
+  cursor: pointer;
+}
+
+/* Highlighted text: blush pink from the Figma folded examples. */
+::selection {
+  background-color: var(--color-blush);
+  color: var(--color-ink);
+}
+
 :focus-visible {
   outline: 2px dashed var(--color-dusk);
   outline-offset: 3px;
+}
+
+/* Printing: only the true-scale sheet. */
+.print-only {
+  display: none;
+}
+@media print {
+  @page {
+    margin: 8mm;
+  }
+  body {
+    background: #fff !important;
+  }
+  body * {
+    visibility: hidden;
+  }
+  .print-only,
+  .print-only * {
+    visibility: visible;
+  }
+  .print-only {
+    display: block;
+    position: absolute;
+    inset: 0;
+  }
+  .mist {
+    display: none;
+  }
 }
 
 /* Nav links: a hand-drawn wave in the text colour. Hover draws it in from the
@@ -87,26 +188,70 @@ body {
   }
 }
 
-.foldie-range {
-  appearance: none;
-  height: 2px;
-  background: var(--color-mist);
-  border-radius: 2px;
+/* Home ⇄ templates (see src/lib/pageTransitions.ts). Going in, the cream paper
+   slides up over the Monet photo, which sinks back a little; the cube flies into
+   its tile and the logo changes colour where it stands. Going home, the reverse. */
+:root {
+  --hand-off: 620ms;
+  --paper-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
-.foldie-range::-webkit-slider-thumb {
-  appearance: none;
-  width: 18px;
-  height: 18px;
-  border-radius: 999px;
-  background: #fff;
-  border: 1.5px solid var(--color-dusk);
-  cursor: pointer;
+::view-transition {
+  pointer-events: none;
 }
-.foldie-range::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
-  border-radius: 999px;
-  background: #fff;
-  border: 1.5px solid var(--color-dusk);
-  cursor: pointer;
+::view-transition-group(.paper-in),
+::view-transition-group(.paper-out) {
+  z-index: 1;
+}
+::view-transition-group(.cube-morph),
+::view-transition-group(.logo-swap) {
+  z-index: 2;
+}
+::view-transition-new(.paper-in) {
+  animation: var(--hand-off) var(--paper-ease) both paper-up;
+  box-shadow: 0 -24px 60px -30px rgba(31, 28, 28, 0.45);
+}
+::view-transition-old(.paper-out) {
+  animation: calc(var(--hand-off) * 0.8) cubic-bezier(0.64, 0, 0.78, 0) both paper-up reverse;
+  box-shadow: 0 -24px 60px -30px rgba(31, 28, 28, 0.45);
+}
+::view-transition-old(.photo-out) {
+  animation: var(--hand-off) var(--paper-ease) both photo-sink;
+}
+::view-transition-new(.photo-in) {
+  animation: calc(var(--hand-off) * 0.8) var(--paper-ease) both photo-sink reverse;
+}
+::view-transition-group(.cube-morph) {
+  animation-duration: var(--hand-off);
+  animation-timing-function: var(--paper-ease);
+}
+::view-transition-image-pair(.cube-morph) {
+  animation-name: via-blur;
+}
+::view-transition-group(.logo-swap) {
+  animation-duration: calc(var(--hand-off) * 0.6);
+}
+@keyframes paper-up {
+  from {
+    translate: 0 100%;
+  }
+}
+@keyframes photo-sink {
+  to {
+    scale: 0.96;
+    filter: brightness(0.8) blur(2px);
+  }
+}
+@keyframes via-blur {
+  40% {
+    filter: blur(2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*),
+  ::view-transition-image-pair(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
 }

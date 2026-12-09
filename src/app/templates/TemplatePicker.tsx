@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, ViewTransition } from "react";
 import { FoldedSvg } from "@/components/net/FoldedSvg";
 import { FoldViewer } from "@/components/net/FoldViewer";
 import { NetSvg } from "@/components/net/NetSvg";
 import { SiteHeader } from "@/components/SiteNav";
 import { Steps } from "@/components/Steps";
+import { TurnHint } from "@/components/TurnHint";
 import { apply, foldTransforms, type NetTemplate } from "@/lib/net";
+import { onHandOff } from "@/lib/pageTransitions";
 import { EXAMPLE_DESIGNS, TEMPLATES } from "@/lib/templates";
 
 /* eslint-disable @next/next/no-img-element -- static SVG icon */
@@ -61,29 +63,6 @@ function Fact({ label, value }: { label: string; value: string | number }) {
   );
 }
 
-/** Hand-drawn turn arrow over the folded preview; it fades in and pulses until the shape is first dragged. */
-function TurnHint() {
-  return (
-    <svg
-      role="img"
-      aria-label="Drag to turn"
-      viewBox="0 0 64 28"
-      width="64"
-      height="28"
-      fill="none"
-      className="pointer-events-none absolute right-1 top-3 rotate-[26deg] text-dusk starting:opacity-0 transition-opacity duration-700 motion-safe:animate-pulse"
-    >
-      <path
-        d="M7 19C17 7.5 45 6 57 18.5M7 19L5.5 11.5M7 19L14.5 18.5M57 18.5L58.8 11M57 18.5L49.6 18.4"
-        stroke="currentColor"
-        strokeWidth="1.9"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
 /** 05 Templates: info on the left, the six choices in the middle, the selected one folded on the right. */
 export function TemplatePicker() {
   const [slug, setSlug] = useState(TEMPLATES[0].slug);
@@ -127,6 +106,14 @@ export function TemplatePicker() {
               </li>
               {TEMPLATES.map((t) => {
                 const on = t.slug === slug;
+                const folded = (
+                  <FoldedSvg
+                    net={t}
+                    design={EXAMPLE_DESIGNS[t.slug]}
+                    idPrefix={`tile-3d-${t.slug}`}
+                    className="absolute inset-[11.09%] h-[77.82%] w-[77.82%] transition-opacity duration-300 group-hover:opacity-0 group-focus-visible:opacity-0"
+                  />
+                );
                 return (
                   <li key={t.slug}>
                     <button
@@ -142,12 +129,14 @@ export function TemplatePicker() {
                         }`}
                         style={{ backgroundColor: TILE_BG[t.slug] }}
                       >
-                        <FoldedSvg
-                          net={t}
-                          design={EXAMPLE_DESIGNS[t.slug]}
-                          idPrefix={`tile-3d-${t.slug}`}
-                          className="absolute inset-[11.09%] h-[77.82%] w-[77.82%] transition-opacity duration-300 group-hover:opacity-0 group-focus-visible:opacity-0"
-                        />
+                        {t.slug === "cube" ? (
+                          // The home page cube lands here
+                          <ViewTransition name="fold-cube" share={onHandOff("cube-morph")} default="none">
+                            {folded}
+                          </ViewTransition>
+                        ) : (
+                          folded
+                        )}
                         <NetSvg
                           net={t}
                           design={EXAMPLE_DESIGNS[t.slug]}
