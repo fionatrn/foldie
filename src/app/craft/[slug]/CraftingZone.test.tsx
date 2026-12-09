@@ -159,12 +159,12 @@ describe("crafting zone: text on a page", () => {
     await user.click(within(tools()).getByRole("button", { name: "Add text" }));
 
     await user.dblClick(within(surface()).getByRole("button", { name: "Text: your text" }));
-    const field = within(surface()).getByRole("textbox", { name: "Edit text" });
+    const field = screen.getByRole("textbox", { name: "Edit text" });
     expect(field).toHaveFocus();
     await user.clear(field);
     await user.type(field, "for you{Escape}");
 
-    expect(within(surface()).queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(within(surface()).getByRole("button", { name: "Text: for you" })).toBeInTheDocument();
     expect(within(surface()).getByText("for you", { selector: "tspan" })).toBeInTheDocument();
   });
@@ -180,7 +180,7 @@ describe("crafting zone: text on a page", () => {
     fireEvent.pointerUp(surface(), { clientX: 0, clientY: 0, pointerId: 1 });
     fireEvent.doubleClick(surface());
 
-    expect(within(surface()).getByRole("textbox", { name: "Edit text" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Edit text" })).toBeInTheDocument();
   });
 
   it("removes a text box that is left empty", async () => {
@@ -189,7 +189,7 @@ describe("crafting zone: text on a page", () => {
     await user.click(within(tools()).getByRole("button", { name: "Add text" }));
 
     await user.dblClick(within(surface()).getByRole("button", { name: "Text: your text" }));
-    await user.clear(within(surface()).getByRole("textbox", { name: "Edit text" }));
+    await user.clear(screen.getByRole("textbox", { name: "Edit text" }));
     await user.keyboard("{Escape}");
 
     expect(within(surface()).queryByRole("button", { name: /^Text:/ })).not.toBeInTheDocument();
@@ -237,8 +237,8 @@ describe("crafting zone: keeping the work", () => {
     const first = render(<CraftingZone slug="cube" />);
     await user.click(within(tools()).getByRole("button", { name: "Add text" }));
     await user.dblClick(within(surface()).getByRole("button", { name: "Text: your text" }));
-    await user.clear(within(surface()).getByRole("textbox", { name: "Edit text" }));
-    await user.type(within(surface()).getByRole("textbox", { name: "Edit text" }), "hi there{Escape}");
+    await user.clear(screen.getByRole("textbox", { name: "Edit text" }));
+    await user.type(screen.getByRole("textbox", { name: "Edit text" }), "hi there{Escape}");
     // "hi there" at 8.5 mm: box 34 × 10.2 mm, corner at (17, 5.1).
     drag(within(surface()).getByRole("button", { name: "Resize text" }), [17, 5.1], [25.5, 7.65]);
     drag(within(surface()).getByRole("button", { name: "Turn text" }), [0, -10], [-20, 0]);

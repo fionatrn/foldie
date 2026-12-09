@@ -15,6 +15,7 @@ import {
   viewMatrix,
   zoomAbout,
   type Camera,
+  type Matrix,
 } from "@/lib/camera";
 import { BLANK_FACE, type Design, type FaceDesign, type FaceElement } from "@/lib/design";
 import { resizeText, rotateText, textBox } from "@/lib/elements";
@@ -45,6 +46,8 @@ type Drag = { mode: DragMode; start: Vec2; from: FaceElement };
 
 /** Size used before the view has been measured (and in tests, where nothing has a size). */
 const FALLBACK = 600;
+/** Radius (px) of the turn and resize handles on screen. */
+const HANDLE_PX = 11;
 /** Movement (px) before a press becomes a pan rather than a click. */
 const SLOP = 4;
 /** How far in and out you can go, relative to the whole net filling the view. */
@@ -322,7 +325,8 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
     : design;
   const pageOf = (target: EventTarget) => (target as Element).closest?.("[data-face]")?.getAttribute("data-face") ?? null;
   /** Element handles keep one size on screen, whatever the zoom. */
-  const handle = 7 / cam.s;
+  const handle = HANDLE_PX / cam.s;
+  const writing = frame && elements.find((e) => e.id === editing);
   const lo = fitNet(net, w, h).s * MIN_ZOOM;
 
   return (
@@ -378,13 +382,14 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
                 handle={handle}
                 onDrag={(e, mode) => startDrag(e, el, mode)}
                 editing={el.id === editing}
-                onText={(text) => change(el.id, { text })}
-                onDone={finishEditing}
               />
             ))}
           </g>
         )}
       </svg>
+
+      {/* The text being written: plain HTML at screen size over the page, so the caret is a normal hairline at any zoom. */}
+      {writing && frame && <TextField el={writing} frame={frame} onText={(text) => change(writing.id, { text })} onDone={finishEditing} />}
 
       <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-full bg-white/90 p-1 shadow-[0_4px_14px_-6px_rgba(58,56,54,0.35)] backdrop-blur">
         <ZoomButton label="Zoom out" disabled={cam.s <= lo * 1.001} onClick={() => zoomBy(1 / 1.4)}>
@@ -435,16 +440,12 @@ function ElementBox({
   handle,
   onDrag,
   editing,
-  onText,
-  onDone,
 }: {
   el: FaceElement;
   picked: boolean;
   handle: number;
   onDrag: (e: React.PointerEvent, mode: DragMode) => void;
   editing: boolean;
-  onText: (text: string) => void;
-  onDone: () => void;
 }) {
   const { w, h } = textBox(el);
   return (
@@ -467,26 +468,19 @@ function ElementBox({
         strokeWidth={LINE}
         vectorEffect="non-scaling-stroke"
       />
-      {editing && (
-        <foreignObject x={-w / 2 - el.size} y={-h / 2} width={w + el.size * 2} height={h + el.size}>
-          <textarea
-            aria-label="Edit text"
-            autoFocus
-            value={el.text}
-            onChange={(e) => onText(e.target.value)}
-            onBlur={onDone}
-            onKeyDown={(e) => e.key === "Escape" && onDone()}
-            onPointerDown={(e) => e.stopPropagation()}
-            className="block h-full w-full resize-none overflow-hidden bg-transparent p-0 text-center text-ink outline-none"
-            style={{ fontSize: el.size, lineHeight: 1.2, fontFamily: "var(--font-swanky), cursive" }}
-          />
-        </foreignObject>
-      )}
       {picked && !editing && (
         <>
-          <line y1={-h / 2} y2={-h / 2 - handle * 4} stroke="#6A83A3" strokeWidth={LINE} vectorEffect="non-scaling-stroke" />
-          <Handle label="Turn text" cx={0} cy={-h / 2 - handle * 4} r={handle} cursor="grab" onDrag={(e) => onDrag(e, "turn")} />
-          <Handle label="Resize text" cx={w / 2} cy={h / 2} r={handle} cursor="nwse-resize" onDrag={(e) => onDrag(e, "resize")} />
+          <line y1={-h / 2} y2={-h / 2 - handle * 2} stroke="#6A83A3" strokeWidth={LINE} vectorEffect="non-scaling-stroke" />
+          <Handle label="Turn text" cx={0} cy={-h / 2 - handle * 3} r={handle} cursor="grab" onDrag={(e) => onDrag(e, "turn")}>
+            {/* A circling arrow: turn */}
+            <path d="M0 -4.5A4.5 4.5 0 1 1 -4.5 0" />
+            <path d="M-6.8 -1.8L-4.5 0.6L-2.2 -1.8" />
+          </Handle>
+          <Handle label="Resize text" cx={w / 2} cy={h / 2} r={handle} cursor="nwse-resize" onDrag={(e) => onDrag(e, "resize")}>
+            {/* A two-headed arrow along the corner: size */}
+            <path d="M-3.8 -3.8L3.8 3.8" />
+            <path d="M-3.8 0V-3.8H0M3.8 0V3.8H0" />
+          </Handle>
         </>
       )}
     </g>
@@ -497,7 +491,10 @@ function Handle({
   label,
   onDrag,
   cursor,
-  ...circle
+  cx,
+  cy,
+  r,
+  children,
 }: {
   label: string;
   cx: number;
@@ -505,18 +502,78 @@ function Handle({
   r: number;
   cursor: string;
   onDrag: (e: React.PointerEvent) => void;
+  children: React.ReactNode;
 }) {
+  // Drawn in screen pixels (HANDLE_PX across the radius), scaled into the page's millimetres.
   return (
-    <circle
+    <g
       role="button"
       aria-label={label}
-      {...circle}
+      transform={`translate(${cx} ${cy}) scale(${r / HANDLE_PX})`}
       style={{ cursor }}
-      fill="#FFFFFF"
-      stroke="#6A83A3"
-      strokeWidth={LINE}
-      vectorEffect="non-scaling-stroke"
       onPointerDown={onDrag}
+    >
+      <title>{label}</title>
+      <circle r={HANDLE_PX} fill="#FFFFFF" stroke="#6A83A3" strokeWidth={LINE} vectorEffect="non-scaling-stroke" />
+      <g
+        fill="none"
+        stroke="#6A83A3"
+        strokeWidth={LINE * 0.9}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        vectorEffect="non-scaling-stroke"
+        pointerEvents="none"
+      >
+        {children}
+      </g>
+    </g>
+  );
+}
+
+/**
+ * The field for writing an element's text, laid over the SVG in screen
+ * pixels: placed, turned and sized to match the text on the page.
+ */
+function TextField({
+  el,
+  frame,
+  onText,
+  onDone,
+}: {
+  el: FaceElement;
+  /** The selected page's frame (mm) to screen (px). */
+  frame: Matrix;
+  onText: (text: string) => void;
+  onDone: () => void;
+}) {
+  const { w, h } = textBox(el);
+  const s = Math.hypot(frame[0], frame[1]);
+  const turn = (Math.atan2(frame[1], frame[0]) * 180) / Math.PI + el.rotate;
+  const [x, y] = apply(frame, [el.x, el.y]);
+  const width = (w + el.size * 2) * s;
+  const height = (h + el.size) * s;
+  return (
+    <textarea
+      aria-label="Edit text"
+      autoFocus
+      value={el.text}
+      onChange={(e) => onText(e.target.value)}
+      onBlur={onDone}
+      onKeyDown={(e) => e.key === "Escape" && onDone()}
+      className="absolute m-0 block resize-none overflow-hidden border-0 bg-transparent p-0 text-center text-ink caret-dusk outline-none"
+      style={{
+        left: x - width / 2,
+        top: y - (h / 2) * s,
+        width,
+        height,
+        transformOrigin: `${width / 2}px ${(h / 2) * s}px`,
+        transform: `rotate(${turn}deg)`,
+        fontSize: el.size * s,
+        lineHeight: 1.2,
+        fontFamily: "var(--font-swanky), cursive",
+        // The box around the text already shows where you write; the global focus ring would double it.
+        outline: "none",
+      }}
     />
   );
 }
