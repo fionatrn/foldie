@@ -3,16 +3,22 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { Button, ButtonLink } from "@/components/Button";
+import { appGrid, appPage, foldViewer, nextPill, outlinePill, panel, scrollBody, scrollPanel, text, title } from "@/components/appStyles";
+import { ButtonLink } from "@/components/Button";
+import { DrawnArrow } from "@/components/DrawnArrow";
 import { FaceArt } from "@/components/net/FaceArt";
 import { FoldViewer } from "@/components/net/FoldViewer";
 import { NetSvg } from "@/components/net/NetSvg";
 import { PrintSheet } from "@/components/PrintSheet";
-import { StudioBar } from "@/components/StudioBar";
-import { BLANK_FACE, PALETTE, PATTERNS, readImage, type FaceDesign, type PatternId } from "@/lib/design";
+import { SiteHeader } from "@/components/SiteNav";
+import { Steps } from "@/components/Steps";
+import { TurnHint } from "@/components/TurnHint";
+import { BLANK_FACE, PALETTE, PATTERNS, readImage, textOn, type FaceDesign, type PatternId } from "@/lib/design";
 import type { Face } from "@/lib/net";
+import { LINE } from "@/lib/line";
 import { exampleDesign } from "@/lib/templates";
 import { useProject } from "@/lib/useProject";
+import { PageCloseUp } from "./PageCloseUp";
 
 const PATTERN_LABEL: Record<PatternId, string> = {
   none: "Plain",
@@ -29,7 +35,12 @@ export function CraftingZone({ slug }: { slug: string }) {
   const router = useRouter();
   const { net, design, setDesign, save, storageOk } = useProject(slug);
   const [selected, setSelected] = useState<string | null>(net?.faces[0]?.id ?? null);
+  const [zoomed, setZoomed] = useState(false);
+  /** The element picked on the close-up page, if any. */
+  const [active, setActive] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  /** The folded preview has been turned once, so the drag hint can go. */
+  const [turned, setTurned] = useState(false);
   const [busy, setBusy] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -58,6 +69,18 @@ export function CraftingZone({ slug }: { slug: string }) {
     if (!selected) return;
     setDesign({ ...design, [selected]: { ...current, ...patch } });
   };
+  const pickPage = (id: string) => {
+    setSelected(id);
+    setActive(null);
+  };
+  /** New text sits in the middle of the page, picked, with the page close up. */
+  const addText = () => {
+    if (!face) return;
+    const el = textOn(face, "your text");
+    update({ elements: [...current.elements, el] });
+    setActive(el.id);
+    setZoomed(true);
+  };
   const applyToAll = () => {
     const next = { ...design };
     for (const f of net.faces) next[f.id] = { ...(next[f.id] ?? BLANK_FACE), fill: current.fill, pattern: current.pattern };
@@ -76,211 +99,244 @@ export function CraftingZone({ slug }: { slug: string }) {
     }
   };
 
+  const label = `${text} mb-2.5`;
+  const hint = "mt-2.5 text-[18px] leading-[24px] text-ink-soft";
+
   return (
-    <>
-      <StudioBar
-        step={1}
-        stepHrefs={["/templates", undefined, `/craft/${slug}/print`]}
-        onStep={(i) => i === 2 && save()}
-        actions={
-          <>
-            <Button variant="ghost" onClick={() => flash(save() ? "Saved in this browser" : "Couldn't save: try smaller photos")}>
+    <div className={appPage}>
+      <SiteHeader tone="fold-blue">
+        <Steps current={1} hrefs={["/templates", undefined, `/craft/${slug}/print`]} onStep={(i) => i === 2 && save()} />
+      </SiteHeader>
+
+      <main className={appGrid}>
+        {/* Tools for the selected page */}
+        <aside aria-label="Page tools" className={scrollPanel}>
+          <div className={`p-5 ${text} lg:pb-5 lg:pr-4 lg:pt-2 ${scrollBody}`}>
+            <p className="text-ink-soft">Decorating</p>
+            <h1 className={title}>{face ? face.name : "Pick a page"}</h1>
+
+            <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="Pages">
+              {net.faces.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={f.id === selected}
+                  onClick={() => pickPage(f.id)}
+                  className={`rounded-full border-[length:var(--line)] px-3 py-0.5 text-[18px] leading-[24px] transition-colors ${
+                    f.id === selected ? "border-dusk bg-[#E7EDF3]" : "border-ink-soft/30 hover:border-dusk"
+                  }`}
+                >
+                  {f.name}
+                </button>
+              ))}
+            </div>
+
+            {face && (
+              <div className="mt-7 space-y-7">
+                <fieldset>
+                  <legend className={label}>Colour</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {PALETTE.map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        title={s.name}
+                        aria-label={s.name}
+                        aria-pressed={current.fill === s.hex}
+                        onClick={() => update({ fill: s.hex })}
+                        className={`size-[34px] rounded-full border-[length:var(--line)] outline-offset-2 transition-transform hover:scale-110 ${
+                          current.fill === s.hex ? "outline-[length:var(--line)] outline-dusk outline-solid" : ""
+                        } ${s.id === "paper" ? "border-ink-soft/30" : "border-transparent"}`}
+                        style={{ background: s.hex }}
+                      />
+                    ))}
+                  </div>
+                </fieldset>
+
+                <fieldset>
+                  <legend className={label}>Pattern</legend>
+                  <div className="grid grid-cols-3 gap-x-3 gap-y-4">
+                    {PATTERNS.map((p) => (
+                      <button
+                        key={p}
+                        type="button"
+                        aria-pressed={current.pattern === p}
+                        onClick={() => update({ pattern: p })}
+                        className="group block text-center"
+                      >
+                        <svg
+                          viewBox="0 0 40 40"
+                          className={`block aspect-square w-full overflow-hidden rounded-[12px] border-[length:var(--line)] transition-[transform,border-color] duration-200 ease-out group-hover:-translate-y-0.5 ${
+                            current.pattern === p ? "border-dusk" : "border-transparent"
+                          }`}
+                        >
+                          <FaceArt face={SAMPLE_FACE} design={{ fill: current.fill, pattern: p, elements: [] }} clipId={`pat-${p}`} />
+                        </svg>
+                        <span className="mt-1.5 block">{PATTERN_LABEL[p]}</span>
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+
+                <div>
+                  <p className={label}>Photo</p>
+                  <input
+                    ref={fileInput}
+                    type="file"
+                    accept="image/*"
+                    className="sr-only"
+                    onChange={(e) => {
+                      onFile(e.target.files?.[0]);
+                      e.target.value = "";
+                    }}
+                  />
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button type="button" className={outlinePill} onClick={() => fileInput.current?.click()} disabled={busy}>
+                      {busy ? "Loading…" : current.image ? "Replace photo" : "Add photo"}
+                    </button>
+                    {current.image && (
+                      <button type="button" className="text-ink-soft hover:text-dusk" onClick={() => update({ image: undefined })}>
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                  <p className={hint}>Turned automatically so it stands upright once folded.</p>
+                </div>
+
+                <div>
+                  <p className={label}>Text</p>
+                  <button type="button" className={outlinePill} onClick={addText}>
+                    Add text
+                  </button>
+                  <p className={hint}>Double-click it on the page to write. Drag the corner to size it.</p>
+                </div>
+
+                <div className="flex flex-wrap gap-x-5 gap-y-1 border-t-[length:var(--line)] border-dashed border-ink-soft/40 pt-4">
+                  <button type="button" onClick={applyToAll} className="hover:text-dusk">
+                    Use on every page
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDesign(exampleDesign(slug));
+                      flash("Back to the example design");
+                    }}
+                    className="hover:text-dusk"
+                  >
+                    Reset design
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </aside>
+
+        {/* The working surface: the whole flat net, or one page close up. */}
+        {zoomed && face ? (
+          <PageCloseUp
+            net={net}
+            design={design}
+            face={face}
+            onSelect={pickPage}
+            onChange={(next) => setDesign({ ...design, [face.id]: next })}
+            active={active}
+            onActive={setActive}
+            onBack={() => {
+              setZoomed(false);
+              setActive(null);
+            }}
+          />
+        ) : (
+          <section aria-label="Flat net" className={`${panel} flex min-h-[420px] flex-col px-5 pb-5 pt-4 sm:px-6 lg:min-h-0`}>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className={title}>{net.name}</h2>
+              <p className={`flex items-center gap-5 ${text}`}>
+                <span className="flex items-center gap-2">
+                  <svg width="24" height="4" aria-hidden>
+                    <line x1="2" y1="2" x2="22" y2="2" stroke="#3A3836" strokeWidth={LINE} strokeLinecap="round" />
+                  </svg>
+                  cut
+                </span>
+                <span className="flex items-center gap-2">
+                  <svg width="24" height="4" aria-hidden>
+                    <line x1="2" y1="2" x2="22" y2="2" stroke="#6A83A3" strokeWidth={LINE} strokeDasharray="5 4" strokeLinecap="round" />
+                  </svg>
+                  fold
+                </span>
+              </p>
+            </div>
+            <div className="grid min-h-0 flex-1 place-items-center py-4">
+              <NetSvg
+                net={net}
+                design={design}
+                idPrefix="craft-net"
+                selected={selected}
+                onSelect={(id) => {
+                  pickPage(id);
+                  setZoomed(true);
+                }}
+                className="h-full max-h-[68vh] w-full"
+              />
+            </div>
+            <p className={`text-center ${text}`}>Click a page of the net to decorate it.</p>
+          </section>
+        )}
+
+        {/* Folded preview, and the way on to the last step underneath */}
+        <div className="flex flex-col justify-between gap-5 lg:min-h-0">
+          <aside aria-labelledby="folded-title" className={`${panel} px-5 pb-6 pt-4`}>
+            <h2 id="folded-title" className={title}>
+              Folded
+            </h2>
+            <div
+              className="relative"
+              onPointerDownCapture={(e) => {
+                if ((e.target as Element).closest("svg")) setTurned(true);
+              }}
+            >
+              <FoldViewer net={net} design={design} idPrefix="craft-3d" selected={selected} onSelect={pickPage} className={foldViewer} />
+              {!turned && <TurnHint />}
+            </div>
+            {slug === "custom" && (
+              <Link href="/templates/new" className={`mt-4 inline-block ${text} text-ink-soft hover:text-dusk`}>
+                ← Change the net
+              </Link>
+            )}
+          </aside>
+          <div className={`flex items-center justify-end gap-5 ${text}`}>
+            <button
+              type="button"
+              className="text-ink-soft transition-colors hover:text-dusk"
+              onClick={() => flash(save() ? "Saved in this browser" : "Couldn't save: try smaller photos")}
+            >
               Save
-            </Button>
-            <Button onClick={() => window.print()}>Print</Button>
-            <Button
-              variant="primary"
+            </button>
+            <button
+              type="button"
+              className={nextPill}
               onClick={() => {
                 save();
                 router.push(`/craft/${slug}/print`);
               }}
             >
-              Finish <span aria-hidden>→</span>
-            </Button>
-          </>
-        }
-      />
-
-      <main className="grid flex-1 gap-5 px-4 pb-8 sm:px-10 lg:grid-cols-[300px_minmax(0,1fr)_340px]">
-        {/* Tools for the selected page */}
-        <aside className="sheet order-2 rounded-[6px] p-5 lg:order-1">
-          <p className="text-[15px] text-ink-soft">Decorating</p>
-          <h1 className="font-display text-3xl leading-tight">{face ? face.name : "Pick a page"}</h1>
-
-          <div className="mt-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Pages">
-            {net.faces.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                role="tab"
-                aria-selected={f.id === selected}
-                onClick={() => setSelected(f.id)}
-                className={`rounded-full border px-2.5 py-0.5 text-[14px] transition-colors ${
-                  f.id === selected ? "border-dusk bg-mist" : "border-ink/15 text-ink-soft hover:border-dusk"
-                }`}
-              >
-                {f.name}
-              </button>
-            ))}
+              Save &amp; export
+              <DrawnArrow />
+            </button>
           </div>
-
-          {face && (
-            <div className="mt-6 space-y-6">
-              <fieldset>
-                <legend className="mb-2 text-[15px] text-ink-soft">Colour</legend>
-                <div className="flex flex-wrap gap-2">
-                  {PALETTE.map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      title={s.name}
-                      aria-label={s.name}
-                      aria-pressed={current.fill === s.hex}
-                      onClick={() => update({ fill: s.hex })}
-                      className={`h-9 w-9 rounded-full border transition-transform hover:scale-110 ${
-                        current.fill === s.hex ? "ring-2 ring-dusk ring-offset-2" : ""
-                      } ${s.id === "paper" ? "border-ink/30" : "border-ink/10"}`}
-                      style={{ background: s.hex }}
-                    />
-                  ))}
-                </div>
-              </fieldset>
-
-              <fieldset>
-                <legend className="mb-2 text-[15px] text-ink-soft">Pattern</legend>
-                <div className="grid grid-cols-4 gap-2">
-                  {PATTERNS.map((p) => (
-                    <button
-                      key={p}
-                      type="button"
-                      aria-pressed={current.pattern === p}
-                      onClick={() => update({ pattern: p })}
-                      className={`flex flex-col items-center gap-1 rounded-[4px] p-1 text-[12px] ${
-                        current.pattern === p ? "bg-mist-soft text-ink" : "text-ink-soft hover:text-dusk"
-                      }`}
-                    >
-                      <svg viewBox="0 0 40 40" className="h-10 w-10 rounded-[3px] border border-ink/15">
-                        <FaceArt face={SAMPLE_FACE} design={{ fill: current.fill, pattern: p }} clipId={`pat-${p}`} />
-                      </svg>
-                      {PATTERN_LABEL[p]}
-                    </button>
-                  ))}
-                </div>
-              </fieldset>
-
-              <div>
-                <p className="mb-2 text-[15px] text-ink-soft">Photo</p>
-                <input
-                  ref={fileInput}
-                  type="file"
-                  accept="image/*"
-                  className="sr-only"
-                  onChange={(e) => {
-                    onFile(e.target.files?.[0]);
-                    e.target.value = "";
-                  }}
-                />
-                <div className="flex flex-wrap gap-2">
-                  <Button onClick={() => fileInput.current?.click()} disabled={busy}>
-                    {busy ? "Loading…" : current.image ? "Replace photo" : "Add photo"}
-                  </Button>
-                  {current.image && (
-                    <Button variant="ghost" onClick={() => update({ image: undefined })}>
-                      Remove
-                    </Button>
-                  )}
-                </div>
-                <p className="mt-2 text-[13px] text-ink-soft">Turned automatically so it stands upright once folded.</p>
-              </div>
-
-              <label className="block">
-                <span className="mb-2 block text-[15px] text-ink-soft">Text</span>
-                <textarea
-                  value={current.text ?? ""}
-                  onChange={(e) => update({ text: e.target.value || undefined })}
-                  rows={2}
-                  placeholder="a little message"
-                  className="w-full resize-none rounded-[4px] border border-ink/20 bg-paper px-3 py-2 text-[17px] outline-none focus:border-dusk"
-                />
-              </label>
-
-              <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-dashed border-ink/20 pt-4 text-[15px]">
-                <button type="button" onClick={applyToAll} className="text-ink-soft hover:text-dusk">
-                  Use on every page
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDesign(exampleDesign(slug));
-                    flash("Back to the example design");
-                  }}
-                  className="text-ink-soft hover:text-dusk"
-                >
-                  Reset design
-                </button>
-              </div>
-            </div>
-          )}
-        </aside>
-
-        {/* Flat net: the main working surface */}
-        <section className="sheet order-1 flex min-h-[420px] flex-col rounded-[6px] p-5 lg:order-2" aria-label="Flat net">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <p className="font-display text-2xl">{net.name}</p>
-            <p className="flex items-center gap-4 text-[14px] text-ink-soft">
-              <span className="flex items-center gap-1.5">
-                <svg width="22" height="4" aria-hidden><line x1="1" y1="2" x2="21" y2="2" stroke="#3A3836" strokeWidth="1.5" /></svg>
-                cut
-              </span>
-              <span className="flex items-center gap-1.5">
-                <svg width="22" height="4" aria-hidden><line x1="1" y1="2" x2="21" y2="2" stroke="#6A83A3" strokeWidth="1.5" strokeDasharray="4 3" /></svg>
-                fold
-              </span>
-            </p>
-          </div>
-          <div className="grid flex-1 place-items-center py-4">
-            <NetSvg
-              net={net}
-              design={design}
-              idPrefix="craft-net"
-              selected={selected}
-              onSelect={setSelected}
-              className="max-h-[68vh] w-full"
-            />
-          </div>
-          <p className="text-center text-[14px] text-ink-soft">Click a page of the net to decorate it.</p>
-        </section>
-
-        {/* Folded preview */}
-        <aside className="sheet order-3 self-start rounded-[6px] p-5">
-          <p className="font-display text-2xl">Folded</p>
-          <p className="text-[14px] text-ink-soft">Drag to turn it around.</p>
-          <FoldViewer
-            net={net}
-            design={design}
-            idPrefix="craft-3d"
-            selected={selected}
-            onSelect={setSelected}
-            className="mt-2"
-          />
-          {slug === "custom" && (
-            <Link href="/templates/new" className="mt-4 inline-block text-[15px] text-ink-soft hover:text-dusk">
-              ← Change the net
-            </Link>
-          )}
-        </aside>
+        </div>
       </main>
 
       {(toast || !storageOk) && (
         <div
           role="status"
-          className="fixed bottom-6 left-1/2 z-10 -translate-x-1/2 rounded-full bg-ink px-5 py-2 text-[15px] text-paper shadow-lg"
+          className={`fixed bottom-6 left-1/2 z-10 -translate-x-1/2 rounded-full bg-ink px-5 py-2 text-paper shadow-lg ${text}`}
         >
           {toast ?? "Photos are too big to keep in this browser. They'll be lost on reload."}
         </div>
       )}
 
       <PrintSheet net={net} design={design} />
-    </>
+    </div>
   );
 }

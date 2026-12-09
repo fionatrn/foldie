@@ -13,10 +13,15 @@ type Props = {
   onSelect?: (faceId: string) => void;
   className?: string;
   margin?: number;
+  /**
+   * Draw inside another SVG: the net keeps its own millimetre coordinates,
+   * so the parent can move, turn and zoom it with a transform.
+   */
+  nested?: boolean;
 };
 
 /** The flat dieline: artwork, glue tabs, solid cut lines and dashed fold lines. */
-export function NetSvg({ net, design, idPrefix, print, selected, onSelect, className, margin = 6 }: Props) {
+export function NetSvg({ net, design, idPrefix, print, selected, onSelect, className, margin = 6, nested }: Props) {
   const b = netBounds(net);
   const faces = new Map(net.faces.map((f) => [f.id, f]));
   const edges = classifyEdges(net);
@@ -26,8 +31,9 @@ export function NetSvg({ net, design, idPrefix, print, selected, onSelect, class
   return (
     <svg
       viewBox={vb.join(" ")}
-      width={print ? `${vb[2]}mm` : undefined}
-      height={print ? `${vb[3]}mm` : undefined}
+      {...(nested
+        ? { x: vb[0], y: vb[1], width: vb[2], height: vb[3], overflow: "visible" }
+        : { width: print ? `${vb[2]}mm` : undefined, height: print ? `${vb[3]}mm` : undefined })}
       className={className}
       xmlns="http://www.w3.org/2000/svg"
     >
@@ -49,8 +55,19 @@ export function NetSvg({ net, design, idPrefix, print, selected, onSelect, class
       {net.faces.map((face) => (
         <g
           key={face.id}
-          onClick={onSelect ? () => onSelect(face.id) : undefined}
-          className={onSelect ? "cursor-pointer [&:hover>.face-hover]:opacity-100" : undefined}
+          {...(onSelect && {
+            role: "button",
+            "aria-label": face.name,
+            "aria-pressed": face.id === selected,
+            tabIndex: 0,
+            onClick: () => onSelect(face.id),
+            onKeyDown: (e: React.KeyboardEvent) => {
+              if (e.key !== "Enter" && e.key !== " ") return;
+              e.preventDefault();
+              onSelect(face.id);
+            },
+          })}
+          className={onSelect ? "cursor-pointer outline-none [&:focus-visible>.face-hover]:opacity-100 [&:hover>.face-hover]:opacity-100" : undefined}
         >
           <FaceArt face={face} design={design[face.id] ?? BLANK_FACE} clipId={`${idPrefix}-${face.id}`} />
           {onSelect && (
@@ -85,7 +102,7 @@ export function NetSvg({ net, design, idPrefix, print, selected, onSelect, class
             .join(" ")}
           fill="none"
           stroke="#6A83A3"
-          strokeWidth={4}
+          strokeWidth={LINE * 1.5}
           strokeLinejoin="round"
           vectorEffect="non-scaling-stroke"
           pointerEvents="none"

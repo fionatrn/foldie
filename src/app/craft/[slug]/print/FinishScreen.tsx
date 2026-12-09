@@ -1,9 +1,12 @@
 "use client";
 
-import { Button, ButtonLink } from "@/components/Button";
+import Link from "next/link";
+import { appGrid, appPage, nextPill, outlinePill, panel, scrollBody, scrollPanel, text } from "@/components/appStyles";
+import { ButtonLink } from "@/components/Button";
 import { FoldViewer } from "@/components/net/FoldViewer";
 import { PrintSheet, sheetInfo } from "@/components/PrintSheet";
-import { StudioBar } from "@/components/StudioBar";
+import { SiteHeader } from "@/components/SiteNav";
+import { Steps } from "@/components/Steps";
 import { useProject } from "@/lib/useProject";
 
 const HOW = [
@@ -37,53 +40,75 @@ export function FinishScreen({ slug }: { slug: string }) {
     URL.revokeObjectURL(a.href);
   };
 
+  const facts = [
+    net.name,
+    `sheet ${info.w} × ${info.h} mm`,
+    info.fits ? `fits A4 ${info.landscape ? "landscape" : "portrait"}` : "larger than A4, it will be scaled down",
+  ];
+
   return (
-    <>
-      <StudioBar step={2} stepHrefs={["/templates", `/craft/${slug}`]} />
-      <main className="mx-auto grid w-full max-w-6xl flex-1 items-start gap-8 px-6 pb-16 sm:px-10 lg:grid-cols-[minmax(0,1fr)_420px]">
-        <section className="sheet rounded-[6px] p-6">
-          <FoldViewer net={net} design={design} idPrefix="finish-3d" spin className="mx-auto max-w-[520px]" />
+    <div className={appPage}>
+      <SiteHeader tone="fold-blue">
+        <Steps current={2} hrefs={["/templates", `/craft/${slug}`]} />
+      </SiteHeader>
+
+      <main className={`${appGrid} lg:grid-cols-[minmax(0,1fr)_340px]!`}>
+        <section aria-label={`${net.name}, folded`} className={`${panel} grid place-items-center p-6 lg:min-h-0`}>
+          <FoldViewer
+            net={net}
+            design={design}
+            idPrefix="finish-3d"
+            spin
+            className="w-full max-w-[520px] lg:[&>div:first-child]:mx-auto lg:[&>div:first-child]:max-w-[clamp(160px,calc(100svh-320px),520px)] [&_label]:mx-auto [&_label]:mt-6 [&_label]:max-w-[440px] [&_label]:text-[20px] [&_label]:leading-[26px] [&_label]:text-ink [&_label_span]:w-auto"
+          />
         </section>
 
-        <section>
-          <h1 className="font-display text-5xl leading-tight">Ready to fold!</h1>
-          <p className="mt-2 text-ink-soft">
-            {net.name} · sheet {info.w} × {info.h} mm ·{" "}
-            {info.fits ? `fits A4 ${info.landscape ? "landscape" : "portrait"}` : "larger than A4, it will be scaled down"}
-          </p>
+        <section aria-labelledby="finish-title" className={scrollPanel}>
+          <div className={`flex flex-col p-5 ${text} lg:min-h-full lg:pb-5 lg:pr-4 lg:pt-2 ${scrollBody}`}>
+            <h1 id="finish-title" className="font-display text-[44px] leading-[52px]">
+              Ready to fold!
+            </h1>
+            <ul className="mt-2 space-y-1">
+              {facts.map((f) => (
+                <li key={f}>{f}</li>
+              ))}
+            </ul>
 
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Button variant="primary" onClick={() => window.print()} className="px-7 py-2.5">
-              Print or save as PDF
-            </Button>
-            <Button onClick={downloadSvg}>Download SVG</Button>
-          </div>
+            <div className="mt-6 flex flex-col gap-3">
+              <button type="button" onClick={() => window.print()} className={`${nextPill} justify-center py-2.5`}>
+                Print or save as PDF
+              </button>
+              <button type="button" onClick={downloadSvg} className={`${outlinePill} py-2.5`}>
+                Download SVG
+              </button>
+            </div>
 
-          <ol className="mt-10 space-y-5">
-            {HOW.map(([title, text], i) => (
-              <li key={title} className="flex gap-4">
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-dusk text-dusk">
-                  {i + 1}
-                </span>
-                <div>
-                  <p className="text-xl">{title}</p>
-                  <p className="text-[16px] text-ink-soft">{text}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
+            <ol className="mt-8 space-y-5">
+              {HOW.map(([step, how], i) => (
+                <li key={step} className="flex gap-4">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-full border-[length:var(--line)] border-dusk text-[16px] leading-none text-dusk">
+                    {i + 1}
+                  </span>
+                  <div>
+                    <p>{step}</p>
+                    <p className="text-[18px] leading-[24px] text-ink-soft">{how}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
 
-          <div className="mt-10 flex flex-wrap gap-x-6 gap-y-2 border-t border-dashed border-ink/20 pt-5 text-[16px]">
-            <ButtonLink href={`/craft/${slug}`} variant="ghost" className="px-0">
-              ← Keep crafting
-            </ButtonLink>
-            <ButtonLink href="/templates" variant="ghost" className="px-0">
-              Fold something else
-            </ButtonLink>
+            <div className="mt-auto flex flex-wrap justify-between gap-x-6 gap-y-2 border-t-[length:var(--line)] border-dashed border-ink-soft/40 pt-4 lg:mt-8">
+              <Link href={`/craft/${slug}`} className="transition-colors hover:text-dusk">
+                ← Keep crafting
+              </Link>
+              <Link href="/templates" className="transition-colors hover:text-dusk">
+                Fold something else
+              </Link>
+            </div>
           </div>
         </section>
       </main>
       <PrintSheet net={net} design={design} id="print-sheet" />
-    </>
+    </div>
   );
 }

@@ -1,5 +1,5 @@
-import { accentOn, inkOn, type FaceDesign } from "@/lib/design";
-import { bounds, centroid, type Face } from "@/lib/net";
+import { accentOn, inkOn, type FaceDesign, type TextElement } from "@/lib/design";
+import { artFrame, type Face } from "@/lib/net";
 
 const SPARKLE = "M0,-1 C0.12,-0.12 0.12,-0.12 1,0 C0.12,0.12 0.12,0.12 0,1 C-0.12,0.12 -0.12,0.12 -1,0 C-0.12,-0.12 -0.12,-0.12 0,-1Z";
 
@@ -40,21 +40,35 @@ function Pattern({ id, w, h, color }: { id: FaceDesign["pattern"]; w: number; h:
   return <>{els}</>;
 }
 
+/** One text block, centred on its own (x, y) in the face's upright frame. */
+function TextArt({ el, color }: { el: TextElement; color: string }) {
+  const lines = el.text.split("\n");
+  return (
+    <text
+      transform={`translate(${el.x} ${el.y}) rotate(${el.rotate})`}
+      textAnchor="middle"
+      fontSize={el.size}
+      fill={el.color ?? color}
+      style={{ fontFamily: "var(--font-swanky), cursive" }}
+    >
+      {lines.map((l, i) => (
+        <tspan key={i} x={0} dy={i === 0 ? `${0.35 - (lines.length - 1) * 0.6}em` : "1.2em"}>
+          {l}
+        </tspan>
+      ))}
+    </text>
+  );
+}
+
 /**
  * Artwork for one face, drawn in net coordinates (mm) and clipped to the face.
- * Patterns, photo and text are turned by `face.upright` so they read correctly
- * once the net is folded.
+ * Pattern, photo and elements sit in the face's upright frame (`artFrame`),
+ * so they read correctly once the net is folded.
  */
 export function FaceArt({ face, design, clipId }: { face: Face; design: FaceDesign; clipId: string }) {
-  const b = bounds(face.points);
-  const [cx, cy] = face.points.length === 3 ? centroid(face.points) : [b.minX + b.w / 2, b.minY + b.h / 2];
-  const rot = face.upright ?? 0;
-  const sideways = Math.abs(rot % 180) === 90;
-  const w = sideways ? b.h : b.w;
-  const h = sideways ? b.w : b.h;
+  const { cx, cy, rot, w, h } = artFrame(face);
   const poly = face.points.map((p) => p.join(",")).join(" ");
-  const lines = design.text ? design.text.split("\n") : [];
-  const fontSize = Math.max(4, Math.min(w, h) * (face.points.length === 3 ? 0.13 : 0.17));
+  const ink = design.image ? "#FFFFFF" : inkOn(design.fill);
 
   return (
     <g>
@@ -77,21 +91,7 @@ export function FaceArt({ face, design, clipId }: { face: Face; design: FaceDesi
               preserveAspectRatio="xMidYMid slice"
             />
           )}
-          {lines.length > 0 && (
-            <text
-              textAnchor="middle"
-              fontSize={fontSize}
-              fill={design.image ? "#FFFFFF" : inkOn(design.fill)}
-              style={{ fontFamily: "var(--font-swanky), cursive" }}
-              y={face.points.length === 3 && rot === 0 ? h * 0.12 : 0}
-            >
-              {lines.map((l, i) => (
-                <tspan key={i} x={0} dy={i === 0 ? `${0.35 - (lines.length - 1) * 0.6}em` : "1.2em"}>
-                  {l}
-                </tspan>
-              ))}
-            </text>
-          )}
+          {design.elements.map((el) => el.kind === "text" && el.text && <TextArt key={el.id} el={el} color={ink} />)}
         </g>
       </g>
     </g>

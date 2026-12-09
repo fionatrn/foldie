@@ -5,32 +5,15 @@ import { useState } from "react";
 import { FoldedSvg } from "@/components/net/FoldedSvg";
 import { FoldViewer } from "@/components/net/FoldViewer";
 import { NetSvg } from "@/components/net/NetSvg";
+import { appGrid, appPage, foldViewer, nextPill, scrollBody, scrollPanel, panel, text, title } from "@/components/appStyles";
+import { DrawnArrow } from "@/components/DrawnArrow";
 import { SiteHeader } from "@/components/SiteNav";
 import { Steps } from "@/components/Steps";
 import { TurnHint } from "@/components/TurnHint";
 import { apply, foldTransforms, type NetTemplate } from "@/lib/net";
-import { LINE } from "@/lib/line";
 import { EXAMPLE_DESIGNS, TEMPLATES } from "@/lib/templates";
 
 /* eslint-disable @next/next/no-img-element -- static SVG icon */
-
-const panel = "rounded-[16px] bg-white shadow-[0_18px_40px_-24px_rgba(58,56,54,0.35)]";
-
-/** Card headings: Sunshiney, a step up from the Figma 28 px. */
-const title = "font-display text-[36px] leading-[42px]";
-
-/** Running text: one size for the blurb, facts, tile names and the fold slider labels. */
-const text = "text-[20px] leading-[26px]";
-
-/** A panel whose body scrolls on large screens: the bar stays clear of the rounded corners, thin and light. */
-const scrollPanel = `${panel} lg:flex lg:flex-col lg:overflow-hidden lg:py-3 lg:pr-1`;
-const scrollBody = [
-  "lg:min-h-0 lg:flex-1 lg:overflow-y-auto",
-  "[&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent",
-  "[&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-ink-soft/20",
-  "[@supports_not_selector(::-webkit-scrollbar)]:[scrollbar-width:thin]",
-  "[@supports_not_selector(::-webkit-scrollbar)]:[scrollbar-color:rgba(110,107,103,0.2)_transparent]",
-].join(" ");
 
 /** Tile grounds from the Figma frame, one per template. */
 const TILE_BG: Record<string, string> = {
@@ -73,12 +56,12 @@ export function TemplatePicker() {
   const selected = TEMPLATES.find((t) => t.slug === slug)!;
 
   return (
-    <div className="relative flex min-h-svh flex-1 flex-col bg-[#F8F4EF] text-ink lg:h-svh lg:max-h-svh lg:flex-none lg:overflow-hidden">
+    <div className={appPage}>
       <SiteHeader tone="fold-blue">
         <Steps current={0} hrefs={[undefined, `/craft/${selected.slug}`]} />
       </SiteHeader>
 
-      <main className="grid w-full flex-1 gap-5 px-6 pb-6 pt-2 sm:px-16 sm:pt-[22px] lg:min-h-0 lg:grid-cols-[300px_minmax(0,1fr)_340px] lg:grid-rows-[minmax(0,1fr)]">
+      <main className={appGrid}>
         <aside aria-label="Selected template" className={scrollPanel}>
           <div className={`p-5 ${text} lg:pb-5 lg:pr-4 lg:pt-2 ${scrollBody}`}>
             <h2 className={title}>{selected.name}</h2>
@@ -163,26 +146,15 @@ export function TemplatePicker() {
                 design={EXAMPLE_DESIGNS[selected.slug]}
                 idPrefix={`folded-${selected.slug}`}
                 label={`${selected.name}, folded`}
-                className="mx-auto mt-2 max-w-[300px] lg:[&>div:first-child]:mx-auto lg:[&>div:first-child]:max-w-[clamp(120px,calc(100svh-480px),300px)] [&_label]:mt-4 [&_label]:text-[20px] [&_label]:leading-[26px] [&_label]:text-ink [&_label_span]:w-auto"
+                className={foldViewer}
               />
               {!turned && <TurnHint />}
             </div>
           </section>
           <div className="flex justify-end">
-            <Link
-              href={`/craft/${selected.slug}`}
-              className="inline-flex items-center gap-2 rounded-full bg-dusk py-2 pl-5 pr-[18px] text-[20px] text-white transition-[background-color,transform] hover:bg-ink active:translate-y-px"
-            >
+            <Link href={`/craft/${selected.slug}`} className={nextPill}>
               Craft it
-              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden>
-                <path
-                  d="M3.33 10.58C7.5 10 12.5 10.83 17.08 10.33M12.5 5.83C14.08 7.42 15.67 9 17.17 10.33C15.67 11.75 14.17 13.17 12.67 14.92"
-                  stroke="currentColor"
-                  strokeWidth={LINE}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
+              <DrawnArrow />
             </Link>
           </div>
         </div>
