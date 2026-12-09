@@ -9,6 +9,7 @@ import { SiteHeader } from "@/components/SiteNav";
 import { Steps } from "@/components/Steps";
 import { TurnHint } from "@/components/TurnHint";
 import { apply, foldTransforms, type NetTemplate } from "@/lib/net";
+import { LINE } from "@/lib/line";
 import { onHandOff } from "@/lib/pageTransitions";
 import { EXAMPLE_DESIGNS, TEMPLATES } from "@/lib/templates";
 
@@ -56,7 +57,7 @@ function foldedSize(net: NetTemplate) {
 
 function Fact({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="flex items-baseline justify-between gap-4 whitespace-nowrap border-t border-dashed border-ink-soft/20 py-2.5">
+    <div className="flex items-baseline justify-between gap-4 whitespace-nowrap border-t-[length:var(--line)] border-dashed border-ink-soft/40 py-2.5">
       <dt>{label}</dt>
       <dd>{value}</dd>
     </div>
@@ -80,7 +81,7 @@ export function TemplatePicker() {
           <div className={`p-5 text-[16px] lg:pb-5 lg:pr-4 lg:pt-2 ${scrollBody}`}>
             <h2 className={title}>{selected.name}</h2>
             <p className="mt-3 leading-[22px]">{selected.blurb}</p>
-            <dl className="mt-6 border-b border-dashed border-ink-soft/20">
+            <dl className="mt-6 border-b-[length:var(--line)] border-dashed border-ink-soft/40">
               <Fact label="Pages" value={selected.faces.length} />
               <Fact label="Size" value={foldedSize(selected)} />
               <Fact label="Glue tabs" value={selected.tabs.length} />
@@ -96,7 +97,7 @@ export function TemplatePicker() {
             <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-6 sm:mt-8 sm:grid-cols-3 sm:gap-y-11">
               <li>
                 <Link href="/templates/new" className="group block text-center">
-                  <span className="relative block aspect-square overflow-hidden rounded-[12px] border-2 border-dashed border-ink-soft/25 bg-[#FFFCFA] transition-[transform,border-color] duration-200 ease-out group-hover:-translate-y-0.5 group-hover:border-dusk">
+                  <span className="relative block aspect-square overflow-hidden rounded-[12px] border-[length:var(--line)] border-dashed border-ink-soft/45 bg-[#FFFCFA] transition-[transform,border-color] duration-200 ease-out group-hover:-translate-y-0.5 group-hover:border-dusk">
                     <span className="absolute inset-0 grid place-items-center">
                       <img alt="" src="/templates/blank-net.svg" width={47} height={47} className="h-auto w-[40%]" />
                     </span>
@@ -124,7 +125,7 @@ export function TemplatePicker() {
                     >
                       <span
                         aria-hidden
-                        className={`relative block aspect-square overflow-hidden rounded-[12px] border-2 transition-[transform,border-color] duration-200 ease-out group-hover:-translate-y-0.5 ${
+                        className={`relative block aspect-square overflow-hidden rounded-[12px] border-[length:var(--line)] transition-[transform,border-color] duration-200 ease-out group-hover:-translate-y-0.5 ${
                           on ? "border-dusk" : "border-transparent"
                         }`}
                         style={{ backgroundColor: TILE_BG[t.slug] }}
@@ -185,7 +186,7 @@ export function TemplatePicker() {
                 <path
                   d="M3.33 10.58C7.5 10 12.5 10.83 17.08 10.33M12.5 5.83C14.08 7.42 15.67 9 17.17 10.33C15.67 11.75 14.17 13.17 12.67 14.92"
                   stroke="currentColor"
-                  strokeWidth="1.9"
+                  strokeWidth={LINE}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />

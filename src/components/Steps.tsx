@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LINE } from "@/lib/line";
 
 const STEPS = ["Templates", "Craft", "Save & export"];
 
@@ -11,7 +12,7 @@ export function Steps({ current, hrefs = [] }: { current: number; hrefs?: (strin
         const inner = (
           <>
             <span
-              className={`grid size-7 place-items-center rounded-full border text-[15px] leading-none ${
+              className={`grid size-7 place-items-center rounded-full border-[length:var(--line)] text-[15px] leading-none ${
                 state === "now"
                   ? "border-dusk bg-mist"
                   : state === "done"
@@ -36,7 +37,7 @@ export function Steps({ current, hrefs = [] }: { current: number; hrefs?: (strin
             )}
             {i < STEPS.length - 1 && (
               <svg width="28" height="8" viewBox="0 0 28 8" aria-hidden className="text-ink-soft/60">
-                <path d="M1 4 Q7 1 14 4 T27 4" fill="none" stroke="currentColor" strokeDasharray="3 3" />
+                <path d="M1 4 Q7 1 14 4 T27 4" fill="none" stroke="currentColor" strokeWidth={LINE} strokeDasharray="3 3" strokeLinecap="round" />
               </svg>
             )}
           </li>

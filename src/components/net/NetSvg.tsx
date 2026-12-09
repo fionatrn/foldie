@@ -1,5 +1,6 @@
 import { BLANK_FACE, type Design } from "@/lib/design";
 import { classifyEdges, netBounds, tabPolygon, type NetTemplate } from "@/lib/net";
+import { LINE } from "@/lib/line";
 import { FaceArt } from "./FaceArt";
 
 type Props = {
@@ -20,7 +21,7 @@ export function NetSvg({ net, design, idPrefix, print, selected, onSelect, class
   const faces = new Map(net.faces.map((f) => [f.id, f]));
   const edges = classifyEdges(net);
   const vb = [b.minX - margin, b.minY - margin, b.w + margin * 2, b.h + margin * 2];
-  const line = print ? { strokeWidth: 0.3 } : { strokeWidth: 1.25, vectorEffect: "non-scaling-stroke" as const };
+  const line = print ? { strokeWidth: 0.3 } : { strokeWidth: LINE, vectorEffect: "non-scaling-stroke" as const };
 
   return (
     <svg

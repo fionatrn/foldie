@@ -1,5 +1,6 @@
 import { BLANK_FACE, type Design } from "@/lib/design";
 import { apply, camera, foldTransforms, mul, type NetTemplate, type Vec3 } from "@/lib/net";
+import { LINE } from "@/lib/line";
 import { FaceArt } from "./FaceArt";
 
 type Props = {
@@ -82,7 +83,7 @@ export function FoldedSvg({
               fill="#3A3836"
               fillOpacity={(1 - light) * (front ? 0.26 : 0.16)}
               stroke="#3A3836"
-              strokeWidth={1}
+              strokeWidth={LINE}
               strokeLinejoin="round"
               vectorEffect="non-scaling-stroke"
             />

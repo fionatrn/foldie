@@ -15,7 +15,9 @@
 
 :root {
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.23 0 0 0 0 0.22 0 0 0 0 0.21 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='6' viewBox='0 0 24 6'%3E%3Cpath d='M0 3 Q6 0 12 3 T24 3' fill='none' stroke='%236A83A3' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+  /* The one line width (issue 6); mirrors LINE in src/lib/line.ts. */
+  --line: 2.4px;
+  --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='6' viewBox='0 0 24 6'%3E%3Cpath d='M0 3 Q6 0 12 3 T24 3' fill='none' stroke='%236A83A3' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 
 html {
@@ -81,8 +83,8 @@ body {
 
 .foldie-range {
   appearance: none;
-  height: 2px;
-  background: var(--color-mist);
+  height: var(--line);
+  background: color-mix(in srgb, var(--color-dusk) 45%, transparent);
   border-radius: 2px;
 }
 .foldie-range::-webkit-slider-thumb {
@@ -91,7 +93,7 @@ body {
   height: 18px;
   border-radius: 999px;
   background: #fff;
-  border: 1.5px solid var(--color-dusk);
+  border: var(--line) solid var(--color-dusk);
   cursor: pointer;
 }
 .foldie-range::-moz-range-thumb {
@@ -99,7 +101,7 @@ body {
   height: 16px;
   border-radius: 999px;
   background: #fff;
-  border: 1.5px solid var(--color-dusk);
+  border: var(--line) solid var(--color-dusk);
   cursor: pointer;
 }
 
