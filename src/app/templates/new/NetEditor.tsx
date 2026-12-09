@@ -2,10 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button } from "@/components/Button";
+import { appGrid, appPage, foldViewer, nextPill, outlinePill, panel, scrollBody, scrollPanel, text, title } from "@/components/appStyles";
+import { DrawnArrow } from "@/components/DrawnArrow";
 import { FoldViewer } from "@/components/net/FoldViewer";
-import { StudioBar } from "@/components/StudioBar";
-import { CUSTOM_NET_KEY, type Design } from "@/lib/design";
+import { SiteHeader } from "@/components/SiteNav";
+import { Steps } from "@/components/Steps";
+import { TurnHint } from "@/components/TurnHint";
+import { LINE } from "@/lib/line";
+import { CUSTOM_NET_KEY, textOn, type Design } from "@/lib/design";
 import { centroid, classifyEdges, foldTree, tabPolygon, type Vec2 } from "@/lib/net";
 import {
   cellId,
@@ -16,6 +20,9 @@ import {
   type CustomNet,
 } from "@/lib/templates";
 import { loadCustomNet } from "@/lib/useProject";
+
+/** Tips and notes under the controls: a touch smaller and softer than running text. */
+const hint = "text-[18px] leading-[24px] text-ink-soft";
 
 const pts = (p: Vec2[]) => p.map((q) => q.join(",")).join(" ");
 
@@ -40,6 +47,8 @@ export function NetEditor() {
   const [net, setNetState] = useState<CustomNet>(() => loadCustomNet() ?? emptyCustomNet());
   const [selected, setSelected] = useState<string | null>(net.root);
   const [toast, setToast] = useState<string | null>(null);
+  /** The folded preview has been turned once, so the drag hint can go. */
+  const [turned, setTurned] = useState(false);
 
   const setNet = (next: CustomNet) => {
     setNetState(next);
@@ -129,41 +138,27 @@ export function NetEditor() {
 
   const order = Object.keys(net.cells);
   const previewDesign: Design = Object.fromEntries(
-    order.map((id, i) => [id, { fill: i % 2 ? "#CFD9E4" : "#FFFFFF", pattern: "none", text: String(i + 1) }]),
+    order.map((id, i) => {
+      const face = facesById.get(id);
+      return [
+        id,
+        { fill: i % 2 ? "#CFD9E4" : "#FFFFFF", pattern: "none", elements: face ? [textOn(face, String(i + 1), `${id}-n`)] : [] },
+      ];
+    }),
   );
 
   return (
-    <>
-      <StudioBar
-        step={0}
-        stepHrefs={["/templates", "/craft/custom"]}
-        onStep={(i) => i === 1 && setNet(net)}
-        actions={
-          <>
-            <Button variant="ghost" onClick={() => (setNet(cubeCustomNet()), setSelected(null))}>
-              Start from a cube
-            </Button>
-            <Button variant="ghost" onClick={() => (setNet(emptyCustomNet()), setSelected(null))}>
-              Clear
-            </Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                setNet(net);
-                router.push("/craft/custom");
-              }}
-            >
-              Decorate it <span aria-hidden>→</span>
-            </Button>
-          </>
-        }
-      />
+    <div className={appPage}>
+      <SiteHeader tone="fold-blue">
+        <Steps current={0} hrefs={["/templates", "/craft/custom"]} onStep={(i) => i === 1 && setNet(net)} />
+      </SiteHeader>
 
-      <main className="grid flex-1 gap-5 px-4 pb-8 sm:px-10 lg:grid-cols-[300px_minmax(0,1fr)_340px]">
-        <aside className="sheet order-2 space-y-6 rounded-[6px] p-5 lg:order-1">
+      <main className={appGrid}>
+        <aside aria-label="Template settings" className={scrollPanel}>
+          <div className={`space-y-7 p-5 ${text} lg:pb-5 lg:pr-4 lg:pt-2 ${scrollBody}`}>
           <div>
-            <h1 className="font-display text-3xl leading-tight">Your own template</h1>
-            <ul className="mt-3 space-y-1.5 text-[15px] text-ink-soft">
+            <h1 className={title}>Your own template</h1>
+            <ul className={`mt-3 space-y-2 ${hint}`}>
               <li>
                 <span className="text-dusk">+</span> next to a page adds a new page
               </li>
@@ -173,17 +168,17 @@ export function NetEditor() {
           </div>
 
           <label className="block">
-            <span className="mb-1 block text-[15px] text-ink-soft">Name</span>
+            <span className="mb-2 block">Name</span>
             <input
               value={net.name}
               onChange={(e) => setNet({ ...net, name: e.target.value })}
-              className="w-full rounded-[4px] border border-ink/20 bg-paper px-3 py-1.5 outline-none focus:border-dusk"
+              className="w-full rounded-[10px] border-[length:var(--line)] border-ink-soft/30 bg-white px-3 py-1.5 outline-none focus:border-dusk"
             />
           </label>
 
           <label className="block">
-            <span className="mb-1 flex justify-between text-[15px] text-ink-soft">
-              Page size <span className="text-ink">{s} mm</span>
+            <span className="mb-2 flex justify-between">
+              Page size <span>{s} mm</span>
             </span>
             <input
               type="range"
@@ -197,35 +192,47 @@ export function NetEditor() {
           </label>
 
           {cell && selected ? (
-            <div className="space-y-4 border-t border-dashed border-ink/20 pt-5">
-              <p className="font-display text-2xl">
+            <div className="space-y-5 border-t-[length:var(--line)] border-dashed border-ink-soft/40 pt-6">
+              <h2 className={title}>
                 Page {order.indexOf(selected) + 1}
-                {selected === net.root && <span className="ml-2 font-sans text-[14px] text-dusk">base</span>}
-              </p>
+                {selected === net.root && <span className={`ml-2 font-sans ${text} text-dusk`}>base</span>}
+              </h2>
 
-              <div className="flex gap-2">
-                <Button
-                  className={cell.shape === "square" ? "border-dusk! bg-mist!" : ""}
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  aria-pressed={cell.shape === "square"}
+                  className={`${outlinePill} ${cell.shape === "square" ? "border-dusk! bg-[#CFD9E4]!" : ""}`}
                   onClick={() => updateCell({ shape: "square" })}
                 >
                   Square
-                </Button>
-                <Button className={cell.shape === "triangle" ? "border-dusk! bg-mist!" : ""} onClick={makeTriangle}>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={cell.shape === "triangle"}
+                  className={`${outlinePill} ${cell.shape === "triangle" ? "border-dusk! bg-[#CFD9E4]!" : ""}`}
+                  onClick={makeTriangle}
+                >
                   Triangle
-                </Button>
+                </button>
                 {cell.shape === "triangle" && (
-                  <Button variant="ghost" onClick={() => updateCell({ dir: (cell.dir + 1) % 4 })} aria-label="Turn triangle">
+                  <button
+                    type="button"
+                    className="px-2 text-ink-soft hover:text-dusk"
+                    onClick={() => updateCell({ dir: (cell.dir + 1) % 4 })}
+                    aria-label="Turn triangle"
+                  >
                     ↻
-                  </Button>
+                  </button>
                 )}
               </div>
 
               {selected === net.root ? (
-                <p className="text-[15px] text-ink-soft">The base stays flat; everything else folds around it.</p>
+                <p className={hint}>The base stays flat; everything else folds around it.</p>
               ) : (
                 <label className="block">
-                  <span className="mb-1 flex justify-between text-[15px] text-ink-soft">
-                    Fold <span className="text-ink">{cell.fold}°</span>
+                  <span className="mb-2 flex justify-between">
+                    Fold <span>{cell.fold}°</span>
                   </span>
                   <input
                     type="range"
@@ -235,7 +242,7 @@ export function NetEditor() {
                     onChange={(e) => updateCell({ fold: Number(e.target.value) })}
                     className="foldie-range w-full"
                   />
-                  <span className="mt-2 flex gap-3 text-[14px]">
+                  <span className="mt-2 flex gap-4">
                     {[90, 120, 135].map((a) => (
                       <button key={a} type="button" onClick={() => updateCell({ fold: a })} className="text-ink-soft hover:text-dusk">
                         {a}°
@@ -245,26 +252,27 @@ export function NetEditor() {
                 </label>
               )}
 
-              <div className="flex flex-wrap gap-x-4 gap-y-1 text-[15px]">
+              <div className="flex flex-wrap gap-x-5 gap-y-1">
                 {selected !== net.root && (
-                  <button type="button" onClick={() => setNet({ ...net, root: selected })} className="text-ink-soft hover:text-dusk">
+                  <button type="button" onClick={() => setNet({ ...net, root: selected })} className="hover:text-dusk">
                     Make this the base
                   </button>
                 )}
-                <button type="button" onClick={removeCell} className="text-ink-soft hover:text-[#9b3b3b]">
+                <button type="button" onClick={removeCell} className="hover:text-[#9b3b3b]">
                   Delete page
                 </button>
               </div>
             </div>
           ) : (
-            <p className="border-t border-dashed border-ink/20 pt-5 text-[15px] text-ink-soft">
+            <p className="border-t-[length:var(--line)] border-dashed border-ink-soft/40 pt-5">
               {order.length} {order.length === 1 ? "page" : "pages"}, {net.tabs.length} glue tabs
             </p>
           )}
+          </div>
         </aside>
 
-        <section className="sheet order-1 grid min-h-[440px] place-items-center rounded-[6px] p-4 lg:order-2" aria-label="Net editor">
-          <svg viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} className="max-h-[72vh] w-full">
+        <section className={`${panel} grid min-h-[440px] place-items-center p-4 lg:min-h-0`} aria-label="Net editor">
+          <svg viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} className="h-full max-h-[72vh] w-full">
             <defs>
               <pattern id="grid" width={s} height={s} patternUnits="userSpaceOnUse">
                 <path d={`M ${s} 0 L 0 0 0 ${s}`} fill="none" stroke="#CFD9E4" strokeWidth={1} vectorEffect="non-scaling-stroke" />
@@ -280,7 +288,7 @@ export function NetEditor() {
                   points={pts(tabPolygon(facesById.get(e.face)!, e.a, e.b, Math.max(6, s * 0.16)))}
                   fill="#E8EEF4"
                   stroke="#3A3836"
-                  strokeWidth={1.25}
+                  strokeWidth={LINE}
                   vectorEffect="non-scaling-stroke"
                 />
               ))}
@@ -296,7 +304,7 @@ export function NetEditor() {
                   fill="transparent"
                   stroke="#6A83A3"
                   strokeDasharray="4 4"
-                  strokeWidth={1}
+                  strokeWidth={LINE}
                   vectorEffect="non-scaling-stroke"
                   className="opacity-0 transition-opacity group-hover:opacity-100"
                 />
@@ -341,7 +349,7 @@ export function NetEditor() {
                   y2={e.b[1]}
                   stroke={e.kind === "fold" ? "#6A83A3" : "#3A3836"}
                   strokeDasharray={e.kind === "fold" ? "5 4" : undefined}
-                  strokeWidth={1.5}
+                  strokeWidth={LINE}
                   strokeLinecap="round"
                   vectorEffect="non-scaling-stroke"
                   pointerEvents="none"
@@ -370,7 +378,7 @@ export function NetEditor() {
                 points={pts(facesById.get(selected)!.points)}
                 fill="none"
                 stroke="#6A83A3"
-                strokeWidth={3.5}
+                strokeWidth={LINE * 1.5}
                 strokeLinejoin="round"
                 vectorEffect="non-scaling-stroke"
                 pointerEvents="none"
@@ -379,25 +387,55 @@ export function NetEditor() {
           </svg>
         </section>
 
-        <aside className="sheet order-3 self-start rounded-[6px] p-5">
-          <p className="font-display text-2xl">Folded</p>
-          <p className="text-[14px] text-ink-soft">Check that the pages meet. Drag to turn.</p>
-          <FoldViewer
-            net={template}
-            design={previewDesign}
-            idPrefix="editor-3d"
-            selected={selected}
-            onSelect={setSelected}
-            className="mt-2"
-          />
-        </aside>
+        <div className="flex flex-col justify-between gap-5 lg:min-h-0">
+          <aside aria-labelledby="editor-folded-title" className={`${panel} px-5 pb-6 pt-4`}>
+            <h2 id="editor-folded-title" className={title}>
+              Folded
+            </h2>
+            <div
+              className="relative"
+              onPointerDownCapture={(e) => {
+                if ((e.target as Element).closest("svg")) setTurned(true);
+              }}
+            >
+              <FoldViewer
+                net={template}
+                design={previewDesign}
+                idPrefix="editor-3d"
+                selected={selected}
+                onSelect={setSelected}
+                className={foldViewer}
+              />
+              {!turned && <TurnHint />}
+            </div>
+          </aside>
+          <div className={`flex items-center justify-end gap-4 whitespace-nowrap ${text}`}>
+            <button type="button" className="text-ink-soft transition-colors hover:text-dusk" onClick={() => (setNet(cubeCustomNet()), setSelected(null))}>
+              Start from a cube
+            </button>
+            <button type="button" className="text-ink-soft transition-colors hover:text-dusk" onClick={() => (setNet(emptyCustomNet()), setSelected(null))}>
+              Clear
+            </button>
+            <button
+              type="button"
+              className={nextPill}
+              onClick={() => {
+                setNet(net);
+                router.push("/craft/custom");
+              }}
+            >
+              Craft it
+              <DrawnArrow />
+            </button>
+          </div>
+        </div>
       </main>
 
       {toast && (
-        <div role="status" className="fixed bottom-6 left-1/2 z-10 -translate-x-1/2 rounded-full bg-ink px-5 py-2 text-[15px] text-paper shadow-lg">
+        <div role="status" className={`fixed bottom-6 left-1/2 z-10 -translate-x-1/2 rounded-full bg-ink px-5 py-2 text-paper shadow-lg ${text}`}>
           {toast}
         </div>
       )}
-    </>
+    </div>
   );
 }

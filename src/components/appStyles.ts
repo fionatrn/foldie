@@ -1,0 +1,39 @@
+// The look the app pages share (Figma 05–08): cream ground, white panels,
+// Sunshiney card headings and one size of running text.
+
+/** Cream paper ground under the app pages; the page fills the screen on large screens. */
+export const appPage = "relative flex min-h-svh flex-1 flex-col bg-[#F8F4EF] text-ink lg:h-svh lg:max-h-svh lg:flex-none lg:overflow-hidden";
+
+/** The three-column grid under the top bar: tools left, the work in the middle, the folded shape right. */
+export const appGrid =
+  "grid w-full flex-1 gap-5 px-6 pb-6 pt-2 sm:px-16 sm:pb-[38px] sm:pt-[22px] lg:min-h-0 lg:grid-cols-[300px_minmax(0,1fr)_340px] lg:grid-rows-[minmax(0,1fr)]";
+
+export const panel = "rounded-[16px] bg-white shadow-[0_18px_40px_-24px_rgba(58,56,54,0.35)]";
+
+/** Card headings: Sunshiney, a step up from the Figma 28 px. */
+export const title = "font-display text-[36px] leading-[42px]";
+
+/** Running text: one size for blurbs, labels, tile names and the fold slider labels. */
+export const text = "text-[20px] leading-[26px]";
+
+/** A panel whose body scrolls on large screens: the bar stays clear of the rounded corners, thin and light. */
+export const scrollPanel = `${panel} lg:flex lg:flex-col lg:overflow-hidden lg:py-3 lg:pr-1`;
+export const scrollBody = [
+  "lg:min-h-0 lg:flex-1 lg:overflow-y-auto",
+  "[&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent",
+  "[&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-ink-soft/20",
+  "[@supports_not_selector(::-webkit-scrollbar)]:[scrollbar-width:thin]",
+  "[@supports_not_selector(::-webkit-scrollbar)]:[scrollbar-color:rgba(110,107,103,0.2)_transparent]",
+].join(" ");
+
+/** The folded preview at the size and type of the templates page. */
+export const foldViewer =
+  "mx-auto mt-2 max-w-[300px] lg:[&>div:first-child]:mx-auto lg:[&>div:first-child]:max-w-[clamp(120px,calc(100svh-480px),300px)] [&_label]:mt-4 [&_label]:text-[20px] [&_label]:leading-[26px] [&_label]:text-ink [&_label_span]:w-auto";
+
+/** The way on to the next step: a fold-blue pill with a drawn arrow ("Craft it", "Save & export"). */
+export const nextPill =
+  "inline-flex items-center gap-2 rounded-full bg-dusk py-2 pl-5 pr-[18px] text-[20px] text-white transition-[background-color,transform] hover:bg-ink active:translate-y-px";
+
+/** A secondary action: an outlined pill drawn with the one line width. */
+export const outlinePill =
+  "inline-flex items-center justify-center gap-2 rounded-full border-[length:var(--line)] border-ink-soft/45 bg-white px-5 py-1.5 text-[20px] leading-[26px] text-ink transition-[border-color,color,transform] hover:border-dusk hover:text-dusk active:translate-y-px disabled:pointer-events-none disabled:opacity-40";

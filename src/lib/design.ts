@@ -1,5 +1,7 @@
 // What the user paints onto each face of a net.
 
+import { artFrame, type Face } from "./net";
+
 export type Swatch = { id: string; name: string; hex: string; dark: boolean };
 
 /** Curated colours: one ground, one ink, quiet blues, one small accent. */
@@ -15,16 +17,99 @@ export const PALETTE: Swatch[] = [
 export const PATTERNS = ["none", "dots", "stars", "stripes", "checks", "ribbon", "ribbon-cross"] as const;
 export type PatternId = (typeof PATTERNS)[number];
 
+/**
+ * Something placed on a face. Positions live in the face's upright art frame
+ * (see `artFrame`): millimetres from the face's middle, x to the right, y down,
+ * as the face reads once folded. So the flat net, the zoomed page, the 3D
+ * preview and the print all agree without converting anything.
+ */
+export type TextElement = {
+  id: string;
+  kind: "text";
+  text: string;
+  /** Centre of the text block, mm from the face's middle. */
+  x: number;
+  y: number;
+  /** Font size in mm. Resizing the box scales this, nothing else. */
+  size: number;
+  /** Degrees, clockwise, on top of the face's own upright turn. */
+  rotate: number;
+  /** Fixed ink colour; left out, it picks one that reads on the face. */
+  color?: string;
+};
+
+/** One kind for now; stickers join this union later. */
+export type FaceElement = TextElement;
+
 export type FaceDesign = {
   fill: string;
   pattern: PatternId;
   image?: string;
-  text?: string;
+  /** Drawn in order: later ones sit on top. */
+  elements: FaceElement[];
 };
 
 export type Design = Record<string, FaceDesign>;
 
-export const BLANK_FACE: FaceDesign = { fill: "#FFFFFF", pattern: "none" };
+export const BLANK_FACE: FaceDesign = { fill: "#FFFFFF", pattern: "none", elements: [] };
+
+export function newElementId() {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `el-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/** A text block placed where a face's single line of text used to sit, sized to fit the face. */
+export function textOn(face: Face, text: string, id = newElementId()): TextElement {
+  const { w, h, rot } = artFrame(face);
+  const triangle = face.points.length === 3;
+  return {
+    id,
+    kind: "text",
+    text,
+    x: 0,
+    y: triangle && rot === 0 ? h * 0.12 : 0,
+    size: Math.max(4, Math.min(w, h) * (triangle ? 0.13 : 0.17)),
+    rotate: 0,
+  };
+}
+
+/**
+ * Bring a stored design up to the current shape. Designs saved before
+ * elements existed carry a plain `text` string per face; it becomes one text
+ * element. Unknown or broken entries fall back to a blank face.
+ */
+export function normalizeDesign(raw: unknown, faces: Face[]): Design {
+  const out: Design = {};
+  if (!raw || typeof raw !== "object") return out;
+  const byId = new Map(faces.map((f) => [f.id, f]));
+  for (const [id, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!value || typeof value !== "object") continue;
+    const v = value as Partial<FaceDesign> & { text?: unknown };
+    const elements = Array.isArray(v.elements) ? v.elements.filter(isElement) : [];
+    const face = byId.get(id);
+    if (typeof v.text === "string" && v.text.trim() && face && !Array.isArray(v.elements))
+      elements.push(textOn(face, v.text, `${id}-text`));
+    out[id] = {
+      fill: typeof v.fill === "string" ? v.fill : BLANK_FACE.fill,
+      pattern: PATTERNS.includes(v.pattern as PatternId) ? (v.pattern as PatternId) : "none",
+      ...(typeof v.image === "string" ? { image: v.image } : {}),
+      elements,
+    };
+  }
+  return out;
+}
+
+function isElement(e: unknown): e is FaceElement {
+  if (!e || typeof e !== "object") return false;
+  const t = e as Partial<TextElement>;
+  return (
+    t.kind === "text" &&
+    typeof t.id === "string" &&
+    typeof t.text === "string" &&
+    [t.x, t.y, t.size, t.rotate].every((n) => typeof n === "number" && Number.isFinite(n))
+  );
+}
 
 export function swatchFor(hex: string): Swatch {
   return PALETTE.find((s) => s.hex.toLowerCase() === hex.toLowerCase()) ?? PALETTE[0];
@@ -44,10 +129,11 @@ export function accentOn(hex: string) {
 const designKey = (slug: string) => `foldie:design:${slug}`;
 export const CUSTOM_NET_KEY = "foldie:custom-net";
 
-export function loadDesign(slug: string): Design | null {
+/** The stored design for `slug`, migrated to the current shape for these faces. */
+export function loadDesign(slug: string, faces: Face[]): Design | null {
   try {
     const raw = localStorage.getItem(designKey(slug));
-    return raw ? (JSON.parse(raw) as Design) : null;
+    return raw ? normalizeDesign(JSON.parse(raw), faces) : null;
   } catch {
     return null;
   }

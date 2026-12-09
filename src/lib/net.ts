@@ -90,6 +90,19 @@ export function bounds(points: Vec2[]) {
   return { minX, minY, maxX, maxY, w: maxX - minX, h: maxY - minY };
 }
 
+/**
+ * The upright frame a face's artwork is drawn in: origin at the face's middle,
+ * turned by `face.upright`, so "up" is up once the net is folded.
+ * `w` × `h` is the face's size in that frame (mm).
+ */
+export function artFrame(face: Face) {
+  const b = bounds(face.points);
+  const [cx, cy] = face.points.length === 3 ? centroid(face.points) : [b.minX + b.w / 2, b.minY + b.h / 2];
+  const rot = face.upright ?? 0;
+  const sideways = Math.abs(rot % 180) === 90;
+  return { cx, cy, rot, w: sideways ? b.h : b.w, h: sideways ? b.w : b.h };
+}
+
 /** Trapezoid glue tab that sits outside `face` along edge a→b. */
 export function tabPolygon(face: Face, a: Vec2, b: Vec2, depth = 8): Vec2[] {
   const len = Math.hypot(b[0] - a[0], b[1] - a[1]);

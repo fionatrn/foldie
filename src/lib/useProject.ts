@@ -28,7 +28,9 @@ function loadNet(slug: string): NetTemplate | null {
  */
 export function useProject(slug: string) {
   const [net] = useState(() => loadNet(slug));
-  const [design, setDesignState] = useState<Design>(() => loadDesign(slug) ?? exampleDesign(slug));
+  const [design, setDesignState] = useState<Design>(
+    () => (net && loadDesign(slug, net.faces)) || exampleDesign(slug),
+  );
   const [storageOk, setStorageOk] = useState(true);
 
   const setDesign = (next: Design) => {

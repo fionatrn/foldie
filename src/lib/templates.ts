@@ -1,4 +1,4 @@
-import type { Design, FaceDesign } from "./design";
+import { textOn, type Design, type FaceDesign } from "./design";
 import type { Face, NetTemplate, Vec2 } from "./net";
 
 const rect = (x: number, y: number, w: number, h: number): Vec2[] => [
@@ -138,18 +138,16 @@ export function getTemplate(slug: string) {
 // ---------------------------------------------------------------------------
 // Example designs shown on the templates page and used as a starting point.
 
-const f = (fill: string, pattern: FaceDesign["pattern"] = "none", text?: string): FaceDesign => ({
-  fill,
-  pattern,
-  text,
-});
+/** Shorthand for a face's example look; `text` becomes a text element once the face is known. */
+type Sketch = { fill: string; pattern: FaceDesign["pattern"]; text?: string };
+const f = (fill: string, pattern: FaceDesign["pattern"] = "none", text?: string): Sketch => ({ fill, pattern, text });
 const PAPER = "#FFFFFF";
 const MIST = "#CFD9E4";
 const DUSK = "#6A83A3";
 const BLUSH = "#EBD9D6";
 const BUTTER = "#EFD58A";
 
-export const EXAMPLE_DESIGNS: Record<string, Design> = {
+const EXAMPLE_SKETCHES: Record<string, Record<string, Sketch>> = {
   cube: {
     lid: f(MIST, "stars"),
     front: f(PAPER, "none", "hello\nyou"),
@@ -190,6 +188,21 @@ export const EXAMPLE_DESIGNS: Record<string, Design> = {
     "end-right": f(DUSK),
   },
 };
+
+/** Turn a face-by-face sketch into a design, placing each text on its face. */
+function fromSketch(faces: Face[], sketch: Record<string, Sketch>): Design {
+  const byId = new Map(faces.map((face) => [face.id, face]));
+  return Object.fromEntries(
+    Object.entries(sketch).map(([id, { fill, pattern, text }]) => {
+      const face = byId.get(id);
+      return [id, { fill, pattern, elements: text && face ? [textOn(face, text, `${id}-text`)] : [] }];
+    }),
+  );
+}
+
+export const EXAMPLE_DESIGNS: Record<string, Design> = Object.fromEntries(
+  Object.entries(EXAMPLE_SKETCHES).map(([slug, sketch]) => [slug, fromSketch(getTemplate(slug)?.faces ?? [], sketch)]),
+);
 
 export function exampleDesign(slug: string): Design {
   return structuredClone(EXAMPLE_DESIGNS[slug] ?? {});
