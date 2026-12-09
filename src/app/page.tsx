@@ -19,13 +19,10 @@ export default function Home() {
       <main className="pointer-events-none absolute inset-0 hidden md:block">
         <Stage width={1440} height={900}>
           <TemplateAndCube />
-          <h1
-            className="absolute text-right font-display text-[104px] leading-[0.96] text-[#FFFCFA]"
-            style={{ right: 64, top: 203, width: 760 }}
-          >
-            Print, fold,{" "}
-            <br />
-            gift!
+          {/* Lettering exported from Figma (31:12): Figma draws Sunshiney's swash glyphs, the web font doesn't */}
+          <h1 className="absolute" style={{ left: 799.91, top: 315.88 }}>
+            <span className="sr-only">Print, fold, gift!</span>
+            <img alt="" src="/home/headline.svg" width={552} height={111} className="block max-w-none" />
           </h1>
           <div className="pointer-events-auto absolute" style={{ right: 64, top: 482 }}>
             <PrimaryButton href="/templates">Get started</PrimaryButton>
@@ -37,10 +34,9 @@ export default function Home() {
 
       {/* Phones: same pieces, stacked */}
       <main className="flex flex-1 flex-col items-center px-6 pb-10 pt-10 text-center md:hidden">
-        <h1 className="font-display text-[64px] leading-[0.96] text-[#FFFCFA]">
-          Print, fold,{" "}
-          <br />
-          gift!
+        <h1>
+          <span className="sr-only">Print, fold, gift!</span>
+          <img alt="" src="/home/headline.svg" width={327} height={66} className="block h-auto w-full max-w-[327px]" />
         </h1>
         <PrimaryButton href="/templates" className="mt-8">
           Get started

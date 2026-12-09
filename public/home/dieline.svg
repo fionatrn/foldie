@@ -1,5 +1,5 @@
-<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="610" height="520" viewBox="0 0 610 520" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g id="Schnittlinien" clip-path="url(#clip0_0_33)">
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="612" height="522" viewBox="-1 -1 612 522" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Schnittlinien">
 <path id="Vector" d="M34 188V144C34 138.667 36.6667 136 42 136H162L178 188H322L338 136H458C463.333 136 466 138.667 466 144V188V44L470 12C472 4 478 0 488 0H588C598 0 604 4 606 12L610 44V332H466V376C466 381.333 463.333 384 458 384H338L322 332V476L318 508C316 516 310 520 300 520H200C190 520 184 516 182 508L178 476V332L162 384H42C36.6667 384 34 381.333 34 376V332L4 318V202L34 188Z" fill="#F8F4EF" stroke-width="1.4" stroke-linejoin="round" stroke="#3A3836"/>
 <g id="Group">
 <path id="Vector_2" d="M34 188V190.5M34 332V329.5M34 194.5V199.5M34 203.5V208.5M34 212.5V217.5M34 221.5V226.5M34 230.5V235.5M34 239.5V244.5M34 248.5V253.5M34 257.5V262.5M34 266.5V271.5M34 275.5V280.5M34 284.5V289.5M34 293.5V298.5M34 302.5V307.5M34 311.5V316.5M34 320.5V325.5" stroke-width="1.1" stroke="#6A83A3"/>

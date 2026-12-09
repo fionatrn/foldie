@@ -40,3 +40,49 @@ body {
   outline: 2px dashed var(--color-dusk);
   outline-offset: 3px;
 }
+
+/* Nav links: a hand-drawn wave in the text colour. Hover draws it in from the
+   left and keeps it slithering; the current page keeps it still. */
+.nav-link {
+  position: relative;
+  padding-bottom: 8px;
+}
+.nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 6px;
+  background-color: currentColor;
+  -webkit-mask: var(--wave) 0 0 / 24px 6px repeat-x;
+  mask: var(--wave) 0 0 / 24px 6px repeat-x;
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 320ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.nav-link[aria-current="page"]::after {
+  clip-path: inset(0 0 0 0);
+}
+@media (hover: hover) {
+  .nav-link:hover::after {
+    clip-path: inset(0 0 0 0);
+    animation: wave-slither 0.9s linear infinite;
+  }
+}
+.nav-link:focus-visible::after {
+  clip-path: inset(0 0 0 0);
+}
+@keyframes wave-slither {
+  to {
+    -webkit-mask-position: 24px 0;
+    mask-position: 24px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-link::after {
+    transition: none;
+  }
+  .nav-link:hover::after {
+    animation: none;
+  }
+}

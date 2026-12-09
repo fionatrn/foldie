@@ -31,7 +31,7 @@ export function SiteNav({ tone = "graphite" }: { tone?: LogoTone }) {
               key={l.href}
               href={l.href}
               aria-current={active ? "page" : undefined}
-              className={`whitespace-nowrap transition-opacity hover:opacity-75 ${active ? "wavy" : ""}`}
+              className="nav-link whitespace-nowrap"
             >
               {l.label}
             </Link>

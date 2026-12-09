@@ -87,7 +87,8 @@ export function TemplateAndCube({ labels = true, dieline = true }: { labels?: bo
 
       {dieline && (
         <>
-      <div className="absolute" style={{ left: 64, top: 196, width: 610, height: 520 }}>
+      {/* 1 px of room on every side so the outer cut line isn't clipped */}
+      <div className="absolute" style={{ left: 63, top: 195, width: 612, height: 522 }}>
         <img alt="" src="/home/dieline.svg" className="absolute inset-0 block size-full max-w-none" />
       </div>
       <div className="absolute size-36 overflow-clip" style={{ left: 98, top: 384 }}>
@@ -104,34 +105,13 @@ export function TemplateAndCube({ labels = true, dieline = true }: { labels?: bo
         </>
       )}
 
-      {/* The folded cube: three faces in isometric projection */}
-      <div
-        className="absolute drop-shadow-[14px_22px_15px_rgba(30,28,27,0.3)]"
-        style={{ left: 582, top: 560, width: 249.415, height: 288 }}
-      >
-        <div className="absolute flex items-center justify-center" style={{ left: 0, top: 72, width: 124.708, height: 216 }}>
-          <div className="flex-none rotate-30 skew-x-30 scale-y-87">
-            <div className="relative size-36 overflow-clip whitespace-nowrap border-[1.4px] border-ink bg-[#F8F4EF]">
-              <LogoFace />
-            </div>
-          </div>
-        </div>
-        <div className="absolute flex items-center justify-center" style={{ left: 124.71, top: 72, width: 124.708, height: 216 }}>
-          <div className="flex-none -rotate-30 -skew-x-30 scale-y-87">
-            <div className="relative size-36 overflow-clip border-[1.4px] border-ink bg-[#F8F4EF]">
-              <SparkleFace shift={0.7} />
-              <div className="absolute -left-[0.7px] -top-[0.7px] size-36 bg-[rgba(46,44,42,0.09)]" />
-            </div>
-          </div>
-        </div>
-        <div className="absolute flex items-center justify-center" style={{ left: 0, top: 0, width: 249.415, height: 144 }}>
-          <div className="flex-none -rotate-30 skew-x-30 scale-y-87">
-            <div className="relative size-36 overflow-clip border-[1.4px] border-ink bg-[#F8F4EF]">
-              <div className="absolute -left-[0.7px] -top-[0.7px] size-36 bg-[rgba(255,255,255,0.55)]" />
-            </div>
-          </div>
-        </div>
-      </div>
+      {/* The folded cube, exported from Figma "Folded cube" (36:36) with its shadow */}
+      <img
+        alt=""
+        src="/home/cube.svg"
+        className="absolute block max-w-none"
+        style={{ left: 564.79, top: 551.3, width: 312, height: 349 }}
+      />
 
       {labels && (
         <>
