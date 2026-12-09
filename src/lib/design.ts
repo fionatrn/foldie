@@ -10,7 +10,7 @@ export const PALETTE: Swatch[] = [
   { id: "mist", name: "Mist", hex: "#CFD9E4", dark: false },
   { id: "dusk", name: "Dusk", hex: "#6A83A3", dark: true },
   { id: "graphite", name: "Graphite", hex: "#3A3836", dark: true },
-  { id: "blush", name: "Blush", hex: "#EBD9D6", dark: false },
+  { id: "blush", name: "Blush", hex: "#F2C4CE", dark: false },
   { id: "butter", name: "Butter", hex: "#EFD58A", dark: false },
 ];
 

@@ -8,7 +8,6 @@ import { ButtonLink } from "@/components/Button";
 import { DrawnArrow } from "@/components/DrawnArrow";
 import { FaceArt } from "@/components/net/FaceArt";
 import { FoldViewer } from "@/components/net/FoldViewer";
-import { NetSvg } from "@/components/net/NetSvg";
 import { PrintSheet } from "@/components/PrintSheet";
 import { ScrollRow } from "@/components/ScrollRow";
 import { SiteHeader } from "@/components/SiteNav";
@@ -20,7 +19,7 @@ import { LINE } from "@/lib/line";
 import { exampleDesign } from "@/lib/templates";
 import { useProject } from "@/lib/useProject";
 import { ColourPicker } from "./ColourPicker";
-import { PageCloseUp } from "./PageCloseUp";
+import { Workspace, type WorkspaceHandle } from "./Workspace";
 
 const PATTERN_LABEL: Record<PatternId, string> = {
   none: "Plain",
@@ -47,7 +46,7 @@ export function CraftingZone({ slug }: { slug: string }) {
   const router = useRouter();
   const { net, design, setDesign, save, storageOk } = useProject(slug);
   const [selected, setSelected] = useState<string | null>(net?.faces[0]?.id ?? null);
-  const [zoomed, setZoomed] = useState(false);
+  const workspace = useRef<WorkspaceHandle>(null);
   /** The element picked on the close-up page, if any. */
   const [active, setActive] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -91,7 +90,7 @@ export function CraftingZone({ slug }: { slug: string }) {
     if (!selected) return;
     setDesign({ ...design, [selected]: { ...current, ...patch } });
   };
-  const pickPage = (id: string) => {
+  const pickPage = (id: string | null) => {
     setSelected(id);
     setActive(null);
   };
@@ -101,7 +100,7 @@ export function CraftingZone({ slug }: { slug: string }) {
     const el = textOn(face, "your text");
     update({ elements: [...current.elements, el] });
     setActive(el.id);
-    setZoomed(true);
+    workspace.current?.zoomToPage(face.id);
   };
   const applyToAll = () => {
     const next = { ...design };
@@ -149,28 +148,11 @@ export function CraftingZone({ slug }: { slug: string }) {
         {/* Tools for the selected page */}
         <aside aria-label="Page tools" className={scrollPanel}>
           <div className={`p-5 ${text} lg:pb-5 lg:pr-4 lg:pt-2 ${scrollBody}`}>
-            <p className="text-ink-soft">Decorating</p>
-            <h1 className={title}>{face ? face.name : "Pick a page"}</h1>
-
-            <ScrollRow role="tablist" label="Pages" className="mt-3">
-              {net.faces.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={f.id === selected}
-                  onClick={() => pickPage(f.id)}
-                  className={`whitespace-nowrap rounded-full border-[length:var(--line)] px-3 py-0.5 text-[18px] leading-[24px] transition-colors ${
-                    f.id === selected ? "border-dusk bg-[#E7EDF3]" : "border-ink-soft/30 hover:border-dusk"
-                  }`}
-                >
-                  {f.name}
-                </button>
-              ))}
-            </ScrollRow>
+            <h1 className={`${title} ${face ? "" : "text-ink-soft"}`}>{face ? face.name : "No page selected"}</h1>
+            {!face && <p className={hint}>Click a page of the net to decorate it.</p>}
 
             {face && (
-              <div className="mt-7 space-y-7">
+              <div className="mt-5 space-y-7">
                 <fieldset className="relative min-w-0">
                   <legend className={label}>Colour</legend>
                   <ScrollRow label="Colours">
@@ -211,7 +193,7 @@ export function CraftingZone({ slug }: { slug: string }) {
 
                 <fieldset className="min-w-0">
                   <legend className={label}>Pattern</legend>
-                  <ScrollRow label="Patterns">
+                  <ScrollRow label="Patterns" arrowTop="48px">
                     {PATTERNS.map((p) => (
                       <button
                         key={p}
@@ -311,56 +293,41 @@ export function CraftingZone({ slug }: { slug: string }) {
           </div>
         </aside>
 
-        {/* The working surface: the whole flat net, or one page close up. */}
-        {zoomed && face ? (
-          <PageCloseUp
-            net={net}
-            design={design}
-            face={face}
-            onSelect={pickPage}
-            onChange={(next) => setDesign({ ...design, [face.id]: next })}
-            active={active}
-            onActive={setActive}
-            onBack={() => {
-              setZoomed(false);
-              setActive(null);
-            }}
-          />
-        ) : (
-          <section aria-label="Flat net" className={`${panel} flex min-h-[420px] flex-col px-5 pb-5 pt-4 sm:px-6 lg:min-h-0`}>
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className={title}>{net.name}</h2>
-              <p className={`flex items-center gap-5 ${text}`}>
-                <span className="flex items-center gap-2">
-                  <svg width="24" height="4" aria-hidden>
-                    <line x1="2" y1="2" x2="22" y2="2" stroke="#3A3836" strokeWidth={LINE} strokeLinecap="round" />
-                  </svg>
-                  cut
-                </span>
-                <span className="flex items-center gap-2">
-                  <svg width="24" height="4" aria-hidden>
-                    <line x1="2" y1="2" x2="22" y2="2" stroke="#6A83A3" strokeWidth={LINE} strokeDasharray="5 4" strokeLinecap="round" />
-                  </svg>
-                  fold
-                </span>
-              </p>
-            </div>
-            <div className="grid min-h-0 flex-1 place-items-center py-4">
-              <NetSvg
-                net={net}
-                design={design}
-                idPrefix="craft-net"
-                selected={selected}
-                onSelect={(id) => {
-                  pickPage(id);
-                  setZoomed(true);
-                }}
-                className="h-full max-h-[68vh] w-full"
-              />
-            </div>
-            <p className={`text-center ${text}`}>Click a page of the net to decorate it.</p>
-          </section>
-        )}
+        {/* The working surface: the flat net, zoomed and moved by wheel, trackpad or touch. */}
+        <section aria-labelledby="net-title" className={`${panel} flex min-h-[420px] flex-col px-5 pb-5 pt-4 sm:px-6 lg:min-h-0`}>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="net-title" className={title}>
+              {net.name}
+            </h2>
+            <p className={`flex items-center gap-5 ${text}`}>
+              <span className="flex items-center gap-2">
+                <svg width="24" height="4" aria-hidden>
+                  <line x1="2" y1="2" x2="22" y2="2" stroke="#3A3836" strokeWidth={LINE} strokeLinecap="round" />
+                </svg>
+                cut
+              </span>
+              <span className="flex items-center gap-2">
+                <svg width="24" height="4" aria-hidden>
+                  <line x1="2" y1="2" x2="22" y2="2" stroke="#6A83A3" strokeWidth={LINE} strokeDasharray="5 4" strokeLinecap="round" />
+                </svg>
+                fold
+              </span>
+            </p>
+          </div>
+          <div className="mt-3 flex min-h-[360px] flex-1 flex-col lg:min-h-0">
+            <Workspace
+              ref={workspace}
+              net={net}
+              design={design}
+              selected={selected}
+              onSelect={pickPage}
+              onChange={(next) => selected && setDesign({ ...design, [selected]: next })}
+              active={active}
+              onActive={setActive}
+            />
+          </div>
+          <p className={`${hint} text-center`}>Pinch, scroll or use + and − to zoom. Drag to move around.</p>
+        </section>
 
         {/* Folded preview, and the way on to the last step underneath */}
         <div className="flex flex-col justify-between gap-5 lg:min-h-0">

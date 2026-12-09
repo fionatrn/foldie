@@ -97,16 +97,13 @@ export function FoldedSvg({
               strokeLinejoin="round"
               vectorEffect="non-scaling-stroke"
             />
-            {selected === face.id && (
-              <polygon
-                points={poly}
-                fill="none"
-                stroke="#6A83A3"
-                strokeWidth={3.5 * Math.max(zoom, 0.5)}
-                strokeLinejoin="round"
-                vectorEffect="non-scaling-stroke"
-              />
-            )}
+            {/* The page being worked on stays clear; the rest fades back. */}
+            <polygon
+              points={poly}
+              fill="#F8F4EF"
+              className="pointer-events-none transition-opacity duration-200"
+              opacity={selected && selected !== face.id ? 0.55 : 0}
+            />
           </g>
         );
       })}
