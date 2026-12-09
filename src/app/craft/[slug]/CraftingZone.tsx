@@ -260,9 +260,6 @@ export function CraftingZone({ slug }: { slug: string }) {
                       );
                     })}
                   </ScrollRow>
-                  <p className={hint}>
-                    {current.image ? "Click it again to take it off. " : ""}Turned automatically so it stands upright once folded.
-                  </p>
                 </fieldset>
 
                 <div>
@@ -270,7 +267,6 @@ export function CraftingZone({ slug }: { slug: string }) {
                   <button type="button" className={outlinePill} onClick={addText}>
                     Add text
                   </button>
-                  <p className={hint}>Double-click it on the page to write. Drag the corner to size it.</p>
                 </div>
 
                 <div className="flex flex-wrap gap-x-5 gap-y-1 border-t-[length:var(--line)] border-dashed border-ink-soft/40 pt-4">
@@ -326,7 +322,6 @@ export function CraftingZone({ slug }: { slug: string }) {
               onActive={setActive}
             />
           </div>
-          <p className={`${hint} text-center`}>Pinch, scroll or use + and − to zoom. Drag to move around.</p>
         </section>
 
         {/* Folded preview, and the way on to the last step underneath */}
