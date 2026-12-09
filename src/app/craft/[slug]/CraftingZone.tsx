@@ -80,7 +80,8 @@ export function CraftingZone({ slug }: { slug: string }) {
     <>
       <StudioBar
         step={1}
-        stepHrefs={["/templates"]}
+        stepHrefs={["/templates", undefined, `/craft/${slug}/print`]}
+        onStep={(i) => i === 2 && save()}
         actions={
           <>
             <Button variant="ghost" onClick={() => flash(save() ? "Saved in this browser" : "Couldn't save: try smaller photos")}>

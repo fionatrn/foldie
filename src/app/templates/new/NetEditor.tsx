@@ -136,6 +136,8 @@ export function NetEditor() {
     <>
       <StudioBar
         step={0}
+        stepHrefs={["/templates", "/craft/custom"]}
+        onStep={(i) => i === 1 && setNet(net)}
         actions={
           <>
             <Button variant="ghost" onClick={() => (setNet(cubeCustomNet()), setSelected(null))}>

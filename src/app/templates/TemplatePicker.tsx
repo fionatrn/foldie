@@ -75,7 +75,7 @@ export function TemplatePicker() {
   return (
     <div className="relative flex min-h-svh flex-1 flex-col bg-[#F8F4EF] text-ink lg:h-svh lg:max-h-svh lg:flex-none lg:overflow-hidden">
       <SiteHeader tone="fold-blue">
-        <Steps current={0} />
+        <Steps current={0} hrefs={[undefined, `/craft/${selected.slug}`]} />
       </SiteHeader>
 
       <main className="grid w-full flex-1 gap-5 px-6 pb-6 pt-2 sm:px-16 sm:pt-[22px] lg:min-h-0 lg:grid-cols-[300px_minmax(0,1fr)_340px] lg:grid-rows-[minmax(0,1fr)]">

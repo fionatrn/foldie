@@ -7,10 +7,12 @@ import { Steps } from "./Steps";
 export function StudioBar({
   step,
   stepHrefs,
+  onStep,
   actions,
 }: {
   step: number;
   stepHrefs?: (string | undefined)[];
+  onStep?: (index: number) => void;
   actions?: ReactNode;
 }) {
   return (
@@ -19,7 +21,7 @@ export function StudioBar({
         <Link href="/" aria-label="foldie home">
           <Logo height={40} />
         </Link>
-        <Steps current={step} hrefs={stepHrefs} />
+        <Steps current={step} hrefs={stepHrefs} onStep={onStep} />
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>

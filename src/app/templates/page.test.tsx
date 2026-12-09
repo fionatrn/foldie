@@ -44,6 +44,17 @@ describe("templates page", () => {
     expect(screen.getByRole("link", { name: /craft it/i })).toHaveAttribute("href", "/craft/gift-box");
   });
 
+  it("lets the next step in the progress bar craft the selected template too", async () => {
+    const user = userEvent.setup();
+    render(<TemplatesPage />);
+    const progress = screen.getByRole("list", { name: "Progress" });
+    expect(within(progress).getByRole("link", { name: /craft/i })).toHaveAttribute("href", "/craft/cube");
+    expect(within(progress).queryByRole("link", { name: /save & export/i })).toBeNull();
+
+    await user.click(within(grid()).getByRole("button", { name: "Pyramid" }));
+    expect(within(progress).getByRole("link", { name: /craft/i })).toHaveAttribute("href", "/craft/pyramid");
+  });
+
   it("shows the selected template folded, with a flat-to-folded slider", async () => {
     const user = userEvent.setup();
     render(<TemplatesPage />);
