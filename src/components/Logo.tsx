@@ -1,8 +1,8 @@
 /* eslint-disable @next/next/no-img-element -- static SVG exported from Figma */
 
-export type LogoTone = "cream" | "graphite";
+export type LogoTone = "cream" | "graphite" | "fold-blue";
 
-// Figma "Logo / foldie" (components 50:8 and 50:15), exported as SVG with the
+// Figma "Logo / foldie" (components 50:8, 50:15 and 92:208), exported as SVG with the
 // lettering outlined and the hand-drawn texture filter: 300.68 × 146.88.
 const RATIO = 300.68 / 146.88;
 const H = 52.877;

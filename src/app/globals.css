@@ -86,3 +86,27 @@ body {
     animation: none;
   }
 }
+
+.foldie-range {
+  appearance: none;
+  height: 2px;
+  background: var(--color-mist);
+  border-radius: 2px;
+}
+.foldie-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1.5px solid var(--color-dusk);
+  cursor: pointer;
+}
+.foldie-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1.5px solid var(--color-dusk);
+  cursor: pointer;
+}
