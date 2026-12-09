@@ -21,6 +21,15 @@ const LIGHT: Vec3 = (() => {
   return [v[0] / l, v[1] / l, v[2] / l];
 })();
 
+/** Centre and radius of the smallest sphere around the centroid that holds every corner. */
+function boundingSphere(net: NetTemplate, transforms: ReturnType<typeof foldTransforms>) {
+  const world: Vec3[] = [];
+  for (const f of net.faces) for (const p of f.points) world.push(apply(transforms.get(f.id)!, [p[0], p[1], 0]));
+  const mid: Vec3 = [0, 1, 2].map((i) => world.reduce((s, p) => s + p[i], 0) / world.length) as Vec3;
+  const radius = Math.max(...world.map((p) => Math.hypot(p[0] - mid[0], p[1] - mid[1], p[2] - mid[2])));
+  return { mid, radius };
+}
+
 /** The net folded up (fully or part way) and drawn with a simple orthographic camera. */
 export function FoldedSvg({
   net,
@@ -37,12 +46,13 @@ export function FoldedSvg({
   const cam = camera(yaw, pitch);
 
   // Centre on the folded object, sized by its bounding sphere so rotating never zooms.
-  const world: Vec3[] = [];
-  for (const f of net.faces) for (const p of f.points) world.push(apply(transforms.get(f.id)!, [p[0], p[1], 0]));
-  const mid: Vec3 = [0, 1, 2].map((i) => world.reduce((s, p) => s + p[i], 0) / world.length) as Vec3;
-  const radius = Math.max(...world.map((p) => Math.hypot(p[0] - mid[0], p[1] - mid[1], p[2] - mid[2])));
+  const { mid, radius } = boundingSphere(net, transforms);
   const c = apply(cam, mid);
   const pad = radius * 1.08;
+  // Unfolding grows the net, so the picture zooms out. Lines shrink with it, so they
+  // keep the same weight against the shape instead of looking heavier as it opens.
+  const zoom = progress >= 1 ? 1 : boundingSphere(net, foldTransforms(net, 1)).radius / radius;
+  const line = LINE * Math.max(zoom, 0.5);
 
   const drawn = net.faces
     .map((face) => {
@@ -83,7 +93,7 @@ export function FoldedSvg({
               fill="#3A3836"
               fillOpacity={(1 - light) * (front ? 0.26 : 0.16)}
               stroke="#3A3836"
-              strokeWidth={LINE}
+              strokeWidth={line}
               strokeLinejoin="round"
               vectorEffect="non-scaling-stroke"
             />
@@ -92,7 +102,7 @@ export function FoldedSvg({
                 points={poly}
                 fill="none"
                 stroke="#6A83A3"
-                strokeWidth={3.5}
+                strokeWidth={3.5 * Math.max(zoom, 0.5)}
                 strokeLinejoin="round"
                 vectorEffect="non-scaling-stroke"
               />
