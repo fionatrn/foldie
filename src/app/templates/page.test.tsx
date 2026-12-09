@@ -5,7 +5,7 @@ import TemplatesPage from "./page";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/templates" }));
 
-const grid = () => screen.getByRole("region", { name: "Templates" });
+const grid = () => screen.getByRole("region", { name: "Pick a template to fold" });
 
 describe("templates page", () => {
   it("offers Create your own and the five templates, in Figma order", () => {
@@ -21,7 +21,7 @@ describe("templates page", () => {
     render(<TemplatesPage />);
     expect(within(grid()).getByRole("button", { name: "Cube" })).toHaveAttribute("aria-pressed", "true");
     const info = screen.getByRole("complementary", { name: "Selected template" });
-    expect(within(info).getByRole("heading", { level: 1 })).toHaveTextContent("Pick something to fold");
+    expect(within(grid()).getByRole("heading", { level: 1 })).toHaveTextContent("Pick a template to fold");
     expect(within(info).getByRole("heading", { level: 2 })).toHaveTextContent("Cube");
     expect(info).toHaveTextContent("Six equal squares. The classic photo cube.");
     expect(within(info).getByText("Pages").nextSibling).toHaveTextContent("6");
@@ -48,12 +48,22 @@ describe("templates page", () => {
     const user = userEvent.setup();
     render(<TemplatesPage />);
     const folded = screen.getByRole("region", { name: "Folded" });
-    expect(folded).toHaveTextContent("The selected template, folded. Drag to turn.");
     expect(within(folded).getByRole("img", { name: "Cube, folded" })).toBeInTheDocument();
     expect(within(folded).getByRole("slider", { name: "Fold progress" })).toHaveValue("1");
 
     await user.click(within(grid()).getByRole("button", { name: "Pyramid" }));
     expect(within(folded).getByRole("img", { name: "Pyramid, folded" })).toBeInTheDocument();
+  });
+
+  it("hints that the folded shape can be turned until you turn it", async () => {
+    const user = userEvent.setup();
+    render(<TemplatesPage />);
+    const folded = screen.getByRole("region", { name: "Folded" });
+    expect(within(folded).getByRole("img", { name: "Drag to turn" })).toBeInTheDocument();
+
+    await user.pointer({ keys: "[MouseLeft]", target: within(folded).getByRole("img", { name: "Cube, folded" }) });
+
+    expect(within(folded).queryByRole("img", { name: "Drag to turn" })).toBeNull();
   });
 
   it("has the logo linking home and the steps with Templates as the current one", () => {

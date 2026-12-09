@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
 import { Logo, type LogoTone } from "./Logo";
 
 const LINKS = [
@@ -10,15 +11,24 @@ const LINKS = [
   { href: "/about", label: "About" },
 ];
 
-/** Navigation M1: logo left, three text links right, one centre line, 64 px side margins. */
-export function SiteNav({ tone = "graphite" }: { tone?: LogoTone }) {
-  const path = usePathname();
-  const cream = tone === "cream";
+/** The top bar every page shares: logo left, whatever belongs on the right, one centre line, 64 px side margins. */
+export function SiteHeader({ tone = "graphite", children }: { tone?: LogoTone; children?: ReactNode }) {
   return (
     <header className="relative z-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-4 px-6 pt-6 pb-4 sm:px-16 sm:pt-[38px]">
       <Link href="/" aria-label="foldie home" className="shrink-0">
         <Logo tone={tone} />
       </Link>
+      {children}
+    </header>
+  );
+}
+
+/** Navigation M1: logo left, three text links right. */
+export function SiteNav({ tone = "graphite" }: { tone?: LogoTone }) {
+  const path = usePathname();
+  const cream = tone === "cream";
+  return (
+    <SiteHeader tone={tone}>
       <nav
         className={`flex items-center gap-5 text-[18px] tracking-[0.02em] sm:gap-[74px] sm:text-[28px] ${
           cream ? "text-[#FFFCFA] [text-shadow:0_1px_6px_rgba(31,28,28,0.35)]" : "text-ink"
@@ -38,6 +48,6 @@ export function SiteNav({ tone = "graphite" }: { tone?: LogoTone }) {
           );
         })}
       </nav>
-    </header>
+    </SiteHeader>
   );
 }

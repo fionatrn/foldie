@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Logo } from "@/components/Logo";
 import { FoldedSvg } from "@/components/net/FoldedSvg";
 import { FoldViewer } from "@/components/net/FoldViewer";
+import { NetSvg } from "@/components/net/NetSvg";
+import { SiteHeader } from "@/components/SiteNav";
 import { Steps } from "@/components/Steps";
 import { apply, foldTransforms, type NetTemplate } from "@/lib/net";
 import { EXAMPLE_DESIGNS, TEMPLATES } from "@/lib/templates";
@@ -12,6 +13,19 @@ import { EXAMPLE_DESIGNS, TEMPLATES } from "@/lib/templates";
 /* eslint-disable @next/next/no-img-element -- static SVG icon */
 
 const panel = "rounded-[16px] bg-white shadow-[0_18px_40px_-24px_rgba(58,56,54,0.35)]";
+
+/** Card headings: Sunshiney, a step up from the Figma 28 px. */
+const title = "font-display text-[36px] leading-[42px]";
+
+/** A panel whose body scrolls on large screens: the bar stays clear of the rounded corners, thin and light. */
+const scrollPanel = `${panel} lg:flex lg:flex-col lg:overflow-hidden lg:py-3 lg:pr-1`;
+const scrollBody = [
+  "lg:min-h-0 lg:flex-1 lg:overflow-y-auto",
+  "[&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent",
+  "[&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-ink-soft/20",
+  "[@supports_not_selector(::-webkit-scrollbar)]:[scrollbar-width:thin]",
+  "[@supports_not_selector(::-webkit-scrollbar)]:[scrollbar-color:rgba(110,107,103,0.2)_transparent]",
+].join(" ");
 
 /** Tile grounds from the Figma frame, one per template. */
 const TILE_BG: Record<string, string> = {
@@ -40,105 +54,138 @@ function foldedSize(net: NetTemplate) {
 
 function Fact({ label, value }: { label: string; value: string | number }) {
   return (
-    <p className="flex justify-between gap-4 whitespace-nowrap">
-      <span>{label}</span>
-      <span>{value}</span>
-    </p>
+    <div className="flex items-baseline justify-between gap-4 whitespace-nowrap border-t border-dashed border-ink-soft/20 py-2.5">
+      <dt>{label}</dt>
+      <dd className="text-ink">{value}</dd>
+    </div>
+  );
+}
+
+/** Hand-drawn turn arrow over the folded preview; it fades in and pulses until the shape is first dragged. */
+function TurnHint() {
+  return (
+    <svg
+      role="img"
+      aria-label="Drag to turn"
+      viewBox="0 0 64 28"
+      width="64"
+      height="28"
+      fill="none"
+      className="pointer-events-none absolute right-1 top-3 rotate-[26deg] text-dusk starting:opacity-0 transition-opacity duration-700 motion-safe:animate-pulse"
+    >
+      <path
+        d="M7 19C17 7.5 45 6 57 18.5M7 19L5.5 11.5M7 19L14.5 18.5M57 18.5L58.8 11M57 18.5L49.6 18.4"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 
 /** 05 Templates: info on the left, the six choices in the middle, the selected one folded on the right. */
 export function TemplatePicker() {
   const [slug, setSlug] = useState(TEMPLATES[0].slug);
+  const [turned, setTurned] = useState(false);
   const selected = TEMPLATES.find((t) => t.slug === slug)!;
 
   return (
-    <div className="relative flex min-h-svh flex-1 flex-col bg-[#F8F4EF] text-ink-soft">
-      <header className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-x-8 gap-y-4 px-6 pt-6 sm:px-16 sm:pt-[38px]">
-        <Link href="/" aria-label="foldie home" className="shrink-0">
-          <Logo tone="fold-blue" />
-        </Link>
+    <div className="relative flex min-h-svh flex-1 flex-col bg-[#F8F4EF] text-ink-soft lg:h-svh lg:max-h-svh lg:flex-none lg:overflow-hidden">
+      <SiteHeader tone="fold-blue">
         <Steps current={0} />
-      </header>
+      </SiteHeader>
 
-      <main className="mx-auto grid w-full max-w-[1440px] flex-1 gap-5 px-6 pb-6 pt-[38px] sm:px-16 lg:grid-cols-[300px_minmax(0,632px)_340px] lg:justify-between">
-        <aside aria-label="Selected template" className={`${panel} p-5 lg:pb-8`}>
-          <div className="flex flex-col gap-4 text-[16px]">
-            <h1 className="font-display text-[28px] leading-[32px]">Pick something to fold</h1>
-            <p className="leading-[22px]">Five shapes to start from. Click one to see it folded, then craft it.</p>
-            <hr className="border-0 border-t border-dashed border-ink-soft/25" />
-            <p>Selected</p>
-            <h2 className="font-display text-[26px] leading-[34px]">{selected.name}</h2>
-            <p className="leading-[22px]">{selected.blurb}</p>
-            <Fact label="Pages" value={selected.faces.length} />
-            <Fact label="Size" value={foldedSize(selected)} />
-            <Fact label="Glue tabs" value={selected.tabs.length} />
+      <main className="grid w-full flex-1 gap-5 px-6 pb-6 pt-2 sm:px-16 sm:pt-[22px] lg:min-h-0 lg:grid-cols-[300px_minmax(0,1fr)_340px] lg:grid-rows-[minmax(0,1fr)]">
+        <aside aria-label="Selected template" className={scrollPanel}>
+          <div className={`p-5 text-[16px] lg:pb-5 lg:pr-4 lg:pt-2 ${scrollBody}`}>
+            <h2 className={title}>{selected.name}</h2>
+            <p className="mt-3 leading-[22px]">{selected.blurb}</p>
+            <dl className="mt-6 border-b border-dashed border-ink-soft/20">
+              <Fact label="Pages" value={selected.faces.length} />
+              <Fact label="Size" value={foldedSize(selected)} />
+              <Fact label="Glue tabs" value={selected.tabs.length} />
+            </dl>
           </div>
         </aside>
 
-        <section aria-labelledby="templates-title" className={`${panel} px-5 pb-8 pt-4 sm:px-6`}>
-          <h2 id="templates-title" className="font-display text-[28px] leading-[32px]">
-            Templates
-          </h2>
-          <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-6 sm:mt-[52px] sm:grid-cols-3 sm:gap-y-11">
-            <li>
-              <Link href="/templates/new" className="group block text-center">
-                <span className="relative block aspect-square overflow-hidden rounded-[12px] bg-[#FFFCFA] transition-transform duration-200 ease-out group-hover:-translate-y-0.5">
-                  <span className="absolute inset-[4.84%] rounded-[6px] border-[1.5px] border-dashed border-ink-soft/25 transition-colors group-hover:border-dusk" />
-                  <span className="absolute inset-0 flex flex-col items-center justify-center gap-1.5">
-                    <img alt="" src="/templates/blank-net.svg" width={47} height={47} />
-                    <span className="text-[13px]">blank net</span>
-                  </span>
-                </span>
-                <span className="mt-2.5 block text-[18px]">Create your own</span>
-              </Link>
-            </li>
-            {TEMPLATES.map((t) => {
-              const on = t.slug === slug;
-              return (
-                <li key={t.slug}>
-                  <button
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => setSlug(t.slug)}
-                    className="group block w-full cursor-pointer text-center"
-                  >
-                    <span
-                      aria-hidden
-                      className={`relative block aspect-square overflow-hidden rounded-[12px] border-2 transition-[transform,border-color] duration-200 ease-out group-hover:-translate-y-0.5 ${
-                        on ? "border-dusk" : "border-transparent"
-                      }`}
-                      style={{ backgroundColor: TILE_BG[t.slug] }}
-                    >
-                      <FoldedSvg
-                        net={t}
-                        design={EXAMPLE_DESIGNS[t.slug]}
-                        idPrefix={`tile-3d-${t.slug}`}
-                        className="absolute inset-[11.09%] h-[77.82%] w-[77.82%]"
-                      />
+        <section aria-labelledby="templates-title" className={scrollPanel}>
+          <div className={`px-5 pb-8 pt-4 sm:px-6 lg:pb-5 lg:pr-5 lg:pt-1 ${scrollBody}`}>
+            <h1 id="templates-title" className={title}>
+              Pick a template to fold
+            </h1>
+            <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-6 sm:mt-8 sm:grid-cols-3 sm:gap-y-11">
+              <li>
+                <Link href="/templates/new" className="group block text-center">
+                  <span className="relative block aspect-square overflow-hidden rounded-[12px] border-2 border-dashed border-ink-soft/25 bg-[#FFFCFA] transition-[transform,border-color] duration-200 ease-out group-hover:-translate-y-0.5 group-hover:border-dusk">
+                    <span className="absolute inset-0 flex flex-col items-center justify-center gap-1.5">
+                      <img alt="" src="/templates/blank-net.svg" width={47} height={47} />
+                      <span className="text-[13px]">blank net</span>
                     </span>
-                    <span className="mt-2.5 block text-[18px]">{t.name}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+                  </span>
+                  <span className="mt-2.5 block text-[18px]">Create your own</span>
+                </Link>
+              </li>
+              {TEMPLATES.map((t) => {
+                const on = t.slug === slug;
+                return (
+                  <li key={t.slug}>
+                    <button
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => setSlug(t.slug)}
+                      className="group block w-full cursor-pointer text-center"
+                    >
+                      <span
+                        aria-hidden
+                        className={`relative block aspect-square overflow-hidden rounded-[12px] border-2 transition-[transform,border-color] duration-200 ease-out group-hover:-translate-y-0.5 ${
+                          on ? "border-dusk" : "border-transparent"
+                        }`}
+                        style={{ backgroundColor: TILE_BG[t.slug] }}
+                      >
+                        <FoldedSvg
+                          net={t}
+                          design={EXAMPLE_DESIGNS[t.slug]}
+                          idPrefix={`tile-3d-${t.slug}`}
+                          className="absolute inset-[11.09%] h-[77.82%] w-[77.82%] transition-opacity duration-300 group-hover:opacity-0 group-focus-visible:opacity-0"
+                        />
+                        <NetSvg
+                          net={t}
+                          design={EXAMPLE_DESIGNS[t.slug]}
+                          idPrefix={`tile-net-${t.slug}`}
+                          className="absolute inset-[8%] h-[84%] w-[84%] opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100"
+                        />
+                      </span>
+                      <span className="mt-2.5 block text-[18px]">{t.name}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         </section>
 
-        <div className="flex flex-col justify-between gap-5">
+        <div className="flex flex-col justify-between gap-5 lg:min-h-0">
           <section aria-labelledby="folded-title" className={`${panel} px-5 pb-6 pt-4`}>
-            <h2 id="folded-title" className="font-display text-[28px] leading-[32px]">
+            <h2 id="folded-title" className={title}>
               Folded
             </h2>
-            <p className="mt-0.5 text-[14px] leading-[21px]">The selected template, folded. Drag to turn.</p>
-            <FoldViewer
-              key={selected.slug}
-              net={selected}
-              design={EXAMPLE_DESIGNS[selected.slug]}
-              idPrefix={`folded-${selected.slug}`}
-              label={`${selected.name}, folded`}
-              className="mx-auto mt-2 max-w-[300px] [&_label]:mt-4 [&_label]:text-[14px]"
-            />
+            <div
+              className="relative"
+              onPointerDownCapture={(e) => {
+                if ((e.target as Element).closest('[role="img"]')) setTurned(true);
+              }}
+            >
+              <FoldViewer
+                key={selected.slug}
+                net={selected}
+                design={EXAMPLE_DESIGNS[selected.slug]}
+                idPrefix={`folded-${selected.slug}`}
+                label={`${selected.name}, folded`}
+                className="mx-auto mt-2 max-w-[300px] lg:[&>div:first-child]:mx-auto lg:[&>div:first-child]:max-w-[clamp(120px,calc(100svh-480px),300px)] [&_label]:mt-4 [&_label]:text-[14px]"
+              />
+              {!turned && <TurnHint />}
+            </div>
           </section>
           <div className="flex justify-end">
             <Link
