@@ -190,12 +190,15 @@ body {
   }
 }
 
-/* Home ⇄ templates (see src/lib/pageTransitions.ts). Going in, the cream paper
-   slides up over the Monet photo, which sinks back a little; the cube flies into
-   its tile and the logo changes colour where it stands. Going home, the reverse. */
+/* Home ⇄ templates (see src/lib/pageTransitions.ts). Going in, the Monet photo
+   shrinks back into a card with the same 16 px corners as the panels, and the
+   cream page slides up over it, its top corners rounding off until it lands
+   full-bleed. Going home is quieter: the paper fades away, drifting down a touch,
+   while the photo settles back to full size. The logo crossfades where it stands. */
 :root {
-  --hand-off: 620ms;
-  --paper-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --hand-off: 600ms;
+  --hand-off-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --card-radius: 16px;
 }
 ::view-transition {
   pointer-events: none;
@@ -204,55 +207,86 @@ body {
 ::view-transition-group(.paper-out) {
   z-index: 1;
 }
-::view-transition-group(.cube-morph),
-::view-transition-group(.logo-swap) {
+::view-transition-group(.logo) {
   z-index: 2;
+  animation-duration: 300ms;
 }
 ::view-transition-new(.paper-in) {
-  animation: var(--hand-off) var(--paper-ease) both paper-up;
-  box-shadow: 0 -24px 60px -30px rgba(31, 28, 28, 0.45);
+  animation:
+    var(--hand-off) var(--hand-off-ease) both paper-up,
+    var(--hand-off) linear both paper-corners;
 }
 ::view-transition-old(.paper-out) {
-  animation: calc(var(--hand-off) * 0.8) cubic-bezier(0.64, 0, 0.78, 0) both paper-up reverse;
-  box-shadow: 0 -24px 60px -30px rgba(31, 28, 28, 0.45);
+  animation: 250ms ease-out both paper-away;
 }
 ::view-transition-old(.photo-out) {
-  animation: var(--hand-off) var(--paper-ease) both photo-sink;
+  animation: var(--hand-off) var(--hand-off-ease) both photo-shrink;
 }
 ::view-transition-new(.photo-in) {
-  animation: calc(var(--hand-off) * 0.8) var(--paper-ease) both photo-sink reverse;
-}
-::view-transition-group(.cube-morph) {
-  animation-duration: var(--hand-off);
-  animation-timing-function: var(--paper-ease);
-}
-::view-transition-image-pair(.cube-morph) {
-  animation-name: via-blur;
-}
-::view-transition-group(.logo-swap) {
-  animation-duration: calc(var(--hand-off) * 0.6);
+  animation:
+    500ms var(--hand-off-ease) both photo-settle,
+    500ms linear both photo-corners;
 }
 @keyframes paper-up {
   from {
     translate: 0 100%;
   }
 }
-@keyframes photo-sink {
-  to {
-    scale: 0.96;
-    filter: brightness(0.8) blur(2px);
+/* The top corners stay round while the paper moves and square off as it lands. */
+@keyframes paper-corners {
+  0%,
+  70% {
+    clip-path: inset(0 round var(--card-radius) var(--card-radius) 0 0);
+  }
+  100% {
+    clip-path: inset(0 round 0);
   }
 }
-@keyframes via-blur {
-  40% {
-    filter: blur(2px);
+@keyframes paper-away {
+  from {
+    clip-path: inset(0 round 0);
+  }
+  30% {
+    clip-path: inset(0 round var(--card-radius));
+  }
+  to {
+    opacity: 0;
+    translate: 0 24px;
+    clip-path: inset(0 round var(--card-radius));
+  }
+}
+/* The photo grows back as a card: its corners stay round until it fills the screen. */
+@keyframes photo-settle {
+  from {
+    scale: 0.96;
+    filter: brightness(0.9);
+  }
+}
+@keyframes photo-corners {
+  0%,
+  85% {
+    clip-path: inset(0 round var(--card-radius));
+  }
+  100% {
+    clip-path: inset(0 round 0);
+  }
+}
+@keyframes photo-shrink {
+  from {
+    scale: 1;
+    clip-path: inset(0 round 0);
+    filter: brightness(1);
+  }
+  to {
+    scale: 0.92;
+    clip-path: inset(0 round calc(var(--card-radius) / 0.92));
+    filter: brightness(0.85);
   }
 }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(*),
   ::view-transition-new(*),
-  ::view-transition-group(*),
-  ::view-transition-image-pair(*) {
+  ::view-transition-group(*) {
     animation-duration: 0s !important;
     animation-delay: 0s !important;
   }

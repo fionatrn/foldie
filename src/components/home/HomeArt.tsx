@@ -76,12 +76,9 @@ function OvalLabel({
 export function TemplateAndCube({
   labels = true,
   dieline = true,
-  morph = true,
 }: {
   labels?: boolean;
   dieline?: boolean;
-  /** Fly into the Cube tile on the templates page. Only one copy on the page may carry the name. */
-  morph?: boolean;
 }) {
   return (
     <>
@@ -109,7 +106,7 @@ export function TemplateAndCube({
       )}
 
       {/* The folded cube (Figma "Folded cube" 36:36), centred where Figma draws it; drag it to turn */}
-      <TurnableCube style={{ left: 706.71, top: 704 }} morph={morph} hint hintStyle={{ left: 790, top: 540 }} />
+      <TurnableCube style={{ left: 706.71, top: 704 }} hint hintStyle={{ left: 790, top: 540 }} />
 
       {labels && (
         <>

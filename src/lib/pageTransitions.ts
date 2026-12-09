@@ -1,7 +1,6 @@
 /**
- * View transition types for the home ⇄ templates hand-off (styled in globals.css).
- * Going to the templates, the cream paper slides up over the Monet photo and the
- * home cube flies into the Cube tile; going home, the paper slides back down.
+ * View transition types for the home ⇄ templates hand-off (styled in globals.css):
+ * the cream page slides up over the photo, which shrinks into a rounded card.
  */
 export const TO_TEMPLATES = "to-templates";
 export const TO_HOME = "to-home";

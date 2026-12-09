@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, ViewTransition } from "react";
+import { useState } from "react";
 import { FoldedSvg } from "@/components/net/FoldedSvg";
 import { FoldViewer } from "@/components/net/FoldViewer";
 import { NetSvg } from "@/components/net/NetSvg";
@@ -10,7 +10,6 @@ import { Steps } from "@/components/Steps";
 import { TurnHint } from "@/components/TurnHint";
 import { apply, foldTransforms, type NetTemplate } from "@/lib/net";
 import { LINE } from "@/lib/line";
-import { onHandOff } from "@/lib/pageTransitions";
 import { EXAMPLE_DESIGNS, TEMPLATES } from "@/lib/templates";
 
 /* eslint-disable @next/next/no-img-element -- static SVG icon */
@@ -110,14 +109,6 @@ export function TemplatePicker() {
               </li>
               {TEMPLATES.map((t) => {
                 const on = t.slug === slug;
-                const folded = (
-                  <FoldedSvg
-                    net={t}
-                    design={EXAMPLE_DESIGNS[t.slug]}
-                    idPrefix={`tile-3d-${t.slug}`}
-                    className="absolute inset-[11.09%] h-[77.82%] w-[77.82%] transition-opacity duration-300 group-hover:opacity-0 group-focus-visible:opacity-0"
-                  />
-                );
                 return (
                   <li key={t.slug}>
                     <button
@@ -133,14 +124,12 @@ export function TemplatePicker() {
                         }`}
                         style={{ backgroundColor: TILE_BG[t.slug] }}
                       >
-                        {t.slug === "cube" ? (
-                          // The home page cube lands here
-                          <ViewTransition name="fold-cube" share={onHandOff("cube-morph")} default="none">
-                            {folded}
-                          </ViewTransition>
-                        ) : (
-                          folded
-                        )}
+                        <FoldedSvg
+                          net={t}
+                          design={EXAMPLE_DESIGNS[t.slug]}
+                          idPrefix={`tile-3d-${t.slug}`}
+                          className="absolute inset-[11.09%] h-[77.82%] w-[77.82%] transition-opacity duration-300 group-hover:opacity-0 group-focus-visible:opacity-0"
+                        />
                         <NetSvg
                           net={t}
                           design={EXAMPLE_DESIGNS[t.slug]}

@@ -1,9 +1,8 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- static SVGs drawn in Figma */
-import { useRef, useState, ViewTransition, type CSSProperties, type ReactNode } from "react";
+import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { TurnHint } from "@/components/TurnHint";
-import { onHandOff } from "@/lib/pageTransitions";
 
 /** Edge of one page in artboard px, as drawn on the dieline. */
 const EDGE = 144;
@@ -73,13 +72,10 @@ export function TurnableCube({
   style,
   hint,
   hintStyle,
-  morph,
 }: {
   style: CSSProperties;
   hint?: boolean;
   hintStyle?: CSSProperties;
-  /** Fly into the Cube tile on the templates page. Only one copy on the page may carry the name. */
-  morph?: boolean;
 }) {
   const [yaw, setYaw] = useState(START.yaw);
   const [pitch, setPitch] = useState(START.pitch);
@@ -147,13 +143,7 @@ export function TurnableCube({
 
   return (
     <>
-      {morph ? (
-        <ViewTransition name="fold-cube" share={onHandOff("cube-morph")} default="none">
-          {cube}
-        </ViewTransition>
-      ) : (
-        cube
-      )}
+      {cube}
       {hint && !turned && (
         <div className="absolute size-16" style={hintStyle}>
           <TurnHint className="left-0 top-0 text-[#FFFCFA]" />

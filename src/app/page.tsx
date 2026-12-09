@@ -51,7 +51,7 @@ export default function Home() {
         <div className="relative mt-10 h-[300px] w-[300px]">
           <div className="absolute left-0 top-0 origin-top-left scale-[0.62]" style={{ width: 480, height: 480 }}>
             <div className="absolute" style={{ left: -467, top: -464 }}>
-              <TemplateAndCube labels={false} dieline={false} morph={false} />
+              <TemplateAndCube labels={false} dieline={false} />
             </div>
           </div>
         </div>
