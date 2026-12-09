@@ -53,13 +53,15 @@ export function FinishScreen({ slug }: { slug: string }) {
       </SiteHeader>
 
       <main className={`${appGrid} lg:grid-cols-[minmax(0,1fr)_340px]!`}>
-        <section aria-label={`${net.name}, folded`} className={`${panel} grid place-items-center p-6 lg:min-h-0`}>
+        {/* Same frame as the net card on the craft page: the shape sits in the middle, the slider on the
+            card's bottom line, where the caption sits there. */}
+        <section aria-label={`${net.name}, folded`} className={`${panel} flex flex-col px-5 pb-5 pt-4 sm:px-6 lg:min-h-0`}>
           <FoldViewer
             net={net}
             design={design}
             idPrefix="finish-3d"
             spin
-            className="w-full max-w-[520px] lg:[&>div:first-child]:mx-auto lg:[&>div:first-child]:max-w-[clamp(160px,calc(100svh-320px),520px)] [&_label]:mx-auto [&_label]:mt-6 [&_label]:max-w-[440px] [&_label]:text-[20px] [&_label]:leading-[26px] [&_label]:text-ink [&_label_span]:w-auto"
+            className="flex w-full flex-1 flex-col [&>div:first-child]:mx-auto [&>div:first-child]:my-auto [&>div:first-child]:max-w-[520px] lg:[&>div:first-child]:max-w-[clamp(160px,calc(100svh-320px),520px)] [&_label]:mx-auto [&_label]:mt-6 [&_label]:w-full [&_label]:max-w-[440px] [&_label]:text-[20px] [&_label]:leading-[26px] [&_label]:text-ink [&_label_span]:w-auto"
           />
         </section>
 
