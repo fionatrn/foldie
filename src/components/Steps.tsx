@@ -5,7 +5,7 @@ const STEPS = ["Templates", "Craft", "Save & export"];
 /** Figma "Steps" (67:165): where the user is in the flow, Templates → Craft → Save & export. */
 export function Steps({ current, hrefs = [] }: { current: number; hrefs?: (string | undefined)[] }) {
   return (
-    <ol className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[18px] text-ink-soft" aria-label="Progress">
+    <ol className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[18px] text-ink" aria-label="Progress">
       {STEPS.map((label, i) => {
         const state = i < current ? "done" : i === current ? "now" : "todo";
         const inner = (

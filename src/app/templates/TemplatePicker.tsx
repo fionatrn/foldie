@@ -56,7 +56,7 @@ function Fact({ label, value }: { label: string; value: string | number }) {
   return (
     <div className="flex items-baseline justify-between gap-4 whitespace-nowrap border-t border-dashed border-ink-soft/20 py-2.5">
       <dt>{label}</dt>
-      <dd className="text-ink">{value}</dd>
+      <dd>{value}</dd>
     </div>
   );
 }
@@ -91,7 +91,7 @@ export function TemplatePicker() {
   const selected = TEMPLATES.find((t) => t.slug === slug)!;
 
   return (
-    <div className="relative flex min-h-svh flex-1 flex-col bg-[#F8F4EF] text-ink-soft lg:h-svh lg:max-h-svh lg:flex-none lg:overflow-hidden">
+    <div className="relative flex min-h-svh flex-1 flex-col bg-[#F8F4EF] text-ink lg:h-svh lg:max-h-svh lg:flex-none lg:overflow-hidden">
       <SiteHeader tone="fold-blue">
         <Steps current={0} />
       </SiteHeader>
@@ -182,7 +182,7 @@ export function TemplatePicker() {
                 design={EXAMPLE_DESIGNS[selected.slug]}
                 idPrefix={`folded-${selected.slug}`}
                 label={`${selected.name}, folded`}
-                className="mx-auto mt-2 max-w-[300px] lg:[&>div:first-child]:mx-auto lg:[&>div:first-child]:max-w-[clamp(120px,calc(100svh-480px),300px)] [&_label]:mt-4 [&_label]:text-[14px]"
+                className="mx-auto mt-2 max-w-[300px] lg:[&>div:first-child]:mx-auto lg:[&>div:first-child]:max-w-[clamp(120px,calc(100svh-480px),300px)] [&_label]:mt-4 [&_label]:text-[14px] [&_label]:text-ink"
               />
               {!turned && <TurnHint />}
             </div>
