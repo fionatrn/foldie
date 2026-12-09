@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { FoldedSvg } from "@/components/net/FoldedSvg";
 import { FoldViewer } from "@/components/net/FoldViewer";
@@ -53,6 +54,7 @@ function Fact({ label, value }: { label: string; value: string | number }) {
 export function TemplatePicker() {
   const [slug, setSlug] = useState(TEMPLATES[0].slug);
   const [turned, setTurned] = useState(false);
+  const router = useRouter();
   const selected = TEMPLATES.find((t) => t.slug === slug)!;
 
   return (
@@ -98,6 +100,7 @@ export function TemplatePicker() {
                       type="button"
                       aria-pressed={on}
                       onClick={() => setSlug(t.slug)}
+                      onDoubleClick={() => router.push(`/craft/${t.slug}`)}
                       className="group block w-full cursor-pointer text-center"
                     >
                       <span

@@ -3,7 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import TemplatesPage from "./page";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/templates" }));
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ usePathname: () => "/templates", useRouter: () => ({ push }) }));
 
 const grid = () => screen.getByRole("region", { name: "Pick a template to fold" });
 
@@ -42,6 +43,17 @@ describe("templates page", () => {
     expect(within(info).getByRole("heading", { level: 2 })).toHaveTextContent("Gift box");
     expect(within(info).getByText("Size").nextSibling).toHaveTextContent("70 × 45 × 30 mm");
     expect(screen.getByRole("link", { name: /craft it/i })).toHaveAttribute("href", "/craft/gift-box");
+  });
+
+  it("crafts a template straight away on a double-click", async () => {
+    const user = userEvent.setup();
+    push.mockClear();
+    render(<TemplatesPage />);
+
+    await user.dblClick(within(grid()).getByRole("button", { name: "Little house" }));
+
+    expect(within(grid()).getByRole("button", { name: "Little house" })).toHaveAttribute("aria-pressed", "true");
+    expect(push).toHaveBeenCalledWith("/craft/little-house");
   });
 
   it("lets the next step in the progress bar craft the selected template too", async () => {
