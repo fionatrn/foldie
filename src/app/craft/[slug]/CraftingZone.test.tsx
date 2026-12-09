@@ -209,3 +209,64 @@ describe("crafting zone: layout from the Figma design", () => {
     expect(router.push).toHaveBeenCalledWith("/craft/cube/print");
   });
 });
+
+describe("crafting zone: tool rows", () => {
+  it("lays pages, colours, patterns and photos out as one sideways row each, with arrows", () => {
+    render(<CraftingZone slug="cube" />);
+    expect(within(tools()).getByRole("tablist", { name: "Pages" })).toBeInTheDocument();
+    for (const row of ["Colours", "Patterns", "Photos"]) {
+      expect(within(tools()).getByRole("group", { name: row })).toBeInTheDocument();
+      expect(within(tools()).getByRole("button", { name: `More ${row.toLowerCase()}` })).toBeInTheDocument();
+      expect(within(tools()).getByRole("button", { name: `Earlier ${row.toLowerCase()}` })).toBeDisabled();
+    }
+  });
+
+  it("mixes a colour in a popup, saves it next to the + field and paints the page with it", async () => {
+    const user = userEvent.setup();
+    render(<CraftingZone slug="cube" />);
+    const colours = within(tools()).getByRole("group", { name: "Colours" });
+    const mix = within(colours).getByRole("button", { name: "Mix your own colour" });
+    expect(within(colours).getAllByRole("button")[0]).toBe(mix);
+
+    await user.click(mix);
+    const popup = screen.getByRole("dialog", { name: "Mix a colour" });
+    const hex = within(popup).getByRole("textbox", { name: "Hex code" });
+    await user.clear(hex);
+    await user.type(hex, "#2E7D5B");
+    await user.click(within(popup).getByRole("button", { name: "Save colour" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    const saved = within(colours).getAllByRole("button")[1];
+    expect(saved).toHaveAccessibleName("#2E7D5B");
+    expect(saved).toHaveAttribute("aria-pressed", "true");
+    expect(JSON.parse(localStorage.getItem("foldie:colours")!)).toEqual(["#2E7D5B"]);
+  });
+
+  it("closes the colour popup on Escape without saving", async () => {
+    const user = userEvent.setup();
+    render(<CraftingZone slug="cube" />);
+    await user.click(within(tools()).getByRole("button", { name: "Mix your own colour" }));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(localStorage.getItem("foldie:colours")).toBeNull();
+  });
+
+  it("starts the photo row with the Add photo card, then shows photos as cards to put on a page", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(
+      "foldie:design:cube",
+      JSON.stringify({ front: { fill: "#FFFFFF", pattern: "none", image: "data:image/png;base64,AAAA", elements: [] } }),
+    );
+    render(<CraftingZone slug="cube" />);
+    const photos = within(tools()).getByRole("group", { name: "Photos" });
+    const cards = within(photos).getAllByRole("button");
+    expect(cards[0]).toHaveAccessibleName("Add photo");
+    expect(cards[1]).toHaveAccessibleName("Photo 1");
+    expect(cards[1]).toHaveAttribute("aria-pressed", "false");
+
+    await user.click(cards[1]);
+    expect(cards[1]).toHaveAttribute("aria-pressed", "true");
+    await user.click(cards[1]);
+    expect(cards[1]).toHaveAttribute("aria-pressed", "false");
+  });
+});
