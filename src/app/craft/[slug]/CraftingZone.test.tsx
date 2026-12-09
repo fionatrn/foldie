@@ -128,6 +128,19 @@ describe("crafting zone: picking and zooming", () => {
     expect(Math.abs(turn())).toBe(180);
   });
 
+  it("zooms in to a page clicked while zoomed out, putting it in the middle", async () => {
+    const user = userEvent.setup();
+    render(<CraftingZone slug="cube" />);
+    const start = zoom();
+    await user.click(screen.getByRole("button", { name: "Zoom out" }));
+
+    await user.click(page("Back"));
+
+    expect(heading()).toHaveTextContent("Back");
+    expect(zoom()).toBeGreaterThan(start * 2);
+    expect(Math.abs(turn())).toBe(180);
+  });
+
   it("glides on to a neighbouring page clicked while zoomed in", async () => {
     const user = userEvent.setup();
     render(<CraftingZone slug="cube" />);

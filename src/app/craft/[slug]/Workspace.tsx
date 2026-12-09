@@ -53,8 +53,6 @@ const SLOP = 4;
 /** How far in and out you can go, relative to the whole net filling the view. */
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 14;
-/** Zoomed in at least this share of the way to a page: picking another one glides to it. */
-const CLOSE = 0.35;
 
 const reducedMotion = () =>
   typeof window === "undefined" || !window.matchMedia || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -155,7 +153,8 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
     [net, setCam],
   );
 
-  // A new page picked: zoomed in, glide over to it; further out, just turn the view to suit it.
+  // A new page picked: glide to it, centred, upright and filling the view, however far out you were.
+  // Nothing picked: stay where you are, just turn the view back to suit no page.
   const shownFace = useRef(face);
   useEffect(() => {
     const prev = shownFace.current;
@@ -163,9 +162,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
     if (prev === face) return;
     const [vw, vh] = sizeRef.current;
     const c = camRef.current;
-    const lo = fitNet(net, vw, vh).s;
-    const close = prev ? (c.s - lo) / (fitPage(prev, vw, vh).s - lo) : 0;
-    if (face && close >= CLOSE) glideTo(fitPage(face, vw, vh));
+    if (face) glideTo(fitPage(face, vw, vh));
     else glideTo(zoomAbout(c, c.s, turnAt(c.s, face, net, vw, vh), [vw / 2, vh / 2], vw, vh));
   }, [face, net, glideTo]);
 
