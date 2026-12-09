@@ -1,5 +1,11 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Design
+
+[![Figma](https://img.shields.io/badge/Figma-Design-F24E1E?logo=figma&logoColor=white)](https://www.figma.com/design/J5fuqFQpmXqWH9INLbTBkV/Foldie-)
+
+The designs for Foldie live in [Figma](https://www.figma.com/design/J5fuqFQpmXqWH9INLbTBkV/Foldie-).
+
 ## Getting Started
 
 First, run the development server:

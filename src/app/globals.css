@@ -8,12 +8,16 @@
   --color-mist-soft: #e8eef4;
   --color-dusk: #6a83a3;
   --color-butter: #efd58a;
+  --color-blush: #f7d4db;
   --font-display: var(--font-sunshiney), cursive;
   --font-sans: var(--font-swanky), cursive;
 }
 
 :root {
-  --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='6' viewBox='0 0 24 6'%3E%3Cpath d='M0 3 Q6 0 12 3 T24 3' fill='none' stroke='%236A83A3' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.23 0 0 0 0 0.22 0 0 0 0 0.21 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* The one line width (issue 6); mirrors LINE in src/lib/line.ts. */
+  --line: 2.4px;
+  --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='6' viewBox='0 0 24 6'%3E%3Cpath d='M0 3 Q6 0 12 3 T24 3' fill='none' stroke='%236A83A3' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 
 html {
@@ -28,6 +32,47 @@ body {
   line-height: 1.5;
 }
 
+/* Painterly mist behind every page: soft Monet water, muted. */
+.mist {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(60% 45% at 18% 22%, rgba(236, 222, 228, 0.95), transparent 70%),
+    radial-gradient(50% 40% at 82% 18%, rgba(207, 217, 228, 0.95), transparent 70%),
+    radial-gradient(55% 50% at 70% 78%, rgba(196, 210, 214, 0.9), transparent 72%),
+    radial-gradient(45% 40% at 25% 80%, rgba(214, 222, 236, 0.95), transparent 70%),
+    radial-gradient(35% 30% at 50% 50%, rgba(245, 240, 236, 0.9), transparent 70%),
+    linear-gradient(180deg, #e7ecf2 0%, #d8e1ea 55%, #cfd9e4 100%);
+}
+.mist::before {
+  content: "";
+  position: absolute;
+  inset: -10%;
+  background:
+    radial-gradient(12% 6% at 30% 62%, rgba(106, 131, 163, 0.18), transparent 70%),
+    radial-gradient(16% 5% at 64% 40%, rgba(106, 131, 163, 0.14), transparent 70%),
+    radial-gradient(10% 4% at 78% 66%, rgba(235, 217, 214, 0.6), transparent 70%),
+    radial-gradient(14% 5% at 18% 44%, rgba(255, 255, 255, 0.55), transparent 70%);
+  filter: blur(18px);
+}
+.mist::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--grain);
+  opacity: 0.9;
+}
+
+/* White paper sheet with a little grain. */
+.sheet {
+  background-color: #fff;
+  background-image: var(--grain);
+  box-shadow:
+    0 1px 0 rgba(58, 56, 54, 0.04),
+    0 18px 40px -24px rgba(58, 56, 54, 0.35);
+}
+
 .wavy {
   background-image: var(--wave);
   background-repeat: repeat-x;
@@ -36,9 +81,67 @@ body {
   padding-bottom: 6px;
 }
 
+.foldie-range {
+  appearance: none;
+  height: var(--line);
+  background: color-mix(in srgb, var(--color-dusk) 45%, transparent);
+  border-radius: 2px;
+}
+.foldie-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #fff;
+  border: var(--line) solid var(--color-dusk);
+  cursor: pointer;
+}
+.foldie-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #fff;
+  border: var(--line) solid var(--color-dusk);
+  cursor: pointer;
+}
+
+/* Highlighted text: blush pink from the Figma folded examples. */
+::selection {
+  background-color: var(--color-blush);
+  color: var(--color-ink);
+}
+
 :focus-visible {
   outline: 2px dashed var(--color-dusk);
   outline-offset: 3px;
+}
+
+/* Printing: only the true-scale sheet. */
+.print-only {
+  display: none;
+}
+@media print {
+  @page {
+    margin: 8mm;
+  }
+  body {
+    background: #fff !important;
+  }
+  body * {
+    visibility: hidden;
+  }
+  .print-only,
+  .print-only * {
+    visibility: visible;
+  }
+  .print-only {
+    display: block;
+    position: absolute;
+    inset: 0;
+  }
+  .mist {
+    display: none;
+  }
 }
 
 /* Nav links: a hand-drawn wave in the text colour. Hover draws it in from the
@@ -84,5 +187,107 @@ body {
   }
   .nav-link:hover::after {
     animation: none;
+  }
+}
+
+/* Home ⇄ templates (see src/lib/pageTransitions.ts). Going in, the Monet photo
+   shrinks back into a card with the same 16 px corners as the panels, and the
+   cream page slides up over it, its top corners rounding off until it lands
+   full-bleed. Going home is quieter: the paper fades away, drifting down a touch,
+   while the photo settles back to full size. The logo crossfades where it stands. */
+:root {
+  --hand-off: 600ms;
+  --hand-off-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --card-radius: 16px;
+}
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(.paper-in),
+::view-transition-group(.paper-out) {
+  z-index: 1;
+}
+::view-transition-group(.logo) {
+  z-index: 2;
+  animation-duration: 300ms;
+}
+::view-transition-new(.paper-in) {
+  animation:
+    var(--hand-off) var(--hand-off-ease) both paper-up,
+    var(--hand-off) linear both paper-corners;
+}
+::view-transition-old(.paper-out) {
+  animation: 250ms ease-out both paper-away;
+}
+::view-transition-old(.photo-out) {
+  animation: var(--hand-off) var(--hand-off-ease) both photo-shrink;
+}
+::view-transition-new(.photo-in) {
+  animation:
+    500ms var(--hand-off-ease) both photo-settle,
+    500ms linear both photo-corners;
+}
+@keyframes paper-up {
+  from {
+    translate: 0 100%;
+  }
+}
+/* The top corners stay round while the paper moves and square off as it lands. */
+@keyframes paper-corners {
+  0%,
+  70% {
+    clip-path: inset(0 round var(--card-radius) var(--card-radius) 0 0);
+  }
+  100% {
+    clip-path: inset(0 round 0);
+  }
+}
+@keyframes paper-away {
+  from {
+    clip-path: inset(0 round 0);
+  }
+  30% {
+    clip-path: inset(0 round var(--card-radius));
+  }
+  to {
+    opacity: 0;
+    translate: 0 24px;
+    clip-path: inset(0 round var(--card-radius));
+  }
+}
+/* The photo grows back as a card: its corners stay round until it fills the screen. */
+@keyframes photo-settle {
+  from {
+    scale: 0.96;
+    filter: brightness(0.9);
+  }
+}
+@keyframes photo-corners {
+  0%,
+  85% {
+    clip-path: inset(0 round var(--card-radius));
+  }
+  100% {
+    clip-path: inset(0 round 0);
+  }
+}
+@keyframes photo-shrink {
+  from {
+    scale: 1;
+    clip-path: inset(0 round 0);
+    filter: brightness(1);
+  }
+  to {
+    scale: 0.92;
+    clip-path: inset(0 round calc(var(--card-radius) / 0.92));
+    filter: brightness(0.85);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
   }
 }

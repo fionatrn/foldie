@@ -1,20 +1,37 @@
 /* eslint-disable @next/next/no-img-element -- static SVGs drawn in Figma */
 import Link from "next/link";
+import { LogoFace, SparkleFace, StarFace, TurnableCube } from "./TurnableCube";
 
-/** Figma "Knopf / Primär": cream pill with a graphite arrow disc. Hover lifts, press dims. */
-export function PrimaryButton({ href, children, className = "" }: { href: string; children: string; className?: string }) {
+/** Figma "Knopf / Primär": cream pill with a graphite arrow disc. On hover the two swap colours. */
+export function PrimaryButton({
+  href,
+  children,
+  className = "",
+  transitionTypes,
+}: {
+  href: string;
+  children: string;
+  className?: string;
+  transitionTypes?: string[];
+}) {
   return (
     <Link
       href={href}
-      className={`group inline-flex items-center gap-[18px] rounded-full bg-[#FFFCFA] py-2 pl-[30px] pr-2 text-[23px] text-ink transition-[background-color,box-shadow] duration-200 hover:bg-white hover:shadow-[0_6px_18px_rgba(46,44,42,0.22)] active:bg-[#EFEAE4] active:shadow-none ${className}`}
+      transitionTypes={transitionTypes}
+      className={`group inline-flex items-center gap-[18px] rounded-full bg-[#FFFCFA] py-2 pl-[30px] pr-2 text-[23px] text-ink transition-colors duration-200 hover:bg-ink hover:text-[#FFFCFA] ${className}`}
     >
       {children}
-      <span className="grid size-11 place-items-center overflow-clip rounded-full bg-ink">
-        <img
-          alt=""
-          src="/home/arrow-button.svg"
-          className="size-6 transition-transform duration-200 group-hover:translate-x-1 group-active:translate-x-0"
-        />
+      <span className="grid size-11 place-items-center overflow-clip rounded-full bg-ink text-[#FFFCFA] transition-colors duration-200 group-hover:bg-[#FFFCFA] group-hover:text-ink">
+        {/* Figma arrow-button.svg, stroked with currentColor so it can swap colour */}
+        <svg viewBox="0 0 24 24" fill="none" className="size-6" aria-hidden>
+          <path
+            d="M4 12.3C9 11.6 15 12.6 20.5 12M15 6.6C16.9 8.5 18.8 10.4 20.6 12C18.8 13.7 17 15.4 15.2 17.5"
+            stroke="currentColor"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
       </span>
     </Link>
   );
@@ -55,30 +72,14 @@ function OvalLabel({
   );
 }
 
-function LogoFace() {
-  return (
-    <>
-      <p className="absolute w-full text-center font-display text-[36px] leading-normal text-ink" style={{ top: 38 }}>
-        foldie
-      </p>
-      <p className="absolute w-full text-center text-[15px] leading-normal text-ink-soft" style={{ top: 86 }}>
-        60 × 60 mm
-      </p>
-    </>
-  );
-}
-
-function SparkleFace({ shift = 0 }: { shift?: number }) {
-  return (
-    <>
-      <img alt="" src="/home/sparkle-l.svg" className="absolute size-16" style={{ left: 40 - shift, top: 40 - shift }} />
-      <img alt="" src="/home/sparkle-s.svg" className="absolute size-5" style={{ left: 102 - shift, top: 26 - shift }} />
-    </>
-  );
-}
-
 /** Flat dieline and the cube folded from the very same faces. Positions in artboard px. */
-export function TemplateAndCube({ labels = true, dieline = true }: { labels?: boolean; dieline?: boolean }) {
+export function TemplateAndCube({
+  labels = true,
+  dieline = true,
+}: {
+  labels?: boolean;
+  dieline?: boolean;
+}) {
   return (
     <>
       {labels && (
@@ -92,8 +93,7 @@ export function TemplateAndCube({ labels = true, dieline = true }: { labels?: bo
         <img alt="" src="/home/dieline.svg" className="absolute inset-0 block size-full max-w-none" />
       </div>
       <div className="absolute size-36 overflow-clip" style={{ left: 98, top: 384 }}>
-        <img alt="" src="/home/face-star-l.svg" className="absolute size-7" style={{ left: 50, top: 50 }} />
-        <img alt="" src="/home/face-star-s.svg" className="absolute size-[18px]" style={{ left: 80, top: 78 }} />
+        <StarFace />
       </div>
       <div className="absolute size-36 overflow-clip whitespace-nowrap" style={{ left: 386, top: 384 }}>
         <LogoFace />
@@ -105,13 +105,8 @@ export function TemplateAndCube({ labels = true, dieline = true }: { labels?: bo
         </>
       )}
 
-      {/* The folded cube, exported from Figma "Folded cube" (36:36) with its shadow */}
-      <img
-        alt=""
-        src="/home/cube.svg"
-        className="absolute block max-w-none"
-        style={{ left: 564.79, top: 551.3, width: 312, height: 349 }}
-      />
+      {/* The folded cube (Figma "Folded cube" 36:36), centred where Figma draws it; drag it to turn */}
+      <TurnableCube style={{ left: 706.71, top: 704 }} hint hintStyle={{ left: 790, top: 540 }} />
 
       {labels && (
         <>

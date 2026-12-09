@@ -15,6 +15,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${sunshiney.variable} ${swanky.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
+        <div className="mist" aria-hidden />
         {children}
       </body>
     </html>
