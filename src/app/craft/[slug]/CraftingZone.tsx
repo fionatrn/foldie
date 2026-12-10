@@ -49,8 +49,8 @@ const PATTERN_LABEL: Record<PatternId, string> = {
   "ribbon-cross": "Bow",
 };
 const SAMPLE_FACE: Face = { id: "sample", name: "", points: [[0, 0], [40, 0], [40, 40], [0, 40]] };
-/** What the floating tools cover of the stage (px): the rail and tool card left, the bottom bar below. */
-const ROOM: Room = { left: 460, top: 16, right: 24, bottom: 92 };
+/** What the cards cover of the stage on large screens (px): the rail left, the tool card right, the bottom bar below. */
+const ROOM: Room = { left: 172, top: 70, right: 436, bottom: 104 };
 /** Saved colours kept at most; the oldest go first. */
 const MAX_COLOURS = 12;
 
@@ -152,8 +152,8 @@ export function CraftingZone({ slug }: { slug: string }) {
   const [textInk, setTextInk] = useState<string | undefined>(undefined);
   /** The text last copied or cut here, kept whole (font, size, turn, colour). */
   const copied = useRef<TextElement | null>(null);
-  /** The tool whose card is open; null when the card is folded away. */
-  const [tool, setTool] = useState<ToolId | null>("colour");
+  /** The tool whose card is open. */
+  const [tool, setTool] = useState<ToolId>("colour");
   /** How far the shape is folded: 0 is the flat net you work on, 1 the finished shape. */
   const [progress, setProgress] = useState(1);
   const foldGlide = useRef<number | null>(null);
@@ -321,12 +321,9 @@ export function CraftingZone({ slug }: { slug: string }) {
         <Steps current={1} hrefs={["/templates", undefined, `/craft/${slug}/print`]} onStep={(i) => i === 2 && save()} />
       </SiteHeader>
 
-      <main className="flex w-full flex-1 flex-col px-6 pb-6 pt-2 sm:px-16 sm:pb-[38px] sm:pt-[22px] lg:min-h-0">
-        {/* The stage: the piece fills it, the tools float over it. */}
-        <section
-          aria-labelledby="net-title"
-          className={`${panel} relative min-h-[680px] flex-1 overflow-hidden bg-[#FBF8F4] bg-[radial-gradient(rgba(58,56,54,0.09)_1px,transparent_1px)] bg-size-[22px_22px] lg:min-h-0`}
-        >
+      <main className="relative flex w-full flex-1 flex-col gap-4 px-6 pb-6 pt-2 sm:px-16 sm:pb-[38px] lg:block lg:min-h-0 lg:p-0">
+        {/* The stage: the piece stands free on the paper; only the tools around it are cards. */}
+        <section aria-labelledby="net-title" className="relative h-[68svh] min-h-[460px] max-lg:order-1 lg:absolute lg:inset-0 lg:h-auto lg:min-h-0">
           {/* The flat net to work on, and the shape folding up from it: one shows at a time. */}
           <Workspace
             ref={workspace}
@@ -349,17 +346,19 @@ export function CraftingZone({ slug }: { slug: string }) {
             onSelect={pickPage}
             onTurned={() => setTurned(true)}
             controls={flat ? null : controls}
-            className={`absolute inset-0 transition-opacity duration-300 ${flat ? "pointer-events-none invisible opacity-0" : ""}`}
+            className={`absolute inset-0 transition-opacity duration-300 lg:bottom-[104px] lg:left-[172px] lg:right-[436px] lg:top-[70px] ${
+              flat ? "pointer-events-none invisible opacity-0" : ""
+            }`}
           />
-          {!flat && !turned && <TurnHint className="right-[28%] top-[16%] text-dusk" />}
+          {!flat && !turned && <TurnHint className="right-[20%] top-[14%] text-dusk lg:right-[calc(436px+12%)]" />}
 
-          {/* What this is, top right; the cut and fold lines when the net lies flat. */}
-          <div className="pointer-events-none absolute right-4 top-4 flex flex-col items-end gap-2 text-right">
-            <h2 id="net-title" className={`${title} [text-shadow:0_1px_0_#FBF8F4]`}>
+          {/* What this is, over the piece; the cut and fold lines when the net lies flat. */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center gap-1 text-center">
+            <h2 id="net-title" className={title}>
               {net.name}
             </h2>
             {flat && (
-              <p className={`flex items-center gap-5 rounded-full bg-white/85 px-4 py-1 backdrop-blur ${text}`}>
+              <p className={`flex items-center gap-5 text-ink-soft ${text}`}>
                 <span className="flex items-center gap-2">
                   <svg width="24" height="4" aria-hidden>
                     <line x1="2" y1="2" x2="22" y2="2" stroke="#3A3836" strokeWidth={LINE} strokeLinecap="round" />
@@ -380,13 +379,14 @@ export function CraftingZone({ slug }: { slug: string }) {
               </Link>
             )}
           </div>
+        </section>
 
-          {/* Tools for the selected page: a rail of tools, and the card of the one picked. */}
-          <aside
-            aria-label="Page tools"
-            className="pointer-events-none absolute bottom-[92px] left-4 top-4 flex items-start gap-3"
-          >
-            <nav aria-label="Tools" className={`${floating} flex flex-col gap-1 p-1.5`}>
+        {/* Tools for the selected page: a long rail of tools on the left, the picked tool's card on the right. */}
+        <aside aria-label="Page tools" className="pointer-events-none flex flex-col gap-4 max-lg:order-2 lg:contents">
+            <nav
+              aria-label="Tools"
+              className={`${floating} flex gap-1 p-1.5 max-lg:self-start lg:absolute lg:bottom-[38px] lg:left-16 lg:top-0 lg:flex-col`}
+            >
               {TOOLS.map((t) => {
                 const on = !!face && tool === t.id;
                 return (
@@ -395,7 +395,7 @@ export function CraftingZone({ slug }: { slug: string }) {
                     type="button"
                     aria-pressed={on}
                     disabled={!face}
-                    onClick={() => setTool(on ? null : t.id)}
+                    onClick={() => setTool(t.id)}
                     className={`flex w-[62px] flex-col items-center gap-1 rounded-[12px] py-2 text-[15px] leading-none transition-colors disabled:pointer-events-none disabled:opacity-35 ${
                       on ? "bg-dusk text-white" : "text-ink hover:bg-[#E7EDF3] hover:text-dusk"
                     }`}
@@ -409,7 +409,7 @@ export function CraftingZone({ slug }: { slug: string }) {
               })}
             </nav>
 
-            <div className={`${floating} flex max-h-full w-[min(340px,calc(100vw-160px))] flex-col overflow-hidden py-3 pr-1`}>
+            <div className={`${floating} flex flex-col overflow-hidden py-3 pr-1 lg:absolute lg:bottom-[112px] lg:right-16 lg:top-0 lg:w-[340px]`}>
               <div className={`px-5 pb-2 pt-1 ${text} ${scrollBody}`}>
                 <h1 className={`${title} ${face ? "" : "text-ink-soft"}`}>{face ? face.name : "No page selected"}</h1>
 
@@ -576,8 +576,9 @@ export function CraftingZone({ slug }: { slug: string }) {
                   </div>
                 )}
 
-                {face && tool && (
-                  <div className="mt-5 border-t-[length:var(--line)] border-dashed border-ink-soft/40 pt-3">
+              </div>
+              {face && (
+                <div className={`mx-5 mt-auto border-t-[length:var(--line)] border-dashed border-ink-soft/40 pt-3 ${text}`}>
                     <button
                       type="button"
                       onClick={() => {
@@ -588,15 +589,13 @@ export function CraftingZone({ slug }: { slug: string }) {
                     >
                       Reset design
                     </button>
-                  </div>
-                )}
-              </div>
+                </div>
+              )}
             </div>
-          </aside>
+        </aside>
 
-          {/* Along the bottom: flat to folded in the middle with the view's zoom and turn, the way on at the right. */}
-          <div className="pointer-events-none absolute inset-x-4 bottom-4 flex flex-wrap items-end justify-center gap-3 lg:grid lg:grid-cols-[1fr_auto_1fr]">
-            <span aria-hidden className="hidden lg:block" />
+        {/* Along the bottom, between the cards: flat to folded, and the view's zoom and turn. */}
+        <div className="pointer-events-none flex justify-center max-lg:order-1 lg:absolute lg:bottom-[38px] lg:left-[172px] lg:right-[436px]">
             <div className={`${floating} flex flex-wrap items-center justify-center gap-2 rounded-full px-3 py-1.5`}>
               <div className={`flex items-center gap-3 px-1 ${text}`}>
                 <button type="button" onClick={() => foldTo(0)} className={`transition-colors hover:text-dusk ${flat ? "text-dusk" : "text-ink-soft"}`}>
@@ -623,10 +622,13 @@ export function CraftingZone({ slug }: { slug: string }) {
               <span aria-hidden className="h-6 w-px bg-ink-soft/25" />
               <div ref={setControls} role="toolbar" aria-label="View" className="flex items-center gap-0.5" />
             </div>
-            <div className={`pointer-events-auto flex items-center justify-end gap-5 ${text}`}>
+        </div>
+
+        {/* The way on, under the tool card. */}
+        <div className={`flex items-center justify-end gap-5 max-lg:order-3 lg:absolute lg:bottom-[38px] lg:right-16 lg:w-[340px] ${text}`}>
               <button
                 type="button"
-                className="rounded-full bg-white/85 px-4 py-2 text-ink-soft backdrop-blur transition-colors hover:text-dusk"
+                className="text-ink-soft transition-colors hover:text-dusk"
                 onClick={() => flash(save() ? "Saved in this browser" : "Couldn't save: try smaller photos")}
               >
                 Save
@@ -642,9 +644,7 @@ export function CraftingZone({ slug }: { slug: string }) {
                 Save &amp; export
                 <DrawnArrow />
               </button>
-            </div>
-          </div>
-        </section>
+        </div>
       </main>
 
       {(toast || !storageOk) && (

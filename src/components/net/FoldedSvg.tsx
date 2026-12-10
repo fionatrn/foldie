@@ -1,5 +1,5 @@
 import { BLANK_FACE, type Design } from "@/lib/design";
-import { apply, camera, foldTransforms, mul, type NetTemplate, type Vec3 } from "@/lib/net";
+import { apply, camera, foldTransforms, mul, type Mat, type NetTemplate, type Vec3 } from "@/lib/net";
 import { LINE } from "@/lib/line";
 import { FaceArt } from "./FaceArt";
 
@@ -12,8 +12,14 @@ type Props = {
   pitch?: number;
   selected?: string | null;
   onSelect?: (faceId: string) => void;
+  /** A camera matrix (see `camera`) to draw with instead of yaw and pitch. */
+  view?: Mat;
+  /** What to show: this world point in the middle, `half` mm each way. Left out, the whole shape. */
+  frame?: Framing;
   className?: string;
 };
+
+export type Framing = { centre: Vec3; half: number };
 
 const LIGHT: Vec3 = (() => {
   const v: Vec3 = [0.35, 0.65, 0.75];
@@ -30,6 +36,12 @@ function boundingSphere(net: NetTemplate, transforms: ReturnType<typeof foldTran
   return { mid, radius };
 }
 
+/** The whole shape, folded as far as `progress`, centred and with a little room around it. */
+export function wholeShape(net: NetTemplate, progress: number): Framing {
+  const { mid, radius } = boundingSphere(net, foldTransforms(net, progress));
+  return { centre: mid, half: radius * 1.08 };
+}
+
 /** The net folded up (fully or part way) and drawn with a simple orthographic camera. */
 export function FoldedSvg({
   net,
@@ -40,15 +52,17 @@ export function FoldedSvg({
   pitch = 24,
   selected,
   onSelect,
+  view,
+  frame,
   className,
 }: Props) {
   const transforms = foldTransforms(net, progress);
-  const cam = camera(yaw, pitch);
+  const cam = view ?? camera(yaw, pitch);
 
   // Centre on the folded object, sized by its bounding sphere so rotating never zooms.
   const { mid, radius } = boundingSphere(net, transforms);
-  const c = apply(cam, mid);
-  const pad = radius * 1.08;
+  const c = apply(cam, frame?.centre ?? mid);
+  const pad = frame?.half ?? radius * 1.08;
   // Unfolding grows the net, so the picture zooms out. Lines shrink with it, so they
   // keep the same weight against the shape instead of looking heavier as it opens.
   const zoom = progress >= 1 ? 1 : boundingSphere(net, foldTransforms(net, 1)).radius / radius;
@@ -71,6 +85,7 @@ export function FoldedSvg({
     <svg
       viewBox={`${c[0] - pad} ${-c[1] - pad} ${pad * 2} ${pad * 2}`}
       className={className}
+      overflow="visible"
       xmlns="http://www.w3.org/2000/svg"
     >
       {drawn.map(({ face, m, pts, front, light }) => {

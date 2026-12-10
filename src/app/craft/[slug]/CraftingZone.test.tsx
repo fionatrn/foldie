@@ -484,6 +484,16 @@ describe("crafting zone: layout", () => {
     expect(screen.queryByRole("img", { name: "Drag to turn" })).not.toBeInTheDocument();
   });
 
+  it("picks a side clicked on the shape, leaving it folded as far as it was", async () => {
+    const user = userEvent.setup();
+    render(<CraftingZone slug="cube" />);
+    fireEvent.change(foldSlider(), { target: { value: "0.5" } });
+    const side = document.querySelector("#craft-3d-front")!.closest("g.cursor-pointer")!;
+    await user.click(side);
+    expect(heading()).toHaveTextContent("Front");
+    expect(foldSlider()).toHaveValue("0.5");
+  });
+
   it("lays the net flat to place new text on the page", async () => {
     const user = userEvent.setup();
     render(<CraftingZone slug="cube" />);
@@ -509,7 +519,7 @@ describe("crafting zone: tool rows", () => {
     expect(within(tools()).getByRole("group", { name: "Patterns" })).toBeInTheDocument();
     expect(within(tools()).queryByRole("group", { name: "Colours" })).not.toBeInTheDocument();
     await user.click(within(tools()).getByRole("button", { name: "Pattern" }));
-    expect(within(tools()).queryByRole("group", { name: "Patterns" })).not.toBeInTheDocument();
+    expect(within(tools()).getByRole("group", { name: "Patterns" })).toBeInTheDocument();
     expect(heading()).toHaveTextContent("Lid");
   });
 
