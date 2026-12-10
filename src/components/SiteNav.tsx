@@ -8,7 +8,6 @@ import { Logo, type LogoTone } from "./Logo";
 
 const LINKS = [
   { href: "/templates", label: "Templates" },
-  { href: "/how-it-works", label: "How it works" },
   { href: "/about", label: "About" },
 ];
 
@@ -26,7 +25,7 @@ export function SiteHeader({ tone = "graphite", children }: { tone?: LogoTone; c
   );
 }
 
-/** Navigation M1: logo left, three text links right. */
+/** Navigation M1: logo left, text links right. */
 export function SiteNav({ tone = "graphite" }: { tone?: LogoTone }) {
   const path = usePathname();
   const cream = tone === "cream";
