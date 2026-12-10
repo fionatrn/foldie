@@ -33,6 +33,7 @@ import { useProject } from "@/lib/useProject";
 import { ColourPicker } from "./ColourPicker";
 import { FoldStage } from "./FoldStage";
 import { SwatchButton } from "./SwatchButton";
+import { StartOverDialog } from "./StartOverDialog";
 import { TextBar } from "./TextBar";
 import { Workspace, type Room, type WorkspaceHandle } from "./Workspace";
 
@@ -115,9 +116,12 @@ export function CraftingZone({ slug }: { slug: string }) {
   const workspace = useRef<WorkspaceHandle>(null);
   /** The element picked on the close-up page, if any. */
   const [active, setActive] = useState<string | null>(null);
-  /** A short note along the bottom, with a way back when it says something was undone. */
-  const [toast, setToast] = useState<{ msg: string; undo?: () => void } | null>(null);
+  /** A short note along the bottom. */
+  const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | null>(null);
+  /** Asking whether to start over; focus goes back to the button that asked. */
+  const [confirming, setConfirming] = useState(false);
+  const startOverButton = useRef<HTMLButtonElement>(null);
   /** The folded shape has been turned once, so the drag hint can go. */
   const [turned, setTurned] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -254,11 +258,11 @@ export function CraftingZone({ slug }: { slug: string }) {
   const current: FaceDesign = (selected && design[selected]) || BLANK_FACE;
   const activeText = current.elements.find((e) => e.id === active) ?? null;
 
-  /** Shows `msg` for a moment; with `undo`, for longer, with a button that calls it. */
-  const flash = (msg: string, undo?: () => void) => {
+  /** Shows `msg` for a moment. */
+  const flash = (msg: string) => {
     if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
-    setToast({ msg, undo });
-    toastTimer.current = window.setTimeout(() => setToast(null), undo ? 6000 : 2200);
+    setToast(msg);
+    toastTimer.current = window.setTimeout(() => setToast(null), 2200);
   };
   const update = (patch: Partial<FaceDesign>) => {
     if (!selected) return;
@@ -298,15 +302,15 @@ export function CraftingZone({ slug }: { slug: string }) {
     update({ elements: current.elements.filter((e) => e.id !== activeText.id) });
     setActive(null);
   };
-  /** Back to the example design, with a way back from it for a moment. */
+  const closeConfirm = () => {
+    setConfirming(false);
+    startOverButton.current?.focus();
+  };
+  /** Back to the example design, once the dialog has been answered with yes. */
   const startOver = () => {
-    const before = design;
     setDesign(exampleDesign(slug));
     setActive(null);
-    flash("Back to the example design", () => {
-      setDesign(before);
-      setToast(null);
-    });
+    closeConfirm();
   };
   const applyToAll = () => {
     const next = { ...design };
@@ -558,7 +562,7 @@ export function CraftingZone({ slug }: { slug: string }) {
 
         {/* Along the bottom, between the cards: flat to folded, and the view's zoom and turn. */}
         <div className="pointer-events-none flex justify-center max-lg:order-1 lg:absolute lg:bottom-[38px] lg:left-[512px] lg:right-[344px]">
-            <div className={`${floating} flex flex-wrap items-center justify-center gap-2 rounded-full px-3 py-1.5`}>
+            <div className={`${floating} flex min-h-[58px] flex-wrap items-center justify-center gap-2 rounded-full px-3 py-1.5`}>
               <div className={`flex items-center gap-3 px-1 ${text}`}>
                 <button type="button" onClick={() => foldTo(0)} className={`transition-colors hover:text-dusk ${flat ? "text-dusk" : "text-ink-soft"}`}>
                   flat
@@ -594,33 +598,39 @@ export function CraftingZone({ slug }: { slug: string }) {
             </div>
         </div>
 
-        {/* Back to the start, top right: away from the way on, and clear of the bar along the bottom. */}
-        <div className={`flex justify-end max-lg:order-3 lg:absolute lg:right-16 lg:top-[22px] ${text}`}>
-          <button type="button" className="text-ink-soft transition-colors hover:text-dusk" onClick={startOver}>
-            Start over
-          </button>
-        </div>
-
-        {/* The way on, bottom right. */}
-        <div className={`flex items-center justify-end gap-5 max-lg:order-3 lg:absolute lg:bottom-[38px] lg:right-16 ${text}`}>
-              <button
-                type="button"
-                className="text-ink-soft transition-colors hover:text-dusk"
-                onClick={() => flash(save() ? "Saved in this browser" : "Couldn't save: try smaller photos")}
-              >
-                Save
-              </button>
-              <button
-                type="button"
-                className={`${nextPill} whitespace-nowrap`}
-                onClick={() => {
-                  save();
-                  router.push(`/craft/${slug}/print`);
-                }}
-              >
-                Save &amp; export
-                <DrawnArrow />
-              </button>
+        {/* The whole design, bottom right, in a card like the bar beside it: start over, quietly, and the way on.
+            Every change is kept as it is made, so there is no Save of its own. */}
+        <div className="flex justify-end max-lg:order-3 lg:absolute lg:bottom-[38px] lg:right-16">
+          <div className={`${floating} flex items-center gap-2 rounded-full p-1.5`}>
+            <button
+              ref={startOverButton}
+              type="button"
+              aria-label="Start over"
+              data-tip="Start over"
+              aria-haspopup="dialog"
+              onClick={() => setConfirming(true)}
+              className="grid size-[42px] place-items-center rounded-full text-ink transition-colors hover:bg-[#E7EDF3] hover:text-dusk"
+            >
+              {/* A rubber, rubbing out down to the paper: drawn by hand like the tools in the rail */}
+              <svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M14.7 25.1C12.3 22.8 9.9 20.5 7.5 18.1C6.7 17.3 6.7 16.3 7.5 15.5C10.7 12.2 14 9 17.2 5.8C18 5 19 5 19.8 5.8C21.9 7.9 24.1 10 26.2 12.1C27 12.9 27 13.9 26.2 14.7C23 17.9 19.8 21.3 16.6 24.5C16 25.2 15.3 25.5 14.7 25.1Z" />
+                <path d="M12.2 10.8C15.3 13.9 18.3 16.9 21.3 19.9" />
+                <path d="M18.4 26.3C21.1 26.1 23.9 26.4 26.6 26.2" />
+              </svg>
+            </button>
+            <span aria-hidden className="h-6 w-px bg-ink-soft/25" />
+            <button
+              type="button"
+              className={`${nextPill} whitespace-nowrap`}
+              onClick={() => {
+                save();
+                router.push(`/craft/${slug}/print`);
+              }}
+            >
+              Save &amp; export
+              <DrawnArrow />
+            </button>
+          </div>
         </div>
       </main>
 
@@ -629,14 +639,11 @@ export function CraftingZone({ slug }: { slug: string }) {
           role="status"
           className={`fixed bottom-6 left-1/2 z-10 -translate-x-1/2 rounded-full bg-ink px-5 py-2 text-paper shadow-lg ${text}`}
         >
-          {toast ? toast.msg : "Photos are too big to keep in this browser. They'll be lost on reload."}
-          {toast?.undo && (
-            <button type="button" onClick={toast.undo} className="ml-4 underline underline-offset-4 transition-colors hover:text-white">
-              Undo
-            </button>
-          )}
+          {toast ?? "Photos are too big to keep in this browser. They'll be lost on reload."}
         </div>
       )}
+
+      {confirming && <StartOverDialog onKeep={closeConfirm} onStartOver={startOver} />}
 
       <PrintSheet net={net} design={design} />
     </div>

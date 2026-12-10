@@ -445,7 +445,7 @@ describe("crafting zone: keeping the work", () => {
 });
 
 describe("crafting zone: layout", () => {
-  it("keeps the top bar to logo and steps, with Save and Save & export on the stage", async () => {
+  it("keeps the top bar to logo and steps, with Save & export on the stage", async () => {
     const user = userEvent.setup();
     render(<CraftingZone slug="cube" />);
 
@@ -750,18 +750,48 @@ describe("crafting zone: the text bar", () => {
 });
 
 describe("crafting zone: starting over", () => {
-  it("goes back to the example design, away from the tools, with a way back", async () => {
+  const startOver = () => screen.getByRole("button", { name: "Start over" });
+  const dialog = () => screen.getByRole("alertdialog", { name: "Start over?" });
+
+  it("sits with Save & export in one card, away from the tools, with no Save of its own", () => {
+    render(<CraftingZone slug="cube" />);
+    expect(startOver().parentElement).toContainElement(screen.getByRole("button", { name: "Save & export" }));
+    expect(tools()).not.toContainElement(startOver());
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+  });
+
+  it("asks first, and keeps the design when told to, with focus back on the button", async () => {
     const user = userEvent.setup();
     render(<CraftingZone slug="cube" />);
     await addText(user);
-    expect(tools()).not.toContainElement(screen.getByRole("button", { name: "Start over" }));
 
-    await user.click(screen.getByRole("button", { name: "Start over" }));
-    expect(within(surface()).queryByRole("button", { name: "Text: your text" })).not.toBeInTheDocument();
-    const note = screen.getByText("Back to the example design").closest("[role=status]") as HTMLElement;
-    expect(note).toBeInTheDocument();
+    await user.click(startOver());
+    expect(within(dialog()).getByRole("button", { name: "Keep my design" })).toHaveFocus();
+    await user.click(within(dialog()).getByRole("button", { name: "Keep my design" }));
 
-    await user.click(within(note).getByRole("button", { name: "Undo" }));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(startOver()).toHaveFocus();
     expect(within(surface()).getByRole("button", { name: "Text: your text" })).toBeInTheDocument();
+  });
+
+  it("keeps the design on Escape", async () => {
+    const user = userEvent.setup();
+    render(<CraftingZone slug="cube" />);
+    await addText(user);
+    await user.click(startOver());
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(within(surface()).getByRole("button", { name: "Text: your text" })).toBeInTheDocument();
+  });
+
+  it("goes back to the example design once it is confirmed", async () => {
+    const user = userEvent.setup();
+    render(<CraftingZone slug="cube" />);
+    await addText(user);
+    await user.click(startOver());
+    await user.click(within(dialog()).getByRole("button", { name: "Start over" }));
+
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(within(surface()).queryByRole("button", { name: "Text: your text" })).not.toBeInTheDocument();
   });
 });
