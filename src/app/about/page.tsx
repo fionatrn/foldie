@@ -1,28 +1,85 @@
 import type { Metadata } from "next";
-import { ButtonLink } from "@/components/Button";
+import Image from "next/image";
+import Link from "next/link";
+import { nextPill, panel } from "@/components/appStyles";
+import { DrawnArrow } from "@/components/DrawnArrow";
 import { SiteNav } from "@/components/SiteNav";
+import fiona from "../../../public/about/fiona.webp";
+import monet from "../../../public/home/monet.jpg";
+
+/* eslint-disable @next/next/no-img-element -- static SVG accents */
 
 export const metadata: Metadata = { title: "About" };
 
+const PORTFOLIO = "https://fiona-tran.com";
+
+/** Running text on this page: as large as the home page's, a little smaller on short laptop screens so it all fits. */
+const body = "text-[22px] leading-[32px] sm:text-[26px] sm:leading-[38px] xl:text-[28px] xl:leading-[40px] short:text-[24px] short:leading-[35px]";
+/** The pills here, a size up from the app pages to match. */
+const bigPill = "!py-3 !pl-7 !pr-6 !text-[24px] xl:!text-[26px] short:!py-2.5 short:!text-[22px]";
+/** Cream lettering straight on the painting, lifted off it like the nav links. */
+const onPainting = "text-[#FFFCFA] [text-shadow:0_1px_10px_rgba(31,28,28,0.55)]";
+/** A light pill on the painting, no border: it turns dark grey under the pointer. */
+const lightPill =
+  "inline-flex items-center gap-2 rounded-full bg-[#FFFCFA] text-ink transition-[background-color,color,transform] hover:bg-ink hover:text-[#FFFCFA] active:translate-y-px";
+
+// The Monet ground of the home page: foldie in a white card on the left, me on the right, a polaroid and a few words.
 export default function About() {
   return (
-    <>
-      <SiteNav />
-      <main className="mx-auto w-full max-w-3xl flex-1 px-6 pb-24">
-        <h1 className="mt-6 font-display text-6xl">About foldie</h1>
-        <div className="sheet mt-10 space-y-4 rounded-[6px] p-8 text-[19px] sm:p-10">
-          <p>
-            foldie turns a sheet of paper into a small object worth giving: a photo cube, a box for a ring, a little
-            house for someone&apos;s new flat.
+    <div className="relative isolate flex min-h-svh flex-col overflow-hidden bg-[#9a9590]">
+      <Image src={monet} alt="" fill priority placeholder="blur" sizes="100vw" className="-z-20 object-cover" />
+      <div className="absolute inset-0 -z-10 bg-[rgba(46,44,42,0.28)]" aria-hidden />
+
+      <SiteNav tone="cream" />
+
+      <main className="grid w-full flex-1 items-center gap-14 px-6 pb-12 pt-6 sm:px-16 sm:pb-[38px] lg:grid-cols-2 lg:gap-20 lg:pb-6 lg:pt-2 short:pt-0">
+        <section className={`${panel} flex flex-col p-8 text-ink sm:p-12 xl:p-14`}>
+          <h1 className="font-display text-[52px] leading-[60px] sm:text-[72px] sm:leading-[80px] xl:text-[84px] xl:leading-[88px] short:text-[68px] short:leading-[72px]">
+            About foldie
+          </h1>
+          <p className={`mt-5 ${body}`}>
+            foldie turns a sheet of paper into a small gift: a photo cube, a box for a ring, a little house for someone&apos;s
+            new flat.
           </p>
-          <p className="text-ink-soft">
-            Everything happens in your browser. Your designs and photos stay on this device and are never uploaded.
+          <p className={`mt-4 text-ink-soft ${body}`}>Everything happens in your browser. Your photos never leave this device.</p>
+          <div className="mt-8">
+            <Link href="/templates" className={`${nextPill} ${bigPill}`}>
+              Get started
+              <DrawnArrow />
+            </Link>
+          </div>
+        </section>
+
+        <section aria-labelledby="me" className="flex flex-col items-center text-center">
+          {/* A polaroid, pinned a little crooked; it straightens up when you point at it. */}
+          <figure className="sheet relative w-full max-w-[300px] rotate-3 rounded-[6px] p-4 pb-0 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:rotate-0 sm:max-w-[380px] sm:p-5 sm:pb-0 lg:max-w-[min(400px,calc(100svh-460px))]">
+            <div className="relative aspect-[4/5] overflow-hidden rounded-[2px] lg:aspect-square">
+              <Image
+                src={fiona}
+                alt="Portrait of Fiona Tran"
+                fill
+                placeholder="blur"
+                sizes="(min-width: 1024px) 400px, 90vw"
+                className="object-cover object-[50%_35%]"
+              />
+            </div>
+            <figcaption id="me" className="py-3 font-display text-[40px] leading-[48px] text-ink sm:text-[52px] sm:leading-[60px] short:text-[44px] short:leading-[52px]">
+              Hi, I&apos;m Fiona!
+            </figcaption>
+            <img alt="" src="/home/sparkle-l.svg" className="absolute -left-8 -top-7 size-16 -rotate-12" />
+            <img alt="" src="/home/sparkle-s.svg" className="absolute -left-11 top-12 size-6" />
+          </figure>
+
+          <p className={`mt-9 max-w-[560px] ${body} ${onPainting} short:mt-7`}>
+            I study computer science in Braunschweig and build things from the database to the last detail. foldie is where
+            code meets paper.
           </p>
-        </div>
-        <ButtonLink href="/templates" variant="primary" className="mt-10 px-8 py-3 text-xl">
-          Get started <span aria-hidden>→</span>
-        </ButtonLink>
+          <a href={PORTFOLIO} target="_blank" rel="noopener noreferrer" className={`mt-7 ${lightPill} ${bigPill} short:mt-5`}>
+            More about me
+            <DrawnArrow />
+          </a>
+        </section>
       </main>
-    </>
+    </div>
   );
 }
