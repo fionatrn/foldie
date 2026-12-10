@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { nextPill, outlinePill, panel } from "@/components/appStyles";
+import { nextPill, panel } from "@/components/appStyles";
 import { DrawnArrow } from "@/components/DrawnArrow";
 import { SiteNav } from "@/components/SiteNav";
 import fiona from "../../../public/about/fiona.webp";
@@ -19,6 +19,9 @@ const body = "text-[22px] leading-[32px] sm:text-[26px] sm:leading-[38px] xl:tex
 const bigPill = "!py-3 !pl-7 !pr-6 !text-[24px] xl:!text-[26px] short:!py-2.5 short:!text-[22px]";
 /** Cream lettering straight on the painting, lifted off it like the nav links. */
 const onPainting = "text-[#FFFCFA] [text-shadow:0_1px_10px_rgba(31,28,28,0.55)]";
+/** A light pill on the painting, no border: it turns dark grey under the pointer. */
+const lightPill =
+  "inline-flex items-center gap-2 rounded-full bg-[#FFFCFA] text-ink transition-[background-color,color,transform] hover:bg-ink hover:text-[#FFFCFA] active:translate-y-px";
 
 // The Monet ground of the home page: foldie in a white card on the left, me on the right, a polaroid and a few words.
 export default function About() {
@@ -71,7 +74,7 @@ export default function About() {
             I study computer science in Braunschweig and build things from the database to the last detail. foldie is where
             code meets paper.
           </p>
-          <a href={PORTFOLIO} target="_blank" rel="noopener noreferrer" className={`mt-7 ${outlinePill} ${bigPill} short:mt-5`}>
+          <a href={PORTFOLIO} target="_blank" rel="noopener noreferrer" className={`mt-7 ${lightPill} ${bigPill} short:mt-5`}>
             More about me
             <DrawnArrow />
           </a>
