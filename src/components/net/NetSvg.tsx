@@ -1,5 +1,5 @@
 import { BLANK_FACE, type Design } from "@/lib/design";
-import { classifyEdges, netBounds, tabPolygon, type NetTemplate } from "@/lib/net";
+import { classifyEdges, netBounds, tabPolygon, tabSides, type NetTemplate } from "@/lib/net";
 import { LINE } from "@/lib/line";
 import { FaceArt } from "./FaceArt";
 
@@ -19,15 +19,23 @@ type Props = {
    * so the parent can move, turn and zoom it with a transform.
    */
   nested?: boolean;
+  /** Screen width of the lines (a CSS length), when not LINE: see `smallLine`. */
+  line?: string;
 };
 
 /** The flat dieline: artwork, glue tabs, solid cut lines and dashed fold lines. */
-export function NetSvg({ net, design, idPrefix, print, selected, onSelect, className, margin = 6, nested }: Props) {
+export function NetSvg({ net, design, idPrefix, print, selected, onSelect, className, margin = 6, nested, line: width }: Props) {
   const b = netBounds(net);
   const faces = new Map(net.faces.map((f) => [f.id, f]));
   const edges = classifyEdges(net);
   const vb = [b.minX - margin, b.minY - margin, b.w + margin * 2, b.h + margin * 2];
-  const line = print ? { strokeWidth: 0.3 } : { strokeWidth: LINE, vectorEffect: "non-scaling-stroke" as const };
+  const line = print
+    ? { strokeWidth: 0.3 }
+    : {
+        strokeWidth: LINE,
+        vectorEffect: "non-scaling-stroke" as const,
+        ...(width && { style: { strokeWidth: width } }),
+      };
   const focus = selected && faces.has(selected) ? selected : null;
   /** Paper-coloured veil over what is not being worked on. */
   const veil = (points: string, on: boolean) =>
@@ -52,12 +60,19 @@ export function NetSvg({ net, design, idPrefix, print, selected, onSelect, class
       {edges
         .filter((e) => e.kind === "tab")
         .map((e) => {
-          const points = tabPolygon(faces.get(e.face)!, e.a, e.b)
-            .map((p) => p.join(","))
-            .join(" ");
+          const tab = tabPolygon(faces.get(e.face)!, e.a, e.b);
+          const points = tab.map((p) => p.join(",")).join(" ");
           return (
             <g key={`tab-${e.face}-${e.edge}`}>
-              <polygon points={points} fill="#FFFFFF" stroke="#3A3836" strokeLinejoin="round" {...line} />
+              <polygon points={points} fill="#FFFFFF" />
+              <polyline
+                points={tabSides(tab).map((p) => p.join(",")).join(" ")}
+                fill="none"
+                stroke="#3A3836"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                {...line}
+              />
               {veil(points, !!focus)}
             </g>
           );

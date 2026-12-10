@@ -10,7 +10,7 @@ import { Steps } from "@/components/Steps";
 import { TurnHint } from "@/components/TurnHint";
 import { LINE } from "@/lib/line";
 import { CUSTOM_NET_KEY, textOn, type Design } from "@/lib/design";
-import { centroid, classifyEdges, foldTree, tabPolygon, type Vec2 } from "@/lib/net";
+import { centroid, classifyEdges, foldTree, tabPolygon, tabSides, type Vec2 } from "@/lib/net";
 import {
   cellId,
   cubeCustomNet,
@@ -282,16 +282,23 @@ export function NetEditor() {
 
             {edges
               .filter((e) => e.kind === "tab")
-              .map((e) => (
-                <polygon
-                  key={`t${e.face}${e.edge}`}
-                  points={pts(tabPolygon(facesById.get(e.face)!, e.a, e.b, Math.max(6, s * 0.16)))}
-                  fill="#E8EEF4"
-                  stroke="#3A3836"
-                  strokeWidth={LINE}
-                  vectorEffect="non-scaling-stroke"
-                />
-              ))}
+              .map((e) => {
+                const tab = tabPolygon(facesById.get(e.face)!, e.a, e.b, Math.max(6, s * 0.16));
+                return (
+                  <g key={`t${e.face}${e.edge}`}>
+                    <polygon points={pts(tab)} fill="#E8EEF4" />
+                    <polyline
+                      points={pts(tabSides(tab))}
+                      fill="none"
+                      stroke="#3A3836"
+                      strokeWidth={LINE}
+                      strokeLinejoin="round"
+                      strokeLinecap="round"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  </g>
+                );
+              })}
 
             {[...ghosts.entries()].map(([id, g]) => (
               <g key={id} className="group cursor-pointer" onClick={() => addCell(g.col, g.row)} data-tip="Add a page here">

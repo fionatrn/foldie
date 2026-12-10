@@ -18,6 +18,8 @@ type Props = {
   /** What to show: this world point in the middle, `half` mm each way. Left out, the whole shape. */
   frame?: Framing;
   className?: string;
+  /** Screen width of the lines (a CSS length), when not LINE: see `smallLine`. */
+  line?: string;
 };
 
 export type Framing = { centre: Vec3; half: number };
@@ -56,6 +58,7 @@ export function FoldedSvg({
   view,
   frame,
   className,
+  line: width,
 }: Props) {
   const transforms = foldTransforms(net, progress);
   const cam = view ?? camera(yaw, pitch);
@@ -157,6 +160,7 @@ export function FoldedSvg({
               fillOpacity={(1 - light) * (front ? 0.26 : 0.16)}
               stroke="#3A3836"
               strokeWidth={line}
+              style={width ? { strokeWidth: width } : undefined}
               strokeLinejoin="round"
               vectorEffect="non-scaling-stroke"
             />
