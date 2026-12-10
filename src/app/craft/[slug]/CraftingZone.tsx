@@ -2,21 +2,17 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { appPage, nextPill, outlinePill, panel, scrollBody, text, title } from "@/components/appStyles";
 import { ButtonLink } from "@/components/Button";
 import { DrawnArrow } from "@/components/DrawnArrow";
 import { FaceArt } from "@/components/net/FaceArt";
 import { PrintSheet } from "@/components/PrintSheet";
-import { ScrollRow } from "@/components/ScrollRow";
 import { SiteHeader } from "@/components/SiteNav";
 import { Steps } from "@/components/Steps";
 import { TurnHint } from "@/components/TurnHint";
 import {
   BLANK_FACE,
-  DEFAULT_FONT,
-  FONTS,
-  fontOf,
   loadColours,
   PALETTE,
   PATTERNS,
@@ -25,10 +21,9 @@ import {
   swatchFor,
   textOn,
   type FaceDesign,
-  type FontId,
   type PatternId,
-  type Swatch,
   type TextElement,
+  type TextLook,
 } from "@/lib/design";
 import { pasteText } from "@/lib/elements";
 import type { Face } from "@/lib/net";
@@ -37,6 +32,8 @@ import { exampleDesign } from "@/lib/templates";
 import { useProject } from "@/lib/useProject";
 import { ColourPicker } from "./ColourPicker";
 import { FoldStage } from "./FoldStage";
+import { SwatchButton } from "./SwatchButton";
+import { TextBar } from "./TextBar";
 import { Workspace, type Room, type WorkspaceHandle } from "./Workspace";
 
 const PATTERN_LABEL: Record<PatternId, string> = {
@@ -54,24 +51,28 @@ const ROOM: Room = { left: 512, top: 70, right: 88, bottom: 104 };
 /** Saved colours kept at most; the oldest go first. */
 const MAX_COLOURS = 12;
 
-/** The tools in the rail, in order. More join here as the crafting grows. */
+/**
+ * The tools in the rail, in order. More join here as the crafting grows. Drawn by hand like the
+ * blank net of "Create your own": soft corners, a little wobble, round ends; on a 32 grid.
+ */
 const TOOLS = [
   {
     id: "colour",
     name: "Colour",
-    icon: <path d="M11 3.5S5.5 9.6 5.5 13.2a5.5 5.5 0 0 0 11 0C16.5 9.6 11 3.5 11 3.5z" />,
+    icon: (
+      <>
+        <path d="M16 4.6C13.3 8.7 8.5 13.8 8.4 19.1C8.3 23.8 11.7 27.5 16.1 27.4C20.5 27.3 23.8 23.7 23.7 19.2C23.6 13.7 18.8 8.8 16 4.6Z" />
+        <path d="M12.5 19.7C12.6 21.5 13.6 22.9 15.1 23.5" />
+      </>
+    ),
   },
   {
     id: "pattern",
     name: "Pattern",
     icon: (
       <>
-        <rect x="3.5" y="3.5" width="15" height="15" rx="3" />
-        <circle cx="8" cy="8" r="0.9" fill="currentColor" />
-        <circle cx="14" cy="8" r="0.9" fill="currentColor" />
-        <circle cx="11" cy="11" r="0.9" fill="currentColor" />
-        <circle cx="8" cy="14" r="0.9" fill="currentColor" />
-        <circle cx="14" cy="14" r="0.9" fill="currentColor" />
+        <path d="M7.4 5.5C11.8 5.3 16.5 5.8 24.5 5.4C25.8 5.4 26.5 6 26.5 7.3C26.3 12.2 26.7 17.6 26.4 24.6C26.4 25.9 25.8 26.5 24.5 26.5C19.4 26.3 14.2 26.7 7.5 26.5C6.2 26.5 5.5 25.9 5.6 24.6C5.8 18.9 5.3 13.4 5.5 7.4C5.5 6.1 6.1 5.5 7.4 5.5Z" />
+        <path d="M11 11.1L11.1 11.2M20.9 11L21 11.1M16 16L16.1 16.1M11.1 20.9L11.2 21M21 21L21.1 21.1" strokeWidth={3.4} />
       </>
     ),
   },
@@ -80,13 +81,22 @@ const TOOLS = [
     name: "Photo",
     icon: (
       <>
-        <rect x="3" y="4.5" width="16" height="13" rx="2.5" />
-        <circle cx="8" cy="9" r="1.6" />
-        <path d="M3.5 16l4.5-4 3.5 3 2.5-2 4.5 3.8" />
+        <path d="M7.4 5.5C11.8 5.3 16.5 5.8 24.5 5.4C25.8 5.4 26.5 6 26.5 7.3C26.3 12.2 26.7 17.6 26.4 24.6C26.4 25.9 25.8 26.5 24.5 26.5C19.4 26.3 14.2 26.7 7.5 26.5C6.2 26.5 5.5 25.9 5.6 24.6C5.8 18.9 5.3 13.4 5.5 7.4C5.5 6.1 6.1 5.5 7.4 5.5Z" />
+        <path d="M13.7 11.9C13.8 10.7 12.8 9.9 11.8 10C10.7 10.1 10 11 10.1 12C10.2 13 11.1 13.7 12.1 13.6C13 13.5 13.7 12.8 13.7 11.9Z" />
+        <path d="M5.8 21.9C9 19.3 11.2 17.4 13.7 17.7C15.8 18 16.8 20 18.6 19.9C20.7 19.7 22.2 16.1 24.2 16.2C25.2 16.3 25.9 17 26.4 17.7" />
       </>
     ),
   },
-  { id: "text", name: "Text", icon: <path d="M5 6V4.5h12V6M11 4.5v13M8.5 17.5h5" /> },
+  {
+    id: "text",
+    name: "Text",
+    icon: (
+      <>
+        <path d="M7.5 10.9C7.6 9.9 7.4 8.9 7.6 7.9C12.9 7.6 19 8.1 24.6 7.7C24.8 8.8 24.6 9.8 24.7 10.8" />
+        <path d="M16.1 8C15.9 13.9 16.3 19.8 16.1 25.3M12.4 25.6C14.9 25.4 17.4 25.7 19.9 25.5" />
+      </>
+    ),
+  },
 ] as const;
 type ToolId = (typeof TOOLS)[number]["id"];
 
@@ -98,33 +108,6 @@ function Plus() {
   );
 }
 
-/** A round colour button, ringed when it is the one in use. */
-function SwatchButton({ swatch, on, onPick, name = swatch.name }: { swatch: Swatch; on: boolean; onPick: () => void; name?: string }) {
-  return (
-    <button
-      type="button"
-      data-tip={name}
-      aria-label={name}
-      aria-pressed={on}
-      onClick={onPick}
-      className={`size-[34px] rounded-full border-[length:var(--line)] outline-offset-2 transition-transform hover:scale-110 ${
-        on ? "outline-[length:var(--line)] outline-dusk outline-solid" : ""
-      } ${swatch.id === "paper" ? "border-ink-soft/30" : "border-transparent"}`}
-      style={{ background: swatch.hex }}
-    />
-  );
-}
-
-/** A section of a tool card, named by a small caption. */
-function Section({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <fieldset className="relative min-w-0">
-      <legend className="mb-2 text-[16px] leading-[20px] text-ink-soft">{name}</legend>
-      {children}
-    </fieldset>
-  );
-}
-
 export function CraftingZone({ slug }: { slug: string }) {
   const router = useRouter();
   const { net, design, setDesign, save, storageOk } = useProject(slug);
@@ -132,7 +115,9 @@ export function CraftingZone({ slug }: { slug: string }) {
   const workspace = useRef<WorkspaceHandle>(null);
   /** The element picked on the close-up page, if any. */
   const [active, setActive] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  /** A short note along the bottom, with a way back when it says something was undone. */
+  const [toast, setToast] = useState<{ msg: string; undo?: () => void } | null>(null);
+  const toastTimer = useRef<number | null>(null);
   /** The folded shape has been turned once, so the drag hint can go. */
   const [turned, setTurned] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -147,9 +132,8 @@ export function CraftingZone({ slug }: { slug: string }) {
     setMixing(false);
     mixButton.current?.focus();
   }, []);
-  /** The font and ink new text starts in: the ones picked last (no ink: one that reads on the page). */
-  const [textFont, setTextFont] = useState<FontId>(DEFAULT_FONT);
-  const [textInk, setTextInk] = useState<string | undefined>(undefined);
+  /** The look new text starts in: the font, ink, weight and alignment picked last. */
+  const [look, setLook] = useState<TextLook>({});
   /** The text last copied or cut here, kept whole (font, size, turn, colour). */
   const copied = useRef<TextElement | null>(null);
   /** The tool whose card is open. */
@@ -202,7 +186,7 @@ export function CraftingZone({ slug }: { slug: string }) {
       if (!face || typing()) return;
       const text = (e.clipboardData?.getData("text/plain") ?? "").trim();
       const mine = copied.current && (!text || text === copied.current.text.trim()) ? copied.current : null;
-      const from = mine ?? (text ? textOn(face, text.slice(0, 200), undefined, textFont) : null);
+      const from = mine ?? (text ? { ...textOn(face, text.slice(0, 200)), ...look } : null);
       if (!from) return;
       e.preventDefault();
       const el = pasteText(from, face, onPage.elements);
@@ -217,7 +201,40 @@ export function CraftingZone({ slug }: { slug: string }) {
       document.removeEventListener("cut", onCopy);
       document.removeEventListener("paste", onPaste);
     };
-  }, [net, design, selected, active, textFont, setDesign]);
+  }, [net, design, selected, active, look, setDesign]);
+
+  // With a text picked: Ctrl/⌘ + B, I and U set it bold, italic or underlined, also while writing it.
+  // Delete or Backspace bins it and Escape lets it go, unless it is being written.
+  useEffect(() => {
+    const pageId = selected;
+    const onPage = (pageId && design[pageId]) || BLANK_FACE;
+    const picked = onPage.elements.find((e) => e.id === active);
+    if (!pageId || !picked) return;
+    const typing = () => {
+      const a = document.activeElement;
+      return a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement || (a instanceof HTMLElement && a.isContentEditable);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && (key === "b" || key === "i" || key === "u")) {
+        e.preventDefault();
+        const flag = key === "b" ? "bold" : key === "i" ? "italic" : "underline";
+        const patch = { [flag]: !picked[flag] };
+        setLook((l) => ({ ...l, ...patch }));
+        setDesign({ ...design, [pageId]: { ...onPage, elements: onPage.elements.map((x) => (x === picked ? { ...x, ...patch } : x)) } });
+        return;
+      }
+      if (typing() || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "Escape") setActive(null);
+      else if (e.key === "Delete" || e.key === "Backspace") {
+        e.preventDefault();
+        setDesign({ ...design, [pageId]: { ...onPage, elements: onPage.elements.filter((x) => x !== picked) } });
+        setActive(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [design, selected, active, setDesign]);
 
   if (!net) {
     return (
@@ -236,12 +253,12 @@ export function CraftingZone({ slug }: { slug: string }) {
   const face = net.faces.find((f) => f.id === selected) ?? null;
   const current: FaceDesign = (selected && design[selected]) || BLANK_FACE;
   const activeText = current.elements.find((e) => e.id === active) ?? null;
-  const shownFont = activeText ? fontOf(activeText).id : textFont;
-  const shownInk = activeText ? activeText.color : textInk;
 
-  const flash = (msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => setToast(null), 2200);
+  /** Shows `msg` for a moment; with `undo`, for longer, with a button that calls it. */
+  const flash = (msg: string, undo?: () => void) => {
+    if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
+    setToast({ msg, undo });
+    toastTimer.current = window.setTimeout(() => setToast(null), undo ? 6000 : 2200);
   };
   const update = (patch: Partial<FaceDesign>) => {
     if (!selected) return;
@@ -254,7 +271,7 @@ export function CraftingZone({ slug }: { slug: string }) {
   /** New text sits in the middle of the page, picked, with the net laid flat and the page close up. */
   const addText = () => {
     if (!face) return;
-    const el = { ...textOn(face, "your text", undefined, textFont), ...(textInk ? { color: textInk } : {}) };
+    const el = { ...textOn(face, "your text"), ...look };
     update({ elements: [...current.elements, el] });
     setActive(el.id);
     foldTo(0);
@@ -264,15 +281,32 @@ export function CraftingZone({ slug }: { slug: string }) {
   const updateText = (patch: Partial<TextElement>) => {
     if (activeText) update({ elements: current.elements.map((e) => (e.id === activeText.id ? { ...e, ...patch } : e)) });
   };
-  /** Sets the picked text in `font`, and new text after it. */
-  const pickFont = (font: FontId) => {
-    setTextFont(font);
-    updateText({ font });
+  /** Sets the picked text in a new look (font, ink, weight, alignment), and new text after it. */
+  const styleText = (patch: TextLook) => {
+    setLook((l) => ({ ...l, ...patch }));
+    updateText(patch);
   };
-  /** Inks the picked text in `hex` (none: one that reads on the page), and new text after it. */
-  const pickInk = (hex: string | undefined) => {
-    setTextInk(hex);
-    updateText({ color: hex });
+  /** A copy of the picked text beside it, picked in its place. */
+  const duplicateText = () => {
+    if (!activeText || !face) return;
+    const el = pasteText(activeText, face, current.elements);
+    update({ elements: [...current.elements, el] });
+    setActive(el.id);
+  };
+  const deleteText = () => {
+    if (!activeText) return;
+    update({ elements: current.elements.filter((e) => e.id !== activeText.id) });
+    setActive(null);
+  };
+  /** Back to the example design, with a way back from it for a moment. */
+  const startOver = () => {
+    const before = design;
+    setDesign(exampleDesign(slug));
+    setActive(null);
+    flash("Back to the example design", () => {
+      setDesign(before);
+      setToast(null);
+    });
   };
   const applyToAll = () => {
     const next = { ...design };
@@ -352,12 +386,15 @@ export function CraftingZone({ slug }: { slug: string }) {
           />
           {!flat && !turned && <TurnHint className="right-[20%] top-[14%] text-dusk lg:right-[calc(88px+12%)]" />}
 
-          {/* Over the piece: the way back to a custom net's editor. */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center gap-1 text-center lg:left-[512px] lg:right-[88px]">
+          {/* Over the piece: the way back to a custom net's editor, and the bar for the picked text. */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center gap-2 px-2 text-center lg:left-[512px] lg:right-[88px] lg:top-[22px]">
             {slug === "custom" && (
               <Link href="/templates/new" className={`pointer-events-auto ${text} ${quietLink}`}>
                 ← Change the net
               </Link>
+            )}
+            {activeText && (
+              <TextBar el={activeText} swatches={swatches} onStyle={styleText} onDuplicate={duplicateText} onDelete={deleteText} />
             )}
           </div>
         </section>
@@ -372,22 +409,23 @@ export function CraftingZone({ slug }: { slug: string }) {
               className="flex shrink-0 gap-1 p-1.5 lg:flex-col"
             >
               {TOOLS.map((t) => {
-                const on = !!face && tool === t.id;
+                const on = tool === t.id;
                 return (
                   <button
                     key={t.id}
                     type="button"
+                    aria-label={t.name}
+                    data-tip={t.name}
+                    data-tip-side="right"
                     aria-pressed={on}
-                    disabled={!face}
                     onClick={() => setTool(t.id)}
-                    className={`flex w-[62px] flex-col items-center gap-1 rounded-[12px] py-2 text-[15px] leading-none transition-colors disabled:pointer-events-none disabled:opacity-35 ${
+                    className={`grid size-[54px] place-items-center rounded-[12px] transition-colors ${
                       on ? "bg-dusk text-white" : "text-ink hover:bg-[#E7EDF3] hover:text-dusk"
                     }`}
                   >
-                    <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth={LINE} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                       {t.icon}
                     </svg>
-                    {t.name}
                   </button>
                 );
               })}
@@ -400,12 +438,14 @@ export function CraftingZone({ slug }: { slug: string }) {
 
             <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden py-3 pr-1">
               <div className={`px-5 pb-2 pt-1 ${text} ${scrollBody}`}>
-                <h1 className={`${title} ${face ? "" : "text-ink-soft"}`}>{face ? face.name : "No page selected"}</h1>
+                <h1 className={title}>{TOOLS.find((t) => t.id === tool)!.name}</h1>
 
-                {face && tool === "colour" && (
-                  <div className="mt-4 space-y-4">
-                    <Section name="Colour">
-                      <ScrollRow label="Colours">
+                {/* With no page picked, the tool shows but rests, faded, until a page is clicked. */}
+                <fieldset disabled={!face} className={`mt-4 min-w-0 ${face ? "" : "pointer-events-none opacity-35"}`}>
+                {tool === "colour" && (
+                  <div className="space-y-4">
+                    <div className="relative">
+                      <div role="group" aria-label="Colours" className="flex flex-wrap gap-3">
                         <button
                           ref={mixButton}
                           type="button"
@@ -423,24 +463,23 @@ export function CraftingZone({ slug }: { slug: string }) {
                         {swatches.map((s) => (
                           <SwatchButton key={s.id} swatch={s} on={current.fill.toLowerCase() === s.hex.toLowerCase()} onPick={() => update({ fill: s.hex })} />
                         ))}
-                      </ScrollRow>
+                      </div>
                       {mixing && <ColourPicker start={current.fill} trigger={mixButton} onSave={saveColour} onClose={closeMixer} />}
-                    </Section>
+                    </div>
                     {useEverywhere}
                   </div>
                 )}
 
-                {face && tool === "pattern" && (
-                  <div className="mt-4 space-y-4">
-                    <Section name="Pattern">
-                      <ScrollRow label="Patterns" arrowTop="48px">
+                {tool === "pattern" && (
+                  <div className="space-y-4">
+                      <div role="group" aria-label="Patterns" className="grid grid-cols-4 gap-3">
                         {PATTERNS.map((p) => (
                           <button
                             key={p}
                             type="button"
                             aria-pressed={current.pattern === p}
                             onClick={() => update({ pattern: p })}
-                            className="group block w-[76px] text-center"
+                            className="group block min-w-0 text-center"
                           >
                             <svg
                               viewBox="0 0 40 40"
@@ -453,15 +492,13 @@ export function CraftingZone({ slug }: { slug: string }) {
                             <span className="mt-1.5 block">{PATTERN_LABEL[p]}</span>
                           </button>
                         ))}
-                      </ScrollRow>
-                    </Section>
+                      </div>
                     {useEverywhere}
                   </div>
                 )}
 
-                {face && tool === "photo" && (
-                  <div className="mt-4">
-                    <Section name="Photo">
+                {tool === "photo" && (
+                  <div>
                       <input
                         ref={fileInput}
                         type="file"
@@ -474,12 +511,12 @@ export function CraftingZone({ slug }: { slug: string }) {
                           e.target.value = "";
                         }}
                       />
-                      <ScrollRow label="Photos">
+                      <div role="group" aria-label="Photos" className="grid grid-cols-4 gap-3">
                         <button
                           type="button"
                           onClick={() => fileInput.current?.click()}
                           disabled={busy}
-                          className="grid size-[76px] place-items-center content-center gap-1 rounded-[12px] border-[length:var(--line)] border-dashed border-ink-soft/45 bg-[#FFFCFA] text-[16px] leading-[20px] text-ink-soft transition-transform hover:scale-110 disabled:opacity-50"
+                          className="grid aspect-square w-full place-items-center content-center gap-1 rounded-[12px] border-[length:var(--line)] border-dashed border-ink-soft/45 bg-[#FFFCFA] text-[16px] leading-[20px] text-ink-soft transition-transform hover:scale-110 disabled:opacity-50"
                         >
                           <Plus />
                           {busy ? "Loading…" : "Add photo"}
@@ -494,7 +531,7 @@ export function CraftingZone({ slug }: { slug: string }) {
                               aria-pressed={on}
                               data-tip={on ? "Take it off this page" : "Put it on this page"}
                               onClick={() => update({ image: on ? undefined : src })}
-                              className={`size-[76px] overflow-hidden rounded-[12px] border-[length:var(--line)] transition-[scale,border-color] hover:scale-110 ${
+                              className={`aspect-square w-full overflow-hidden rounded-[12px] border-[length:var(--line)] transition-[scale,border-color] hover:scale-110 ${
                                 on ? "border-dusk" : "border-transparent"
                               }`}
                             >
@@ -503,83 +540,19 @@ export function CraftingZone({ slug }: { slug: string }) {
                             </button>
                           );
                         })}
-                      </ScrollRow>
-                    </Section>
+                      </div>
                   </div>
                 )}
 
-                {face && tool === "text" && (
-                  <div className="mt-4 space-y-5">
-                    <button type="button" className={outlinePill} onClick={addText}>
-                      <Plus />
-                      Add text
-                    </button>
-                    <Section name="Font">
-                      <ScrollRow label="Fonts" arrowTop="38px">
-                        {FONTS.map((f) => (
-                          <button
-                            key={f.id}
-                            type="button"
-                            aria-pressed={shownFont === f.id}
-                            data-tip={activeText ? `Set the picked text in ${f.name}` : `New text in ${f.name}`}
-                            onClick={() => pickFont(f.id)}
-                            className="group block w-[76px] text-center"
-                          >
-                            <span
-                              aria-hidden
-                              className={`grid h-[56px] place-items-center rounded-[12px] border-[length:var(--line)] bg-[#FFFCFA] text-[26px] leading-none transition-[scale,border-color] group-hover:scale-110 ${
-                                shownFont === f.id ? "border-dusk" : "border-ink-soft/25"
-                              }`}
-                              style={{ fontFamily: f.family }}
-                            >
-                              Aa
-                            </span>
-                            <span className="mt-1.5 block">{f.name}</span>
-                          </button>
-                        ))}
-                      </ScrollRow>
-                    </Section>
-                    <Section name="Ink">
-                      <ScrollRow label="Text colours">
-                        <button
-                          type="button"
-                          aria-label="Ink that suits the page"
-                          data-tip="Ink that suits the page"
-                          aria-pressed={!shownInk}
-                          onClick={() => pickInk(undefined)}
-                          className={`grid size-[34px] place-items-center rounded-full border-[length:var(--line)] border-ink-soft/30 bg-[linear-gradient(135deg,#FFFFFF_50%,#3A3836_50%)] outline-offset-2 transition-transform hover:scale-110 ${
-                            !shownInk ? "outline-[length:var(--line)] outline-dusk outline-solid" : ""
-                          }`}
-                        />
-                        {swatches.map((s) => (
-                          <SwatchButton
-                            key={s.id}
-                            swatch={s}
-                            name={`${s.name} ink`}
-                            on={shownInk?.toLowerCase() === s.hex.toLowerCase()}
-                            onPick={() => pickInk(s.hex)}
-                          />
-                        ))}
-                      </ScrollRow>
-                    </Section>
-                  </div>
+                {/* Text starts with a new text; how it looks is set in the bar over the stage once it is picked. */}
+                {tool === "text" && (
+                  <button type="button" className={outlinePill} onClick={addText}>
+                    <Plus />
+                    Add text
+                  </button>
                 )}
-
+                </fieldset>
               </div>
-              {face && (
-                <div className={`mx-5 mt-auto border-t-[length:var(--line)] border-dashed border-ink-soft/40 pt-3 ${text}`}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDesign(exampleDesign(slug));
-                        flash("Back to the example design");
-                      }}
-                      className={quietLink}
-                    >
-                      Reset design
-                    </button>
-                </div>
-              )}
             </div>
         </aside>
 
@@ -599,18 +572,33 @@ export function CraftingZone({ slug }: { slug: string }) {
                   onChange={(e) => {
                     if (foldGlide.current !== null) cancelAnimationFrame(foldGlide.current);
                     foldGlide.current = null;
+                    // Folding up lets the picked text go: it can only be worked on flat.
+                    if (Number(e.target.value) > 0) setActive(null);
                     setProgress(Number(e.target.value));
                   }}
                   className="foldie-range w-[clamp(120px,16vw,220px)]"
                   aria-label="Fold progress"
                 />
-                <button type="button" onClick={() => foldTo(1)} className={`transition-colors hover:text-dusk ${progress === 1 ? "text-dusk" : "text-ink-soft"}`}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActive(null);
+                    foldTo(1);
+                  }}
+                  className={`transition-colors hover:text-dusk ${progress === 1 ? "text-dusk" : "text-ink-soft"}`}>
                   folded
                 </button>
               </div>
               <span aria-hidden className="h-6 w-px bg-ink-soft/25" />
               <div ref={setControls} role="toolbar" aria-label="View" className="flex items-center gap-0.5" />
             </div>
+        </div>
+
+        {/* Back to the start, top right: away from the way on, and clear of the bar along the bottom. */}
+        <div className={`flex justify-end max-lg:order-3 lg:absolute lg:right-16 lg:top-[22px] ${text}`}>
+          <button type="button" className="text-ink-soft transition-colors hover:text-dusk" onClick={startOver}>
+            Start over
+          </button>
         </div>
 
         {/* The way on, bottom right. */}
@@ -641,7 +629,12 @@ export function CraftingZone({ slug }: { slug: string }) {
           role="status"
           className={`fixed bottom-6 left-1/2 z-10 -translate-x-1/2 rounded-full bg-ink px-5 py-2 text-paper shadow-lg ${text}`}
         >
-          {toast ?? "Photos are too big to keep in this browser. They'll be lost on reload."}
+          {toast ? toast.msg : "Photos are too big to keep in this browser. They'll be lost on reload."}
+          {toast?.undo && (
+            <button type="button" onClick={toast.undo} className="ml-4 underline underline-offset-4 transition-colors hover:text-white">
+              Undo
+            </button>
+          )}
         </div>
       )}
 

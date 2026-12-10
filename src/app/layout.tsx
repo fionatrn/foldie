@@ -6,8 +6,9 @@ import "./globals.css";
 const sunshiney = Sunshiney({ weight: "400", subsets: ["latin"], variable: "--font-sunshiney" });
 const swanky = Swanky_and_Moo_Moo({ weight: "400", subsets: ["latin"], variable: "--font-swanky" });
 // The other fonts a text on a page can be set in (see FONTS in lib/design).
-const nunito = Nunito({ subsets: ["latin"], variable: "--font-nunito" });
-const lora = Lora({ subsets: ["latin"], variable: "--font-lora" });
+// Both come in italic too, so italic text is drawn, not slanted.
+const nunito = Nunito({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-nunito" });
+const lora = Lora({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-lora" });
 const typewriter = Special_Elite({ weight: "400", subsets: ["latin"], variable: "--font-typewriter" });
 const pacifico = Pacifico({ weight: "400", subsets: ["latin"], variable: "--font-pacifico" });
 

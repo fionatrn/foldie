@@ -56,7 +56,18 @@ export type TextElement = {
   color?: string;
   /** One of `FONTS`; left out, the hand-drawn default. */
   font?: FontId;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  /** How the lines sit in the box; left out, centred. The box stays centred on (x, y). */
+  align?: TextAlign;
 };
+
+export const TEXT_ALIGNS = ["left", "center", "right"] as const;
+export type TextAlign = (typeof TEXT_ALIGNS)[number];
+
+/** The look a text is set in, apart from its words, place, size and turn: what new text takes over from the last one. */
+export type TextLook = Pick<TextElement, "font" | "color" | "bold" | "italic" | "underline" | "align">;
 
 /** One kind for now; stickers join this union later. */
 export type FaceElement = TextElement;

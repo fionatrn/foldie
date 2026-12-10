@@ -1,4 +1,5 @@
 import { accentOn, fontOf, inkOn, type FaceDesign, type TextElement } from "@/lib/design";
+import { textBox } from "@/lib/elements";
 import { artFrame, type Face } from "@/lib/net";
 
 const SPARKLE = "M0,-1 C0.12,-0.12 0.12,-0.12 1,0 C0.12,0.12 0.12,0.12 0,1 C-0.12,0.12 -0.12,0.12 -1,0 C-0.12,-0.12 -0.12,-0.12 0,-1Z";
@@ -43,16 +44,22 @@ function Pattern({ id, w, h, color }: { id: FaceDesign["pattern"]; w: number; h:
 /** One text block, centred on its own (x, y) in the face's upright frame. */
 function TextArt({ el, color }: { el: TextElement; color: string }) {
   const lines = el.text.split("\n");
+  // Left and right set the lines against the box's edges; the box stays centred on (x, y).
+  const half = textBox(el).w / 2;
+  const edge = el.align === "left" ? -half : el.align === "right" ? half : 0;
   return (
     <text
       transform={`translate(${el.x} ${el.y}) rotate(${el.rotate})`}
-      textAnchor="middle"
+      textAnchor={el.align === "left" ? "start" : el.align === "right" ? "end" : "middle"}
       fontSize={el.size}
+      fontWeight={el.bold ? 700 : undefined}
+      fontStyle={el.italic ? "italic" : undefined}
+      textDecoration={el.underline ? "underline" : undefined}
       fill={el.color ?? color}
       style={{ fontFamily: fontOf(el).family }}
     >
       {lines.map((l, i) => (
-        <tspan key={i} x={0} dy={i === 0 ? `${0.35 - (lines.length - 1) * 0.6}em` : "1.2em"}>
+        <tspan key={i} x={edge} dy={i === 0 ? `${0.35 - (lines.length - 1) * 0.6}em` : "1.2em"}>
           {l}
         </tspan>
       ))}

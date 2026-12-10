@@ -2,7 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 
-/** The words shown on hover come from a data-tip attribute on any element, HTML or SVG. */
+/**
+ * The words shown on hover come from a data-tip attribute on any element, HTML or SVG.
+ * They show above it (below, near the top of the screen); data-tip-side="right" puts them beside it,
+ * for buttons stacked in a column, where a tip above would cover the one before.
+ */
 const SELECTOR = "[data-tip]";
 /** Wait a beat before the first tip; once one is up, the next shows at once. */
 const DELAY = 450;
@@ -10,7 +14,7 @@ const WARM = 300;
 const GAP = 10;
 const EDGE = 8;
 
-type Tip = { text: string; x: number; y: number; below: boolean };
+type Tip = { text: string; x: number; y: number; side: "above" | "below" | "right" };
 
 /**
  * One tip for the whole app: a dark grey rounded card with
@@ -28,8 +32,9 @@ export function HoverTips() {
       const text = el.getAttribute("data-tip");
       if (!text) return;
       const r = el.getBoundingClientRect();
+      if (el.getAttribute("data-tip-side") === "right") return setTip({ text, x: r.right + GAP, y: r.top + r.height / 2, side: "right" });
       const below = r.top < 56;
-      setTip({ text, x: r.left + r.width / 2, y: below ? r.bottom + GAP : r.top - GAP, below });
+      setTip({ text, x: r.left + r.width / 2, y: below ? r.bottom + GAP : r.top - GAP, side: below ? "below" : "above" });
     };
 
     const show = (el: Element) => {
@@ -82,7 +87,7 @@ export function HoverTips() {
   // Keep the card on screen once its width is known.
   useEffect(() => {
     const el = bubble.current;
-    if (!tip || !el) return;
+    if (!tip || !el || tip.side === "right") return;
     const half = el.offsetWidth / 2;
     const x = Math.min(Math.max(tip.x, half + EDGE), window.innerWidth - half - EDGE);
     el.style.left = `${x}px`;
@@ -97,8 +102,8 @@ export function HoverTips() {
       style={{
         left: tip.x,
         top: tip.y,
-        transform: `translate(-50%, ${tip.below ? "0" : "-100%"})`,
-        transformOrigin: tip.below ? "top center" : "bottom center",
+        transform: tip.side === "right" ? "translate(0, -50%)" : `translate(-50%, ${tip.side === "below" ? "0" : "-100%"})`,
+        transformOrigin: tip.side === "right" ? "left center" : tip.side === "below" ? "top center" : "bottom center",
         animation: "tip-in 140ms cubic-bezier(0.23, 1, 0.32, 1)",
       }}
     >

@@ -589,7 +589,7 @@ function TextField({
       onChange={(e) => onText(e.target.value)}
       onBlur={onDone}
       onKeyDown={(e) => e.key === "Escape" && onDone()}
-      className="absolute m-0 block resize-none overflow-hidden border-0 bg-transparent p-0 text-center text-ink caret-dusk outline-none"
+      className="absolute m-0 block resize-none overflow-hidden border-0 bg-transparent p-0 text-ink caret-dusk outline-none"
       style={{
         left: x - width / 2,
         top: y - (h / 2) * s,
@@ -600,6 +600,12 @@ function TextField({
         fontSize: el.size * s,
         lineHeight: 1.2,
         fontFamily: fontOf(el).family,
+        fontWeight: el.bold ? 700 : undefined,
+        fontStyle: el.italic ? "italic" : undefined,
+        textDecoration: el.underline ? "underline" : undefined,
+        textAlign: el.align ?? "center",
+        // Left and right line up with the box's edges, as on the page; the field is an em wider each side.
+        paddingInline: el.align && el.align !== "center" ? el.size * s : 0,
         // The box around the text already shows where you write; the global focus ring would double it.
         outline: "none",
       }}

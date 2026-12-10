@@ -9,6 +9,9 @@ export const MIN_TEXT_SIZE = 2;
 
 const dist = (el: TextElement, p: Vec2) => Math.hypot(p[0] - el.x, p[1] - el.y);
 
+/** How much wider bold glyphs run than regular ones. */
+const BOLD_WIDER = 1.08;
+
 /** Line height, in ems. */
 const LINE_HEIGHT = 1.2;
 
@@ -20,7 +23,8 @@ const LINE_HEIGHT = 1.2;
 export function textBox(el: TextElement) {
   const lines = el.text.split("\n");
   const longest = Math.max(2, ...lines.map((l) => l.length));
-  return { w: longest * fontOf(el).glyph * el.size, h: lines.length * LINE_HEIGHT * el.size };
+  const weight = el.bold ? BOLD_WIDER : 1;
+  return { w: longest * fontOf(el).glyph * weight * el.size, h: lines.length * LINE_HEIGHT * el.size };
 }
 
 /** Within this many degrees of a right angle, a turn snaps straight. */

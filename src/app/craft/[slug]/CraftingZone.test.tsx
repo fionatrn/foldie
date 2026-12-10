@@ -56,19 +56,23 @@ async function addText(user: User) {
   await openTool(user, "Text");
   await user.click(within(tools()).getByRole("button", { name: "Add text" }));
 }
+/** The bar over the stage for the picked text. */
+const textBar = () => screen.getByRole("toolbar", { name: "Text" });
+/** Open one of the text bar's lists (Font, Text colour) and hand it back. */
+async function openList(user: User, button: string, list: string) {
+  await user.click(within(textBar()).getByRole("button", { name: button }));
+  return within(textBar()).getByRole("group", { name: list });
+}
 
 describe("crafting zone: picking and zooming", () => {
-  it("fades every page but the selected one, and names it once, in the tools", async () => {
+  it("fades every page but the selected one", async () => {
     const user = userEvent.setup();
     render(<CraftingZone slug="cube" />);
     flatten();
-    expect(heading()).toHaveTextContent("Lid");
     expect(veiled("Lid")).toBe(false);
     expect(veiled("Front")).toBe(true);
-    expect(screen.getAllByText("Lid", { selector: "h1, h2" })).toHaveLength(1);
 
     await user.click(page("Front"));
-    expect(heading()).toHaveTextContent("Front");
     expect(veiled("Front")).toBe(false);
     expect(veiled("Lid")).toBe(true);
   });
@@ -80,9 +84,9 @@ describe("crafting zone: picking and zooming", () => {
 
     await user.click(surface());
 
-    expect(heading()).toHaveTextContent("No page selected");
     for (const name of ["Lid", "Front", "Back"]) expect(veiled(name)).toBe(false);
-    expect(within(tools()).queryByRole("group", { name: "Colours" })).not.toBeInTheDocument();
+    expect(heading()).toHaveTextContent("Colour");
+    expect(within(tools()).getByRole("group", { name: "Colours" }).closest("fieldset")).toBeDisabled();
   });
 
   it("zooms with the mouse wheel and a trackpad pinch, and moves with two fingers on a trackpad", () => {
@@ -117,7 +121,7 @@ describe("crafting zone: picking and zooming", () => {
     touch("pointerMove", 2, 380);
 
     expect(zoom()).toBeCloseTo(start * 2);
-    expect(heading()).toHaveTextContent("Lid");
+    expect(veiled("Lid")).toBe(false);
   });
 
   it("has + and − buttons, and Whole net to see everything again", async () => {
@@ -143,7 +147,7 @@ describe("crafting zone: picking and zooming", () => {
 
     await user.dblClick(page("Back"));
 
-    expect(heading()).toHaveTextContent("Back");
+    expect(veiled("Back")).toBe(false);
     expect(zoom()).toBeGreaterThan(start * 2);
     expect(Math.abs(turn())).toBe(180);
   });
@@ -157,7 +161,7 @@ describe("crafting zone: picking and zooming", () => {
 
     await user.click(page("Back"));
 
-    expect(heading()).toHaveTextContent("Back");
+    expect(veiled("Back")).toBe(false);
     expect(zoom()).toBeGreaterThan(start * 2);
     expect(Math.abs(turn())).toBe(180);
   });
@@ -221,7 +225,7 @@ describe("crafting zone: picking and zooming", () => {
 
     await user.click(page("Base"));
 
-    expect(heading()).toHaveTextContent("Base");
+    expect(veiled("Base")).toBe(false);
     expect(turn()).toBe(0);
   });
 });
@@ -318,7 +322,6 @@ describe("crafting zone: text on a page", () => {
 });
 
 describe("crafting zone: fonts and the clipboard", () => {
-  const fonts = () => within(tools()).getByRole("group", { name: "Fonts" });
   const texts = () => within(surface()).getAllByRole("button", { name: /^Text:/ });
   /** The keys the browser sends Ctrl + C, X or V as: a copy, cut or paste event with a clipboard. */
   const clipboard = (kind: "copy" | "cut" | "paste", data = new Map<string, string>()) => {
@@ -330,13 +333,14 @@ describe("crafting zone: fonts and the clipboard", () => {
   it("sets the picked text in the font chosen, and starts new text in it too", async () => {
     const user = userEvent.setup();
     render(<CraftingZone slug="cube" />);
-    await openTool(user, "Text");
-    expect(within(fonts()).getByRole("button", { name: "Hand" })).toHaveAttribute("aria-pressed", "true");
     await addText(user);
+    let fonts = await openList(user, "Font", "Fonts");
+    expect(within(fonts).getByRole("button", { name: "Hand" })).toHaveAttribute("aria-pressed", "true");
 
-    await user.click(within(fonts()).getByRole("button", { name: "Typewriter" }));
+    await user.click(within(fonts).getByRole("button", { name: "Typewriter" }));
     expect(drawnText("your text").getAttribute("style")).toContain("--font-typewriter");
-    expect(within(fonts()).getByRole("button", { name: "Typewriter" })).toHaveAttribute("aria-pressed", "true");
+    fonts = await openList(user, "Font", "Fonts");
+    expect(within(fonts).getByRole("button", { name: "Typewriter" })).toHaveAttribute("aria-pressed", "true");
 
     await addText(user);
     const drawn = within(surface()).getAllByText("your text", { selector: "tspan" });
@@ -348,7 +352,7 @@ describe("crafting zone: fonts and the clipboard", () => {
     const user = userEvent.setup();
     render(<CraftingZone slug="cube" />);
     await addText(user);
-    await user.click(within(fonts()).getByRole("button", { name: "Script" }));
+    await user.click(within(await openList(user, "Font", "Fonts")).getByRole("button", { name: "Script" }));
 
     const clip = clipboard("copy");
     expect(clip.get("text/plain")).toBe("your text");
@@ -371,7 +375,7 @@ describe("crafting zone: fonts and the clipboard", () => {
     await user.click(page("Front"));
     clipboard("paste", clip);
 
-    expect(heading()).toHaveTextContent("Front");
+    expect(veiled("Front")).toBe(false);
     expect(within(surface()).getByRole("button", { name: "Text: your text" })).toHaveAttribute("aria-pressed", "true");
     expect(within(surface()).getAllByText("your text", { selector: "tspan" })).toHaveLength(2);
   });
@@ -488,7 +492,9 @@ describe("crafting zone: layout", () => {
     fireEvent.change(foldSlider(), { target: { value: "0.5" } });
     const side = document.querySelector("#craft-3d-front")!.closest("g.cursor-pointer")!;
     await user.click(side);
-    expect(heading()).toHaveTextContent("Front");
+    flatten();
+    expect(veiled("Front")).toBe(false);
+    fireEvent.change(foldSlider(), { target: { value: "0.5" } });
     expect(foldSlider()).toHaveValue("0.5");
   });
 
@@ -517,11 +523,21 @@ describe("crafting zone: layout", () => {
 });
 
 describe("crafting zone: tool rows", () => {
-  it("names only the page being decorated, with no page pills: pages are picked on the net", () => {
+  it("names the tool open, not the page: pages are picked on the net", () => {
     render(<CraftingZone slug="cube" />);
-    expect(within(tools()).getByRole("heading", { level: 1 })).toHaveTextContent("Lid");
-    expect(within(tools()).queryByText("Decorating")).not.toBeInTheDocument();
+    expect(heading()).toHaveTextContent("Colour");
+    expect(within(tools()).queryByText("Lid")).not.toBeInTheDocument();
     expect(within(tools()).queryByRole("tab")).not.toBeInTheDocument();
+  });
+
+  it("shows the tools in the rail as icons, named by their hover tips", () => {
+    render(<CraftingZone slug="cube" />);
+    const rail = within(tools()).getByRole("navigation", { name: "Tools" });
+    for (const name of ["Colour", "Pattern", "Photo", "Text"]) {
+      const button = within(rail).getByRole("button", { name });
+      expect(button).toHaveAttribute("data-tip", name);
+      expect(button).toHaveTextContent("");
+    }
   });
 
   it("picks a tool from the rail and shows its card, one at a time", async () => {
@@ -533,29 +549,35 @@ describe("crafting zone: tool rows", () => {
     expect(within(tools()).queryByRole("group", { name: "Colours" })).not.toBeInTheDocument();
     await user.click(within(tools()).getByRole("button", { name: "Pattern" }));
     expect(within(tools()).getByRole("group", { name: "Patterns" })).toBeInTheDocument();
-    expect(heading()).toHaveTextContent("Lid");
+    expect(heading()).toHaveTextContent("Pattern");
   });
 
   it("inks the picked text in the colour chosen, or back in one that suits the page", async () => {
     const user = userEvent.setup();
     render(<CraftingZone slug="cube" />);
     await addText(user);
-    const inks = within(tools()).getByRole("group", { name: "Text colours" });
-    await user.click(within(inks).getByRole("button", { name: "Blush ink" }));
+    await user.click(within(await openList(user, "Text colour", "Text colours")).getByRole("button", { name: "Blush ink" }));
     expect(drawnText("your text")).toHaveAttribute("fill", "#F2C4CE");
-    await user.click(within(inks).getByRole("button", { name: "Ink that suits the page" }));
+    await user.click(within(await openList(user, "Text colour", "Text colours")).getByRole("button", { name: "Ink that suits the page" }));
     expect(drawnText("your text")).not.toHaveAttribute("fill", "#F2C4CE");
   });
 
-  it("lays colours, patterns and photos out as one sideways row each, with arrows", async () => {
+  it("lays colours, patterns and photos out in rows down the card, with no sideways scrolling", async () => {
     const user = userEvent.setup();
     render(<CraftingZone slug="cube" />);
     for (const [tool, row] of [["Colour", "Colours"], ["Pattern", "Patterns"], ["Photo", "Photos"]]) {
       await openTool(user, tool);
       expect(within(tools()).getByRole("group", { name: row })).toBeInTheDocument();
-      expect(within(tools()).getByRole("button", { name: `More ${row.toLowerCase()}` })).toBeInTheDocument();
-      expect(within(tools()).getByRole("button", { name: `Earlier ${row.toLowerCase()}` })).toBeDisabled();
+      expect(within(tools()).queryByRole("button", { name: `More ${row.toLowerCase()}` })).not.toBeInTheDocument();
     }
+  });
+
+  it("keeps the text tool to Add text alone", async () => {
+    const user = userEvent.setup();
+    render(<CraftingZone slug="cube" />);
+    await openTool(user, "Text");
+    const card = tools().querySelector("fieldset")!;
+    expect(within(card).getAllByRole("button").map((b) => b.textContent)).toEqual(["Add text"]);
   });
 
   it("mixes a colour in a popup, saves it next to the + field and paints the page with it", async () => {
@@ -606,5 +628,140 @@ describe("crafting zone: tool rows", () => {
     expect(cards[1]).toHaveAttribute("aria-pressed", "true");
     await user.click(cards[1]);
     expect(cards[1]).toHaveAttribute("aria-pressed", "false");
+  });
+});
+
+describe("crafting zone: the text bar", () => {
+  it("floats over the stage only while a text is picked, and goes on Escape", async () => {
+    const user = userEvent.setup();
+    render(<CraftingZone slug="cube" />);
+    expect(screen.queryByRole("toolbar", { name: "Text" })).not.toBeInTheDocument();
+
+    await addText(user);
+    expect(textBar()).toBeInTheDocument();
+    expect(tools()).not.toContainElement(textBar());
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("toolbar", { name: "Text" })).not.toBeInTheDocument();
+    expect(within(surface()).getByRole("button", { name: "Text: your text" })).toBeInTheDocument();
+  });
+
+  it("goes when the paper around the net is clicked", async () => {
+    const user = userEvent.setup();
+    render(<CraftingZone slug="cube" />);
+    await addText(user);
+    await user.click(surface());
+    expect(screen.queryByRole("toolbar", { name: "Text" })).not.toBeInTheDocument();
+  });
+
+  it("sets the text bold, italic and underlined, and back", async () => {
+    const user = userEvent.setup();
+    render(<CraftingZone slug="cube" />);
+    await addText(user);
+
+    for (const [name, attr, value] of [
+      ["Bold", "font-weight", "700"],
+      ["Italic", "font-style", "italic"],
+      ["Underline", "text-decoration", "underline"],
+    ]) {
+      const button = within(textBar()).getByRole("button", { name });
+      await user.click(button);
+      expect(button).toHaveAttribute("aria-pressed", "true");
+      expect(drawnText("your text")).toHaveAttribute(attr, value);
+      await user.click(button);
+      expect(drawnText("your text")).not.toHaveAttribute(attr);
+    }
+  });
+
+  it("sets bold, italic and underline with Ctrl + B, I and U, also while writing", async () => {
+    const user = userEvent.setup();
+    render(<CraftingZone slug="cube" />);
+    await addText(user);
+    await user.keyboard("{Control>}b{/Control}");
+    expect(drawnText("your text")).toHaveAttribute("font-weight", "700");
+
+    await user.dblClick(within(surface()).getByRole("button", { name: "Text: your text" }));
+    await user.keyboard("{Control>}i{/Control}");
+    expect(screen.getByRole("textbox", { name: "Edit text" })).toHaveStyle({ fontStyle: "italic" });
+  });
+
+  it("aligns the lines left, right and back to the middle with one button", async () => {
+    const user = userEvent.setup();
+    render(<CraftingZone slug="cube" />);
+    await addText(user);
+    const align = () => within(textBar()).getByRole("button", { name: /^Align/ });
+    expect(align()).toHaveAccessibleName("Align: Centre");
+    expect(drawnText("your text")).toHaveAttribute("text-anchor", "middle");
+
+    await user.click(align());
+    expect(align()).toHaveAccessibleName("Align: Right");
+    expect(drawnText("your text")).toHaveAttribute("text-anchor", "end");
+    await user.click(align());
+    expect(drawnText("your text")).toHaveAttribute("text-anchor", "start");
+    await user.click(align());
+    expect(drawnText("your text")).toHaveAttribute("text-anchor", "middle");
+  });
+
+  it("starts new text in the look picked last", async () => {
+    const user = userEvent.setup();
+    render(<CraftingZone slug="cube" />);
+    await addText(user);
+    await user.click(within(textBar()).getByRole("button", { name: "Bold" }));
+    await addText(user);
+    for (const t of within(surface()).getAllByText("your text", { selector: "tspan" }))
+      expect(t.closest("text")).toHaveAttribute("font-weight", "700");
+  });
+
+  it("duplicates the picked text beside itself, and deletes it", async () => {
+    const user = userEvent.setup();
+    render(<CraftingZone slug="cube" />);
+    await addText(user);
+    await user.click(within(textBar()).getByRole("button", { name: "Duplicate" }));
+    const boxes = within(surface()).getAllByRole("button", { name: "Text: your text" });
+    expect(boxes).toHaveLength(2);
+    expect(boxes[1]).toHaveAttribute("aria-pressed", "true");
+
+    await user.click(within(textBar()).getByRole("button", { name: "Delete" }));
+    expect(within(surface()).getAllByRole("button", { name: "Text: your text" })).toHaveLength(1);
+    expect(screen.queryByRole("toolbar", { name: "Text" })).not.toBeInTheDocument();
+  });
+
+  it("deletes the picked text with the Delete key, but not while it is being written", async () => {
+    const user = userEvent.setup();
+    render(<CraftingZone slug="cube" />);
+    await addText(user);
+    await user.dblClick(within(surface()).getByRole("button", { name: "Text: your text" }));
+    await user.keyboard("{Delete}");
+    expect(within(surface()).getByRole("button", { name: /^Text:/ })).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    await user.keyboard("{Delete}");
+    expect(within(surface()).queryByRole("button", { name: /^Text:/ })).not.toBeInTheDocument();
+  });
+
+  it("keeps the text being written in its field while the bar is used", async () => {
+    const user = userEvent.setup();
+    render(<CraftingZone slug="cube" />);
+    await addText(user);
+    await user.dblClick(within(surface()).getByRole("button", { name: "Text: your text" }));
+    await user.click(within(textBar()).getByRole("button", { name: "Underline" }));
+    expect(screen.getByRole("textbox", { name: "Edit text" })).toHaveFocus();
+  });
+});
+
+describe("crafting zone: starting over", () => {
+  it("goes back to the example design, away from the tools, with a way back", async () => {
+    const user = userEvent.setup();
+    render(<CraftingZone slug="cube" />);
+    await addText(user);
+    expect(tools()).not.toContainElement(screen.getByRole("button", { name: "Start over" }));
+
+    await user.click(screen.getByRole("button", { name: "Start over" }));
+    expect(within(surface()).queryByRole("button", { name: "Text: your text" })).not.toBeInTheDocument();
+    const note = screen.getByText("Back to the example design").closest("[role=status]") as HTMLElement;
+    expect(note).toBeInTheDocument();
+
+    await user.click(within(note).getByRole("button", { name: "Undo" }));
+    expect(within(surface()).getByRole("button", { name: "Text: your text" })).toBeInTheDocument();
   });
 });
