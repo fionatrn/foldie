@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { affineFrom, grow, perspective, triangles } from "./perspective";
-import type { Vec2 } from "./net";
+import { perspective, type Mat3 } from "./perspective";
+import type { Vec3 } from "./net";
 
 describe("perspective", () => {
   const { project } = perspective([0, 0, 0], 100);
@@ -18,34 +18,19 @@ describe("perspective", () => {
   });
 });
 
-describe("affineFrom", () => {
-  it("takes each corner of one triangle onto the other", () => {
-    const from: [Vec2, Vec2, Vec2] = [[0, 0], [10, 0], [0, 5]];
-    const to: [Vec2, Vec2, Vec2] = [[3, 4], [15, 6], [1, 12]];
-    const [a, b, c, d, e, f] = affineFrom(from, to);
-    from.forEach(([x, y], i) => {
-      expect(a * x + c * y + e).toBeCloseTo(to[i][0]);
-      expect(b * x + d * y + f).toBeCloseTo(to[i][1]);
-    });
-  });
-});
-
-describe("triangles", () => {
-  const area = ([a, b, c]: [Vec2, Vec2, Vec2]) => Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2;
-
-  it("covers the whole polygon with n² pieces per triangle", () => {
-    const rect: Vec2[] = [[0, 0], [96, 0], [96, 42], [0, 42]];
-    const pieces = triangles(rect, 3);
-    expect(pieces).toHaveLength(2 * 9);
-    expect(pieces.reduce((s, t) => s + area(t), 0)).toBeCloseTo(96 * 42);
-  });
-});
-
-describe("grow", () => {
-  it("makes a triangle a little bigger around its middle", () => {
-    const t: [Vec2, Vec2, Vec2] = [[0, 0], [10, 0], [0, 10]];
-    const g = grow(t, 0.5);
-    expect(g[1][0]).toBeGreaterThan(10);
-    expect(g[0][0]).toBeLessThan(0);
+describe("homography", () => {
+  it("draws every point of a slanted page where the perspective puts it", () => {
+    const pivot: Vec3 = [3, -2, 5];
+    const { project, homography } = perspective(pivot, 80);
+    // A page tilted away from the viewer: (x, y) on it → camera space.
+    const plane: Mat3 = [0.8, 0, 4, 0, 1, -6, 0.6, 0, 2];
+    const H = homography(plane);
+    for (const [x, y] of [[0, 0], [40, 0], [40, 30], [0, 30], [17, 9]]) {
+      const p: Vec3 = [0.8 * x + 4, y - 6, 0.6 * x + 2];
+      const w = H[6] * x + H[7] * y + H[8];
+      const [px, py] = project(p);
+      expect((H[0] * x + H[1] * y + H[2]) / w).toBeCloseTo(px);
+      expect((H[3] * x + H[4] * y + H[5]) / w).toBeCloseTo(py);
+    }
   });
 });
