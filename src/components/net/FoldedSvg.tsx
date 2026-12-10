@@ -129,20 +129,22 @@ export function FoldedSvg({
   const toPx: Mat3 = [k, 0, (w - box * k) / 2 - (c[0] - pad) * k, 0, k, (h - box * k) / 2 - (c[1] - pad) * k, 0, 0, 1];
   const flipY: Mat3 = [1, 0, 0, 0, -1, 0, 0, 0, 1];
 
-  const drawn = net.faces
-    .map((face) => {
-      const m = mul(cam, transforms.get(face.id)!);
-      const pts = face.points.map((p) => apply(m, [p[0], p[1], 0]));
-      const depth = pts.reduce((s, p) => s + p[2], 0) / pts.length;
-      // Normal of the printed side (+z in net space), rotation part only.
-      const n: Vec3 = [m[2], m[6], m[10]];
-      const middle: Vec3 = [0, 1, 2].map((i) => pts.reduce((s, p) => s + p[i], 0) / pts.length) as Vec3;
-      const toEye = eyeAt.eye.map((v, i) => v - middle[i]);
-      const front = n[0] * toEye[0] + n[1] * toEye[1] + n[2] * toEye[2] > 0.001;
-      const light = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
-      return { face, m, screen: pts.map(toScreen), depth, front, light };
-    })
-    .sort((a, b) => a.depth - b.depth);
+  const drawn = net.faces.map((face) => {
+    const m = mul(cam, transforms.get(face.id)!);
+    const pts = face.points.map((p) => apply(m, [p[0], p[1], 0]));
+    const depth = pts.reduce((s, p) => s + p[2], 0) / pts.length;
+    // Normal of the printed side (+z in net space), rotation part only.
+    const n: Vec3 = [m[2], m[6], m[10]];
+    const middle: Vec3 = [0, 1, 2].map((i) => pts.reduce((s, p) => s + p[i], 0) / pts.length) as Vec3;
+    const toEye = eyeAt.eye.map((v, i) => v - middle[i]);
+    const front = n[0] * toEye[0] + n[1] * toEye[1] + n[2] * toEye[2] > 0.001;
+    const light = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
+    return { face, m, screen: pts.map(toScreen), depth, front, light };
+  });
+  // Far sides behind near ones by z-index, the layers staying where they are in the page: a layer
+  // moved there is drawn afresh by the browser, its lines showing thicker or thinner for a moment.
+  const behind = drawn.map((d) => d.depth).sort((a, b) => a - b);
+  const layer = (depth: number) => behind.indexOf(depth) + 1;
 
   /** Where a side's picture goes: its own svg, drawn about as big as it shows, mapped onto the screen. */
   const artPlace = (face: NetTemplate["faces"][number], m: Mat) => {
@@ -163,12 +165,12 @@ export function FoldedSvg({
 
   return (
     <div className={className}>
-      <div ref={stage} className="relative size-full">
-        {drawn.map(({ face, m, screen, front, light }) => {
+      <div ref={stage} className="relative isolate size-full">
+        {drawn.map(({ face, m, screen, depth, front, light }) => {
           const poly = screen.map((p) => p.join(",")).join(" ");
           const art = front ? artPlace(face, m) : null;
           return (
-            <div key={face.id} data-side={face.id} className="pointer-events-none absolute inset-0">
+            <div key={face.id} data-side={face.id} className="pointer-events-none absolute inset-0" style={{ zIndex: layer(depth) }}>
               {art && (
                 <svg
                   aria-hidden
