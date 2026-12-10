@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { appPage, nextPill, outlinePill, panel, scrollBody, text, title } from "@/components/appStyles";
 import { ButtonLink } from "@/components/Button";
 import { DrawnArrow } from "@/components/DrawnArrow";
@@ -30,6 +30,7 @@ import {
   type TextLook,
 } from "@/lib/design";
 import { pasteElement } from "@/lib/elements";
+import { roomAround, sameRoom, type Room } from "@/lib/room";
 import type { Face } from "@/lib/net";
 import { iconStroke } from "@/lib/line";
 import { LABELS, type LabelId } from "@/lib/labels";
@@ -40,7 +41,7 @@ import { ColourRow } from "./ColourRow";
 import { FoldStage } from "./FoldStage";
 import { StartOverDialog } from "./StartOverDialog";
 import { TextBar } from "./TextBar";
-import { Workspace, type Room, type WorkspaceHandle } from "./Workspace";
+import { Workspace, type WorkspaceHandle } from "./Workspace";
 
 const PATTERN_LABEL: Record<PatternId, string> = {
   none: "Plain",
@@ -52,8 +53,10 @@ const PATTERN_LABEL: Record<PatternId, string> = {
   "ribbon-cross": "Bow",
 };
 const SAMPLE_FACE: Face = { id: "sample", name: "", points: [[0, 0], [40, 0], [40, 40], [0, 40]] };
-/** What the cards cover of the stage on large screens (px): the tool card left, the bottom bar below, a margin right. */
-const ROOM: Room = { left: 512, top: 70, right: 88, bottom: 104 };
+/** What the stage keeps free at its edges (px) with no card over it; the top keeps space for the text bar. */
+const EDGE: Room = { left: 24, top: 70, right: 24, bottom: 24 };
+/** Space (px) between a card and the page fitted beside it. */
+const CARD_GAP = 28;
 /** Saved colours kept at most; the oldest go first. */
 const MAX_COLOURS = 12;
 
@@ -151,6 +154,30 @@ export function CraftingZone({ slug }: { slug: string }) {
   // Nothing picked to begin with: the tools rest and "Select a page" says what they wait for.
   const [selected, setSelected] = useState<string | null>(null);
   const workspace = useRef<WorkspaceHandle>(null);
+  /** The stage and the cards set over it, measured so the picked page fits into the room they leave. */
+  const [stage, setStage] = useState<HTMLElement | null>(null);
+  const [toolCard, setToolCard] = useState<HTMLElement | null>(null);
+  const [viewBar, setViewBar] = useState<HTMLElement | null>(null);
+  const [exportCard, setExportCard] = useState<HTMLElement | null>(null);
+  const [room, setRoom] = useState<Room>(EDGE);
+  useLayoutEffect(() => {
+    if (!stage) return;
+    const cards = [toolCard, viewBar, exportCard].filter((x): x is HTMLElement => !!x);
+    const measure = () => {
+      const next = roomAround(stage.getBoundingClientRect(), cards.map((c) => c.getBoundingClientRect()), EDGE, CARD_GAP);
+      setRoom((prev) => (sameRoom(prev, next) ? prev : next));
+    };
+    measure();
+    // The cards move with the window as well as change size.
+    window.addEventListener("resize", measure);
+    if (typeof ResizeObserver === "undefined") return () => window.removeEventListener("resize", measure);
+    const ro = new ResizeObserver(measure);
+    [stage, ...cards].forEach((el) => ro.observe(el));
+    return () => {
+      window.removeEventListener("resize", measure);
+      ro.disconnect();
+    };
+  }, [stage, toolCard, viewBar, exportCard]);
   /** The element picked on the close-up page, if any. */
   const [active, setActive] = useState<string | null>(null);
   const [noticeClosed, setNoticeClosed] = useState(false);
@@ -462,7 +489,7 @@ export function CraftingZone({ slug }: { slug: string }) {
 
       <main className="relative flex w-full flex-1 flex-col gap-4 px-6 pb-6 pt-2 sm:px-16 sm:pb-[38px] lg:block lg:min-h-0 lg:p-0">
         {/* The stage: the piece stands free on the paper; only the tools around it are cards. */}
-        <section aria-label={net.name} className="relative h-[68svh] min-h-[460px] max-lg:order-1 lg:absolute lg:inset-0 lg:h-auto lg:min-h-0">
+        <section ref={setStage} aria-label={net.name} className="relative h-[68svh] min-h-[460px] max-lg:order-1 lg:absolute lg:inset-0 lg:h-auto lg:min-h-0">
           {/* The flat net to work on, and the shape folding up from it: one shows at a time. */}
           <Workspace
             ref={workspace}
@@ -473,7 +500,7 @@ export function CraftingZone({ slug }: { slug: string }) {
             onChange={(next, group) => selected && setDesign({ ...design, [selected]: next }, group)}
             active={active}
             onActive={setActive}
-            room={ROOM}
+            room={room}
             controls={flat ? controls : null}
             className={`absolute inset-0 transition-opacity duration-300 ${flat ? "" : "pointer-events-none invisible opacity-0"}`}
           />
@@ -517,6 +544,7 @@ export function CraftingZone({ slug }: { slug: string }) {
 
         {/* Tools for the selected page, in one card on the left: the rail of tools, a dashed line, the picked tool. */}
         <aside
+          ref={setToolCard}
           aria-label="Page tools"
           className={`${floating} flex flex-col overflow-hidden max-lg:order-2 lg:absolute lg:bottom-[38px] lg:left-16 lg:top-[22px] lg:w-[420px] lg:flex-row`}
         >
@@ -693,7 +721,7 @@ export function CraftingZone({ slug }: { slug: string }) {
 
         {/* Along the bottom, between the cards: flat to folded, and the view's zoom and turn. */}
         <div className="pointer-events-none flex justify-center max-lg:order-1 lg:absolute lg:bottom-[38px] lg:left-[512px] lg:right-[344px]">
-            <div className={`${floating} flex min-h-[58px] flex-wrap items-center justify-center gap-2 rounded-full px-3 py-1.5`}>
+            <div ref={setViewBar} className={`${floating} flex min-h-[58px] flex-wrap items-center justify-center gap-2 rounded-full px-3 py-1.5`}>
               <div className={`flex items-center gap-3 px-1 ${text}`}>
                 <button type="button" onClick={() => foldTo(0)} className={`transition-colors hover:text-dusk ${flat ? "text-dusk" : "text-ink-soft"}`}>
                   flat
@@ -732,7 +760,7 @@ export function CraftingZone({ slug }: { slug: string }) {
         {/* The whole design, bottom right, in a card like the bar beside it: start over, quietly, and the way on.
             Every change is kept as it is made, so there is no Save of its own. */}
         <div className="flex justify-end max-lg:order-3 lg:absolute lg:bottom-[38px] lg:right-16">
-          <div className={`${floating} flex items-center gap-2 rounded-full p-1.5`}>
+          <div ref={setExportCard} className={`${floating} flex items-center gap-2 rounded-full p-1.5`}>
             <button
               ref={startOverButton}
               type="button"
