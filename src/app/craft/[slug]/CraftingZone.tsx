@@ -302,6 +302,13 @@ export function CraftingZone({ slug }: { slug: string }) {
     foldTo(0);
     workspace.current?.zoomToPage(face.id);
   };
+  /** A photo put on the page sits picked, with the net laid flat and the page close up, ready to move, size and turn. */
+  const showPhoto = () => {
+    if (!face) return;
+    setActive(PHOTO_ID);
+    foldTo(0);
+    workspace.current?.zoomToPage(face.id);
+  };
   /** Changes the picked text, if any. */
   const updateText = (patch: Partial<TextElement>) => {
     if (activeText) update({ elements: current.elements.map((e) => (e.id === activeText.id ? { ...e, ...patch } : e)) });
@@ -346,7 +353,7 @@ export function CraftingZone({ slug }: { slug: string }) {
       const image = await readImage(file);
       setUploads((u) => [image, ...u.filter((x) => x !== image)]);
       update({ image });
-      setActive(PHOTO_ID);
+      showPhoto();
     } catch {
       flash("That image couldn't be read");
     } finally {
@@ -555,7 +562,8 @@ export function CraftingZone({ slug }: { slug: string }) {
                               data-tip={on ? "Take it off this page" : "Put it on this page"}
                               onClick={() => {
                                 update(on ? { image: undefined, photo: undefined } : { image: src });
-                                setActive(on ? null : PHOTO_ID);
+                                if (on) setActive(null);
+                                else showPhoto();
                               }}
                               className={`aspect-square w-full overflow-hidden rounded-[12px] border-[length:var(--line)] transition-[scale,border-color] hover:scale-110 ${
                                 on ? "border-dusk" : "border-transparent"
