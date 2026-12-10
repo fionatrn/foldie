@@ -23,6 +23,7 @@ import {
 import {
   BLANK_FACE,
   fontOf,
+  inkOn,
   PHOTO_COVER,
   PHOTO_ID,
   type Design,
@@ -533,7 +534,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
       </svg>
 
       {/* The text being written: plain HTML at screen size over the page, so the caret is a normal hairline at any zoom. */}
-      {writing && frame && <TextField el={writing} value={editingEl?.kind === "label" ? editingEl.text : undefined} frame={frame} onText={(text) => rewrite(writing.id, text, `write:${writing.id}`)} onDone={finishEditing} />}
+      {writing && frame && <TextField el={writing} value={editingEl?.kind === "label" ? editingEl.text : undefined} ink={writing.color ?? (page.image ? "#FFFFFF" : inkOn(page.fill))} frame={frame} onText={(text) => rewrite(writing.id, text, `write:${writing.id}`)} onDone={finishEditing} />}
 
       {controls &&
         createPortal(
@@ -683,11 +684,14 @@ function Handle({
 function TextField({
   el,
   value,
+  ink,
   frame,
   onText,
   onDone,
 }: {
   el: TextElement;
+  /** The colour the words are written in on the page. */
+  ink: string;
   /** The words to write in, when they differ from `el`'s: a text sticker's, before they are broken into lines to fit. */
   value?: string;
   /** The selected page's frame (mm) to screen (px). */
@@ -709,7 +713,7 @@ function TextField({
       onChange={(e) => onText(e.target.value)}
       onBlur={onDone}
       onKeyDown={(e) => e.key === "Escape" && onDone()}
-      className="absolute m-0 block resize-none overflow-hidden border-0 bg-transparent p-0 text-ink caret-dusk outline-none"
+      className="absolute m-0 block resize-none overflow-hidden border-0 bg-transparent p-0 caret-dusk outline-none"
       style={{
         left: x - width / 2,
         top: y - (h / 2) * s,
@@ -717,6 +721,7 @@ function TextField({
         height,
         transformOrigin: `${width / 2}px ${(h / 2) * s}px`,
         transform: `rotate(${turn}deg)`,
+        color: ink,
         fontSize: el.size * s,
         lineHeight: 1.2,
         fontFamily: fontOf(el).family,
