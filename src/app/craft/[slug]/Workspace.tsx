@@ -20,10 +20,22 @@ import {
   type Camera,
   type Matrix,
 } from "@/lib/camera";
-import { BLANK_FACE, fontOf, PHOTO_COVER, PHOTO_ID, type Design, type FaceDesign, type FaceElement, type PhotoPlace } from "@/lib/design";
-import { photoBox, resizePhoto, resizeText, rotateText, textBox } from "@/lib/elements";
+import {
+  BLANK_FACE,
+  fontOf,
+  PHOTO_COVER,
+  PHOTO_ID,
+  type Design,
+  type FaceDesign,
+  type FaceElement,
+  type PhotoPlace,
+  type TextElement,
+} from "@/lib/design";
+import { elementBox, labelText, photoBox, resizeElement, resizePhoto, rotateText, stretchElement, textBox } from "@/lib/elements";
 import { LINE } from "@/lib/line";
 import { artFrame, type Face, type NetTemplate, type Vec2 } from "@/lib/net";
+import { labelOf } from "@/lib/labels";
+import { stickerOf } from "@/lib/stickers";
 import { ViewControls } from "./ViewControls";
 
 export type WorkspaceHandle = {
@@ -55,7 +67,7 @@ type Props = {
 
 export type Room = { left: number; top: number; right: number; bottom: number };
 
-type DragMode = "move" | "resize" | "turn";
+type DragMode = "move" | "resize" | "turn" | "width" | "height";
 type Drag = { mode: DragMode; start: Vec2 } & ({ from: FaceElement } | { from: PhotoPlace; photo: true });
 
 /** Size used before the view has been measured (and in tests, where nothing has a size). */
@@ -334,7 +346,8 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
     if (d) {
       const p = toFrame(e);
       const el = d.from;
-      if (d.mode === "resize") setDraft(resizeText(el, d.start, p));
+      if (d.mode === "resize") setDraft(resizeElement(el, d.start, p));
+      else if ((d.mode === "width" || d.mode === "height") && el.kind !== "text") setDraft(stretchElement(el, d.mode === "width" ? "w" : "h", p));
       else if (d.mode === "turn") setDraft(rotateText(el, p));
       else setDraft({ ...el, x: el.x + p[0] - d.start[0], y: el.y + p[1] - d.start[1] });
       return;
@@ -380,15 +393,16 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
     }
     if (!draft) return;
     setDraft(null);
-    change(draft.id, draft);
+    onChange({ ...page, elements: page.elements.map((e) => (e.id === draft.id ? draft : e)) });
   };
 
-  const change = (id: string, patch: Partial<FaceElement>, group?: string) =>
-    onChange({ ...page, elements: page.elements.map((e) => (e.id === id ? { ...e, ...patch } : e)) }, group);
+  /** New words for a text or a text sticker. */
+  const rewrite = (id: string, text: string, group?: string) =>
+    onChange({ ...page, elements: page.elements.map((e) => (e.id === id && e.kind !== "sticker" ? { ...e, text } : e)) }, group);
   const finishEditing = () => {
     const el = elements.find((e) => e.id === editing);
     setEditing(null);
-    if (el && !el.text.trim()) {
+    if (el?.kind === "text" && !el.text.trim()) {
       onChange({ ...page, elements: elements.filter((e) => e !== el) });
       onActive(null);
     }
@@ -396,12 +410,23 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
 
   // The text being written shows in the field, not twice.
   const shown: Design = selected
-    ? { ...design, [selected]: { ...page, ...(photo && { photo }), elements: elements.filter((e) => e.id !== editing) } }
+    ? {
+        ...design,
+        [selected]: {
+          ...page,
+          ...(photo && { photo }),
+          // A text sticker being written in keeps its outline; only its words go to the field.
+          elements: elements.flatMap((e) => (e.id !== editing ? [e] : e.kind === "label" ? [{ ...e, text: "" }] : [])),
+        },
+      }
     : design;
   const pageOf = (target: EventTarget) => (target as Element).closest?.("[data-face]")?.getAttribute("data-face") ?? null;
   /** Element handles keep one size on screen, whatever the zoom. */
   const handle = HANDLE_PX / cam.s;
-  const writing = frame && elements.find((e) => e.id === editing);
+  const editingEl = frame ? elements.find((e) => e.id === editing) : undefined;
+  // A text sticker's words are written at the size they are fitted to, refitted with every letter.
+  const writing: TextElement | null =
+    editingEl?.kind === "text" ? editingEl : editingEl?.kind === "label" ? labelText(editingEl) : null;
   const whole = inRoom((vw, vh) => fitNet(net, vw, vh), size, room);
   const lo = whole.s * MIN_ZOOM;
 
@@ -426,7 +451,8 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
           onActive(null);
         }}
         onDoubleClick={(e) => {
-          if (pressed.current) return setEditing(pressed.current);
+          // A text is written in on a double-click; a sticker or the photo has no words to write.
+          if (pressed.current) return elements.some((x) => x.id === pressed.current && x.kind !== "sticker") && setEditing(pressed.current);
           const id = pageOf(e.target);
           if (id) glideTo(pageFit(net.faces.find((f) => f.id === id)!, size));
           else glideTo(netFit(size));
@@ -472,9 +498,16 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
               <ElementBox
                 key={el.id}
                 at={el}
-                size={textBox(el)}
-                label={`Text: ${el.text}`}
-                what="text"
+                size={elementBox(el)}
+                label={
+                  el.kind === "text"
+                    ? `Text: ${el.text}`
+                    : el.kind === "label"
+                      ? `Text sticker: ${labelOf(el.label).name}${el.text.trim() ? `, ${el.text}` : ""}`
+                      : `Sticker: ${stickerOf(el.sticker).name}`
+                }
+                what={el.kind === "label" ? "text sticker" : el.kind}
+                stretch={el.kind !== "text"}
                 picked={el.id === active}
                 handle={handle}
                 onDrag={(e, mode) => startDrag(e, el, mode)}
@@ -486,7 +519,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
       </svg>
 
       {/* The text being written: plain HTML at screen size over the page, so the caret is a normal hairline at any zoom. */}
-      {writing && frame && <TextField el={writing} frame={frame} onText={(text) => change(writing.id, { text }, `write:${writing.id}`)} onDone={finishEditing} />}
+      {writing && frame && <TextField el={writing} value={editingEl?.kind === "label" ? editingEl.text : undefined} frame={frame} onText={(text) => rewrite(writing.id, text, `write:${writing.id}`)} onDone={finishEditing} />}
 
       {controls &&
         createPortal(
@@ -519,6 +552,7 @@ function ElementBox({
   handle,
   onDrag,
   editing,
+  stretch = false,
 }: {
   at: { x: number; y: number; rotate: number };
   /** The box, unturned, centred on `at`. */
@@ -530,6 +564,8 @@ function ElementBox({
   handle: number;
   onDrag: (e: React.PointerEvent, mode: DragMode) => void;
   editing: boolean;
+  /** Handles on its right and bottom sides too, to make it wider or taller alone. */
+  stretch?: boolean;
 }) {
   return (
     <g
@@ -566,6 +602,17 @@ function ElementBox({
             <path d="M-3.8 -3.8L3.8 3.8" />
             <path d="M-3.8 0V-3.8H0M3.8 0V3.8H0" />
           </Handle>
+          {stretch && (
+            <>
+              <Handle label={`Width of ${what}`} cx={w / 2} cy={0} r={handle * 0.8} cursor="ew-resize" onDrag={(e) => onDrag(e, "width")}>
+                {/* A two-headed arrow across: wider or narrower */}
+                <path d="M-4.5 0H4.5M-2.3 -2.2L-4.5 0L-2.3 2.2M2.3 -2.2L4.5 0L2.3 2.2" />
+              </Handle>
+              <Handle label={`Height of ${what}`} cx={0} cy={h / 2} r={handle * 0.8} cursor="ns-resize" onDrag={(e) => onDrag(e, "height")}>
+                <path d="M0 -4.5V4.5M-2.2 -2.3L0 -4.5L2.2 -2.3M-2.2 2.3L0 4.5L2.2 2.3" />
+              </Handle>
+            </>
+          )}
         </>
       )}
     </g>
@@ -621,11 +668,14 @@ function Handle({
  */
 function TextField({
   el,
+  value,
   frame,
   onText,
   onDone,
 }: {
-  el: FaceElement;
+  el: TextElement;
+  /** The words to write in, when they differ from `el`'s: a text sticker's, before they are broken into lines to fit. */
+  value?: string;
   /** The selected page's frame (mm) to screen (px). */
   frame: Matrix;
   onText: (text: string) => void;
@@ -641,7 +691,7 @@ function TextField({
     <textarea
       aria-label="Edit text"
       autoFocus
-      value={el.text}
+      value={value ?? el.text}
       onChange={(e) => onText(e.target.value)}
       onBlur={onDone}
       onKeyDown={(e) => e.key === "Escape" && onDone()}

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { appPage, nextPill, outlinePill, panel, scrollBody, text, title } from "@/components/appStyles";
 import { ButtonLink } from "@/components/Button";
 import { DrawnArrow } from "@/components/DrawnArrow";
-import { FaceArt } from "@/components/net/FaceArt";
+import { FaceArt, LabelArt, StickerArt } from "@/components/net/FaceArt";
 import { PrintSheet } from "@/components/PrintSheet";
 import { SiteHeader } from "@/components/SiteNav";
 import { Steps } from "@/components/Steps";
@@ -18,17 +18,21 @@ import {
   PATTERNS,
   PHOTO_ID,
   readImage,
+  labelOn,
   saveColours,
+  stickerOn,
   swatchFor,
   textOn,
   type FaceDesign,
+  type FaceElement,
   type PatternId,
-  type TextElement,
   type TextLook,
 } from "@/lib/design";
-import { pasteText } from "@/lib/elements";
+import { pasteElement } from "@/lib/elements";
 import type { Face } from "@/lib/net";
 import { iconStroke } from "@/lib/line";
+import { LABELS, type LabelId } from "@/lib/labels";
+import { STICKERS, type StickerId } from "@/lib/stickers";
 import { exampleDesign } from "@/lib/templates";
 import { useProject } from "@/lib/useProject";
 import { ColourRow } from "./ColourRow";
@@ -54,8 +58,11 @@ const MAX_COLOURS = 12;
 
 /**
  * The tools in the rail, in order. More join here as the crafting grows. Drawn by hand like the
- * blank net of "Create your own": soft corners, a little wobble, round ends; on a 32 grid.
+ * blank net of "Create your own": soft corners, a little wobble, round ends; on a 32 grid,
+ * shown RAIL_ICON px across.
  */
+/** How large the rail's icons show, in px; their line stays ICON_LINE at this size. */
+const RAIL_ICON = 38;
 const TOOLS = [
   {
     id: "background",
@@ -63,7 +70,7 @@ const TOOLS = [
     icon: (
       <>
         <path d="M7.4 5.5C11.8 5.3 16.5 5.8 24.5 5.4C25.8 5.4 26.5 6 26.5 7.3C26.3 12.2 26.7 17.6 26.4 24.6C26.4 25.9 25.8 26.5 24.5 26.5C19.4 26.3 14.2 26.7 7.5 26.5C6.2 26.5 5.5 25.9 5.6 24.6C5.8 18.9 5.3 13.4 5.5 7.4C5.5 6.1 6.1 5.5 7.4 5.5Z" />
-        <path d="M11 11.1L11.1 11.2M20.9 11L21 11.1M16 16L16.1 16.1M11.1 20.9L11.2 21M21 21L21.1 21.1" strokeWidth={iconStroke(32, 32) * 1.45} />
+        <path d="M11 11.1L11.1 11.2M20.9 11L21 11.1M16 16L16.1 16.1M11.1 20.9L11.2 21M21 21L21.1 21.1" strokeWidth={iconStroke(RAIL_ICON, 32) * 1.45} />
       </>
     ),
   },
@@ -85,6 +92,28 @@ const TOOLS = [
       <>
         <path d="M7.5 10.9C7.6 9.9 7.4 8.9 7.6 7.9C12.9 7.6 19 8.1 24.6 7.7C24.8 8.8 24.6 9.8 24.7 10.8" />
         <path d="M16.1 8C15.9 13.9 16.3 19.8 16.1 25.3M12.4 25.6C14.9 25.4 17.4 25.7 19.9 25.5" />
+      </>
+    ),
+  },
+  {
+    id: "stickers",
+    name: "Stickers",
+    icon: (
+      <>
+        {/* A sticker peeling at one corner */}
+        <path d="M18.6 26.4C14.9 26.5 11.2 26.3 7.5 26.5C6.2 26.5 5.5 25.9 5.6 24.6C5.8 18.9 5.3 13.4 5.5 7.4C5.5 6.1 6.1 5.5 7.4 5.5C11.8 5.3 16.5 5.8 24.5 5.4C25.8 5.4 26.5 6 26.5 7.3C26.4 11.1 26.5 14.8 26.4 18.6" />
+        <path d="M18.6 26.4C18.8 23.8 18.5 21.4 18.7 18.8C21.3 18.6 23.8 18.8 26.4 18.6C23.9 21.2 21.3 23.8 18.6 26.4Z" />
+      </>
+    ),
+  },
+  {
+    id: "labels",
+    name: "Text stickers",
+    icon: (
+      <>
+        {/* A scalloped label, like the ones in the card, with two lines of words in it */}
+        <path d="M5.8 8.4Q8.3 5.6 10.9 8.4Q13.4 5.6 16.0 8.4Q18.6 5.6 21.1 8.4Q23.6 5.6 26.2 8.4Q29.0 10.9 26.2 13.5Q29.0 16.0 26.2 18.5Q29.0 21.1 26.2 23.6Q23.6 26.4 21.1 23.6Q18.6 26.4 16.0 23.6Q13.4 26.4 10.9 23.6Q8.4 26.4 5.8 23.6Q3.0 21.1 5.8 18.5Q3.0 16.0 5.8 13.5Q3.0 10.9 5.8 8.4Z" />
+        <path d="M10.6 13.9C14.2 13.7 17.8 14 21.4 13.8M12.4 18.1C14.8 17.9 17.2 18.2 19.6 18" />
       </>
     ),
   },
@@ -148,8 +177,8 @@ export function CraftingZone({ slug }: { slug: string }) {
   }, []);
   /** The look new text starts in: the font, ink, weight and alignment picked last. */
   const [look, setLook] = useState<TextLook>({});
-  /** The text last copied or cut here, kept whole (font, size, turn, colour). */
-  const copied = useRef<TextElement | null>(null);
+  /** The text or sticker last copied or cut here, kept whole (font, size, turn, colour). */
+  const copied = useRef<FaceElement | null>(null);
   /** The tool whose card is open. */
   const [tool, setTool] = useState<ToolId>("background");
   /** How far the shape is folded: 0 is the flat net you work on, 1 the finished shape. */
@@ -165,8 +194,10 @@ export function CraftingZone({ slug }: { slug: string }) {
     const from = progress;
     const still = typeof requestAnimationFrame === "undefined" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     if (still || from === to) return setProgress(to);
-    const t0 = performance.now();
+    // The glide starts on its first frame.
+    let t0: number | null = null;
     const step = (now: number) => {
+      t0 ??= now;
       const t = Math.min(1, (now - t0) / 600);
       const k = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
       setProgress(t >= 1 ? to : from + (to - from) * k);
@@ -175,7 +206,7 @@ export function CraftingZone({ slug }: { slug: string }) {
     foldGlide.current = requestAnimationFrame(step);
   };
 
-  // Ctrl/⌘ + C, X and V copy, cut and paste the picked text, onto this page or another one.
+  // Ctrl/⌘ + C, X and V copy, cut and paste the picked text or sticker, onto this page or another one.
   // Text copied from elsewhere pastes as a new text. While typing, the keys do what they always do.
   useEffect(() => {
     if (!net) return;
@@ -186,7 +217,7 @@ export function CraftingZone({ slug }: { slug: string }) {
     const onCopy = (e: ClipboardEvent) => {
       if (!picked || !pageId || isTyping() || window.getSelection()?.toString()) return;
       e.preventDefault();
-      e.clipboardData?.setData("text/plain", picked.text);
+      e.clipboardData?.setData("text/plain", picked.kind === "sticker" ? "" : picked.text);
       copied.current = picked;
       if (e.type !== "cut") return;
       setDesign({ ...design, [pageId]: { ...onPage, elements: onPage.elements.filter((x) => x !== picked) } });
@@ -195,11 +226,12 @@ export function CraftingZone({ slug }: { slug: string }) {
     const onPaste = (e: ClipboardEvent) => {
       if (!face || isTyping()) return;
       const text = (e.clipboardData?.getData("text/plain") ?? "").trim();
-      const mine = copied.current && (!text || text === copied.current.text.trim()) ? copied.current : null;
-      const from = mine ?? (text ? { ...textOn(face, text.slice(0, 200)), ...look } : null);
+      const last = copied.current;
+      const mine = last && (!text || (last.kind !== "sticker" && text === last.text.trim())) ? last : null;
+      const from: FaceElement | null = mine ?? (text ? { ...textOn(face, text.slice(0, 200)), ...look } : null);
       if (!from) return;
       e.preventDefault();
-      const el = pasteText(from, face, onPage.elements);
+      const el = pasteElement(from, face, onPage.elements);
       setDesign({ ...design, [face.id]: { ...onPage, elements: [...onPage.elements, el] } });
       setActive(el.id);
     };
@@ -256,7 +288,7 @@ export function CraftingZone({ slug }: { slug: string }) {
     if (!pageId || !picked) return;
     const onKey = (e: KeyboardEvent) => {
       const key = e.key.toLowerCase();
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && (key === "b" || key === "i" || key === "u")) {
+      if (picked.kind === "text" && (e.ctrlKey || e.metaKey) && !e.altKey && (key === "b" || key === "i" || key === "u")) {
         e.preventDefault();
         const flag = key === "b" ? "bold" : key === "i" ? "italic" : "underline";
         const patch = { [flag]: !picked[flag] };
@@ -292,7 +324,8 @@ export function CraftingZone({ slug }: { slug: string }) {
 
   const face = net.faces.find((f) => f.id === selected) ?? null;
   const current: FaceDesign = (selected && design[selected]) || BLANK_FACE;
-  const activeText = current.elements.find((e) => e.id === active) ?? null;
+  /** The picked text or sticker, if any. */
+  const activeEl = current.elements.find((e) => e.id === active) ?? null;
 
   /** Shows `msg` for a moment. */
   const flash = (msg: string) => {
@@ -326,25 +359,50 @@ export function CraftingZone({ slug }: { slug: string }) {
     foldTo(0);
     workspace.current?.zoomToPage(face.id);
   };
-  /** Changes the picked text, if any. */
-  const updateText = (patch: Partial<TextElement>) => {
-    if (activeText) update({ elements: current.elements.map((e) => (e.id === activeText.id ? { ...e, ...patch } : e)) });
+  /** A sticker put on the page sits in its middle, picked, with the net laid flat and the page close up. */
+  const addSticker = (sticker: StickerId) => {
+    if (!face) return;
+    const el = stickerOn(face, sticker);
+    update({ elements: [...current.elements, el] });
+    setActive(el.id);
+    foldTo(0);
+    workspace.current?.zoomToPage(face.id);
   };
-  /** Sets the picked text in a new look (font, ink, weight, alignment), and new text after it. */
-  const styleText = (patch: TextLook) => {
-    setLook((l) => ({ ...l, ...patch }));
-    updateText(patch);
+  /** A text sticker put on the page sits in its middle, picked, ready to be written in, with the page close up. */
+  const addLabel = (label: LabelId) => {
+    if (!face) return;
+    const el = { ...labelOn(face, label), ...(look.font && { font: look.font }) };
+    update({ elements: [...current.elements, el] });
+    setActive(el.id);
+    foldTo(0);
+    workspace.current?.zoomToPage(face.id);
   };
-  /** A copy of the picked text beside it, picked in its place. */
-  const duplicateText = () => {
-    if (!activeText || !face) return;
-    const el = pasteText(activeText, face, current.elements);
+  /**
+   * Sets the picked text in a new look (font, ink, weight, alignment), and new text after it.
+   * A picked sticker takes the ink alone, a text sticker the ink and the font; neither changes the look of new text.
+   */
+  const styleElement = (patch: TextLook) => {
+    if (!activeEl) return;
+    if (activeEl.kind === "text") setLook((l) => ({ ...l, ...patch }));
+    const only = <K extends keyof TextLook>(...keys: K[]) => Object.fromEntries(keys.filter((k) => k in patch).map((k) => [k, patch[k]]));
+    const next =
+      activeEl.kind === "text"
+        ? { ...activeEl, ...patch }
+        : activeEl.kind === "label"
+          ? { ...activeEl, ...only("color", "font") }
+          : { ...activeEl, ...only("color") };
+    update({ elements: current.elements.map((e) => (e.id === activeEl.id ? next : e)) });
+  };
+  /** A copy of the picked text or sticker beside it, picked in its place. */
+  const duplicateElement = () => {
+    if (!activeEl || !face) return;
+    const el = pasteElement(activeEl, face, current.elements);
     update({ elements: [...current.elements, el] });
     setActive(el.id);
   };
-  const deleteText = () => {
-    if (!activeText) return;
-    update({ elements: current.elements.filter((e) => e.id !== activeText.id) });
+  const deleteElement = () => {
+    if (!activeEl) return;
+    update({ elements: current.elements.filter((e) => e.id !== activeEl.id) });
     setActive(null);
   };
   const closeConfirm = () => {
@@ -440,8 +498,8 @@ export function CraftingZone({ slug }: { slug: string }) {
                 ← Change the net
               </Link>
             )}
-            {activeText && (
-              <TextBar el={activeText} swatches={swatches} onMix={saveColour} onStyle={styleText} onDuplicate={duplicateText} onDelete={deleteText} />
+            {activeEl && (
+              <TextBar el={activeEl} swatches={swatches} onMix={saveColour} onStyle={styleElement} onDuplicate={duplicateElement} onDelete={deleteElement} />
             )}
           </div>
 
@@ -492,11 +550,11 @@ export function CraftingZone({ slug }: { slug: string }) {
                     aria-pressed={on}
                     disabled={!face}
                     onClick={() => setTool(t.id)}
-                    className={`grid size-[54px] place-items-center rounded-[12px] transition-colors ${
+                    className={`grid size-[58px] place-items-center rounded-[12px] transition-colors ${
                       on ? "bg-dusk text-white" : "text-ink hover:bg-[#E7EDF3] hover:text-dusk"
                     }`}
                   >
-                    <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth={iconStroke(32, 32)} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <svg width={RAIL_ICON} height={RAIL_ICON} viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth={iconStroke(RAIL_ICON, 32)} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                       {t.icon}
                     </svg>
                   </button>
@@ -601,6 +659,46 @@ export function CraftingZone({ slug }: { slug: string }) {
                     <Plus />
                     Add text
                   </button>
+                )}
+
+                {/* Stickers go on the page one click each, in the ink that suits it; the bar over the stage sets another. */}
+                {tool === "stickers" && (
+                  <div role="group" aria-label="Stickers" className="grid grid-cols-4 gap-3">
+                    {STICKERS.map((s) => (
+                      <button key={s.id} type="button" onClick={() => addSticker(s.id)} className="group block min-w-0 text-center">
+                        <svg
+                          viewBox="-20 -20 40 40"
+                          aria-hidden
+                          className="block aspect-square w-full rounded-[12px] bg-[#FFFCFA] transition-[scale] group-hover:scale-110"
+                        >
+                          <StickerArt el={{ sticker: s.id, x: 0, y: 0, w: 28, h: 28, rotate: 0 }} color="#3A3836" />
+                        </svg>
+                        <span className="mt-1.5 block">{s.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* Labels to write in: one click puts it on the page, a double-click there writes in it. */}
+                {tool === "labels" && (
+                  <div role="group" aria-label="Text stickers" className="grid grid-cols-3 gap-3">
+                    {LABELS.map((l) => {
+                      const w = 34;
+                      const h = Math.min(30, w * Math.max(l.aspect, 0.5));
+                      return (
+                        <button key={l.id} type="button" onClick={() => addLabel(l.id)} className="group block min-w-0 text-center">
+                          <svg
+                            viewBox="-20 -20 40 40"
+                            aria-hidden
+                            className="block aspect-square w-full rounded-[12px] bg-[#FFFCFA] transition-[scale] group-hover:scale-110"
+                          >
+                            <LabelArt el={{ id: l.id, kind: "label", label: l.id, text: "", x: 0, y: 0, w, h, rotate: 0 }} color="#3A3836" />
+                          </svg>
+                          <span className="mt-1.5 block">{l.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
                 </fieldset>
               </div>

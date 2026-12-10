@@ -1,6 +1,8 @@
-import { accentOn, fontOf, inkOn, PHOTO_COVER, type FaceDesign, type TextElement } from "@/lib/design";
-import { photoBox, textBox } from "@/lib/elements";
+import { accentOn, fontOf, inkOn, PHOTO_COVER, type FaceDesign, type LabelElement, type StickerElement, type TextElement } from "@/lib/design";
+import { labelText, photoBox, textBox } from "@/lib/elements";
+import { labelOf } from "@/lib/labels";
 import { artFrame, type Face } from "@/lib/net";
+import { STICKER_LINE, stickerOf, stretchPath } from "@/lib/stickers";
 
 const SPARKLE = "M0,-1 C0.12,-0.12 0.12,-0.12 1,0 C0.12,0.12 0.12,0.12 0,1 C-0.12,0.12 -0.12,0.12 -1,0 C-0.12,-0.12 -0.12,-0.12 0,-1Z";
 
@@ -68,6 +70,49 @@ function TextArt({ el, color }: { el: TextElement; color: string }) {
 }
 
 /**
+ * One sticker, its box centred on its own (x, y) in the face's upright frame. Stretched by moving
+ * its points, never by scaling the drawing, so its line is one width all round.
+ */
+export function StickerArt({ el, color }: { el: Pick<StickerElement, "sticker" | "x" | "y" | "w" | "h" | "rotate" | "color">; color: string }) {
+  return (
+    <g
+      transform={`translate(${el.x} ${el.y}) rotate(${el.rotate})`}
+      fill="none"
+      stroke={el.color ?? color}
+      strokeWidth={STICKER_LINE * Math.min(el.w, el.h)}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {stickerOf(el.sticker).paths.map((d) => (
+        <path key={d} d={stretchPath(d, el.w, el.h)} />
+      ))}
+    </g>
+  );
+}
+
+/**
+ * One text sticker: its outline, drawn for its own width and height so the line is one width all
+ * round, and its words set to fit inside, in the same ink.
+ */
+export function LabelArt({ el, color }: { el: LabelElement; color: string }) {
+  const ink = el.color ?? color;
+  return (
+    <g>
+      <path
+        d={labelOf(el.label).path(el.w, el.h)}
+        transform={`translate(${el.x} ${el.y}) rotate(${el.rotate})`}
+        fill="none"
+        stroke={ink}
+        strokeWidth={STICKER_LINE * Math.min(el.w, el.h)}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {el.text.trim() && <TextArt el={labelText(el)} color={ink} />}
+    </g>
+  );
+}
+
+/**
  * Artwork for one face, drawn in net coordinates (mm) and clipped to the face.
  * Pattern, photo and elements sit in the face's upright frame (`artFrame`),
  * so they read correctly once the net is folded.
@@ -101,7 +146,15 @@ export function FaceArt({ face, design, clipId }: { face: Face; design: FaceDesi
               preserveAspectRatio="xMidYMid slice"
             />
           )}
-          {design.elements.map((el) => el.kind === "text" && el.text && <TextArt key={el.id} el={el} color={ink} />)}
+          {design.elements.map((el) =>
+            el.kind === "sticker" ? (
+              <StickerArt key={el.id} el={el} color={ink} />
+            ) : el.kind === "label" ? (
+              <LabelArt key={el.id} el={el} color={ink} />
+            ) : (
+              el.text && <TextArt key={el.id} el={el} color={ink} />
+            ),
+          )}
         </g>
       </g>
     </g>

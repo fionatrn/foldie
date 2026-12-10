@@ -348,6 +348,187 @@ describe("crafting zone: text on a page", () => {
   });
 });
 
+describe("crafting zone: stickers", () => {
+  async function addSticker(user: User, name: string) {
+    await openTool(user, "Stickers");
+    await user.click(within(within(tools()).getByRole("group", { name: "Stickers" })).getByRole("button", { name }));
+  }
+  const stickers = () => within(surface()).queryAllByRole("button", { name: /^Sticker:/ });
+
+  it("has a Stickers tool in the rail, with stickers to pick from", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await openTool(user, "Stickers");
+    expect(heading()).toHaveTextContent("Stickers");
+    const names = within(within(tools()).getByRole("group", { name: "Stickers" })).getAllByRole("button").map((b) => b.textContent);
+    expect(names).toEqual(expect.arrayContaining(["Star", "Heart", "Bow", "Flower"]));
+  });
+
+  it("puts a sticker in the middle of the page, picked, with the net flat and the page close up", async () => {
+    const user = userEvent.setup();
+    render(<CraftingZone slug="cube" />);
+    const start = zoom();
+    fireEvent.click(page("Lid"));
+    await addSticker(user, "Heart");
+
+    const box = within(surface()).getByRole("button", { name: "Sticker: Heart" });
+    expect(box).toHaveAttribute("aria-pressed", "true");
+    expect(box).toHaveAttribute("transform", "translate(0 0) rotate(0)");
+    await vi.waitFor(() => expect(foldSlider()).toHaveValue("0"));
+    expect(zoom()).toBeGreaterThan(start);
+    expect(screen.getByRole("toolbar", { name: "Sticker" })).toBeInTheDocument();
+  });
+
+  it("moves, sizes and turns a sticker like text", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addSticker(user, "Star");
+    const box = () => within(surface()).getByRole("button", { name: "Sticker: Star" });
+    const size = () => Number(box().querySelector("rect")!.getAttribute("width"));
+    const before = size();
+
+    drag(within(surface()).getByRole("button", { name: "Resize sticker" }), [before / 2, before / 2], [before, before]);
+    expect(size()).toBeCloseTo(before * 2);
+
+    drag(within(surface()).getByRole("button", { name: "Turn sticker" }), [0, -before], [30, 0]);
+    expect(box()).toHaveAttribute("transform", "translate(0 0) rotate(90)");
+
+    drag(box(), [1, 1], [6, -2]);
+    const [x, y] = box().getAttribute("transform")!.match(/-?[\d.]+/g)!.map(Number);
+    expect(x).toBeCloseTo(5);
+    expect(y).toBeCloseTo(-3);
+  });
+
+  it("makes a sticker wider or taller alone from its sides, without stretching its line", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addSticker(user, "Heart");
+    const box = () => within(surface()).getByRole("button", { name: "Sticker: Heart" }).querySelector("rect")!;
+    const side = Number(box().getAttribute("width"));
+    const line = () => surface().querySelector('[data-face] g[stroke-linejoin="round"][stroke-width]');
+    const width = line()?.getAttribute("stroke-width");
+    expect(Number(width)).toBeCloseTo((1.9 / 32) * side);
+
+    drag(within(surface()).getByRole("button", { name: "Width of sticker" }), [side / 2, 0], [side, 0]);
+    expect(Number(box().getAttribute("width"))).toBeCloseTo(side * 2);
+    expect(Number(box().getAttribute("height"))).toBeCloseTo(side);
+    // Its shorter side is as it was, and so is its line: stretching moves the points, not the pen.
+    expect(line()?.getAttribute("stroke-width")).toBe(width);
+
+    drag(within(surface()).getByRole("button", { name: "Height of sticker" }), [0, side / 2], [0, side * 1.5]);
+    expect(Number(box().getAttribute("height"))).toBeCloseTo(side * 3);
+  });
+
+  it("inks a sticker, copies it and bins it from the bar, with no text tools there", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addSticker(user, "Moon");
+    const bar = () => screen.getByRole("toolbar", { name: "Sticker" });
+    expect(within(bar()).queryByRole("button", { name: "Font" })).not.toBeInTheDocument();
+    expect(within(bar()).queryByRole("button", { name: "Bold" })).not.toBeInTheDocument();
+
+    await user.click(within(bar()).getByRole("button", { name: "Sticker colour" }));
+    await user.click(within(within(bar()).getByRole("group", { name: "Sticker colours" })).getByRole("button", { name: "Blush ink" }));
+    expect(surface().querySelector('g[stroke="#F2C4CE"]')).not.toBeNull();
+
+    await user.click(within(bar()).getByRole("button", { name: "Duplicate" }));
+    expect(stickers()).toHaveLength(2);
+    await user.click(within(bar()).getByRole("button", { name: "Delete" }));
+    expect(stickers()).toHaveLength(1);
+  });
+
+  it("takes a picked sticker off with the Delete key, and leaves it on a double-click", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addSticker(user, "Bow");
+    await user.dblClick(within(surface()).getByRole("button", { name: "Sticker: Bow" }));
+    expect(screen.queryByRole("textbox", { name: "Edit text" })).not.toBeInTheDocument();
+    await user.keyboard("{Delete}");
+    expect(stickers()).toHaveLength(0);
+  });
+
+  it("keeps stickers after a reload", async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderOnLid();
+    await addSticker(user, "Cloud");
+    unmount();
+    renderOnLid();
+    expect(within(surface()).getByRole("button", { name: "Sticker: Cloud" })).toBeInTheDocument();
+  });
+});
+
+describe("crafting zone: text stickers", () => {
+  async function addLabel(user: User, name: string) {
+    await openTool(user, "Text stickers");
+    await user.click(within(within(tools()).getByRole("group", { name: "Text stickers" })).getByRole("button", { name }));
+  }
+  const label = () => within(surface()).getByRole("button", { name: /^Text sticker:/ });
+
+  it("sits under Stickers in the rail, with labels to pick from", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    const rail = within(within(tools()).getByRole("navigation", { name: "Tools" })).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
+    expect(rail.indexOf("Text stickers")).toBe(rail.indexOf("Stickers") + 1);
+    await openTool(user, "Text stickers");
+    expect(heading()).toHaveTextContent("Text stickers");
+    const names = within(within(tools()).getByRole("group", { name: "Text stickers" })).getAllByRole("button").map((b) => b.textContent);
+    expect(names).toEqual(["Tag", "Scallop", "Oval", "Banner", "Bubble", "Ticket"]);
+  });
+
+  it("puts a label with words on the page, picked, and writes new words in it on a double-click", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addLabel(user, "Tag");
+    expect(label()).toHaveAccessibleName("Text sticker: Tag, your text");
+    expect(label()).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("toolbar", { name: "Text sticker" })).toBeInTheDocument();
+
+    await user.dblClick(label());
+    const field = screen.getByRole("textbox", { name: "Edit text" });
+    await user.clear(field);
+    await user.type(field, "for you{Escape}");
+    expect(label()).toHaveAccessibleName("Text sticker: Tag, for you");
+  });
+
+  it("keeps a label left empty, outline and all", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addLabel(user, "Oval");
+    await user.dblClick(label());
+    await user.clear(screen.getByRole("textbox", { name: "Edit text" }));
+    await user.keyboard("{Escape}");
+    expect(label()).toHaveAccessibleName("Text sticker: Oval");
+  });
+
+  it("sets more words smaller to fit, breaking them into lines", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addLabel(user, "Scallop");
+    const lidText = () => [...surface().querySelectorAll("text")].find((t) => t.textContent?.includes("your") || t.textContent?.includes("happy"))!;
+    const before = Number(lidText().getAttribute("font-size"));
+    await user.dblClick(label());
+    const field = screen.getByRole("textbox", { name: "Edit text" });
+    await user.clear(field);
+    await user.type(field, "happy birthday my dearest friend{Escape}");
+    expect(Number(lidText().getAttribute("font-size"))).toBeLessThan(before);
+    expect(lidText().querySelectorAll("tspan").length).toBeGreaterThan(1);
+  });
+
+  it("sets the font and ink from the bar, with no bold or alignment there", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addLabel(user, "Banner");
+    const bar = () => screen.getByRole("toolbar", { name: "Text sticker" });
+    expect(within(bar()).queryByRole("button", { name: "Bold" })).not.toBeInTheDocument();
+    await user.click(within(bar()).getByRole("button", { name: "Font" }));
+    await user.click(within(within(bar()).getByRole("group", { name: "Fonts" })).getByRole("button", { name: /Typewriter/ }));
+    expect(within(bar()).getByRole("button", { name: "Font" })).toHaveTextContent("Typewriter");
+    await user.click(within(bar()).getByRole("button", { name: "Text sticker colour" }));
+    await user.click(within(within(bar()).getByRole("group", { name: "Text sticker colours" })).getByRole("button", { name: "Blush ink" }));
+    expect(surface().querySelector('path[stroke="#F2C4CE"]')).not.toBeNull();
+  });
+});
+
 describe("crafting zone: fonts and the clipboard", () => {
   const texts = () => within(surface()).getAllByRole("button", { name: /^Text:/ });
   /** The keys the browser sends Ctrl + C, X or V as: a copy, cut or paste event with a clipboard. */
@@ -571,7 +752,7 @@ describe("crafting zone: tool rows", () => {
   it("shows the tools in the rail as icons, named by their hover tips", () => {
     renderOnLid();
     const rail = within(tools()).getByRole("navigation", { name: "Tools" });
-    for (const name of ["Background", "Photo", "Text"]) {
+    for (const name of ["Background", "Photo", "Text", "Stickers", "Text stickers"]) {
       const button = within(rail).getByRole("button", { name });
       expect(button).toHaveAttribute("data-tip", name);
       expect(button).toHaveTextContent("");

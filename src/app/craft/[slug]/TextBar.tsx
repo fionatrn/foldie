@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { panel, text } from "@/components/appStyles";
-import { FONTS, fontOf, TEXT_ALIGNS, type Swatch, type TextElement, type TextLook } from "@/lib/design";
+import { FONTS, fontOf, TEXT_ALIGNS, type FaceElement, type Swatch, type TextLook } from "@/lib/design";
 import { iconStroke } from "@/lib/line";
 import { ColourRow } from "./ColourRow";
 import { AUTO_INK } from "./SwatchButton";
@@ -37,6 +37,7 @@ function Divider() {
 /**
  * What the picked text can be set in, floating over the stage while a text is
  * picked: font, ink, bold, italic, underline, alignment, and a copy or bin.
+ * A picked sticker gets the same bar with its ink, a copy and a bin; a text sticker its font too.
  * Pressing it never takes focus, so a text being written stays in its field; only the fields of a
  * colour being mixed do.
  */
@@ -48,7 +49,7 @@ export function TextBar({
   onDuplicate,
   onDelete,
 }: {
-  el: TextElement;
+  el: FaceElement;
   swatches: Swatch[];
   /** Keeps a newly mixed colour with the saved ones. */
   onMix: (hex: string) => void;
@@ -76,8 +77,10 @@ export function TextBar({
     };
   }, [open]);
 
-  const font = fontOf(el);
-  const align = el.align ?? "center";
+  const isText = el.kind === "text";
+  const what = isText ? "Text" : el.kind === "label" ? "Text sticker" : "Sticker";
+  const font = fontOf(el.kind === "sticker" ? {} : el);
+  const align = (isText && el.align) || "center";
   const nextAlign = TEXT_ALIGNS[(TEXT_ALIGNS.indexOf(align) + 1) % TEXT_ALIGNS.length];
   const pick = (patch: TextLook) => {
     onStyle(patch);
@@ -88,10 +91,11 @@ export function TextBar({
     <div
       ref={root}
       role="toolbar"
-      aria-label="Text"
+      aria-label={what}
       onMouseDown={(e) => e.target instanceof HTMLInputElement || e.preventDefault()}
       className={`${panel} pointer-events-auto flex flex-wrap items-center justify-center gap-0.5 rounded-full px-2 py-1.5 motion-safe:animate-[pop_160ms_ease-out]`}
     >
+      {el.kind !== "sticker" && (
       <div className="relative">
         <button
           type="button"
@@ -134,12 +138,13 @@ export function TextBar({
           </div>
         )}
       </div>
+      )}
 
       <div className="relative">
         <button
           type="button"
-          aria-label="Text colour"
-          data-tip="Text colour"
+          aria-label={`${what} colour`}
+          data-tip={`${what} colour`}
           aria-haspopup="true"
           aria-expanded={open === "ink"}
           onClick={() => setOpen(open === "ink" ? null : "ink")}
@@ -153,7 +158,7 @@ export function TextBar({
         {open === "ink" && (
           <div className={`${popover} w-[248px]`}>
             <ColourRow
-              label="Text colours"
+              label={`${what} colours`}
               swatches={swatches}
               value={el.color}
               onPick={(color) => pick({ color })}
@@ -176,6 +181,8 @@ export function TextBar({
         )}
       </div>
 
+      {isText && (
+        <>
       <Divider />
       <button type="button" aria-label="Bold" data-tip="Bold" aria-pressed={!!el.bold} onClick={() => onStyle({ bold: !el.bold })} className={toggle(!!el.bold)}>
         <Icon>
@@ -210,6 +217,8 @@ export function TextBar({
       >
         <Icon>{ALIGN_ICON[align]}</Icon>
       </button>
+        </>
+      )}
 
       <Divider />
       <button type="button" aria-label="Duplicate" data-tip="Duplicate" onClick={onDuplicate} className={toggle(false)}>

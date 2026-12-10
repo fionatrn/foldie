@@ -2,10 +2,13 @@
 // (mm from the face's middle), the same frame the elements are stored in.
 
 import { artFrame, type Face, type Vec2 } from "./net";
-import { fontOf, newElementId, type PhotoPlace, type TextElement } from "./design";
+import { fontOf, newElementId, type FaceElement, type LabelElement, type PhotoPlace, type TextElement } from "./design";
+import { labelOf } from "./labels";
 
 /** Smallest font size a resize can reach, in mm: still legible once printed. */
 export const MIN_TEXT_SIZE = 2;
+/** Smallest a sticker can be made, in mm across: still worth cutting out round. */
+export const MIN_STICKER_SIZE = 3;
 
 const dist = (el: { x: number; y: number }, p: Vec2) => Math.hypot(p[0] - el.x, p[1] - el.y);
 
@@ -27,6 +30,61 @@ export function textBox(el: TextElement) {
   return { w: longest * fontOf(el).glyph * weight * el.size, h: lines.length * LINE_HEIGHT * el.size };
 }
 
+/** The box around any element, unturned, centred on (x, y): a text's lines, or a sticker's square. */
+export function elementBox(el: FaceElement) {
+  return el.kind === "text" ? textBox(el) : { w: el.w, h: el.h };
+}
+
+/** `text` broken into `lines` lines of about even length, at spaces. */
+export function wrapWords(text: string, lines: number) {
+  const words = text.trim().split(/\s+/);
+  const target = text.trim().length / lines;
+  const out: string[] = [];
+  let line = "";
+  for (const word of words) {
+    const longer = line ? `${line} ${word}` : word;
+    // Break before this word when the line is already nearer the target without it.
+    if (line && out.length < lines - 1 && Math.abs(line.length - target) < Math.abs(longer.length - target)) {
+      out.push(line);
+      line = word;
+    } else line = longer;
+  }
+  return [...out, line].join("\n");
+}
+
+/** Most lines a text sticker's words are broken into by themselves. */
+const MAX_LABEL_LINES = 4;
+
+/**
+ * The words of a text sticker as a text of their own, set to fit inside it: broken into as many
+ * lines as lets them be largest, centred, as large as the label's inside allows, turned with it.
+ * More words, smaller words. Lines the user broke themselves stay as they are. Never larger than
+ * the inside's height over 1.6, so one short word reads as a label rather than a poster.
+ */
+export function labelText(el: LabelElement): TextElement {
+  const inner = labelOf(el.label).inner(el.w, el.h);
+  const fit = (text: string) => {
+    const unit = textBox({ id: el.id, kind: "text", text, x: 0, y: 0, size: 1, rotate: 0, font: el.font });
+    return { text, size: Math.max(0.5, Math.min(inner.w / unit.w, inner.h / unit.h, inner.h / 1.6)) };
+  };
+  const words = el.text.trim().split(/\s+/).length;
+  const tries = el.text.includes("\n") ? [fit(el.text)] : Array.from({ length: Math.min(words, MAX_LABEL_LINES) }, (_, i) => fit(wrapWords(el.text, i + 1)));
+  // Ties go to fewer lines.
+  const { text, size } = tries.reduce((best, t) => (t.size > best.size * 1.001 ? t : best));
+  const t = (el.rotate * Math.PI) / 180;
+  return {
+    id: el.id,
+    kind: "text",
+    text,
+    x: el.x + inner.x * Math.cos(t) - inner.y * Math.sin(t),
+    y: el.y + inner.x * Math.sin(t) + inner.y * Math.cos(t),
+    size,
+    rotate: el.rotate,
+    ...(el.font && { font: el.font }),
+    ...(el.color && { color: el.color }),
+  };
+}
+
 /** Within this many degrees of a right angle, a turn snaps straight. */
 const SNAP = 4;
 
@@ -44,10 +102,25 @@ export function rotateText<T extends { x: number; y: number; rotate: number }>(e
 
 /**
  * Drag a corner handle from `from` to `to`: the box scales about its middle,
- * and the font scales with it.
+ * and the font (or the sticker) scales with it.
  */
-export function resizeText(el: TextElement, from: Vec2, to: Vec2): TextElement {
-  return { ...el, size: Math.max(MIN_TEXT_SIZE, el.size * (dist(el, to) / dist(el, from))) };
+export function resizeElement<T extends FaceElement>(el: T, from: Vec2, to: Vec2): T {
+  const k = dist(el, to) / Math.max(1e-6, dist(el, from));
+  if (el.kind === "text") return { ...el, size: Math.max(MIN_TEXT_SIZE, el.size * k) };
+  // A sticker keeps its shape: its shorter side stops at the smallest size.
+  const fit = Math.max(k, MIN_STICKER_SIZE / Math.min(el.w, el.h));
+  return { ...el, w: el.w * fit, h: el.h * fit };
+}
+
+/**
+ * Drag a side handle to `pointer`: the box grows or shrinks along that one side, about its
+ * middle, as wide (or tall) as twice the pointer's distance from the middle along its own turn.
+ */
+export function stretchElement<T extends { x: number; y: number; rotate: number; w: number; h: number }>(el: T, side: "w" | "h", pointer: Vec2): T {
+  const t = (el.rotate * Math.PI) / 180;
+  const [dx, dy] = [pointer[0] - el.x, pointer[1] - el.y];
+  const along = side === "w" ? dx * Math.cos(t) + dy * Math.sin(t) : -dx * Math.sin(t) + dy * Math.cos(t);
+  return { ...el, [side]: Math.max(MIN_STICKER_SIZE, 2 * Math.abs(along)) };
 }
 
 /** Smallest a photo can be made, as a share of its face. */
@@ -64,13 +137,13 @@ export function resizePhoto(place: PhotoPlace, from: Vec2, to: Vec2): PhotoPlace
 }
 
 /**
- * A copy of `el` to paste onto `face`, among the texts already there: a new
- * id, and nudged down and right past any text sitting on the same spot, so a
+ * A copy of `el` to paste onto `face`, among the elements already there: a new
+ * id, and nudged down and right past any element sitting on the same spot, so a
  * paste never hides under what it was copied from. Kept inside the face.
  */
-export function pasteText(el: TextElement, face: Face, existing: TextElement[], id = newElementId()): TextElement {
+export function pasteElement<T extends FaceElement>(el: T, face: Face, existing: FaceElement[], id = newElementId()): T {
   const { w, h } = artFrame(face);
-  const step = el.size * 0.8;
+  const step = el.kind === "text" ? el.size * 0.8 : Math.min(el.w, el.h) * 0.3;
   const inside = (v: number, half: number) => Math.max(-half, Math.min(half, v));
   let x = inside(el.x, w / 2);
   let y = inside(el.y, h / 2);

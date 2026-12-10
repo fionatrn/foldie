@@ -1,17 +1,94 @@
 import { describe, expect, it } from "vitest";
-import type { TextElement } from "./design";
-import { pasteText, resizeText, rotateText, textBox } from "./elements";
+import type { LabelElement, StickerElement, TextElement } from "./design";
+import { elementBox, labelText, pasteElement, wrapWords, resizeElement, rotateText, stretchElement, textBox } from "./elements";
 import type { Face } from "./net";
 
 const hello: TextElement = { id: "a", kind: "text", text: "hello", x: 10, y: 5, size: 8, rotate: 0 };
+const heart: StickerElement = { id: "h", kind: "sticker", sticker: "heart", x: 0, y: 0, w: 12, h: 12, rotate: 0 };
 
-describe("resizeText", () => {
+describe("resizeElement", () => {
   it("grows the font with the box: pulling a corner twice as far from the middle doubles the size", () => {
-    expect(resizeText(hello, [20, 15], [30, 25]).size).toBe(16);
+    expect(resizeElement(hello, [20, 15], [30, 25]).size).toBe(16);
   });
 
   it("never shrinks the text below 2 mm, even when the corner is dragged onto the middle", () => {
-    expect(resizeText(hello, [20, 15], [10, 5]).size).toBe(2);
+    expect(resizeElement(hello, [20, 15], [10, 5]).size).toBe(2);
+  });
+});
+
+describe("stickers", () => {
+  it("sit in their own box", () => {
+    expect(elementBox(heart)).toEqual({ w: 12, h: 12 });
+    expect(elementBox(hello)).toEqual(textBox(hello));
+  });
+
+  it("grow with the corner pulled out, keeping their shape, and never shrink below 3 mm", () => {
+    const wide = { ...heart, w: 24 };
+    expect(resizeElement(wide, [12, 6], [24, 12])).toMatchObject({ w: 48, h: 24 });
+    expect(resizeElement(wide, [12, 6], [0, 0])).toMatchObject({ w: 6, h: 3 });
+  });
+
+  it("stretch wider or taller alone from a side, about their middle", () => {
+    expect(stretchElement(heart, "w", [15, 4])).toMatchObject({ w: 30, h: 12 });
+    expect(stretchElement(heart, "h", [3, -10])).toMatchObject({ w: 12, h: 20 });
+    expect(stretchElement(heart, "w", [0.5, 0]).w).toBe(3);
+  });
+
+  it("stretch along their own turn", () => {
+    // Turned a quarter: its width now runs down the page.
+    expect(stretchElement({ ...heart, rotate: 90 }, "w", [0, 15]).w).toBeCloseTo(30);
+    expect(stretchElement({ ...heart, rotate: 90 }, "h", [15, 0]).h).toBeCloseTo(30);
+  });
+
+  it("paste beside themselves, a little down and right", () => {
+    const square: Face = { id: "sq", name: "", points: [[0, 0], [60, 0], [60, 60], [0, 60]] };
+    const copy = pasteElement(heart, square, [heart], "c");
+    expect(copy).toMatchObject({ id: "c", kind: "sticker", sticker: "heart" });
+    expect(copy.x).toBeGreaterThan(0);
+    expect(copy.y).toBeGreaterThan(0);
+  });
+});
+
+describe("text stickers", () => {
+  const tag: LabelElement = { id: "l", kind: "label", label: "ticket", text: "hi", x: 0, y: 0, w: 40, h: 18, rotate: 0 };
+
+  it("set their words smaller the more there are", () => {
+    const short = labelText(tag).size;
+    const long = labelText({ ...tag, text: "a much longer line of words" }).size;
+    expect(long).toBeLessThan(short);
+  });
+
+  it("break long words into the lines that let them be largest, and keep the user's own breaks", () => {
+    const words = "happy birthday my dearest friend";
+    const fitted = labelText({ ...tag, w: 30, h: 24, text: words });
+    expect(fitted.text.split("\n").length).toBeGreaterThan(1);
+    expect(fitted.text.replace(/\n/g, " ")).toBe(words);
+    expect(labelText({ ...tag, text: "one\ntwo three" }).text).toBe("one\ntwo three");
+  });
+
+  it("keep their words inside the label, centred and turned with it", () => {
+    const fitted = labelText({ ...tag, text: "a much longer line of words" });
+    expect(textBox(fitted).w).toBeLessThanOrEqual(40);
+    expect(textBox(fitted).h).toBeLessThanOrEqual(18);
+    expect(fitted).toMatchObject({ x: 0, y: 0, rotate: 0 });
+    expect(fitted.align).toBeUndefined();
+    expect(labelText({ ...tag, rotate: 30 }).rotate).toBe(30);
+  });
+
+  it("can be left empty", () => {
+    expect(labelText({ ...tag, text: "" }).text).toBe("");
+  });
+
+  it("stretch from a side like stickers", () => {
+    expect(stretchElement(tag, "w", [30, 0]).w).toBe(60);
+    expect(elementBox(tag)).toEqual({ w: 40, h: 18 });
+  });
+});
+
+describe("wrapWords", () => {
+  it("breaks at spaces into lines of about even length", () => {
+    expect(wrapWords("happy birthday my dear", 2)).toBe("happy birthday\nmy dear");
+    expect(wrapWords("one", 3)).toBe("one");
   });
 });
 
@@ -63,25 +140,25 @@ describe("textBox", () => {
   });
 });
 
-describe("pasteText", () => {
+describe("pasteElement", () => {
   const square: Face = { id: "sq", name: "", points: [[0, 0], [60, 0], [60, 60], [0, 60]] };
 
   it("keeps the copy where the original was on a page with nothing there", () => {
-    expect(pasteText(hello, square, [], "b")).toEqual({ ...hello, id: "b" });
+    expect(pasteElement(hello, square, [], "b")).toEqual({ ...hello, id: "b" });
   });
 
   it("nudges the copy down and right past texts on the same spot", () => {
-    const once = pasteText(hello, square, [hello], "b");
+    const once = pasteElement(hello, square, [hello], "b");
     expect(once.x).toBeCloseTo(16.4);
     expect(once.y).toBeCloseTo(11.4);
-    const twice = pasteText(hello, square, [hello, once], "c");
+    const twice = pasteElement(hello, square, [hello, once], "c");
     expect(twice.x).toBeCloseTo(22.8);
     expect(twice.y).toBeCloseTo(17.8);
   });
 
   it("keeps the copy inside a smaller page", () => {
     const far = { ...hello, x: 90, y: -90 };
-    const p = pasteText(far, square, [], "b");
+    const p = pasteElement(far, square, [], "b");
     expect([p.x, p.y]).toEqual([30, -30]);
   });
 });
