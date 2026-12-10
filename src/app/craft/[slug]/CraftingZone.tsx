@@ -98,6 +98,16 @@ function Plus() {
   );
 }
 
+/** Two pages stacked: one look, put on every page. Drawn like Plus, so the two pills match. */
+function Pages() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
+      <rect x="2" y="5" width="9" height="9" rx="2" stroke="currentColor" strokeWidth={LINE} />
+      <path d="M5 2h7a2 2 0 0 1 2 2v7" stroke="currentColor" strokeWidth={LINE} strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export function CraftingZone({ slug }: { slug: string }) {
   const router = useRouter();
   const { net, design, setDesign, save, storageOk } = useProject(slug);
@@ -331,7 +341,8 @@ export function CraftingZone({ slug }: { slug: string }) {
 
   const quietLink = "text-ink-soft transition-colors hover:text-dusk";
   const useEverywhere = (
-    <button type="button" onClick={applyToAll} className={quietLink}>
+    <button type="button" onClick={applyToAll} className={outlinePill}>
+      <Pages />
       Use on every page
     </button>
   );
