@@ -23,6 +23,10 @@ function matrixOf(selector: string) {
 const zoom = () => Math.hypot(...matrixOf(":scope > g").slice(0, 2));
 const turn = () => Math.round((Math.atan2(matrixOf(":scope > g")[1], matrixOf(":scope > g")[0]) * 180) / Math.PI);
 /** The veil over a page: shown when another page is being worked on. */
+/** A side of the folded shape, where a click picks it. */
+const shapeSide = (id: string) => document.querySelector(`[data-side="${id}"] g.cursor-pointer`)!;
+/** What the folded shape is drawn in, moved about as a whole. */
+const shapeStage = () => document.querySelector<HTMLElement>('[data-side="front"]')!.parentElement!.parentElement!.parentElement!;
 const veiled = (name: string) => page(name).querySelector('polygon[fill="#F8F4EF"]')!.getAttribute("opacity") !== "0";
 
 /** Screen point (px) of a point (mm) in the selected page's upright frame. */
@@ -698,7 +702,7 @@ describe("crafting zone: layout", () => {
     const user = userEvent.setup();
     render(<CraftingZone slug="cube" />);
     fireEvent.change(foldSlider(), { target: { value: "0.5" } });
-    const side = document.querySelector("#craft-3d-front")!.closest("g.cursor-pointer")!;
+    const side = shapeSide("front");
     await user.click(side);
     flatten();
     expect(veiled("Front")).toBe(false);
@@ -709,18 +713,18 @@ describe("crafting zone: layout", () => {
   it("lets the page go when the paper beside the folded shape is clicked", async () => {
     const user = userEvent.setup();
     render(<CraftingZone slug="cube" />);
-    await user.click(document.querySelector("#craft-3d-front")!.closest("g.cursor-pointer")!);
+    await user.click(shapeSide("front"));
     expect(screen.queryByText("Select a page")).not.toBeInTheDocument();
 
-    await user.click(document.querySelector("#craft-3d-front")!.closest("svg")!);
+    await user.click(shapeStage());
 
     expect(screen.getByText("Select a page")).toBeInTheDocument();
   });
 
   it("moves the folded shape up, down and sideways: two fingers on a trackpad, or a drag with Shift held", () => {
     render(<CraftingZone slug="cube" />);
-    const shape = document.querySelector("#craft-3d-front")!.closest("svg")!;
-    const moved = () => shape.parentElement!.style.transform;
+    const shape = shapeStage();
+    const moved = () => shape.style.transform;
     expect(moved()).toBe("translate(0px, 0px)");
 
     fireEvent.wheel(shape, { deltaX: 30, deltaY: 10 });

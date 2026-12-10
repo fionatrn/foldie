@@ -1,7 +1,10 @@
+"use client";
+
+import { useLayoutEffect, useRef, useState } from "react";
 import { BLANK_FACE, type Design } from "@/lib/design";
 import { apply, camera, foldTransforms, mul, type Mat, type NetTemplate, type Vec2, type Vec3 } from "@/lib/net";
 import { LINE } from "@/lib/line";
-import { affineFrom, EYE_DISTANCE, grow, perspective, triangles } from "@/lib/perspective";
+import { EYE_DISTANCE, perspective, type Mat3 } from "@/lib/perspective";
 import { FaceArt } from "./FaceArt";
 
 type Props = {
@@ -45,7 +48,41 @@ export function wholeShape(net: NetTemplate, progress: number): Framing {
   return { centre: mid, half: radius * 1.08 };
 }
 
-/** The net folded up (fully or part way) and drawn in perspective. */
+/** The biggest a page's picture is drawn before the browser stretches it, in px each way. */
+const MAX_ART_PX = 3000;
+
+/** a · b for 3×3 matrices, row by row. */
+const mul3 = (a: Mat3, b: Mat3): Mat3 =>
+  [0, 1, 2].flatMap((r) => [0, 1, 2].map((c) => a[r * 3] * b[c] + a[r * 3 + 1] * b[3 + c] + a[r * 3 + 2] * b[6 + c])) as Mat3;
+
+/** A 3×3 map of the flat page as a CSS matrix3d (column by column), the page staying at depth 0. */
+const matrix3d = (h: Mat3) => `matrix3d(${[h[0], h[3], 0, h[6], h[1], h[4], 0, h[7], 0, 0, 1, 0, h[2], h[5], 0, h[8]].join(",")})`;
+
+/** The size of an element's content box, kept up to date. */
+function useSize() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState<Vec2 | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      setSize(r.width > 0 && r.height > 0 ? [r.width, r.height] : null);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, size] as const;
+}
+
+/**
+ * The net folded up (fully or part way) and drawn in perspective. Each side is a layer of its own,
+ * far ones first: its picture is laid on with a true perspective map, so photos and text stay
+ * straight however the shape is turned, and its edge, shade and click area are drawn over it.
+ */
 export function FoldedSvg({
   net,
   design,
@@ -80,7 +117,14 @@ export function FoldedSvg({
   // keep the same weight against the shape instead of looking heavier as it opens.
   const zoom = progress >= 1 ? 1 : folded / radius;
   const line = LINE * Math.max(zoom, 0.5);
-  const seam = pad * 0.004;
+
+  const [stage, size] = useSize();
+  const box = pad * 2;
+  // Drawing units → px, as the outline layers' viewBox is fitted into the stage (centred, whole).
+  const [w, h] = size ?? [box, box];
+  const k = Math.min(w, h) / box;
+  const toPx: Mat3 = [k, 0, (w - box * k) / 2 - (c[0] - pad) * k, 0, k, (h - box * k) / 2 - (c[1] - pad) * k, 0, 0, 1];
+  const flipY: Mat3 = [1, 0, 0, 0, -1, 0, 0, 0, 1];
 
   const drawn = net.faces
     .map((face) => {
@@ -93,87 +137,83 @@ export function FoldedSvg({
       const toEye = eyeAt.eye.map((v, i) => v - middle[i]);
       const front = n[0] * toEye[0] + n[1] * toEye[1] + n[2] * toEye[2] > 0.001;
       const light = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
-      const flat = (p: Vec2) => toScreen(apply(m, [p[0], p[1], 0]));
-      const scales = pts.map((p) => eyeAt.scale(p[2]));
-      return { face, flat, screen: pts.map(toScreen), scales, depth, front, light };
+      const nearest = Math.max(...pts.map((p) => eyeAt.scale(p[2])));
+      return { face, m, screen: pts.map(toScreen), depth, front, light, nearest };
     })
     .sort((a, b) => a.depth - b.depth);
 
+  /** Where a side's picture goes: its own svg, drawn about as big as it shows, mapped onto the screen. */
+  const artPlace = (face: NetTemplate["faces"][number], m: Mat, nearest: number) => {
+    const xs = face.points.map((p) => p[0]);
+    const ys = face.points.map((p) => p[1]);
+    const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
+    const [bw, bh] = [Math.max(...xs) - x0, Math.max(...ys) - y0];
+    // px of the picture per net unit: as many as it covers on screen, so it stays sharp.
+    const px = Math.min(k * nearest, MAX_ART_PX / Math.max(bw, bh, 1e-6));
+    const fromArt: Mat3 = [1 / px, 0, x0, 0, 1 / px, y0, 0, 0, 1];
+    const plane: Mat3 = [m[0], m[1], m[3], m[4], m[5], m[7], m[8], m[9], m[11]];
+    const map = mul3(toPx, mul3(flipY, mul3(eyeAt.homography(plane), fromArt)));
+    // A corner at or behind the eye cannot be drawn.
+    const ahead = face.points.every(([x, y]) => map[6] * (x - x0) * px + map[7] * (y - y0) * px + map[8] > 0);
+    return ahead ? { x0, y0, bw, bh, px, transform: matrix3d(map.map((v) => v / map[8]) as Mat3) } : null;
+  };
+
   return (
-    <svg
-      viewBox={`${c[0] - pad} ${c[1] - pad} ${pad * 2} ${pad * 2}`}
-      className={className}
-      overflow="visible"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      {drawn.map(({ face, flat, screen, scales, front, light }) => {
-        const poly = screen.map((p) => p.join(",")).join(" ");
-        const artId = `${idPrefix}-${face.id}-art`;
-        // An SVG picture can only be turned and slanted, not put in perspective: a face whose
-        // ends sit at different depths is cut into small triangles, each placed on its own.
-        const spread = Math.max(...scales) / Math.min(...scales) - 1;
-        const pieces = spread < 0.004 ? 0 : Math.min(4, Math.ceil(spread * 6));
-        const place = (t: [Vec2, Vec2, Vec2]) => `matrix(${affineFrom(t, [flat(t[0]), flat(t[1]), flat(t[2])]).join(" ")})`;
-        return (
-          <g
-            key={face.id}
-            onClick={onSelect ? () => onSelect(face.id) : undefined}
-            className={onSelect ? "cursor-pointer" : undefined}
-          >
-            {front ? (
-              <>
-                <defs>
-                  <g id={artId}>
-                    <FaceArt face={face} design={design[face.id] ?? BLANK_FACE} clipId={`${idPrefix}-${face.id}`} />
-                  </g>
-                </defs>
-                {pieces === 0 ? (
-                  <use href={`#${artId}`} transform={place([face.points[0], face.points[1], face.points[2]])} />
-                ) : (
-                  <>
-                    <defs>
-                      <clipPath id={`${artId}-face`}>
-                        <polygon points={poly} />
-                      </clipPath>
-                    </defs>
-                    <g clipPath={`url(#${artId}-face)`}>
-                      {triangles(face.points, pieces).map((t, i) => (
-                        <g key={i}>
-                          <clipPath id={`${artId}-${i}`}>
-                            <polygon points={grow([flat(t[0]), flat(t[1]), flat(t[2])], seam).map((p) => p.join(",")).join(" ")} />
-                          </clipPath>
-                          <g clipPath={`url(#${artId}-${i})`}>
-                            <use href={`#${artId}`} transform={place(t)} />
-                          </g>
-                        </g>
-                      ))}
-                    </g>
-                  </>
-                )}
-              </>
-            ) : (
-              <polygon points={poly} fill="#F3F1EE" />
-            )}
-            <polygon
-              points={poly}
-              fill="#3A3836"
-              fillOpacity={(1 - light) * (front ? 0.26 : 0.16)}
-              stroke="#3A3836"
-              strokeWidth={line}
-              style={width ? { strokeWidth: width } : undefined}
-              strokeLinejoin="round"
-              vectorEffect="non-scaling-stroke"
-            />
-            {/* The page being worked on stays clear; the rest fades back. */}
-            <polygon
-              points={poly}
-              fill="#F8F4EF"
-              className="pointer-events-none transition-opacity duration-200"
-              opacity={selected && selected !== face.id ? 0.55 : 0}
-            />
-          </g>
-        );
-      })}
-    </svg>
+    <div className={className}>
+      <div ref={stage} className="relative size-full">
+        {drawn.map(({ face, m, screen, front, light, nearest }) => {
+          const poly = screen.map((p) => p.join(",")).join(" ");
+          const art = front ? artPlace(face, m, nearest) : null;
+          return (
+            <div key={face.id} data-side={face.id} className="pointer-events-none absolute inset-0">
+              {art && (
+                <svg
+                  aria-hidden
+                  viewBox={`${art.x0} ${art.y0} ${art.bw} ${art.bh}`}
+                  width={art.bw * art.px}
+                  height={art.bh * art.px}
+                  overflow="visible"
+                  className="absolute top-0 left-0 origin-top-left"
+                  style={{ transform: art.transform }}
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <FaceArt face={face} design={design[face.id] ?? BLANK_FACE} clipId={`${idPrefix}-${face.id}`} />
+                </svg>
+              )}
+              <svg
+                viewBox={`${c[0] - pad} ${c[1] - pad} ${box} ${box}`}
+                overflow="visible"
+                className="absolute inset-0 size-full"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <g
+                  onClick={onSelect ? () => onSelect(face.id) : undefined}
+                  className={onSelect ? "pointer-events-auto cursor-pointer" : undefined}
+                >
+                  {!front && <polygon points={poly} fill="#F3F1EE" />}
+                  <polygon
+                    points={poly}
+                    fill="#3A3836"
+                    fillOpacity={(1 - light) * (front ? 0.26 : 0.16)}
+                    stroke="#3A3836"
+                    strokeWidth={line}
+                    style={width ? { strokeWidth: width } : undefined}
+                    strokeLinejoin="round"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                  {/* The page being worked on stays clear; the rest fades back. */}
+                  <polygon
+                    points={poly}
+                    fill="#F8F4EF"
+                    className="pointer-events-none transition-opacity duration-200"
+                    opacity={selected && selected !== face.id ? 0.55 : 0}
+                  />
+                </g>
+              </svg>
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }
