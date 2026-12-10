@@ -33,6 +33,13 @@ describe("camera", () => {
     expect(page.s).toBeGreaterThan(fitNet(cube, 600, 600).s);
   });
 
+  it("fits a page to the room the view has, wide or tall", () => {
+    const square = fitPage(face("front"), 600, 600).s;
+    expect(fitPage(face("front"), 1200, 600).s).toBeCloseTo(square);
+    expect(fitPage(face("front"), 1200, 1200).s).toBeCloseTo(square * 2);
+    expect(fitPage(face("front"), 300, 1200).s).toBeCloseTo(square / 2);
+  });
+
   it("settles a turn on 0, 90, 180 or 270 degrees when it comes close", () => {
     expect(snapTurn(5)).toBe(0);
     expect(snapTurn(-6)).toBe(0);

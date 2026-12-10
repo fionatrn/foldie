@@ -36,6 +36,7 @@ import { LINE } from "@/lib/line";
 import { artFrame, type Face, type NetTemplate, type Vec2 } from "@/lib/net";
 import { labelOf } from "@/lib/labels";
 import { stickerOf } from "@/lib/stickers";
+import type { Room } from "@/lib/room";
 import { ViewControls } from "./ViewControls";
 
 export type WorkspaceHandle = {
@@ -65,7 +66,7 @@ type Props = {
   ref?: Ref<WorkspaceHandle>;
 };
 
-export type Room = { left: number; top: number; right: number; bottom: number };
+export type { Room };
 
 type DragMode = "move" | "resize" | "turn" | "width" | "height";
 type Drag = { mode: DragMode; start: Vec2 } & ({ from: FaceElement } | { from: PhotoPlace; photo: true });
@@ -140,9 +141,12 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
     if (glide.current !== null) cancelAnimationFrame(glide.current);
     glide.current = null;
   };
+  /** What the view keeps fitted while the stage or the room around it changes size: a page, the whole net, or nothing once zoomed or moved by hand. */
+  const follow = useRef<Face | "net" | null>("net");
   const glideTo = useCallback(
-    (to: Camera) => {
+    (to: Camera, aim: Face | "net" | null = null) => {
       stopGlide();
+      follow.current = aim;
       const from = camRef.current;
       if (reducedMotion() || typeof requestAnimationFrame === "undefined") return setCam(to);
       const t0 = performance.now();
@@ -156,30 +160,35 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
     [setCam],
   );
 
-  // Measure the view; the first real size fits the whole net into it.
-  const fitted = useRef(false);
+  // Measure the view.
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
     const measure = () => {
       const next: [number, number] = [el.clientWidth || FALLBACK, el.clientHeight || FALLBACK];
+      if (next[0] === sizeRef.current[0] && next[1] === sizeRef.current[1]) return;
       sizeRef.current = next;
       setSize(next);
-      if (!fitted.current && el.clientWidth) {
-        fitted.current = true;
-        setCam(netFit(next));
-      }
     };
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [netFit, setCam]);
+  }, []);
+
+  // A bigger or smaller screen, or cards taking more or less of it: the page (or the whole net) refits to the room left,
+  // until it is zoomed, moved or turned by hand.
+  useLayoutEffect(() => {
+    const aim = follow.current;
+    if (!aim) return;
+    stopGlide();
+    setCam(aim === "net" ? netFit(size) : pageFit(aim, size));
+  }, [size, room, netFit, pageFit, setCam]);
 
   useImperativeHandle(ref, () => ({ zoomToPage: (id) => {
     const f = net.faces.find((x) => x.id === id);
-    if (f) glideTo(pageFit(f, sizeRef.current));
+    if (f) glideTo(pageFit(f, sizeRef.current), f);
   } }), [net, glideTo, pageFit]);
 
   const zoomLimits = () => {
@@ -190,6 +199,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
   const zoomBy = useCallback(
     (factor: number, at?: Vec2) => {
       stopGlide();
+      follow.current = null;
       const [vw, vh] = sizeRef.current;
       const c = camRef.current;
       const [lo, hi] = zoomLimits();
@@ -203,6 +213,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
   const turnTo = useCallback(
     (deg: number, at?: Vec2) => {
       stopGlide();
+      follow.current = null;
       const [vw, vh] = sizeRef.current;
       const c = camRef.current;
       setCam(zoomAbout(c, c.s, deg, at ?? [vw / 2, vh / 2], vw, vh));
@@ -217,7 +228,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
     const prev = shownFace.current;
     shownFace.current = face;
     if (prev === face) return;
-    glideTo(face ? pageFit(face, sizeRef.current) : netFit(sizeRef.current));
+    glideTo(face ? pageFit(face, sizeRef.current) : netFit(sizeRef.current), face ?? "net");
   }, [face, glideTo, pageFit, netFit]);
 
   // Wheel and Safari's pinch gestures need non-passive listeners to keep the page itself from zooming.
@@ -240,6 +251,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
       if (wheel) return zoomBy(Math.exp(-dy * 0.0015), local(e));
       lastTrackpad = e.timeStamp;
       stopGlide();
+      follow.current = null;
       setCam(panBy(camRef.current, [-dx, -dy]));
     };
     let gestureStart = 1;
@@ -380,6 +392,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
       svg.current!.setPointerCapture(e.pointerId);
     }
     all.set(e.pointerId, now);
+    follow.current = null;
     setCam(panBy(camRef.current, [now[0] - before[0], now[1] - before[1]]));
   };
 
@@ -454,8 +467,9 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
           // A text is written in on a double-click; a sticker or the photo has no words to write.
           if (pressed.current) return elements.some((x) => x.id === pressed.current && x.kind !== "sticker") && setEditing(pressed.current);
           const id = pageOf(e.target);
-          if (id) glideTo(pageFit(net.faces.find((f) => f.id === id)!, size));
-          else glideTo(netFit(size));
+          const f = id ? net.faces.find((x) => x.id === id)! : null;
+          if (f) glideTo(pageFit(f, size), f);
+          else glideTo(netFit(size), "net");
         }}
         className={`absolute inset-0 block size-full touch-none select-none ${panning ? "cursor-grabbing" : "cursor-grab"}`}
         xmlns="http://www.w3.org/2000/svg"
@@ -527,7 +541,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
             percent={(cam.s / whole.s) * 100}
             canZoomOut={cam.s > lo * 1.001}
             onZoom={(f) => zoomBy(f)}
-            onFit={() => glideTo(netFit(size))}
+            onFit={() => glideTo(netFit(size), "net")}
             fitLabel="Whole net"
             onQuarter={() => {
               const c = camRef.current;
