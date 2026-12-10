@@ -1,4 +1,4 @@
-import { accentOn, inkOn, type FaceDesign, type TextElement } from "@/lib/design";
+import { accentOn, fontOf, inkOn, type FaceDesign, type TextElement } from "@/lib/design";
 import { artFrame, type Face } from "@/lib/net";
 
 const SPARKLE = "M0,-1 C0.12,-0.12 0.12,-0.12 1,0 C0.12,0.12 0.12,0.12 0,1 C-0.12,0.12 -0.12,0.12 -1,0 C-0.12,-0.12 -0.12,-0.12 0,-1Z";
@@ -49,7 +49,7 @@ function TextArt({ el, color }: { el: TextElement; color: string }) {
       textAnchor="middle"
       fontSize={el.size}
       fill={el.color ?? color}
-      style={{ fontFamily: "var(--font-swanky), cursive" }}
+      style={{ fontFamily: fontOf(el).family }}
     >
       {lines.map((l, i) => (
         <tspan key={i} x={0} dy={i === 0 ? `${0.35 - (lines.length - 1) * 0.6}em` : "1.2em"}>

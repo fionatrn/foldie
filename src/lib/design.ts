@@ -14,6 +14,24 @@ export const PALETTE: Swatch[] = [
   { id: "butter", name: "Butter", hex: "#EFD58A", dark: false },
 ];
 
+/**
+ * Fonts a text can be set in. `glyph` is the font's average glyph width in
+ * ems, so the box around a text fits it without a layout pass.
+ */
+export const FONTS = [
+  { id: "hand", name: "Hand", family: "var(--font-swanky), cursive", glyph: 0.5 },
+  { id: "sunny", name: "Sunny", family: "var(--font-sunshiney), cursive", glyph: 0.5 },
+  { id: "round", name: "Round", family: "var(--font-nunito), sans-serif", glyph: 0.55 },
+  { id: "serif", name: "Serif", family: "var(--font-lora), serif", glyph: 0.52 },
+  { id: "typewriter", name: "Typewriter", family: "var(--font-typewriter), monospace", glyph: 0.6 },
+  { id: "script", name: "Script", family: "var(--font-pacifico), cursive", glyph: 0.62 },
+] as const;
+export type FontId = (typeof FONTS)[number]["id"];
+export const DEFAULT_FONT: FontId = "hand";
+
+/** The font a text is set in; unknown or missing ids read as the default. */
+export const fontOf = (el: { font?: string }) => FONTS.find((f) => f.id === el.font) ?? FONTS[0];
+
 export const PATTERNS = ["none", "dots", "stars", "stripes", "checks", "ribbon", "ribbon-cross"] as const;
 export type PatternId = (typeof PATTERNS)[number];
 
@@ -36,6 +54,8 @@ export type TextElement = {
   rotate: number;
   /** Fixed ink colour; left out, it picks one that reads on the face. */
   color?: string;
+  /** One of `FONTS`; left out, the hand-drawn default. */
+  font?: FontId;
 };
 
 /** One kind for now; stickers join this union later. */
@@ -60,7 +80,7 @@ export function newElementId() {
 }
 
 /** A text block placed where a face's single line of text used to sit, sized to fit the face. */
-export function textOn(face: Face, text: string, id = newElementId()): TextElement {
+export function textOn(face: Face, text: string, id = newElementId(), font?: FontId): TextElement {
   const { w, h, rot } = artFrame(face);
   const triangle = face.points.length === 3;
   return {
@@ -71,6 +91,7 @@ export function textOn(face: Face, text: string, id = newElementId()): TextEleme
     y: triangle && rot === 0 ? h * 0.12 : 0,
     size: Math.max(4, Math.min(w, h) * (triangle ? 0.13 : 0.17)),
     rotate: 0,
+    ...(font && font !== DEFAULT_FONT ? { font } : {}),
   };
 }
 

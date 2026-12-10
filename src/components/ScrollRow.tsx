@@ -18,7 +18,7 @@ function Chevron({ dir }: { dir: "left" | "right" }) {
 }
 
 const arrow =
-  "grid size-9 -translate-y-1/2 place-items-center text-ink transition-[color,opacity] hover:text-dusk disabled:pointer-events-none disabled:opacity-0";
+  "grid size-9 -translate-y-1/2 place-items-center text-ink transition-[scale,opacity] hover:scale-125 disabled:pointer-events-none disabled:opacity-0";
 
 /** How far the row fades out at an edge that has more to scroll to: the same on both sides. */
 const FADE = 44;

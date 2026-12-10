@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
+import { createPortal } from "react-dom";
 import { NetSvg } from "@/components/net/NetSvg";
 import {
   apply,
@@ -19,10 +20,11 @@ import {
   type Camera,
   type Matrix,
 } from "@/lib/camera";
-import { BLANK_FACE, type Design, type FaceDesign, type FaceElement } from "@/lib/design";
+import { BLANK_FACE, fontOf, type Design, type FaceDesign, type FaceElement } from "@/lib/design";
 import { resizeText, rotateText, textBox } from "@/lib/elements";
 import { LINE } from "@/lib/line";
-import type { NetTemplate, Vec2 } from "@/lib/net";
+import type { Face, NetTemplate, Vec2 } from "@/lib/net";
+import { ViewControls } from "./ViewControls";
 
 export type WorkspaceHandle = {
   /** Glide to one page, upright, filling the view. */
@@ -40,8 +42,15 @@ type Props = {
   /** The picked element on the selected page. */
   active: string | null;
   onActive: (id: string | null) => void;
+  /** Pixels at each edge that floating tools cover: pages and the whole net fit into the rest. */
+  room?: Room;
+  /** Where the zoom and turn buttons go; none while the net is out of sight. */
+  controls?: HTMLElement | null;
+  className?: string;
   ref?: Ref<WorkspaceHandle>;
 };
+
+export type Room = { left: number; top: number; right: number; bottom: number };
 
 type DragMode = "move" | "resize" | "turn";
 type Drag = { mode: DragMode; start: Vec2; from: FaceElement };
@@ -58,6 +67,20 @@ const MAX_ZOOM = 14;
 /** Degrees the view turns per pixel dragged sideways on the turn dial. */
 const DIAL = 0.6;
 
+/** A fit (`fit` gives one for a view of w × h) into the part of the view the tools leave free. */
+function inRoom(fit: (w: number, h: number) => Camera, [vw, vh]: [number, number], r?: Room): Camera {
+  const fw = vw - (r?.left ?? 0) - (r?.right ?? 0);
+  const fh = vh - (r?.top ?? 0) - (r?.bottom ?? 0);
+  // Too little left over (a small screen): the tools sit over the piece, and it fits the whole view.
+  if (!r || fw < 320 || fh < 240) return fit(vw, vh);
+  const c = fit(fw, fh);
+  // Off the middle by d on screen: move the camera back through the view's turn and scale.
+  const [dx, dy] = [(r.left - r.right) / 2, (r.top - r.bottom) / 2];
+  const t = (c.r * Math.PI) / 180;
+  const [cos, sin] = [Math.cos(t), Math.sin(t)];
+  return { ...c, x: c.x - (dx * cos + dy * sin) / c.s, y: c.y - (-dx * sin + dy * cos) / c.s };
+}
+
 const reducedMotion = () =>
   typeof window === "undefined" || !window.matchMedia || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -73,7 +96,7 @@ const easeOut = (t: number) => 1 - (1 - t) ** 3;
  * Every page but the selected one is faded back; clicking the paper around
  * the net picks nothing.
  */
-export function Workspace({ net, design, selected, onSelect, onChange, active, onActive, ref }: Props) {
+export function Workspace({ net, design, selected, onSelect, onChange, active, onActive, room, controls, className = "", ref }: Props) {
   const face = net.faces.find((f) => f.id === selected) ?? null;
   const page = (selected && design[selected]) || BLANK_FACE;
 
@@ -85,6 +108,14 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
   const camRef = useRef(cam);
   const sizeRef = useRef(size);
   const glide = useRef<number | null>(null);
+  const roomRef = useRef(room);
+  useLayoutEffect(() => {
+    roomRef.current = room;
+  }, [room]);
+  // In handlers and effects the room comes from the ref; while drawing, from the prop.
+  const netFit = useCallback((size: [number, number]) => inRoom((vw, vh) => fitNet(net, vw, vh), size, roomRef.current), [net]);
+  const pageFit = useCallback((f: Face, size: [number, number]) => inRoom((vw, vh) => fitPage(f, vw, vh), size, roomRef.current), []);
+
 
   const setCam = useCallback((next: Camera) => {
     camRef.current = next;
@@ -121,7 +152,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
       setSize(next);
       if (!fitted.current && el.clientWidth) {
         fitted.current = true;
-        setCam(fitNet(net, ...next));
+        setCam(netFit(next));
       }
     };
     measure();
@@ -129,15 +160,15 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [net, setCam]);
+  }, [netFit, setCam]);
 
   useImperativeHandle(ref, () => ({ zoomToPage: (id) => {
     const f = net.faces.find((x) => x.id === id);
-    if (f) glideTo(fitPage(f, ...sizeRef.current));
-  } }), [net, glideTo]);
+    if (f) glideTo(pageFit(f, sizeRef.current));
+  } }), [net, glideTo, pageFit]);
 
   const zoomLimits = () => {
-    const base = fitNet(net, ...sizeRef.current).s;
+    const base = netFit(sizeRef.current).s;
     return [base * MIN_ZOOM, base * MAX_ZOOM] as const;
   };
   /** Zoom by `factor` about screen point `at`, keeping the view turned as it is. */
@@ -171,8 +202,8 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
     const prev = shownFace.current;
     shownFace.current = face;
     if (prev === face || !face) return;
-    glideTo(fitPage(face, ...sizeRef.current));
-  }, [face, glideTo]);
+    glideTo(pageFit(face, sizeRef.current));
+  }, [face, glideTo, pageFit]);
 
   // Wheel and Safari's pinch gestures need non-passive listeners to keep the page itself from zooming.
   useEffect(() => {
@@ -230,8 +261,8 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
   const moved = useRef(false);
   /** The turn the fingers or the turn dial ask for, before it settles on a straight one. */
   const turnRaw = useRef(0);
-  /** A press on the turn dial: where it started, the turn then, and whether it has become a drag. */
-  const dial = useRef<{ x: number; from: number; dragged: boolean } | null>(null);
+  /** The view's turn when the turn dial was pressed. */
+  const dialFrom = useRef(0);
   const drag = useRef<Drag | null>(null);
   // The element last pressed. A double-click is read from here rather than from
   // its target: once the SVG holds pointer capture, browsers send clicks to it.
@@ -343,10 +374,11 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
   /** Element handles keep one size on screen, whatever the zoom. */
   const handle = HANDLE_PX / cam.s;
   const writing = frame && elements.find((e) => e.id === editing);
-  const lo = fitNet(net, w, h).s * MIN_ZOOM;
+  const whole = inRoom((vw, vh) => fitNet(net, vw, vh), size, room);
+  const lo = whole.s * MIN_ZOOM;
 
   return (
-    <div ref={box} className="relative min-h-0 flex-1 overflow-hidden rounded-[10px]">
+    <div ref={box} className={`overflow-hidden ${className}`}>
       <svg
         ref={svg}
         role="application"
@@ -368,8 +400,8 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
         onDoubleClick={(e) => {
           if (pressed.current) return setEditing(pressed.current);
           const id = pageOf(e.target);
-          if (id) glideTo(fitPage(net.faces.find((f) => f.id === id)!, w, h));
-          else glideTo(fitNet(net, w, h));
+          if (id) glideTo(pageFit(net.faces.find((f) => f.id === id)!, size));
+          else glideTo(netFit(size));
         }}
         className={`absolute inset-0 block size-full touch-none select-none ${panning ? "cursor-grabbing" : "cursor-grab"}`}
         xmlns="http://www.w3.org/2000/svg"
@@ -407,79 +439,24 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
       {/* The text being written: plain HTML at screen size over the page, so the caret is a normal hairline at any zoom. */}
       {writing && frame && <TextField el={writing} frame={frame} onText={(text) => change(writing.id, { text })} onDone={finishEditing} />}
 
-      <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-full bg-white/90 p-1 shadow-[0_4px_14px_-6px_rgba(58,56,54,0.35)] backdrop-blur">
-        <ZoomButton label="Zoom out" disabled={cam.s <= lo * 1.001} onClick={() => zoomBy(1 / 1.4)}>
-          <path d="M4 9h10" />
-        </ZoomButton>
-        <ZoomButton label="Zoom in" onClick={() => zoomBy(1.4)}>
-          <path d="M4 9h10M9 4v10" />
-        </ZoomButton>
-        <ZoomButton label="Whole net" onClick={() => glideTo(fitNet(net, w, h))}>
-          <path d="M3 7V3h4M11 3h4v4M15 11v4h-4M7 15H3v-4" />
-        </ZoomButton>
-        <button
-          type="button"
-          aria-label="Turn"
-          title="Turn a quarter · drag sideways to turn freely"
-          onPointerDown={(e) => {
-            if (e.button !== 0) return;
-            dial.current = { x: e.clientX, from: camRef.current.r, dragged: false };
-            e.currentTarget.setPointerCapture(e.pointerId);
-          }}
-          onPointerMove={(e) => {
-            const d = dial.current;
-            if (!d) return;
-            const dx = e.clientX - d.x;
-            if (!d.dragged && Math.abs(dx) < SLOP) return;
-            d.dragged = true;
-            turnTo(snapTurn(d.from + dx * DIAL));
-          }}
-          onPointerCancel={() => (dial.current = null)}
-          onClick={() => {
-            // A drag on the dial ends in a click too: only a plain click (or Enter) turns a quarter.
-            const dragged = dial.current?.dragged;
-            dial.current = null;
-            if (dragged) return;
-            const c = camRef.current;
-            glideTo(zoomAbout(c, c.s, nextQuarter(c.r), [w / 2, h / 2], w, h));
-          }}
-          className="grid size-8 cursor-ew-resize touch-none place-items-center rounded-full text-ink transition-colors hover:bg-[#E7EDF3] hover:text-dusk"
-        >
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth={LINE} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            {/* A circling arrow, clockwise: turn */}
-            <path d="M14.5 9A5.5 5.5 0 1 1 9 3.5h2.5" />
-            <path d="M9.5 1.5l2 2-2 2" />
-          </svg>
-        </button>
-      </div>
+      {controls &&
+        createPortal(
+          <ViewControls
+            percent={(cam.s / whole.s) * 100}
+            canZoomOut={cam.s > lo * 1.001}
+            onZoom={(f) => zoomBy(f)}
+            onFit={() => glideTo(netFit(size))}
+            fitLabel="Whole net"
+            onQuarter={() => {
+              const c = camRef.current;
+              glideTo(zoomAbout(c, c.s, nextQuarter(c.r), [w / 2, h / 2], w, h));
+            }}
+            onDialStart={() => (dialFrom.current = camRef.current.r)}
+            onDial={(dx) => turnTo(snapTurn(dialFrom.current + dx * DIAL))}
+          />,
+          controls,
+        )}
     </div>
-  );
-}
-
-function ZoomButton({
-  label,
-  onClick,
-  disabled,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      disabled={disabled}
-      className="grid size-8 place-items-center rounded-full text-ink transition-colors hover:bg-[#E7EDF3] hover:text-dusk disabled:pointer-events-none disabled:opacity-35"
-    >
-      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth={LINE} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        {children}
-      </svg>
-    </button>
   );
 }
 
@@ -622,7 +599,7 @@ function TextField({
         transform: `rotate(${turn}deg)`,
         fontSize: el.size * s,
         lineHeight: 1.2,
-        fontFamily: "var(--font-swanky), cursive",
+        fontFamily: fontOf(el).family,
         // The box around the text already shows where you write; the global focus ring would double it.
         outline: "none",
       }}
