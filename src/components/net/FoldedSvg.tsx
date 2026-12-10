@@ -50,6 +50,8 @@ export function wholeShape(net: NetTemplate, progress: number): Framing {
 
 /** The biggest a page's picture is drawn before the browser stretches it, in px each way. */
 const MAX_ART_PX = 3000;
+/** The most perspective grows anything of the folded shape: what is nearest the eye, a radius in front of the middle. */
+const NEAREST = EYE_DISTANCE / (EYE_DISTANCE - 1);
 
 /** a · b for 3×3 matrices, row by row. */
 const mul3 = (a: Mat3, b: Mat3): Mat3 =>
@@ -112,7 +114,8 @@ export function FoldedSvg({
   const centre = apply(cam, frame?.centre ?? mid);
   const c = toScreen(centre);
   // What is nearer than the middle shows bigger, so room is made for it.
-  const pad = (frame?.half ?? radius * 1.08) * eyeAt.scale(centre[2]);
+  const half = frame?.half ?? radius * 1.08;
+  const pad = half * eyeAt.scale(centre[2]);
   // Unfolding grows the net, so the picture zooms out. Lines shrink with it, so they
   // keep the same weight against the shape instead of looking heavier as it opens.
   const zoom = progress >= 1 ? 1 : folded / radius;
@@ -137,19 +140,19 @@ export function FoldedSvg({
       const toEye = eyeAt.eye.map((v, i) => v - middle[i]);
       const front = n[0] * toEye[0] + n[1] * toEye[1] + n[2] * toEye[2] > 0.001;
       const light = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
-      const nearest = Math.max(...pts.map((p) => eyeAt.scale(p[2])));
-      return { face, m, screen: pts.map(toScreen), depth, front, light, nearest };
+      return { face, m, screen: pts.map(toScreen), depth, front, light };
     })
     .sort((a, b) => a.depth - b.depth);
 
   /** Where a side's picture goes: its own svg, drawn about as big as it shows, mapped onto the screen. */
-  const artPlace = (face: NetTemplate["faces"][number], m: Mat, nearest: number) => {
+  const artPlace = (face: NetTemplate["faces"][number], m: Mat) => {
     const xs = face.points.map((p) => p[0]);
     const ys = face.points.map((p) => p[1]);
     const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
     const [bw, bh] = [Math.max(...xs) - x0, Math.max(...ys) - y0];
-    // px of the picture per net unit: as many as it covers on screen, so it stays sharp.
-    const px = Math.min(k * nearest, MAX_ART_PX / Math.max(bw, bh, 1e-6));
+    // px of the picture per net unit: as many as it can cover on screen, so it stays sharp. Kept the
+    // same as the shape turns, so the picture is not drawn afresh each frame with its lines flickering.
+    const px = Math.min((Math.min(w, h) / (half * 2)) * NEAREST, MAX_ART_PX / Math.max(bw, bh, 1e-6));
     const fromArt: Mat3 = [1 / px, 0, x0, 0, 1 / px, y0, 0, 0, 1];
     const plane: Mat3 = [m[0], m[1], m[3], m[4], m[5], m[7], m[8], m[9], m[11]];
     const map = mul3(toPx, mul3(flipY, mul3(eyeAt.homography(plane), fromArt)));
@@ -161,9 +164,9 @@ export function FoldedSvg({
   return (
     <div className={className}>
       <div ref={stage} className="relative size-full">
-        {drawn.map(({ face, m, screen, front, light, nearest }) => {
+        {drawn.map(({ face, m, screen, front, light }) => {
           const poly = screen.map((p) => p.join(",")).join(" ");
-          const art = front ? artPlace(face, m, nearest) : null;
+          const art = front ? artPlace(face, m) : null;
           return (
             <div key={face.id} data-side={face.id} className="pointer-events-none absolute inset-0">
               {art && (
@@ -173,7 +176,7 @@ export function FoldedSvg({
                   width={art.bw * art.px}
                   height={art.bh * art.px}
                   overflow="visible"
-                  className="absolute top-0 left-0 origin-top-left"
+                  className="absolute top-0 left-0 origin-top-left will-change-transform"
                   style={{ transform: art.transform }}
                   xmlns="http://www.w3.org/2000/svg"
                 >
