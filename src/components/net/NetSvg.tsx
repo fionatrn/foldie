@@ -19,15 +19,23 @@ type Props = {
    * so the parent can move, turn and zoom it with a transform.
    */
   nested?: boolean;
+  /** Screen width of the lines (a CSS length), when not LINE: see `smallLine`. */
+  line?: string;
 };
 
 /** The flat dieline: artwork, glue tabs, solid cut lines and dashed fold lines. */
-export function NetSvg({ net, design, idPrefix, print, selected, onSelect, className, margin = 6, nested }: Props) {
+export function NetSvg({ net, design, idPrefix, print, selected, onSelect, className, margin = 6, nested, line: width }: Props) {
   const b = netBounds(net);
   const faces = new Map(net.faces.map((f) => [f.id, f]));
   const edges = classifyEdges(net);
   const vb = [b.minX - margin, b.minY - margin, b.w + margin * 2, b.h + margin * 2];
-  const line = print ? { strokeWidth: 0.3 } : { strokeWidth: LINE, vectorEffect: "non-scaling-stroke" as const };
+  const line = print
+    ? { strokeWidth: 0.3 }
+    : {
+        strokeWidth: LINE,
+        vectorEffect: "non-scaling-stroke" as const,
+        ...(width && { style: { strokeWidth: width } }),
+      };
   const focus = selected && faces.has(selected) ? selected : null;
   /** Paper-coloured veil over what is not being worked on. */
   const veil = (points: string, on: boolean) =>

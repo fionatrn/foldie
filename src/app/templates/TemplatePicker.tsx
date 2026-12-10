@@ -11,7 +11,8 @@ import { DrawnArrow } from "@/components/DrawnArrow";
 import { SiteHeader } from "@/components/SiteNav";
 import { Steps } from "@/components/Steps";
 import { TurnHint } from "@/components/TurnHint";
-import { apply, foldTransforms, type NetTemplate } from "@/lib/net";
+import { smallLine } from "@/lib/line";
+import { apply, foldTransforms, netBounds, type NetTemplate } from "@/lib/net";
 import { EXAMPLE_DESIGNS, TEMPLATES } from "@/lib/templates";
 
 /* eslint-disable @next/next/no-img-element -- static SVG icon */
@@ -94,6 +95,8 @@ export function TemplatePicker() {
               </li>
               {TEMPLATES.map((t) => {
                 const on = t.slug === slug;
+                const b = netBounds(t);
+                const line = smallLine(Math.max(b.w, b.h));
                 return (
                   <li key={t.slug}>
                     <button
@@ -105,7 +108,7 @@ export function TemplatePicker() {
                     >
                       <span
                         aria-hidden
-                        className={`relative block aspect-square overflow-hidden rounded-[12px] border-[length:var(--line)] transition-[transform,border-color] duration-200 ease-out group-hover:-translate-y-0.5 ${
+                        className={`relative block aspect-square overflow-hidden rounded-[12px] border-[length:var(--line)] [container-type:inline-size] transition-[transform,border-color] duration-200 ease-out group-hover:-translate-y-0.5 ${
                           on ? "border-dusk" : "border-transparent"
                         }`}
                         style={{ backgroundColor: TILE_BG[t.slug] }}
@@ -114,12 +117,14 @@ export function TemplatePicker() {
                           net={t}
                           design={EXAMPLE_DESIGNS[t.slug]}
                           idPrefix={`tile-3d-${t.slug}`}
+                          line={line}
                           className="absolute inset-[11.09%] h-[77.82%] w-[77.82%] transition-opacity duration-300 group-hover:opacity-0 group-focus-visible:opacity-0"
                         />
                         <NetSvg
                           net={t}
                           design={EXAMPLE_DESIGNS[t.slug]}
                           idPrefix={`tile-net-${t.slug}`}
+                          line={line}
                           className="absolute inset-[8%] h-[84%] w-[84%] opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100"
                         />
                       </span>
