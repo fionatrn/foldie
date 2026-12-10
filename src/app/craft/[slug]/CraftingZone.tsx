@@ -58,8 +58,11 @@ const MAX_COLOURS = 12;
 
 /**
  * The tools in the rail, in order. More join here as the crafting grows. Drawn by hand like the
- * blank net of "Create your own": soft corners, a little wobble, round ends; on a 32 grid.
+ * blank net of "Create your own": soft corners, a little wobble, round ends; on a 32 grid,
+ * shown RAIL_ICON px across.
  */
+/** How large the rail's icons show, in px; their line stays ICON_LINE at this size. */
+const RAIL_ICON = 38;
 const TOOLS = [
   {
     id: "background",
@@ -67,7 +70,7 @@ const TOOLS = [
     icon: (
       <>
         <path d="M7.4 5.5C11.8 5.3 16.5 5.8 24.5 5.4C25.8 5.4 26.5 6 26.5 7.3C26.3 12.2 26.7 17.6 26.4 24.6C26.4 25.9 25.8 26.5 24.5 26.5C19.4 26.3 14.2 26.7 7.5 26.5C6.2 26.5 5.5 25.9 5.6 24.6C5.8 18.9 5.3 13.4 5.5 7.4C5.5 6.1 6.1 5.5 7.4 5.5Z" />
-        <path d="M11 11.1L11.1 11.2M20.9 11L21 11.1M16 16L16.1 16.1M11.1 20.9L11.2 21M21 21L21.1 21.1" strokeWidth={iconStroke(32, 32) * 1.45} />
+        <path d="M11 11.1L11.1 11.2M20.9 11L21 11.1M16 16L16.1 16.1M11.1 20.9L11.2 21M21 21L21.1 21.1" strokeWidth={iconStroke(RAIL_ICON, 32) * 1.45} />
       </>
     ),
   },
@@ -100,7 +103,6 @@ const TOOLS = [
         {/* A sticker peeling at one corner */}
         <path d="M18.6 26.4C14.9 26.5 11.2 26.3 7.5 26.5C6.2 26.5 5.5 25.9 5.6 24.6C5.8 18.9 5.3 13.4 5.5 7.4C5.5 6.1 6.1 5.5 7.4 5.5C11.8 5.3 16.5 5.8 24.5 5.4C25.8 5.4 26.5 6 26.5 7.3C26.4 11.1 26.5 14.8 26.4 18.6" />
         <path d="M18.6 26.4C18.8 23.8 18.5 21.4 18.7 18.8C21.3 18.6 23.8 18.8 26.4 18.6C23.9 21.2 21.3 23.8 18.6 26.4Z" />
-        <path d="M16 10.4C16.6 12.2 17 13.4 19.4 13.6C17.6 14.8 17.2 15.6 17.6 18C16 16.9 15.2 16.8 13.6 18.1C14.2 15.7 13.8 14.8 12 13.6C14.6 13.4 15.3 12.2 16 10.4Z" />
       </>
     ),
   },
@@ -109,10 +111,9 @@ const TOOLS = [
     name: "Text stickers",
     icon: (
       <>
-        {/* A tag on its side, with a line of words in it */}
-        <path d="M11.6 8.6C16 8.4 20.5 8.8 25 8.5C26.3 8.5 27 9.1 27 10.4C26.8 14.2 27.1 17.9 26.9 21.6C26.9 22.9 26.3 23.5 25 23.5C20.5 23.3 16 23.6 11.6 23.4C8.9 21 6.8 18.5 4.9 16C6.9 13.5 9 11 11.6 8.6Z" />
-        <path d="M10.2 16L10.3 16.1" strokeWidth={iconStroke(32, 32) * 1.45} />
-        <path d="M14.6 16.1C17.1 15.9 19.6 16.2 22.4 16" />
+        {/* A scalloped label, like the ones in the card, with two lines of words in it */}
+        <path d="M5.8 8.4Q8.3 5.6 10.9 8.4Q13.4 5.6 16.0 8.4Q18.6 5.6 21.1 8.4Q23.6 5.6 26.2 8.4Q29.0 10.9 26.2 13.5Q29.0 16.0 26.2 18.5Q29.0 21.1 26.2 23.6Q23.6 26.4 21.1 23.6Q18.6 26.4 16.0 23.6Q13.4 26.4 10.9 23.6Q8.4 26.4 5.8 23.6Q3.0 21.1 5.8 18.5Q3.0 16.0 5.8 13.5Q3.0 10.9 5.8 8.4Z" />
+        <path d="M10.6 13.9C14.2 13.7 17.8 14 21.4 13.8M12.4 18.1C14.8 17.9 17.2 18.2 19.6 18" />
       </>
     ),
   },
@@ -549,11 +550,11 @@ export function CraftingZone({ slug }: { slug: string }) {
                     aria-pressed={on}
                     disabled={!face}
                     onClick={() => setTool(t.id)}
-                    className={`grid size-[54px] place-items-center rounded-[12px] transition-colors ${
+                    className={`grid size-[58px] place-items-center rounded-[12px] transition-colors ${
                       on ? "bg-dusk text-white" : "text-ink hover:bg-[#E7EDF3] hover:text-dusk"
                     }`}
                   >
-                    <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth={iconStroke(32, 32)} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <svg width={RAIL_ICON} height={RAIL_ICON} viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth={iconStroke(RAIL_ICON, 32)} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                       {t.icon}
                     </svg>
                   </button>
