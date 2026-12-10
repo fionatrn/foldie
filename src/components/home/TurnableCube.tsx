@@ -10,6 +10,8 @@ const EDGE = 144;
 const ISO = Math.sqrt(3 / 2);
 /** Start exactly as in Figma: logo page left, sparkle page right, blank lid on top. */
 const START = { yaw: -45, pitch: -Math.atan(1 / Math.SQRT2) * (180 / Math.PI) };
+/** How far the eye sits from the cube's centre: near edges a little bigger, far ones a little smaller. */
+const EYE = 7 * EDGE;
 
 export function LogoFace() {
   return (
@@ -94,7 +96,7 @@ export function TurnableCube({
       aria-label="Folded cube. Drag or use the arrow keys to turn it."
       tabIndex={0}
       className="pointer-events-auto absolute cursor-grab touch-none select-none rounded-[6px] outline-offset-[40px] active:cursor-grabbing"
-      style={{ ...style, width: EDGE, height: EDGE, marginLeft: -EDGE / 2, marginTop: -EDGE / 2, filter: "drop-shadow(14px 22px 30px rgba(30, 28, 27, 0.3))" }}
+      style={{ ...style, width: EDGE, height: EDGE, marginLeft: -EDGE / 2, marginTop: -EDGE / 2, perspective: EYE, filter: "drop-shadow(14px 22px 30px rgba(30, 28, 27, 0.3))" }}
       onPointerDown={(e) => {
         drag.current = { x: e.clientX, y: e.clientY, yaw, pitch };
         e.currentTarget.setPointerCapture(e.pointerId);
