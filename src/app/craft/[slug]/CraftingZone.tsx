@@ -323,7 +323,7 @@ export function CraftingZone({ slug }: { slug: string }) {
 
       <main className="relative flex w-full flex-1 flex-col gap-4 px-6 pb-6 pt-2 sm:px-16 sm:pb-[38px] lg:block lg:min-h-0 lg:p-0">
         {/* The stage: the piece stands free on the paper; only the tools around it are cards. */}
-        <section aria-labelledby="net-title" className="relative h-[68svh] min-h-[460px] max-lg:order-1 lg:absolute lg:inset-0 lg:h-auto lg:min-h-0">
+        <section aria-label={net.name} className="relative h-[68svh] min-h-[460px] max-lg:order-1 lg:absolute lg:inset-0 lg:h-auto lg:min-h-0">
           {/* The flat net to work on, and the shape folding up from it: one shows at a time. */}
           <Workspace
             ref={workspace}
@@ -352,11 +352,8 @@ export function CraftingZone({ slug }: { slug: string }) {
           />
           {!flat && !turned && <TurnHint className="right-[20%] top-[14%] text-dusk lg:right-[calc(88px+12%)]" />}
 
-          {/* What this is, over the piece; the cut and fold lines when the net lies flat. */}
+          {/* Over the piece: the cut and fold lines when the net lies flat. */}
           <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center gap-1 text-center lg:left-[512px] lg:right-[88px]">
-            <h2 id="net-title" className={title}>
-              {net.name}
-            </h2>
             {flat && (
               <p className={`flex items-center gap-5 text-ink-soft ${text}`}>
                 <span className="flex items-center gap-2">
