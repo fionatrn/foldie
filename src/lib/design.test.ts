@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { labelOn, normalizeDesign, stickerOn, textOn } from "./design";
+import { blankDesign, labelOn, normalizeDesign, START_OVER_FILL, stickerOn, textOn } from "./design";
 import { elementBox } from "./elements";
 import type { Face } from "./net";
 import { EXAMPLE_DESIGNS, getTemplate } from "./templates";
@@ -97,5 +97,15 @@ describe("example designs", () => {
       }
     }
     expect(EXAMPLE_DESIGNS.cube.front.elements.map((e) => e.kind === "text" && e.text)).toEqual(["hello\nyou"]);
+  });
+});
+
+describe("blankDesign", () => {
+  it("leaves every face empty and light beige", () => {
+    const faces = getTemplate("pyramid")!.faces;
+    expect(faces.length).toBeGreaterThan(0);
+    const design = blankDesign(faces);
+    expect(Object.keys(design)).toEqual(faces.map((f) => f.id));
+    for (const f of Object.values(design)) expect(f).toEqual({ fill: START_OVER_FILL, pattern: "none", elements: [] });
   });
 });

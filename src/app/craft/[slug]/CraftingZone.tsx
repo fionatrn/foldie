@@ -14,6 +14,7 @@ import { TurnHint } from "@/components/TurnHint";
 import { Warning } from "@/components/Warning";
 import {
   BLANK_FACE,
+  blankDesign,
   loadColours,
   PALETTE,
   PATTERNS,
@@ -35,7 +36,6 @@ import type { Face } from "@/lib/net";
 import { iconStroke } from "@/lib/line";
 import { LABELS, type LabelId } from "@/lib/labels";
 import { STICKERS, type StickerId } from "@/lib/stickers";
-import { exampleDesign } from "@/lib/templates";
 import { useProject } from "@/lib/useProject";
 import { ColourRow } from "./ColourRow";
 import { FoldStage } from "./FoldStage";
@@ -437,9 +437,9 @@ export function CraftingZone({ slug }: { slug: string }) {
     setConfirming(false);
     startOverButton.current?.focus();
   };
-  /** Back to the example design, once the dialog has been answered with yes. */
+  /** Every page blank and light beige, once the dialog has been answered with yes. */
   const startOver = () => {
-    setDesign(exampleDesign(slug));
+    setDesign(blankDesign(net.faces));
     setActive(null);
     closeConfirm();
   };
