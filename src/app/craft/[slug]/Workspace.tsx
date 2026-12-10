@@ -84,6 +84,19 @@ const MAX_ZOOM = 14;
 /** Degrees the view turns per pixel dragged sideways on the turn dial. */
 const DIAL = 0.6;
 
+/** A circling arrow, drawn dark on a white halo so it shows on any page: the cursor for turning an element. */
+const TURN_ARROW = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(12 12) rotate(-135) scale(1.5)"><g stroke="#FFFFFF" stroke-width="3.2"><path d="M0 -4.5A4.5 4.5 0 1 1 -4.5 0"/><path d="M-6.8 0.6L-4.5 -1.8L-2.2 0.6"/></g><g stroke="#3A3836" stroke-width="1.4"><path d="M0 -4.5A4.5 4.5 0 1 1 -4.5 0"/><path d="M-6.8 0.6L-4.5 -1.8L-2.2 0.6"/></g></g></svg>`;
+const TURN_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(TURN_ARROW)}") 12 12, alias`;
+
+/** The cursor each kind of drag shows, on its handle and while it goes on. */
+const DRAG_CURSOR: Record<DragMode, string> = {
+  move: "move",
+  turn: TURN_CURSOR,
+  resize: "nwse-resize",
+  width: "ew-resize",
+  height: "ns-resize",
+};
+
 /** A fit (`fit` gives one for a view of w × h) into the part of the view the tools leave free. */
 function inRoom(fit: (w: number, h: number) => Camera, [vw, vh]: [number, number], r?: Room): Camera {
   const fw = vw - (r?.left ?? 0) - (r?.right ?? 0);
@@ -302,6 +315,8 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
   const elements = draft ? page.elements.map((e) => (e.id === draft.id ? draft : e)) : page.elements;
   // The photo, the same: moved, sized and turned here, saved on letting go.
   const [photoDraft, setPhotoDraft] = useState<PhotoPlace | null>(null);
+  // The pointer is held by the surface while an element is dragged, so the surface shows that drag's cursor.
+  const [dragging, setDragging] = useState<DragMode | null>(null);
   const photo = page.image ? (photoDraft ?? page.photo ?? PHOTO_COVER) : null;
 
   const local = (e: React.PointerEvent | React.MouseEvent): Vec2 => {
@@ -318,6 +333,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
     if (e.button !== 0 || editing === el.id) return;
     stopGlide();
     drag.current = { mode, start: toFrame(e), from: el };
+    setDragging(mode);
     svg.current!.setPointerCapture(e.pointerId);
   };
 
@@ -328,6 +344,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
     if (e.button !== 0) return;
     stopGlide();
     drag.current = { mode, start: toFrame(e), from: place, photo: true };
+    setDragging(mode);
     svg.current!.setPointerCapture(e.pointerId);
   };
 
@@ -401,6 +418,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
     pointers.current.delete(e.pointerId);
     if (!pointers.current.size) setPanning(false);
     drag.current = null;
+    setDragging(null);
     if (photoDraft) {
       setPhotoDraft(null);
       onChange({ ...page, photo: photoDraft });
@@ -472,6 +490,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
           if (f) glideTo(pageFit(f, size), f);
           else glideTo(netFit(size), "net");
         }}
+        style={dragging ? { cursor: DRAG_CURSOR[dragging] } : undefined}
         className={`absolute inset-0 block size-full touch-none select-none ${panning ? "cursor-grabbing" : "cursor-grab"}`}
         xmlns="http://www.w3.org/2000/svg"
       >
@@ -605,25 +624,25 @@ function ElementBox({
       {picked && !editing && (
         <>
           <line y1={-h / 2} y2={-h / 2 - handle * 2} stroke="#6A83A3" strokeWidth={LINE} vectorEffect="non-scaling-stroke" />
-          <Handle label={`Turn ${what}`} cx={0} cy={-h / 2 - handle * 3} r={handle} cursor="grab" onDrag={(e) => onDrag(e, "turn")}>
+          <Handle label={`Turn ${what}`} cx={0} cy={-h / 2 - handle * 3} r={handle} cursor={DRAG_CURSOR.turn} onDrag={(e) => onDrag(e, "turn")}>
             {/* A circling arrow, its head at the lower right: turn */}
             <g transform="rotate(-135)">
               <path d="M0 -4.5A4.5 4.5 0 1 1 -4.5 0" />
               <path d="M-6.8 0.6L-4.5 -1.8L-2.2 0.6" />
             </g>
           </Handle>
-          <Handle label={`Resize ${what}`} cx={w / 2} cy={h / 2} r={handle} cursor="nwse-resize" onDrag={(e) => onDrag(e, "resize")}>
+          <Handle label={`Resize ${what}`} cx={w / 2} cy={h / 2} r={handle} cursor={DRAG_CURSOR.resize} onDrag={(e) => onDrag(e, "resize")}>
             {/* A two-headed arrow along the corner: size */}
             <path d="M-3.8 -3.8L3.8 3.8" />
             <path d="M-3.8 0V-3.8H0M3.8 0V3.8H0" />
           </Handle>
           {stretch && (
             <>
-              <Handle label={`Width of ${what}`} cx={w / 2} cy={0} r={handle * 0.8} cursor="ew-resize" onDrag={(e) => onDrag(e, "width")}>
+              <Handle label={`Width of ${what}`} cx={w / 2} cy={0} r={handle * 0.8} cursor={DRAG_CURSOR.width} onDrag={(e) => onDrag(e, "width")}>
                 {/* A two-headed arrow across: wider or narrower */}
                 <path d="M-4.5 0H4.5M-2.3 -2.2L-4.5 0L-2.3 2.2M2.3 -2.2L4.5 0L2.3 2.2" />
               </Handle>
-              <Handle label={`Height of ${what}`} cx={0} cy={h / 2} r={handle * 0.8} cursor="ns-resize" onDrag={(e) => onDrag(e, "height")}>
+              <Handle label={`Height of ${what}`} cx={0} cy={h / 2} r={handle * 0.8} cursor={DRAG_CURSOR.height} onDrag={(e) => onDrag(e, "height")}>
                 <path d="M0 -4.5V4.5M-2.2 -2.3L0 -4.5L2.2 -2.3M-2.2 2.3L0 4.5L2.2 2.3" />
               </Handle>
             </>
