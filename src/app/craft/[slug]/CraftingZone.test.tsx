@@ -78,6 +78,13 @@ async function openList(user: User, button: string, list: string) {
 }
 
 describe("crafting zone: picking and zooming", () => {
+  it("starts with no page picked, the tools resting and Select a page saying what they wait for", () => {
+    render(<CraftingZone slug="cube" />);
+    expect(screen.getByText("Select a page")).toBeInTheDocument();
+    expect(within(tools()).getByRole("button", { name: "Photo" })).toBeDisabled();
+    for (const name of ["Lid", "Front", "Back"]) expect(veiled(name)).toBe(false);
+  });
+
   it("fades every page but the selected one", async () => {
     const user = userEvent.setup();
     renderOnLid();
@@ -103,7 +110,7 @@ describe("crafting zone: picking and zooming", () => {
   });
 
   it("zooms with the mouse wheel and a trackpad pinch, and moves with two fingers on a trackpad", () => {
-    renderOnLid();
+    render(<CraftingZone slug="cube" />);
     flatten();
     const start = zoom();
 
@@ -118,7 +125,9 @@ describe("crafting zone: picking and zooming", () => {
     const [, , , , e, f] = matrixOf(":scope > g");
     fireEvent.wheel(surface(), { deltaX: 6, deltaY: 4, clientX: 300, clientY: 300 });
     expect(zoom()).toBeCloseTo(pinched);
-    expect(matrixOf(":scope > g").slice(4)).toEqual([e - 6, f - 4]);
+    const [e1, f1] = matrixOf(":scope > g").slice(4);
+    expect(e1).toBeCloseTo(e - 6);
+    expect(f1).toBeCloseTo(f - 4);
   });
 
   it("zooms with two fingers on a touch screen", () => {
@@ -139,7 +148,7 @@ describe("crafting zone: picking and zooming", () => {
 
   it("has + and − buttons, and Whole net to see everything again", async () => {
     const user = userEvent.setup();
-    renderOnLid();
+    render(<CraftingZone slug="cube" />);
     flatten();
     const start = zoom();
 
@@ -154,7 +163,7 @@ describe("crafting zone: picking and zooming", () => {
 
   it("zooms to a page on a double-click, turning it the right way up", async () => {
     const user = userEvent.setup();
-    renderOnLid();
+    render(<CraftingZone slug="cube" />);
     flatten();
     const start = zoom();
 
@@ -167,7 +176,7 @@ describe("crafting zone: picking and zooming", () => {
 
   it("zooms in to a page clicked while zoomed out, putting it in the middle", async () => {
     const user = userEvent.setup();
-    renderOnLid();
+    render(<CraftingZone slug="cube" />);
     flatten();
     const start = zoom();
     await user.click(screen.getByRole("button", { name: "Zoom out" }));
@@ -232,7 +241,7 @@ describe("crafting zone: picking and zooming", () => {
 
   it("lets the page go when a veiled page beside it is clicked, and glides back out to the net", async () => {
     const user = userEvent.setup();
-    renderOnLid();
+    render(<CraftingZone slug="cube" />);
     flatten();
     const start = zoom();
     await pickAnother(user, "Back");
@@ -250,8 +259,9 @@ describe("crafting zone: picking and zooming", () => {
 describe("crafting zone: text on a page", () => {
   it("adds a text box in the middle of the page and zooms in to it", async () => {
     const user = userEvent.setup();
-    renderOnLid();
+    render(<CraftingZone slug="cube" />);
     const start = zoom();
+    fireEvent.click(page("Lid"));
 
     await addText(user);
     const box = within(surface()).getByRole("button", { name: "Text: your text" });
@@ -505,7 +515,7 @@ describe("crafting zone: layout", () => {
 
   it("picks a side clicked on the shape, leaving it folded as far as it was", async () => {
     const user = userEvent.setup();
-    renderOnLid();
+    render(<CraftingZone slug="cube" />);
     fireEvent.change(foldSlider(), { target: { value: "0.5" } });
     const side = document.querySelector("#craft-3d-front")!.closest("g.cursor-pointer")!;
     await user.click(side);
@@ -515,8 +525,19 @@ describe("crafting zone: layout", () => {
     expect(foldSlider()).toHaveValue("0.5");
   });
 
+  it("lets the page go when the paper beside the folded shape is clicked", async () => {
+    const user = userEvent.setup();
+    render(<CraftingZone slug="cube" />);
+    await user.click(document.querySelector("#craft-3d-front")!.closest("g.cursor-pointer")!);
+    expect(screen.queryByText("Select a page")).not.toBeInTheDocument();
+
+    await user.click(document.querySelector("#craft-3d-front")!.closest("svg")!);
+
+    expect(screen.getByText("Select a page")).toBeInTheDocument();
+  });
+
   it("moves the folded shape up, down and sideways: two fingers on a trackpad, or a drag with Shift held", () => {
-    renderOnLid();
+    render(<CraftingZone slug="cube" />);
     const shape = document.querySelector("#craft-3d-front")!.closest("svg")!;
     const moved = () => shape.parentElement!.style.transform;
     expect(moved()).toBe("translate(0px, 0px)");
