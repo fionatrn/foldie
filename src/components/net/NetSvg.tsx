@@ -1,5 +1,5 @@
 import { BLANK_FACE, type Design } from "@/lib/design";
-import { classifyEdges, netBounds, tabPolygon, type NetTemplate } from "@/lib/net";
+import { classifyEdges, netBounds, tabPolygon, tabSides, type NetTemplate } from "@/lib/net";
 import { LINE } from "@/lib/line";
 import { FaceArt } from "./FaceArt";
 
@@ -52,12 +52,19 @@ export function NetSvg({ net, design, idPrefix, print, selected, onSelect, class
       {edges
         .filter((e) => e.kind === "tab")
         .map((e) => {
-          const points = tabPolygon(faces.get(e.face)!, e.a, e.b)
-            .map((p) => p.join(","))
-            .join(" ");
+          const tab = tabPolygon(faces.get(e.face)!, e.a, e.b);
+          const points = tab.map((p) => p.join(",")).join(" ");
           return (
             <g key={`tab-${e.face}-${e.edge}`}>
-              <polygon points={points} fill="#FFFFFF" stroke="#3A3836" strokeLinejoin="round" {...line} />
+              <polygon points={points} fill="#FFFFFF" />
+              <polyline
+                points={tabSides(tab).map((p) => p.join(",")).join(" ")}
+                fill="none"
+                stroke="#3A3836"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                {...line}
+              />
               {veil(points, !!focus)}
             </g>
           );

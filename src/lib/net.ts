@@ -121,6 +121,15 @@ export function tabPolygon(face: Face, a: Vec2, b: Vec2, depth = 8): Vec2[] {
   ];
 }
 
+/**
+ * A tab's outline without its base: the base is the fold line, drawn dashed on
+ * its own, and a solid stroke under the dashes would make that fold look heavier.
+ */
+export function tabSides(tab: Vec2[]): Vec2[] {
+  const [a, b, ...rest] = tab;
+  return [b, ...rest, a];
+}
+
 export function netBounds(net: Pick<NetTemplate, "faces" | "tabs">) {
   const pts: Vec2[] = [];
   const faces = new Map(net.faces.map((f) => [f.id, f]));
