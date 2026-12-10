@@ -11,6 +11,7 @@ import { PrintSheet } from "@/components/PrintSheet";
 import { SiteHeader } from "@/components/SiteNav";
 import { Steps } from "@/components/Steps";
 import { TurnHint } from "@/components/TurnHint";
+import { Warning } from "@/components/Warning";
 import {
   BLANK_FACE,
   loadColours,
@@ -504,29 +505,14 @@ export function CraftingZone({ slug }: { slug: string }) {
           </div>
 
           {/* With no page picked, the tools rest faded; this says what they wait for, across from the tool card to the right edge. */}
-          {!face && !noticeClosed && (
-            <div
-              role="status"
-              className="pointer-events-auto absolute inset-x-2 top-0 flex items-center gap-4 rounded-[16px] bg-butter py-2.5 pl-3 pr-2.5 text-ink lg:left-[512px] lg:right-16 lg:top-[22px]"
-            >
-              <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-white/70">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={iconStroke(24, 24)} strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M5 3l14 7-6 2-2 6z" />
-                </svg>
-              </span>
-              <p className="flex-1 font-display text-[30px] leading-[36px]">Select a page</p>
-              <button
-                type="button"
-                aria-label="Close"
-                onClick={() => setNoticeClosed(true)}
-                className="grid size-10 shrink-0 place-items-center rounded-full transition-colors hover:bg-white/60"
-              >
-                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={iconStroke(20, 20)} strokeLinecap="round" aria-hidden>
-                  <path d="M5 5l10 10M15 5L5 15" />
-                </svg>
-              </button>
-            </div>
-          )}
+          <Warning
+            open={!face && !noticeClosed}
+            icon={<path d="M5 3l14 7-6 2-2 6z" />}
+            onClose={() => setNoticeClosed(true)}
+            className="pointer-events-auto absolute inset-x-2 top-0 lg:left-[512px] lg:right-16 lg:top-[22px]"
+          >
+            Select a page
+          </Warning>
         </section>
 
         {/* Tools for the selected page, in one card on the left: the rail of tools, a dashed line, the picked tool. */}
