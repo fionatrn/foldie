@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { panel, text } from "@/components/appStyles";
 import { FONTS, fontOf, TEXT_ALIGNS, type Swatch, type TextElement, type TextLook } from "@/lib/design";
 import { LINE } from "@/lib/line";
-import { AUTO_INK, SwatchButton } from "./SwatchButton";
+import { ColourRow } from "./ColourRow";
+import { AUTO_INK } from "./SwatchButton";
 
 /** Off: ink, tinted on hover. On: filled in dusk. The same as the tools in the rail. */
 const toggle = (on: boolean) =>
@@ -36,17 +37,21 @@ function Divider() {
 /**
  * What the picked text can be set in, floating over the stage while a text is
  * picked: font, ink, bold, italic, underline, alignment, and a copy or bin.
- * Pressing it never takes focus, so a text being written stays in its field.
+ * Pressing it never takes focus, so a text being written stays in its field; only the fields of a
+ * colour being mixed do.
  */
 export function TextBar({
   el,
   swatches,
+  onMix,
   onStyle,
   onDuplicate,
   onDelete,
 }: {
   el: TextElement;
   swatches: Swatch[];
+  /** Keeps a newly mixed colour with the saved ones. */
+  onMix: (hex: string) => void;
   onStyle: (patch: TextLook) => void;
   onDuplicate: () => void;
   onDelete: () => void;
@@ -84,7 +89,7 @@ export function TextBar({
       ref={root}
       role="toolbar"
       aria-label="Text"
-      onMouseDown={(e) => e.preventDefault()}
+      onMouseDown={(e) => e.target instanceof HTMLInputElement || e.preventDefault()}
       className={`${panel} pointer-events-auto flex flex-wrap items-center justify-center gap-0.5 rounded-full px-2 py-1.5 motion-safe:animate-[pop_160ms_ease-out]`}
     >
       <div className="relative">
@@ -146,26 +151,27 @@ export function TextBar({
           />
         </button>
         {open === "ink" && (
-          <div role="group" aria-label="Text colours" className={`${popover} flex w-[248px] flex-wrap gap-3`}>
-            <button
-              type="button"
-              aria-label="Ink that suits the page"
-              data-tip="Ink that suits the page"
-              aria-pressed={!el.color}
-              onClick={() => pick({ color: undefined })}
-              className={`grid size-[34px] place-items-center rounded-full border-[length:var(--line)] border-ink-soft/30 ${AUTO_INK} outline-offset-2 transition-transform hover:scale-110 ${
-                !el.color ? "outline-[length:var(--line)] outline-dusk outline-solid" : ""
-              }`}
+          <div className={`${popover} w-[248px]`}>
+            <ColourRow
+              label="Text colours"
+              swatches={swatches}
+              value={el.color}
+              onPick={(color) => pick({ color })}
+              onMix={onMix}
+              nameOf={(s) => `${s.name} ink`}
+              lead={
+                <button
+                  type="button"
+                  aria-label="Ink that suits the page"
+                  data-tip="Ink that suits the page"
+                  aria-pressed={!el.color}
+                  onClick={() => pick({ color: undefined })}
+                  className={`grid size-[34px] place-items-center rounded-full border-[length:var(--line)] border-ink-soft/30 ${AUTO_INK} outline-offset-2 transition-transform hover:scale-110 ${
+                    !el.color ? "outline-[length:var(--line)] outline-dusk outline-solid" : ""
+                  }`}
+                />
+              }
             />
-            {swatches.map((s) => (
-              <SwatchButton
-                key={s.id}
-                swatch={s}
-                name={`${s.name} ink`}
-                on={el.color?.toLowerCase() === s.hex.toLowerCase()}
-                onPick={() => pick({ color: s.hex })}
-              />
-            ))}
           </div>
         )}
       </div>

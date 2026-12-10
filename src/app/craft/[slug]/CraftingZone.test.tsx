@@ -85,7 +85,7 @@ describe("crafting zone: picking and zooming", () => {
     await user.click(surface());
 
     for (const name of ["Lid", "Front", "Back"]) expect(veiled(name)).toBe(false);
-    expect(heading()).toHaveTextContent("Colour");
+    expect(heading()).toHaveTextContent("Background");
     expect(within(tools()).getByRole("group", { name: "Colours" }).closest("fieldset")).toBeDisabled();
   });
 
@@ -525,7 +525,7 @@ describe("crafting zone: layout", () => {
 describe("crafting zone: tool rows", () => {
   it("names the tool open, not the page: pages are picked on the net", () => {
     render(<CraftingZone slug="cube" />);
-    expect(heading()).toHaveTextContent("Colour");
+    expect(heading()).toHaveTextContent("Background");
     expect(within(tools()).queryByText("Lid")).not.toBeInTheDocument();
     expect(within(tools()).queryByRole("tab")).not.toBeInTheDocument();
   });
@@ -533,7 +533,7 @@ describe("crafting zone: tool rows", () => {
   it("shows the tools in the rail as icons, named by their hover tips", () => {
     render(<CraftingZone slug="cube" />);
     const rail = within(tools()).getByRole("navigation", { name: "Tools" });
-    for (const name of ["Colour", "Pattern", "Photo", "Text"]) {
+    for (const name of ["Background", "Photo", "Text"]) {
       const button = within(rail).getByRole("button", { name });
       expect(button).toHaveAttribute("data-tip", name);
       expect(button).toHaveTextContent("");
@@ -543,13 +543,19 @@ describe("crafting zone: tool rows", () => {
   it("picks a tool from the rail and shows its card, one at a time", async () => {
     const user = userEvent.setup();
     render(<CraftingZone slug="cube" />);
-    expect(within(tools()).getByRole("button", { name: "Colour" })).toHaveAttribute("aria-pressed", "true");
-    await openTool(user, "Pattern");
-    expect(within(tools()).getByRole("group", { name: "Patterns" })).toBeInTheDocument();
+    expect(within(tools()).getByRole("button", { name: "Background" })).toHaveAttribute("aria-pressed", "true");
+    await openTool(user, "Photo");
+    expect(within(tools()).getByRole("group", { name: "Photos" })).toBeInTheDocument();
     expect(within(tools()).queryByRole("group", { name: "Colours" })).not.toBeInTheDocument();
-    await user.click(within(tools()).getByRole("button", { name: "Pattern" }));
+    await user.click(within(tools()).getByRole("button", { name: "Photo" }));
+    expect(within(tools()).getByRole("group", { name: "Photos" })).toBeInTheDocument();
+    expect(heading()).toHaveTextContent("Photo");
+  });
+
+  it("puts the colours and the patterns of a page together under Background", () => {
+    render(<CraftingZone slug="cube" />);
+    expect(within(tools()).getByRole("group", { name: "Colours" })).toBeInTheDocument();
     expect(within(tools()).getByRole("group", { name: "Patterns" })).toBeInTheDocument();
-    expect(heading()).toHaveTextContent("Pattern");
   });
 
   it("inks the picked text in the colour chosen, or back in one that suits the page", async () => {
@@ -565,7 +571,7 @@ describe("crafting zone: tool rows", () => {
   it("lays colours, patterns and photos out in rows down the card, with no sideways scrolling", async () => {
     const user = userEvent.setup();
     render(<CraftingZone slug="cube" />);
-    for (const [tool, row] of [["Colour", "Colours"], ["Pattern", "Patterns"], ["Photo", "Photos"]]) {
+    for (const [tool, row] of [["Background", "Colours"], ["Background", "Patterns"], ["Photo", "Photos"]]) {
       await openTool(user, tool);
       expect(within(tools()).getByRole("group", { name: row })).toBeInTheDocument();
       expect(within(tools()).queryByRole("button", { name: `More ${row.toLowerCase()}` })).not.toBeInTheDocument();
@@ -599,6 +605,23 @@ describe("crafting zone: tool rows", () => {
     expect(saved).toHaveAccessibleName("#2E7D5B");
     expect(saved).toHaveAttribute("aria-pressed", "true");
     expect(JSON.parse(localStorage.getItem("foldie:colours")!)).toEqual(["#2E7D5B"]);
+  });
+
+  it("mixes a new text colour too, and keeps it for the page background as well", async () => {
+    const user = userEvent.setup();
+    render(<CraftingZone slug="cube" />);
+    await addText(user);
+    const inks = await openList(user, "Text colour", "Text colours");
+    await user.click(within(inks).getByRole("button", { name: "Mix your own colour" }));
+    const hex = within(screen.getByRole("dialog", { name: "Mix a colour" })).getByRole("textbox", { name: "Hex code" });
+    await user.clear(hex);
+    await user.type(hex, "#2E7D5B");
+    await user.click(screen.getByRole("button", { name: "Save colour" }));
+
+    expect(drawnText("your text")).toHaveAttribute("fill", "#2E7D5B");
+    expect(JSON.parse(localStorage.getItem("foldie:colours")!)).toEqual(["#2E7D5B"]);
+    await openTool(user, "Background");
+    expect(within(within(tools()).getByRole("group", { name: "Colours" })).getByRole("button", { name: "#2E7D5B" })).toBeInTheDocument();
   });
 
   it("closes the colour popup on Escape without saving", async () => {

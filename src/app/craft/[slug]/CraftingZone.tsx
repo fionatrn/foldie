@@ -30,9 +30,8 @@ import type { Face } from "@/lib/net";
 import { LINE } from "@/lib/line";
 import { exampleDesign } from "@/lib/templates";
 import { useProject } from "@/lib/useProject";
-import { ColourPicker } from "./ColourPicker";
+import { ColourRow } from "./ColourRow";
 import { FoldStage } from "./FoldStage";
-import { SwatchButton } from "./SwatchButton";
 import { StartOverDialog } from "./StartOverDialog";
 import { TextBar } from "./TextBar";
 import { Workspace, type Room, type WorkspaceHandle } from "./Workspace";
@@ -58,18 +57,8 @@ const MAX_COLOURS = 12;
  */
 const TOOLS = [
   {
-    id: "colour",
-    name: "Colour",
-    icon: (
-      <>
-        <path d="M16 4.6C13.3 8.7 8.5 13.8 8.4 19.1C8.3 23.8 11.7 27.5 16.1 27.4C20.5 27.3 23.8 23.7 23.7 19.2C23.6 13.7 18.8 8.8 16 4.6Z" />
-        <path d="M12.5 19.7C12.6 21.5 13.6 22.9 15.1 23.5" />
-      </>
-    ),
-  },
-  {
-    id: "pattern",
-    name: "Pattern",
+    id: "background",
+    name: "Background",
     icon: (
       <>
         <path d="M7.4 5.5C11.8 5.3 16.5 5.8 24.5 5.4C25.8 5.4 26.5 6 26.5 7.3C26.3 12.2 26.7 17.6 26.4 24.6C26.4 25.9 25.8 26.5 24.5 26.5C19.4 26.3 14.2 26.7 7.5 26.5C6.2 26.5 5.5 25.9 5.6 24.6C5.8 18.9 5.3 13.4 5.5 7.4C5.5 6.1 6.1 5.5 7.4 5.5Z" />
@@ -128,20 +117,22 @@ export function CraftingZone({ slug }: { slug: string }) {
   const fileInput = useRef<HTMLInputElement>(null);
   /** Colours the user mixed, kept in this browser. */
   const [colours, setColours] = useState<string[]>(() => loadColours());
-  const [mixing, setMixing] = useState(false);
-  const mixButton = useRef<HTMLButtonElement>(null);
   /** Photos added this visit, newest first; ones already on pages join them below. */
   const [uploads, setUploads] = useState<string[]>([]);
-  const closeMixer = useCallback(() => {
-    setMixing(false);
-    mixButton.current?.focus();
+  /** Keeps a newly mixed colour first among the saved ones, for every colour row. */
+  const saveColour = useCallback((hex: string) => {
+    setColours((cs) => {
+      const next = [hex, ...cs.filter((c) => c !== hex)].slice(0, MAX_COLOURS);
+      saveColours(next);
+      return next;
+    });
   }, []);
   /** The look new text starts in: the font, ink, weight and alignment picked last. */
   const [look, setLook] = useState<TextLook>({});
   /** The text last copied or cut here, kept whole (font, size, turn, colour). */
   const copied = useRef<TextElement | null>(null);
   /** The tool whose card is open. */
-  const [tool, setTool] = useState<ToolId>("colour");
+  const [tool, setTool] = useState<ToolId>("background");
   /** How far the shape is folded: 0 is the flat net you work on, 1 the finished shape. */
   const [progress, setProgress] = useState(1);
   const foldGlide = useRef<number | null>(null);
@@ -316,7 +307,7 @@ export function CraftingZone({ slug }: { slug: string }) {
     const next = { ...design };
     for (const f of net.faces) next[f.id] = { ...(next[f.id] ?? BLANK_FACE), fill: current.fill, pattern: current.pattern };
     setDesign(next);
-    flash("Colour and pattern copied to every page");
+    flash("Background copied to every page");
   };
   const onFile = async (file?: File) => {
     if (!file) return;
@@ -332,13 +323,6 @@ export function CraftingZone({ slug }: { slug: string }) {
     }
   };
 
-  const saveColour = (hex: string) => {
-    const next = [hex, ...colours.filter((c) => c !== hex)].slice(0, MAX_COLOURS);
-    setColours(next);
-    saveColours(next);
-    update({ fill: hex });
-    closeMixer();
-  };
   const swatches = [
     ...colours.filter((c) => !PALETTE.some((p) => p.hex === c)).map((c) => swatchFor(c)),
     ...PALETTE,
@@ -390,15 +374,16 @@ export function CraftingZone({ slug }: { slug: string }) {
           />
           {!flat && !turned && <TurnHint className="right-[20%] top-[14%] text-dusk lg:right-[calc(88px+12%)]" />}
 
-          {/* Over the piece: the way back to a custom net's editor, and the bar for the picked text. */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center gap-2 px-2 text-center lg:left-[512px] lg:right-[88px] lg:top-[22px]">
+          {/* Over the piece: the way back to a custom net's editor, and the bar for the picked text.
+              Centred over the same stretch as the fold bar along the bottom, so the two line up. */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center gap-2 px-2 text-center lg:left-[512px] lg:right-[344px] lg:top-[22px]">
             {slug === "custom" && (
               <Link href="/templates/new" className={`pointer-events-auto ${text} ${quietLink}`}>
                 ← Change the net
               </Link>
             )}
             {activeText && (
-              <TextBar el={activeText} swatches={swatches} onStyle={styleText} onDuplicate={duplicateText} onDelete={deleteText} />
+              <TextBar el={activeText} swatches={swatches} onMix={saveColour} onStyle={styleText} onDuplicate={duplicateText} onDelete={deleteText} />
             )}
           </div>
         </section>
@@ -446,36 +431,11 @@ export function CraftingZone({ slug }: { slug: string }) {
 
                 {/* With no page picked, the tool shows but rests, faded, until a page is clicked. */}
                 <fieldset disabled={!face} className={`mt-4 min-w-0 ${face ? "" : "pointer-events-none opacity-35"}`}>
-                {tool === "colour" && (
-                  <div className="space-y-4">
-                    <div className="relative">
-                      <div role="group" aria-label="Colours" className="flex flex-wrap gap-3">
-                        <button
-                          ref={mixButton}
-                          type="button"
-                          aria-label="Mix your own colour"
-                          data-tip="Mix your own colour"
-                          aria-haspopup="dialog"
-                          aria-expanded={mixing}
-                          onClick={() => setMixing((m) => !m)}
-                          className={`grid size-[34px] place-items-center rounded-full border-[length:var(--line)] border-dashed text-ink-soft transition-[scale,border-color,color] hover:scale-110 ${
-                            mixing ? "border-dusk text-dusk" : "border-ink-soft/45"
-                          }`}
-                        >
-                          <Plus />
-                        </button>
-                        {swatches.map((s) => (
-                          <SwatchButton key={s.id} swatch={s} on={current.fill.toLowerCase() === s.hex.toLowerCase()} onPick={() => update({ fill: s.hex })} />
-                        ))}
-                      </div>
-                      {mixing && <ColourPicker start={current.fill} trigger={mixButton} onSave={saveColour} onClose={closeMixer} />}
-                    </div>
-                    {useEverywhere}
-                  </div>
-                )}
-
-                {tool === "pattern" && (
-                  <div className="space-y-4">
+                {/* The page's ground: a colour, and a pattern drawn over it in a darker tone of that colour. */}
+                {tool === "background" && (
+                  <div className="space-y-5">
+                    <ColourRow label="Colours" swatches={swatches} value={current.fill} onPick={(fill) => update({ fill })} onMix={saveColour} />
+                    <span aria-hidden className="block border-t-[length:var(--line)] border-dashed border-ink-soft/40" />
                       <div role="group" aria-label="Patterns" className="grid grid-cols-4 gap-3">
                         {PATTERNS.map((p) => (
                           <button
