@@ -85,7 +85,7 @@ export function TemplatePicker() {
             <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-6 sm:mt-8 sm:grid-cols-3 sm:gap-y-11">
               <li>
                 <Link href="/templates/new" className="group block text-center">
-                  <span className="relative block aspect-square overflow-hidden rounded-[12px] border-[length:var(--line)] border-dashed border-ink-soft/45 bg-[#FFFCFA] transition-[scale,border-color] duration-200 ease-out group-hover:scale-110 group-hover:border-dusk">
+                  <span className="relative block aspect-square overflow-hidden rounded-[12px] border-[length:var(--line)] border-dashed border-ink-soft/45 bg-[#FFFCFA] transition-colors duration-200 ease-out group-hover:border-dusk">
                     <span className="absolute inset-0 grid place-items-center">
                       <img alt="" src="/templates/blank-net.svg" width={47} height={47} className="h-auto w-[40%]" />
                     </span>
@@ -108,7 +108,7 @@ export function TemplatePicker() {
                     >
                       <span
                         aria-hidden
-                        className={`relative block aspect-square overflow-hidden rounded-[12px] border-[length:var(--line)] [container-type:inline-size] transition-[scale,border-color] duration-200 ease-out group-hover:scale-110 ${
+                        className={`relative block aspect-square overflow-hidden rounded-[12px] border-[length:var(--line)] [container-type:inline-size] transition-colors duration-200 ease-out group-hover:border-dusk ${
                           on ? "border-dusk" : "border-transparent"
                         }`}
                         style={{ backgroundColor: TILE_BG[t.slug] }}
