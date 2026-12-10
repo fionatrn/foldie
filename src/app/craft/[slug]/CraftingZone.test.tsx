@@ -1026,7 +1026,7 @@ describe("crafting zone: starting over", () => {
     expect(within(surface()).getByRole("button", { name: "Text: your text" })).toBeInTheDocument();
   });
 
-  it("goes back to the example design once it is confirmed", async () => {
+  it("turns every page blank and light beige once it is confirmed", async () => {
     const user = userEvent.setup();
     renderOnLid();
     await addText(user);
