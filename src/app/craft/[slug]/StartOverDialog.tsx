@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { nextPill, outlinePill, text, title } from "@/components/appStyles";
+import { text, title } from "@/components/appStyles";
 import { iconStroke } from "@/lib/line";
 
 /**
@@ -9,6 +9,12 @@ import { iconStroke } from "@/lib/line";
  * an icon in a white circle beside the heading in the display face. Keeping the design is the
  * easy way out: it has the focus, and Escape or a press beside the card picks it.
  */
+const pill = "inline-flex items-center justify-center rounded-full px-5 py-2 text-[20px] leading-[26px] transition-[background-color,transform] active:translate-y-px";
+/** Keeping the design: a lighter pink on the pink card, with no edge. */
+const keepPill = `${pill} bg-white/55 text-ink hover:bg-white/80`;
+/** Starting over: dark grey like the writing. */
+const startOverPill = `${pill} bg-ink text-white hover:bg-ink-soft`;
+
 export function StartOverDialog({ onKeep, onStartOver }: { onKeep: () => void; onStartOver: () => void }) {
   const keep = useRef<HTMLButtonElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -61,10 +67,10 @@ export function StartOverDialog({ onKeep, onStartOver }: { onKeep: () => void; o
           Every page turns blank again.
         </p>
         <div className="mt-6 flex flex-wrap justify-end gap-3">
-          <button ref={keep} type="button" className={outlinePill} onClick={onKeep}>
+          <button ref={keep} type="button" className={keepPill} onClick={onKeep}>
             Keep my design
           </button>
-          <button type="button" className={nextPill} onClick={onStartOver}>
+          <button type="button" className={startOverPill} onClick={onStartOver}>
             Start over
           </button>
         </div>
