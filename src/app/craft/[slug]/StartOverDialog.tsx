@@ -4,17 +4,17 @@ import { useEffect, useRef } from "react";
 import { text, title } from "@/components/appStyles";
 import { iconStroke } from "@/lib/line";
 
-/**
- * Asks before every page goes back to blank, in a blush-pink card drawn like the warnings:
- * an icon in a white circle beside the heading in the display face. Keeping the design is the
- * easy way out: it has the focus, and Escape or a press beside the card picks it.
- */
 const pill = "inline-flex items-center justify-center rounded-full px-5 py-2 text-[20px] leading-[26px] transition-[background-color,transform] active:translate-y-px";
 /** Keeping the design: a lighter pink on the pink card, with no edge. */
 const keepPill = `${pill} bg-white/55 text-ink hover:bg-white/80`;
 /** Starting over: dark grey like the writing. */
 const startOverPill = `${pill} bg-ink text-white hover:bg-ink-soft`;
 
+/**
+ * Asks before every page goes back to blank, in a blush-pink card drawn like the warnings:
+ * the heading in the display face and a cross to close it. Keeping the design is the
+ * easy way out: it has the focus, and Escape or a press beside the card picks it.
+ */
 export function StartOverDialog({ onKeep, onStartOver }: { onKeep: () => void; onStartOver: () => void }) {
   const keep = useRef<HTMLButtonElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -31,7 +31,7 @@ export function StartOverDialog({ onKeep, onStartOver }: { onKeep: () => void; o
         e.stopImmediatePropagation();
         keepIt.current();
       }
-      // Tab stays between the two buttons while the dialog is open.
+      // Tab stays among the dialog's buttons while it is open.
       if (e.key === "Tab") {
         const buttons = [...(card.current?.querySelectorAll("button") ?? [])];
         const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
@@ -53,15 +53,20 @@ export function StartOverDialog({ onKeep, onStartOver }: { onKeep: () => void; o
         aria-describedby="start-over-text"
         className={`w-full max-w-[440px] rounded-[16px] bg-blush p-5 text-ink shadow-[0_18px_40px_-24px_rgba(58,56,54,0.35)] ${text} motion-safe:animate-[pop_160ms_ease-out]`}
       >
-        <div className="flex items-center gap-4">
-          <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-white/70">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={iconStroke(24, 24)} strokeLinecap="round" strokeLinejoin="round">
-              <path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" />
-            </svg>
-          </span>
+        <div className="flex items-start justify-between gap-4">
           <h2 id="start-over-title" className={title}>
             Start over?
           </h2>
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={onKeep}
+            className="-mr-1 -mt-1 grid size-10 shrink-0 place-items-center rounded-full transition-colors hover:bg-white/60 active:scale-95"
+          >
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={iconStroke(20, 20)} strokeLinecap="round" aria-hidden>
+              <path d="M5 5l10 10M15 5L5 15" />
+            </svg>
+          </button>
         </div>
         <p id="start-over-text" className="mt-3">
           Every page turns blank again.
