@@ -123,6 +123,8 @@ const TOOLS = [
   },
 ] as const;
 type ToolId = (typeof TOOLS)[number]["id"];
+/** The tool whose card works on each kind of element. */
+const TOOL_OF: Record<FaceElement["kind"], ToolId> = { text: "text", sticker: "stickers", label: "labels" };
 
 /** A field has the keys: the shortcuts here leave them to it. */
 function isTyping() {
@@ -371,6 +373,19 @@ export function CraftingZone({ slug }: { slug: string }) {
     // Closing the "Select a page" bar holds until the next time no page is picked.
     setNoticeClosed(false);
   };
+  /** Picks a text, sticker or the photo on `onPage` by hand, opening its tool's card. */
+  const pickElement = (id: string | null, onPage: FaceDesign = current) => {
+    setActive(id);
+    const kind = id === PHOTO_ID ? "photo" : onPage.elements.find((e) => e.id === id)?.kind;
+    if (kind) setTool(kind === "photo" ? "photo" : TOOL_OF[kind]);
+  };
+  /** A text or sticker clicked on the folded shape: the net lays flat, the page close up, with it picked to move or write in. */
+  const pickOnShape = (faceId: string, elementId: string) => {
+    pickPage(faceId);
+    pickElement(elementId, design[faceId] ?? BLANK_FACE);
+    foldTo(0);
+    workspace.current?.zoomToPage(faceId);
+  };
   /** New text sits in the middle of the page, picked, with the net laid flat and the page close up. */
   const addText = () => {
     if (!face) return;
@@ -499,7 +514,7 @@ export function CraftingZone({ slug }: { slug: string }) {
             onSelect={pickPage}
             onChange={(next, group) => selected && setDesign({ ...design, [selected]: next }, group)}
             active={active}
-            onActive={setActive}
+            onActive={pickElement}
             room={room}
             controls={flat ? controls : null}
             className={`absolute inset-0 transition-opacity duration-300 ${flat ? "" : "pointer-events-none invisible opacity-0"}`}
@@ -510,6 +525,7 @@ export function CraftingZone({ slug }: { slug: string }) {
             progress={progress}
             selected={selected}
             onSelect={pickPage}
+            onPickElement={pickOnShape}
             onTurned={() => setTurned(true)}
             controls={flat ? null : controls}
             className={`absolute inset-0 transition-opacity duration-300 lg:bottom-[104px] lg:left-[512px] lg:right-[88px] lg:top-0 ${

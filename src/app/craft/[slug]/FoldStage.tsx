@@ -17,6 +17,8 @@ type Props = {
   selected: string | null;
   /** A side clicked, or null for a click beside the shape. */
   onSelect: (faceId: string | null) => void;
+  /** A text or sticker on a side clicked: the side is picked first. */
+  onPickElement?: (faceId: string, elementId: string) => void;
   /** The shape was turned by hand for the first time. */
   onTurned?: () => void;
   /** Where the zoom and turn buttons go; none while the shape is out of sight. */
@@ -59,7 +61,7 @@ const reducedMotion = () =>
  * it a quarter or freely. Picking a side turns it to face you, the right way
  * up, and zooms in on it, however far the shape is folded.
  */
-export function FoldStage({ net, design, progress, selected, onSelect, onTurned, controls, className = "" }: Props) {
+export function FoldStage({ net, design, progress, selected, onSelect, onPickElement, onTurned, controls, className = "" }: Props) {
   const [view, setViewState] = useState(START);
   const viewRef = useRef(view);
   const setView = useCallback((next: View) => {
@@ -285,9 +287,10 @@ export function FoldStage({ net, design, progress, selected, onSelect, onTurned,
           view={toCamera(view.turn)}
           frame={frame}
           selected={selected}
-          onSelect={(id) => {
+          onSelect={(id, elementId) => {
             sidePicked.current = true;
             onSelect(id);
+            if (elementId) return onPickElement?.(id, elementId);
             // Picked again after turning away: face it again.
             if (id === selected) focusOn(id);
           }}

@@ -274,6 +274,23 @@ describe("crafting zone: text on a page", () => {
     expect(zoom()).toBeGreaterThan(start);
   });
 
+  it("opens the card of whatever is clicked on the page: Text for a text, Stickers for a sticker", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addText(user);
+    await openTool(user, "Stickers");
+    await user.click(within(within(tools()).getByRole("group", { name: "Stickers" })).getAllByRole("button")[0]);
+    await openTool(user, "Photo");
+    expect(heading()).toHaveTextContent("Photo");
+
+    fireEvent.pointerDown(within(surface()).getByRole("button", { name: "Text: your text" }), { pointerId: 1, button: 0 });
+    expect(heading()).toHaveTextContent("Text");
+    expect(textBar()).toBeInTheDocument();
+
+    fireEvent.pointerDown(within(surface()).getByRole("button", { name: /^Sticker: / }), { pointerId: 1, button: 0 });
+    expect(heading()).toHaveTextContent("Stickers");
+  });
+
   it("edits the text on a double-click, and shows it on the page when done", async () => {
     const user = userEvent.setup();
     renderOnLid();

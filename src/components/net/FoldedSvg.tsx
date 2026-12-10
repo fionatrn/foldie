@@ -1,7 +1,8 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { BLANK_FACE, type Design } from "@/lib/design";
+import { elementAt } from "@/lib/elements";
 import { flattenPath } from "@/lib/flatten";
 import { apply, artFrame, camera, foldTransforms, mul, type Mat, type NetTemplate, type Vec2, type Vec3 } from "@/lib/net";
 import { LINE } from "@/lib/line";
@@ -16,7 +17,8 @@ type Props = {
   yaw?: number;
   pitch?: number;
   selected?: string | null;
-  onSelect?: (faceId: string) => void;
+  /** A side clicked, with the text or sticker on it the click landed on, if any. */
+  onSelect?: (faceId: string, elementId?: string) => void;
   /** A camera matrix (see `camera`) to draw with instead of yaw and pitch. */
   view?: Mat;
   /** What to show: this world point in the middle, `half` mm each way. Left out, the whole shape. */
@@ -68,6 +70,15 @@ const through = (h: Mat3, [x, y]: Vec2): Vec2 => {
 const place = ([px, py]: Vec2, x: number, y: number, deg: number): Vec2 => {
   const a = (deg * Math.PI) / 180;
   return [x + px * Math.cos(a) - py * Math.sin(a), y + px * Math.sin(a) + py * Math.cos(a)];
+};
+
+/** The 3×3 map that undoes `h`. */
+const invert3 = (h: Mat3): Mat3 => {
+  const [a, b, c, d, e, f, g, k, i] = h;
+  const det = a * (e * i - f * k) - b * (d * i - f * g) + c * (d * k - e * g);
+  return [e * i - f * k, c * k - b * i, b * f - c * e, f * g - d * i, a * i - c * g, c * d - a * f, d * k - e * g, b * g - a * k, a * e - b * d].map(
+    (v) => v / det,
+  ) as Mat3;
 };
 
 /** A 3×3 map of the flat page as a CSS matrix3d (column by column), the page staying at depth 0. */
@@ -196,6 +207,17 @@ export function FoldedSvg({
     });
   };
 
+  /** The text or sticker under a click on a side: the click taken back through the perspective onto the face's upright frame. */
+  const elementUnder = (face: NetTemplate["faces"][number], m: Mat, e: MouseEvent) => {
+    const elements = (design[face.id] ?? BLANK_FACE).elements;
+    const r = stage.current?.getBoundingClientRect();
+    if (!elements.length || !r) return undefined;
+    const plane: Mat3 = [m[0], m[1], m[3], m[4], m[5], m[7], m[8], m[9], m[11]];
+    const [x, y] = through(invert3(mul3(toPx, mul3(flipY, eyeAt.homography(plane)))), [e.clientX - r.left, e.clientY - r.top]);
+    const { cx, cy, rot } = artFrame(face);
+    return elementAt(elements, place([x - cx, y - cy], 0, 0, -rot))?.id;
+  };
+
   return (
     <div className={className}>
       <div ref={stage} className="relative isolate size-full">
@@ -225,7 +247,7 @@ export function FoldedSvg({
                 xmlns="http://www.w3.org/2000/svg"
               >
                 <g
-                  onClick={onSelect ? () => onSelect(face.id) : undefined}
+                  onClick={onSelect ? (e) => onSelect(face.id, front ? elementUnder(face, m, e) : undefined) : undefined}
                   className={onSelect ? "pointer-events-auto cursor-pointer" : undefined}
                 >
                   {!front && <polygon points={poly} fill="#F3F1EE" />}

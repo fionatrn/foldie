@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LabelElement, StickerElement, TextElement } from "./design";
-import { elementBox, labelText, pasteElement, wrapWords, resizeElement, rotateText, stretchElement, textBox } from "./elements";
+import { elementAt, elementBox, labelText, pasteElement, wrapWords, resizeElement, rotateText, stretchElement, textBox } from "./elements";
 import type { Face } from "./net";
 
 const hello: TextElement = { id: "a", kind: "text", text: "hello", x: 10, y: 5, size: 8, rotate: 0 };
@@ -166,5 +166,20 @@ describe("pasteElement", () => {
 describe("textBox", () => {
   it("is wider in a wide font", () => {
     expect(textBox({ ...hello, font: "typewriter" }).w).toBeGreaterThan(textBox(hello).w);
+  });
+});
+
+describe("elementAt", () => {
+  it("finds the element under a point, inside its turned box", () => {
+    expect(elementAt([hello, heart], [10, 5])?.id).toBe("a");
+    expect(elementAt([hello, heart], [5.9, 0])?.id).toBe("h");
+    expect(elementAt([{ ...heart, w: 4, h: 20, rotate: 90 }], [9, 0])?.id).toBe("h");
+    expect(elementAt([{ ...heart, w: 4, h: 20, rotate: 90 }], [0, 9])).toBeNull();
+  });
+
+  it("picks the one drawn on top, and passes over empty text", () => {
+    const below = { ...heart, id: "below" };
+    expect(elementAt([below, heart], [0, 0])?.id).toBe("h");
+    expect(elementAt([heart, { ...hello, x: 0, y: 0, text: "" }], [0, 0])?.id).toBe("h");
   });
 });
