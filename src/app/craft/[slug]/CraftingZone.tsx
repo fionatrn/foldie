@@ -352,24 +352,8 @@ export function CraftingZone({ slug }: { slug: string }) {
           />
           {!flat && !turned && <TurnHint className="right-[20%] top-[14%] text-dusk lg:right-[calc(88px+12%)]" />}
 
-          {/* Over the piece: the cut and fold lines when the net lies flat. */}
+          {/* Over the piece: the way back to a custom net's editor. */}
           <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center gap-1 text-center lg:left-[512px] lg:right-[88px]">
-            {flat && (
-              <p className={`flex items-center gap-5 text-ink-soft ${text}`}>
-                <span className="flex items-center gap-2">
-                  <svg width="24" height="4" aria-hidden>
-                    <line x1="2" y1="2" x2="22" y2="2" stroke="#3A3836" strokeWidth={LINE} strokeLinecap="round" />
-                  </svg>
-                  cut
-                </span>
-                <span className="flex items-center gap-2">
-                  <svg width="24" height="4" aria-hidden>
-                    <line x1="2" y1="2" x2="22" y2="2" stroke="#6A83A3" strokeWidth={LINE} strokeDasharray="5 4" strokeLinecap="round" />
-                  </svg>
-                  fold
-                </span>
-              </p>
-            )}
             {slug === "custom" && (
               <Link href="/templates/new" className={`pointer-events-auto ${text} ${quietLink}`}>
                 ← Change the net

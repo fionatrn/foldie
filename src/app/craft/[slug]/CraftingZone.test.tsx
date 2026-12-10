@@ -475,11 +475,9 @@ describe("crafting zone: layout", () => {
     await vi.waitFor(() => expect(percent()).toBe("100%"));
   });
 
-  it("lays the net flat at the flat end of the slider, with the cut and fold lines and the net's own buttons", () => {
+  it("lays the net flat at the flat end of the slider, with the net's own buttons", () => {
     render(<CraftingZone slug="cube" />);
-    expect(screen.queryByText("cut")).not.toBeInTheDocument();
     flatten();
-    expect(screen.getByText("cut")).toBeInTheDocument();
     expect(within(screen.getByRole("toolbar", { name: "View" })).getByRole("button", { name: "Whole net" })).toBeInTheDocument();
     expect(screen.queryByRole("img", { name: "Drag to turn" })).not.toBeInTheDocument();
   });
