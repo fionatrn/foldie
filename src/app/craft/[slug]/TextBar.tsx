@@ -37,7 +37,7 @@ function Divider() {
 /**
  * What the picked text can be set in, floating over the stage while a text is
  * picked: font, ink, bold, italic, underline, alignment, and a copy or bin.
- * A picked sticker gets the same bar with its ink, a copy and a bin.
+ * A picked sticker gets the same bar with its ink, a copy and a bin; a text sticker its font too.
  * Pressing it never takes focus, so a text being written stays in its field; only the fields of a
  * colour being mixed do.
  */
@@ -78,8 +78,8 @@ export function TextBar({
   }, [open]);
 
   const isText = el.kind === "text";
-  const what = isText ? "Text" : "Sticker";
-  const font = fontOf(isText ? el : {});
+  const what = isText ? "Text" : el.kind === "label" ? "Text sticker" : "Sticker";
+  const font = fontOf(el.kind === "sticker" ? {} : el);
   const align = (isText && el.align) || "center";
   const nextAlign = TEXT_ALIGNS[(TEXT_ALIGNS.indexOf(align) + 1) % TEXT_ALIGNS.length];
   const pick = (patch: TextLook) => {
@@ -95,7 +95,7 @@ export function TextBar({
       onMouseDown={(e) => e.target instanceof HTMLInputElement || e.preventDefault()}
       className={`${panel} pointer-events-auto flex flex-wrap items-center justify-center gap-0.5 rounded-full px-2 py-1.5 motion-safe:animate-[pop_160ms_ease-out]`}
     >
-      {isText && (
+      {el.kind !== "sticker" && (
       <div className="relative">
         <button
           type="button"

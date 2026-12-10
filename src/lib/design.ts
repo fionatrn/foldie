@@ -1,6 +1,7 @@
 // What the user paints onto each face of a net.
 
 import { artFrame, type Face } from "./net";
+import { isLabel, LABELS, type LabelId } from "./labels";
 import { isSticker, type StickerId } from "./stickers";
 
 export type Swatch = { id: string; name: string; hex: string; dark: boolean };
@@ -86,7 +87,28 @@ export type StickerElement = {
   color?: string;
 };
 
-export type FaceElement = TextElement | StickerElement;
+/**
+ * A text sticker: one of `LABELS`, w × h mm, centred on (x, y), with words inside. The words are
+ * set to fit: as large as the label's inside allows, centred, smaller the more there are. They may
+ * be left out, leaving the label empty.
+ */
+export type LabelElement = {
+  id: string;
+  kind: "label";
+  label: LabelId;
+  text: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  rotate: number;
+  /** Ink for the outline and the words; left out, one that reads on the face. */
+  color?: string;
+  /** One of `FONTS`; left out, the hand-drawn default. */
+  font?: FontId;
+};
+
+export type FaceElement = TextElement | StickerElement | LabelElement;
 
 /**
  * Where a page's photo sits, in the face's upright frame: its middle (mm from
@@ -144,6 +166,15 @@ export function stickerOn(face: Face, sticker: StickerId, id = newElementId()): 
   return { id, kind: "sticker", sticker, x: 0, y: triangle && rot === 0 ? h * 0.12 : 0, w: size, h: size, rotate: 0 };
 }
 
+/** A text sticker in the middle of a face, a little over half its shorter side across. */
+export function labelOn(face: Face, label: LabelId, text = "your text", id = newElementId()): LabelElement {
+  const { w, h, rot } = artFrame(face);
+  const triangle = face.points.length === 3;
+  const across = Math.max(12, Math.min(w, h) * (triangle ? 0.5 : 0.62));
+  const aspect = LABELS.find((l) => l.id === label)?.aspect ?? 0.5;
+  return { id, kind: "label", label, text, x: 0, y: triangle && rot === 0 ? h * 0.12 : 0, w: across, h: across * aspect, rotate: 0 };
+}
+
 /**
  * Bring a stored design up to the current shape. Designs saved before
  * elements existed carry a plain `text` string per face; it becomes one text
@@ -183,7 +214,9 @@ function isElement(e: unknown): e is FaceElement {
   const num = (...ns: unknown[]) => ns.every((n) => typeof n === "number" && Number.isFinite(n));
   if (typeof t.id !== "string" || !num(t.x, t.y, t.rotate)) return false;
   if (t.kind === "text") return typeof t.text === "string" && num(t.size);
-  return t.kind === "sticker" && isSticker(t.sticker) && num(t.w, t.h) && t.w! > 0 && t.h! > 0;
+  const boxed = num(t.w, t.h) && t.w! > 0 && t.h! > 0;
+  if (t.kind === "label") return boxed && isLabel((e as Partial<LabelElement>).label) && typeof t.text === "string";
+  return t.kind === "sticker" && isSticker(t.sticker) && boxed;
 }
 
 /** A palette colour as it is, or any other `#rrggbb` read as dark or light by its luminance. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeDesign, stickerOn, textOn } from "./design";
+import { labelOn, normalizeDesign, stickerOn, textOn } from "./design";
 import { elementBox } from "./elements";
 import type { Face } from "./net";
 import { EXAMPLE_DESIGNS, getTemplate } from "./templates";
@@ -69,6 +69,16 @@ describe("normalizeDesign", () => {
       [square],
     );
     expect(design.front.elements).toEqual([heart]);
+  });
+
+  it("keeps text stickers, empty ones too, and drops ones it doesn't know", () => {
+    const tag = labelOn(square, "tag", "for you", "l");
+    const empty = labelOn(square, "oval", "", "m");
+    const design = normalizeDesign(
+      { front: { fill: "#FFFFFF", pattern: "none", elements: [tag, empty, { ...tag, id: "n", label: "star" }, { ...tag, id: "o", text: 3 }] } },
+      [square],
+    );
+    expect(design.front.elements).toEqual([tag, empty]);
   });
 
   it("ignores anything that isn't a design", () => {

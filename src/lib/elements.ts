@@ -2,7 +2,8 @@
 // (mm from the face's middle), the same frame the elements are stored in.
 
 import { artFrame, type Face, type Vec2 } from "./net";
-import { fontOf, newElementId, type FaceElement, type PhotoPlace, type TextElement } from "./design";
+import { fontOf, newElementId, type FaceElement, type LabelElement, type PhotoPlace, type TextElement } from "./design";
+import { labelOf } from "./labels";
 
 /** Smallest font size a resize can reach, in mm: still legible once printed. */
 export const MIN_TEXT_SIZE = 2;
@@ -32,6 +33,56 @@ export function textBox(el: TextElement) {
 /** The box around any element, unturned, centred on (x, y): a text's lines, or a sticker's square. */
 export function elementBox(el: FaceElement) {
   return el.kind === "text" ? textBox(el) : { w: el.w, h: el.h };
+}
+
+/** `text` broken into `lines` lines of about even length, at spaces. */
+export function wrapWords(text: string, lines: number) {
+  const words = text.trim().split(/\s+/);
+  const target = text.trim().length / lines;
+  const out: string[] = [];
+  let line = "";
+  for (const word of words) {
+    const longer = line ? `${line} ${word}` : word;
+    // Break before this word when the line is already nearer the target without it.
+    if (line && out.length < lines - 1 && Math.abs(line.length - target) < Math.abs(longer.length - target)) {
+      out.push(line);
+      line = word;
+    } else line = longer;
+  }
+  return [...out, line].join("\n");
+}
+
+/** Most lines a text sticker's words are broken into by themselves. */
+const MAX_LABEL_LINES = 4;
+
+/**
+ * The words of a text sticker as a text of their own, set to fit inside it: broken into as many
+ * lines as lets them be largest, centred, as large as the label's inside allows, turned with it.
+ * More words, smaller words. Lines the user broke themselves stay as they are. Never larger than
+ * the inside's height over 1.6, so one short word reads as a label rather than a poster.
+ */
+export function labelText(el: LabelElement): TextElement {
+  const inner = labelOf(el.label).inner(el.w, el.h);
+  const fit = (text: string) => {
+    const unit = textBox({ id: el.id, kind: "text", text, x: 0, y: 0, size: 1, rotate: 0, font: el.font });
+    return { text, size: Math.max(0.5, Math.min(inner.w / unit.w, inner.h / unit.h, inner.h / 1.6)) };
+  };
+  const words = el.text.trim().split(/\s+/).length;
+  const tries = el.text.includes("\n") ? [fit(el.text)] : Array.from({ length: Math.min(words, MAX_LABEL_LINES) }, (_, i) => fit(wrapWords(el.text, i + 1)));
+  // Ties go to fewer lines.
+  const { text, size } = tries.reduce((best, t) => (t.size > best.size * 1.001 ? t : best));
+  const t = (el.rotate * Math.PI) / 180;
+  return {
+    id: el.id,
+    kind: "text",
+    text,
+    x: el.x + inner.x * Math.cos(t) - inner.y * Math.sin(t),
+    y: el.y + inner.x * Math.sin(t) + inner.y * Math.cos(t),
+    size,
+    rotate: el.rotate,
+    ...(el.font && { font: el.font }),
+    ...(el.color && { color: el.color }),
+  };
 }
 
 /** Within this many degrees of a right angle, a turn snaps straight. */

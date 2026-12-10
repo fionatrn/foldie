@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { StickerElement, TextElement } from "./design";
-import { elementBox, pasteElement, resizeElement, rotateText, stretchElement, textBox } from "./elements";
+import type { LabelElement, StickerElement, TextElement } from "./design";
+import { elementBox, labelText, pasteElement, wrapWords, resizeElement, rotateText, stretchElement, textBox } from "./elements";
 import type { Face } from "./net";
 
 const hello: TextElement = { id: "a", kind: "text", text: "hello", x: 10, y: 5, size: 8, rotate: 0 };
@@ -46,6 +46,49 @@ describe("stickers", () => {
     expect(copy).toMatchObject({ id: "c", kind: "sticker", sticker: "heart" });
     expect(copy.x).toBeGreaterThan(0);
     expect(copy.y).toBeGreaterThan(0);
+  });
+});
+
+describe("text stickers", () => {
+  const tag: LabelElement = { id: "l", kind: "label", label: "ticket", text: "hi", x: 0, y: 0, w: 40, h: 18, rotate: 0 };
+
+  it("set their words smaller the more there are", () => {
+    const short = labelText(tag).size;
+    const long = labelText({ ...tag, text: "a much longer line of words" }).size;
+    expect(long).toBeLessThan(short);
+  });
+
+  it("break long words into the lines that let them be largest, and keep the user's own breaks", () => {
+    const words = "happy birthday my dearest friend";
+    const fitted = labelText({ ...tag, w: 30, h: 24, text: words });
+    expect(fitted.text.split("\n").length).toBeGreaterThan(1);
+    expect(fitted.text.replace(/\n/g, " ")).toBe(words);
+    expect(labelText({ ...tag, text: "one\ntwo three" }).text).toBe("one\ntwo three");
+  });
+
+  it("keep their words inside the label, centred and turned with it", () => {
+    const fitted = labelText({ ...tag, text: "a much longer line of words" });
+    expect(textBox(fitted).w).toBeLessThanOrEqual(40);
+    expect(textBox(fitted).h).toBeLessThanOrEqual(18);
+    expect(fitted).toMatchObject({ x: 0, y: 0, rotate: 0 });
+    expect(fitted.align).toBeUndefined();
+    expect(labelText({ ...tag, rotate: 30 }).rotate).toBe(30);
+  });
+
+  it("can be left empty", () => {
+    expect(labelText({ ...tag, text: "" }).text).toBe("");
+  });
+
+  it("stretch from a side like stickers", () => {
+    expect(stretchElement(tag, "w", [30, 0]).w).toBe(60);
+    expect(elementBox(tag)).toEqual({ w: 40, h: 18 });
+  });
+});
+
+describe("wrapWords", () => {
+  it("breaks at spaces into lines of about even length", () => {
+    expect(wrapWords("happy birthday my dear", 2)).toBe("happy birthday\nmy dear");
+    expect(wrapWords("one", 3)).toBe("one");
   });
 });
 

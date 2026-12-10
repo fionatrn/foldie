@@ -31,9 +31,10 @@ import {
   type PhotoPlace,
   type TextElement,
 } from "@/lib/design";
-import { elementBox, photoBox, resizeElement, resizePhoto, rotateText, stretchElement, textBox } from "@/lib/elements";
+import { elementBox, labelText, photoBox, resizeElement, resizePhoto, rotateText, stretchElement, textBox } from "@/lib/elements";
 import { LINE } from "@/lib/line";
 import { artFrame, type Face, type NetTemplate, type Vec2 } from "@/lib/net";
+import { labelOf } from "@/lib/labels";
 import { stickerOf } from "@/lib/stickers";
 import { ViewControls } from "./ViewControls";
 
@@ -395,8 +396,9 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
     onChange({ ...page, elements: page.elements.map((e) => (e.id === draft.id ? draft : e)) });
   };
 
-  const change = (id: string, patch: Partial<TextElement>, group?: string) =>
-    onChange({ ...page, elements: page.elements.map((e) => (e.id === id && e.kind === "text" ? { ...e, ...patch } : e)) }, group);
+  /** New words for a text or a text sticker. */
+  const rewrite = (id: string, text: string, group?: string) =>
+    onChange({ ...page, elements: page.elements.map((e) => (e.id === id && e.kind !== "sticker" ? { ...e, text } : e)) }, group);
   const finishEditing = () => {
     const el = elements.find((e) => e.id === editing);
     setEditing(null);
@@ -408,12 +410,23 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
 
   // The text being written shows in the field, not twice.
   const shown: Design = selected
-    ? { ...design, [selected]: { ...page, ...(photo && { photo }), elements: elements.filter((e) => e.id !== editing) } }
+    ? {
+        ...design,
+        [selected]: {
+          ...page,
+          ...(photo && { photo }),
+          // A text sticker being written in keeps its outline; only its words go to the field.
+          elements: elements.flatMap((e) => (e.id !== editing ? [e] : e.kind === "label" ? [{ ...e, text: "" }] : [])),
+        },
+      }
     : design;
   const pageOf = (target: EventTarget) => (target as Element).closest?.("[data-face]")?.getAttribute("data-face") ?? null;
   /** Element handles keep one size on screen, whatever the zoom. */
   const handle = HANDLE_PX / cam.s;
-  const writing = frame && elements.find((e): e is TextElement => e.id === editing && e.kind === "text");
+  const editingEl = frame ? elements.find((e) => e.id === editing) : undefined;
+  // A text sticker's words are written at the size they are fitted to, refitted with every letter.
+  const writing: TextElement | null =
+    editingEl?.kind === "text" ? editingEl : editingEl?.kind === "label" ? labelText(editingEl) : null;
   const whole = inRoom((vw, vh) => fitNet(net, vw, vh), size, room);
   const lo = whole.s * MIN_ZOOM;
 
@@ -439,7 +452,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
         }}
         onDoubleClick={(e) => {
           // A text is written in on a double-click; a sticker or the photo has no words to write.
-          if (pressed.current) return elements.some((x) => x.id === pressed.current && x.kind === "text") && setEditing(pressed.current);
+          if (pressed.current) return elements.some((x) => x.id === pressed.current && x.kind !== "sticker") && setEditing(pressed.current);
           const id = pageOf(e.target);
           if (id) glideTo(pageFit(net.faces.find((f) => f.id === id)!, size));
           else glideTo(netFit(size));
@@ -486,8 +499,14 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
                 key={el.id}
                 at={el}
                 size={elementBox(el)}
-                label={el.kind === "text" ? `Text: ${el.text}` : `Sticker: ${stickerOf(el.sticker).name}`}
-                what={el.kind}
+                label={
+                  el.kind === "text"
+                    ? `Text: ${el.text}`
+                    : el.kind === "label"
+                      ? `Text sticker: ${labelOf(el.label).name}${el.text.trim() ? `, ${el.text}` : ""}`
+                      : `Sticker: ${stickerOf(el.sticker).name}`
+                }
+                what={el.kind === "label" ? "text sticker" : el.kind}
                 stretch={el.kind !== "text"}
                 picked={el.id === active}
                 handle={handle}
@@ -500,7 +519,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
       </svg>
 
       {/* The text being written: plain HTML at screen size over the page, so the caret is a normal hairline at any zoom. */}
-      {writing && frame && <TextField el={writing} frame={frame} onText={(text) => change(writing.id, { text }, `write:${writing.id}`)} onDone={finishEditing} />}
+      {writing && frame && <TextField el={writing} value={editingEl?.kind === "label" ? editingEl.text : undefined} frame={frame} onText={(text) => rewrite(writing.id, text, `write:${writing.id}`)} onDone={finishEditing} />}
 
       {controls &&
         createPortal(
@@ -649,11 +668,14 @@ function Handle({
  */
 function TextField({
   el,
+  value,
   frame,
   onText,
   onDone,
 }: {
   el: TextElement;
+  /** The words to write in, when they differ from `el`'s: a text sticker's, before they are broken into lines to fit. */
+  value?: string;
   /** The selected page's frame (mm) to screen (px). */
   frame: Matrix;
   onText: (text: string) => void;
@@ -669,7 +691,7 @@ function TextField({
     <textarea
       aria-label="Edit text"
       autoFocus
-      value={el.text}
+      value={value ?? el.text}
       onChange={(e) => onText(e.target.value)}
       onBlur={onDone}
       onKeyDown={(e) => e.key === "Escape" && onDone()}

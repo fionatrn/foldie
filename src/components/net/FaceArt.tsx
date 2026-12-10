@@ -1,5 +1,6 @@
-import { accentOn, fontOf, inkOn, PHOTO_COVER, type FaceDesign, type StickerElement, type TextElement } from "@/lib/design";
-import { photoBox, textBox } from "@/lib/elements";
+import { accentOn, fontOf, inkOn, PHOTO_COVER, type FaceDesign, type LabelElement, type StickerElement, type TextElement } from "@/lib/design";
+import { labelText, photoBox, textBox } from "@/lib/elements";
+import { labelOf } from "@/lib/labels";
 import { artFrame, type Face } from "@/lib/net";
 import { STICKER_LINE, stickerOf, stretchPath } from "@/lib/stickers";
 
@@ -90,6 +91,28 @@ export function StickerArt({ el, color }: { el: Pick<StickerElement, "sticker" |
 }
 
 /**
+ * One text sticker: its outline, drawn for its own width and height so the line is one width all
+ * round, and its words set to fit inside, in the same ink.
+ */
+export function LabelArt({ el, color }: { el: LabelElement; color: string }) {
+  const ink = el.color ?? color;
+  return (
+    <g>
+      <path
+        d={labelOf(el.label).path(el.w, el.h)}
+        transform={`translate(${el.x} ${el.y}) rotate(${el.rotate})`}
+        fill="none"
+        stroke={ink}
+        strokeWidth={STICKER_LINE * Math.min(el.w, el.h)}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {el.text.trim() && <TextArt el={labelText(el)} color={ink} />}
+    </g>
+  );
+}
+
+/**
  * Artwork for one face, drawn in net coordinates (mm) and clipped to the face.
  * Pattern, photo and elements sit in the face's upright frame (`artFrame`),
  * so they read correctly once the net is folded.
@@ -126,6 +149,8 @@ export function FaceArt({ face, design, clipId }: { face: Face; design: FaceDesi
           {design.elements.map((el) =>
             el.kind === "sticker" ? (
               <StickerArt key={el.id} el={el} color={ink} />
+            ) : el.kind === "label" ? (
+              <LabelArt key={el.id} el={el} color={ink} />
             ) : (
               el.text && <TextArt key={el.id} el={el} color={ink} />
             ),

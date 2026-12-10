@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { appPage, nextPill, outlinePill, panel, scrollBody, text, title } from "@/components/appStyles";
 import { ButtonLink } from "@/components/Button";
 import { DrawnArrow } from "@/components/DrawnArrow";
-import { FaceArt, StickerArt } from "@/components/net/FaceArt";
+import { FaceArt, LabelArt, StickerArt } from "@/components/net/FaceArt";
 import { PrintSheet } from "@/components/PrintSheet";
 import { SiteHeader } from "@/components/SiteNav";
 import { Steps } from "@/components/Steps";
@@ -18,6 +18,7 @@ import {
   PATTERNS,
   PHOTO_ID,
   readImage,
+  labelOn,
   saveColours,
   stickerOn,
   swatchFor,
@@ -30,6 +31,7 @@ import {
 import { pasteElement } from "@/lib/elements";
 import type { Face } from "@/lib/net";
 import { iconStroke } from "@/lib/line";
+import { LABELS, type LabelId } from "@/lib/labels";
 import { STICKERS, type StickerId } from "@/lib/stickers";
 import { exampleDesign } from "@/lib/templates";
 import { useProject } from "@/lib/useProject";
@@ -99,6 +101,18 @@ const TOOLS = [
         <path d="M18.6 26.4C14.9 26.5 11.2 26.3 7.5 26.5C6.2 26.5 5.5 25.9 5.6 24.6C5.8 18.9 5.3 13.4 5.5 7.4C5.5 6.1 6.1 5.5 7.4 5.5C11.8 5.3 16.5 5.8 24.5 5.4C25.8 5.4 26.5 6 26.5 7.3C26.4 11.1 26.5 14.8 26.4 18.6" />
         <path d="M18.6 26.4C18.8 23.8 18.5 21.4 18.7 18.8C21.3 18.6 23.8 18.8 26.4 18.6C23.9 21.2 21.3 23.8 18.6 26.4Z" />
         <path d="M16 10.4C16.6 12.2 17 13.4 19.4 13.6C17.6 14.8 17.2 15.6 17.6 18C16 16.9 15.2 16.8 13.6 18.1C14.2 15.7 13.8 14.8 12 13.6C14.6 13.4 15.3 12.2 16 10.4Z" />
+      </>
+    ),
+  },
+  {
+    id: "labels",
+    name: "Text stickers",
+    icon: (
+      <>
+        {/* A tag on its side, with a line of words in it */}
+        <path d="M11.6 8.6C16 8.4 20.5 8.8 25 8.5C26.3 8.5 27 9.1 27 10.4C26.8 14.2 27.1 17.9 26.9 21.6C26.9 22.9 26.3 23.5 25 23.5C20.5 23.3 16 23.6 11.6 23.4C8.9 21 6.8 18.5 4.9 16C6.9 13.5 9 11 11.6 8.6Z" />
+        <path d="M10.2 16L10.3 16.1" strokeWidth={iconStroke(32, 32) * 1.45} />
+        <path d="M14.6 16.1C17.1 15.9 19.6 16.2 22.4 16" />
       </>
     ),
   },
@@ -202,7 +216,7 @@ export function CraftingZone({ slug }: { slug: string }) {
     const onCopy = (e: ClipboardEvent) => {
       if (!picked || !pageId || isTyping() || window.getSelection()?.toString()) return;
       e.preventDefault();
-      e.clipboardData?.setData("text/plain", picked.kind === "text" ? picked.text : "");
+      e.clipboardData?.setData("text/plain", picked.kind === "sticker" ? "" : picked.text);
       copied.current = picked;
       if (e.type !== "cut") return;
       setDesign({ ...design, [pageId]: { ...onPage, elements: onPage.elements.filter((x) => x !== picked) } });
@@ -212,7 +226,7 @@ export function CraftingZone({ slug }: { slug: string }) {
       if (!face || isTyping()) return;
       const text = (e.clipboardData?.getData("text/plain") ?? "").trim();
       const last = copied.current;
-      const mine = last && (!text || (last.kind === "text" && text === last.text.trim())) ? last : null;
+      const mine = last && (!text || (last.kind !== "sticker" && text === last.text.trim())) ? last : null;
       const from: FaceElement | null = mine ?? (text ? { ...textOn(face, text.slice(0, 200)), ...look } : null);
       if (!from) return;
       e.preventDefault();
@@ -353,14 +367,29 @@ export function CraftingZone({ slug }: { slug: string }) {
     foldTo(0);
     workspace.current?.zoomToPage(face.id);
   };
+  /** A text sticker put on the page sits in its middle, picked, ready to be written in, with the page close up. */
+  const addLabel = (label: LabelId) => {
+    if (!face) return;
+    const el = { ...labelOn(face, label), ...(look.font && { font: look.font }) };
+    update({ elements: [...current.elements, el] });
+    setActive(el.id);
+    foldTo(0);
+    workspace.current?.zoomToPage(face.id);
+  };
   /**
    * Sets the picked text in a new look (font, ink, weight, alignment), and new text after it.
-   * A picked sticker takes the ink alone, and leaves the look of new text as it was.
+   * A picked sticker takes the ink alone, a text sticker the ink and the font; neither changes the look of new text.
    */
   const styleElement = (patch: TextLook) => {
     if (!activeEl) return;
     if (activeEl.kind === "text") setLook((l) => ({ ...l, ...patch }));
-    const next = activeEl.kind === "text" ? { ...activeEl, ...patch } : { ...activeEl, color: patch.color };
+    const only = <K extends keyof TextLook>(...keys: K[]) => Object.fromEntries(keys.filter((k) => k in patch).map((k) => [k, patch[k]]));
+    const next =
+      activeEl.kind === "text"
+        ? { ...activeEl, ...patch }
+        : activeEl.kind === "label"
+          ? { ...activeEl, ...only("color", "font") }
+          : { ...activeEl, ...only("color") };
     update({ elements: current.elements.map((e) => (e.id === activeEl.id ? next : e)) });
   };
   /** A copy of the picked text or sticker beside it, picked in its place. */
@@ -646,6 +675,28 @@ export function CraftingZone({ slug }: { slug: string }) {
                         <span className="mt-1.5 block">{s.name}</span>
                       </button>
                     ))}
+                  </div>
+                )}
+
+                {/* Labels to write in: one click puts it on the page, a double-click there writes in it. */}
+                {tool === "labels" && (
+                  <div role="group" aria-label="Text stickers" className="grid grid-cols-3 gap-3">
+                    {LABELS.map((l) => {
+                      const w = 34;
+                      const h = Math.min(30, w * Math.max(l.aspect, 0.5));
+                      return (
+                        <button key={l.id} type="button" onClick={() => addLabel(l.id)} className="group block min-w-0 text-center">
+                          <svg
+                            viewBox="-20 -20 40 40"
+                            aria-hidden
+                            className="block aspect-square w-full rounded-[12px] bg-[#FFFCFA] transition-[scale] group-hover:scale-110"
+                          >
+                            <LabelArt el={{ id: l.id, kind: "label", label: l.id, text: "", x: 0, y: 0, w, h, rotate: 0 }} color="#3A3836" />
+                          </svg>
+                          <span className="mt-1.5 block">{l.name}</span>
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
                 </fieldset>
