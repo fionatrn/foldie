@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeDesign, textOn } from "./design";
+import { normalizeDesign, stickerOn, textOn } from "./design";
 import type { Face } from "./net";
 import { EXAMPLE_DESIGNS, getTemplate } from "./templates";
 
@@ -20,6 +20,16 @@ describe("textOn", () => {
     const t = textOn(triangle, "hi");
     expect(t.y).toBeCloseTo(40 * 0.12);
     expect(t.size).toBeCloseTo(40 * 0.13);
+  });
+});
+
+describe("stickerOn", () => {
+  it("puts a sticker in the middle of a face, a third of it across", () => {
+    expect(stickerOn(square, "heart", "s")).toEqual({ id: "s", kind: "sticker", sticker: "heart", x: 0, y: 0, size: 50 * 0.34, rotate: 0 });
+  });
+
+  it("drops a sticker a little on an upright triangle, as text is", () => {
+    expect(stickerOn(triangle, "star").y).toBeCloseTo(40 * 0.12);
   });
 });
 
@@ -51,6 +61,15 @@ describe("normalizeDesign", () => {
     expect(design.front).toEqual({ fill: "#FFFFFF", pattern: "none", elements: [] });
   });
 
+  it("keeps stickers, and drops ones it doesn't know", () => {
+    const heart = stickerOn(square, "heart", "s");
+    const design = normalizeDesign(
+      { front: { fill: "#FFFFFF", pattern: "none", elements: [heart, { ...heart, id: "t", sticker: "unicorn" }, { ...heart, id: "u", size: 0 }] } },
+      [square],
+    );
+    expect(design.front.elements).toEqual([heart]);
+  });
+
   it("ignores anything that isn't a design", () => {
     expect(normalizeDesign(null, [square])).toEqual({});
     expect(normalizeDesign("nope", [square])).toEqual({});
@@ -66,6 +85,6 @@ describe("example designs", () => {
         for (const el of face.elements) expect(el.size).toBeGreaterThan(0);
       }
     }
-    expect(EXAMPLE_DESIGNS.cube.front.elements.map((e) => e.text)).toEqual(["hello\nyou"]);
+    expect(EXAMPLE_DESIGNS.cube.front.elements.map((e) => e.kind === "text" && e.text)).toEqual(["hello\nyou"]);
   });
 });

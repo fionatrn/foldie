@@ -1,6 +1,7 @@
 // What the user paints onto each face of a net.
 
 import { artFrame, type Face } from "./net";
+import { isSticker, type StickerId } from "./stickers";
 
 export type Swatch = { id: string; name: string; hex: string; dark: boolean };
 
@@ -69,8 +70,22 @@ export type TextAlign = (typeof TEXT_ALIGNS)[number];
 /** The look a text is set in, apart from its words, place, size and turn: what new text takes over from the last one. */
 export type TextLook = Pick<TextElement, "font" | "color" | "bold" | "italic" | "underline" | "align">;
 
-/** One kind for now; stickers join this union later. */
-export type FaceElement = TextElement;
+/** A sticker: one of `STICKERS`, drawn in a square `size` mm across, centred on (x, y). */
+export type StickerElement = {
+  id: string;
+  kind: "sticker";
+  sticker: StickerId;
+  x: number;
+  y: number;
+  /** Width and height of its square, in mm. */
+  size: number;
+  /** Degrees, clockwise, on top of the face's own upright turn. */
+  rotate: number;
+  /** Fixed ink colour; left out, it picks one that reads on the face. */
+  color?: string;
+};
+
+export type FaceElement = TextElement | StickerElement;
 
 /**
  * Where a page's photo sits, in the face's upright frame: its middle (mm from
@@ -120,6 +135,21 @@ export function textOn(face: Face, text: string, id = newElementId(), font?: Fon
   };
 }
 
+/** A sticker in the middle of a face, a third of its shorter side across; nudged down on an upright triangle, as text is. */
+export function stickerOn(face: Face, sticker: StickerId, id = newElementId()): StickerElement {
+  const { w, h, rot } = artFrame(face);
+  const triangle = face.points.length === 3;
+  return {
+    id,
+    kind: "sticker",
+    sticker,
+    x: 0,
+    y: triangle && rot === 0 ? h * 0.12 : 0,
+    size: Math.max(6, Math.min(w, h) * (triangle ? 0.28 : 0.34)),
+    rotate: 0,
+  };
+}
+
 /**
  * Bring a stored design up to the current shape. Designs saved before
  * elements existed carry a plain `text` string per face; it becomes one text
@@ -155,13 +185,11 @@ function isPlace(p: unknown): p is PhotoPlace {
 
 function isElement(e: unknown): e is FaceElement {
   if (!e || typeof e !== "object") return false;
-  const t = e as Partial<TextElement>;
-  return (
-    t.kind === "text" &&
-    typeof t.id === "string" &&
-    typeof t.text === "string" &&
-    [t.x, t.y, t.size, t.rotate].every((n) => typeof n === "number" && Number.isFinite(n))
-  );
+  const t = e as Partial<TextElement> | Partial<StickerElement>;
+  const placed = typeof t.id === "string" && [t.x, t.y, t.size, t.rotate].every((n) => typeof n === "number" && Number.isFinite(n));
+  if (!placed) return false;
+  if (t.kind === "text") return typeof t.text === "string";
+  return t.kind === "sticker" && isSticker(t.sticker) && t.size! > 0;
 }
 
 /** A palette colour as it is, or any other `#rrggbb` read as dark or light by its luminance. */

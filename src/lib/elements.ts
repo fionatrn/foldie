@@ -2,10 +2,12 @@
 // (mm from the face's middle), the same frame the elements are stored in.
 
 import { artFrame, type Face, type Vec2 } from "./net";
-import { fontOf, newElementId, type PhotoPlace, type TextElement } from "./design";
+import { fontOf, newElementId, type FaceElement, type PhotoPlace, type TextElement } from "./design";
 
 /** Smallest font size a resize can reach, in mm: still legible once printed. */
 export const MIN_TEXT_SIZE = 2;
+/** Smallest a sticker can be made, in mm across: still worth cutting out round. */
+export const MIN_STICKER_SIZE = 3;
 
 const dist = (el: { x: number; y: number }, p: Vec2) => Math.hypot(p[0] - el.x, p[1] - el.y);
 
@@ -27,6 +29,11 @@ export function textBox(el: TextElement) {
   return { w: longest * fontOf(el).glyph * weight * el.size, h: lines.length * LINE_HEIGHT * el.size };
 }
 
+/** The box around any element, unturned, centred on (x, y): a text's lines, or a sticker's square. */
+export function elementBox(el: FaceElement) {
+  return el.kind === "text" ? textBox(el) : { w: el.size, h: el.size };
+}
+
 /** Within this many degrees of a right angle, a turn snaps straight. */
 const SNAP = 4;
 
@@ -44,10 +51,11 @@ export function rotateText<T extends { x: number; y: number; rotate: number }>(e
 
 /**
  * Drag a corner handle from `from` to `to`: the box scales about its middle,
- * and the font scales with it.
+ * and the font (or the sticker) scales with it.
  */
-export function resizeText(el: TextElement, from: Vec2, to: Vec2): TextElement {
-  return { ...el, size: Math.max(MIN_TEXT_SIZE, el.size * (dist(el, to) / dist(el, from))) };
+export function resizeElement<T extends FaceElement>(el: T, from: Vec2, to: Vec2): T {
+  const min = el.kind === "text" ? MIN_TEXT_SIZE : MIN_STICKER_SIZE;
+  return { ...el, size: Math.max(min, el.size * (dist(el, to) / Math.max(1e-6, dist(el, from)))) };
 }
 
 /** Smallest a photo can be made, as a share of its face. */
@@ -64,13 +72,13 @@ export function resizePhoto(place: PhotoPlace, from: Vec2, to: Vec2): PhotoPlace
 }
 
 /**
- * A copy of `el` to paste onto `face`, among the texts already there: a new
- * id, and nudged down and right past any text sitting on the same spot, so a
+ * A copy of `el` to paste onto `face`, among the elements already there: a new
+ * id, and nudged down and right past any element sitting on the same spot, so a
  * paste never hides under what it was copied from. Kept inside the face.
  */
-export function pasteText(el: TextElement, face: Face, existing: TextElement[], id = newElementId()): TextElement {
+export function pasteElement<T extends FaceElement>(el: T, face: Face, existing: FaceElement[], id = newElementId()): T {
   const { w, h } = artFrame(face);
-  const step = el.size * 0.8;
+  const step = el.size * (el.kind === "text" ? 0.8 : 0.3);
   const inside = (v: number, half: number) => Math.max(-half, Math.min(half, v));
   let x = inside(el.x, w / 2);
   let y = inside(el.y, h / 2);

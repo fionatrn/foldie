@@ -20,10 +20,21 @@ import {
   type Camera,
   type Matrix,
 } from "@/lib/camera";
-import { BLANK_FACE, fontOf, PHOTO_COVER, PHOTO_ID, type Design, type FaceDesign, type FaceElement, type PhotoPlace } from "@/lib/design";
-import { photoBox, resizePhoto, resizeText, rotateText, textBox } from "@/lib/elements";
+import {
+  BLANK_FACE,
+  fontOf,
+  PHOTO_COVER,
+  PHOTO_ID,
+  type Design,
+  type FaceDesign,
+  type FaceElement,
+  type PhotoPlace,
+  type TextElement,
+} from "@/lib/design";
+import { elementBox, photoBox, resizeElement, resizePhoto, rotateText, textBox } from "@/lib/elements";
 import { LINE } from "@/lib/line";
 import { artFrame, type Face, type NetTemplate, type Vec2 } from "@/lib/net";
+import { stickerOf } from "@/lib/stickers";
 import { ViewControls } from "./ViewControls";
 
 export type WorkspaceHandle = {
@@ -334,7 +345,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
     if (d) {
       const p = toFrame(e);
       const el = d.from;
-      if (d.mode === "resize") setDraft(resizeText(el, d.start, p));
+      if (d.mode === "resize") setDraft(resizeElement(el, d.start, p));
       else if (d.mode === "turn") setDraft(rotateText(el, p));
       else setDraft({ ...el, x: el.x + p[0] - d.start[0], y: el.y + p[1] - d.start[1] });
       return;
@@ -380,15 +391,15 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
     }
     if (!draft) return;
     setDraft(null);
-    change(draft.id, draft);
+    onChange({ ...page, elements: page.elements.map((e) => (e.id === draft.id ? draft : e)) });
   };
 
-  const change = (id: string, patch: Partial<FaceElement>, group?: string) =>
-    onChange({ ...page, elements: page.elements.map((e) => (e.id === id ? { ...e, ...patch } : e)) }, group);
+  const change = (id: string, patch: Partial<TextElement>, group?: string) =>
+    onChange({ ...page, elements: page.elements.map((e) => (e.id === id && e.kind === "text" ? { ...e, ...patch } : e)) }, group);
   const finishEditing = () => {
     const el = elements.find((e) => e.id === editing);
     setEditing(null);
-    if (el && !el.text.trim()) {
+    if (el?.kind === "text" && !el.text.trim()) {
       onChange({ ...page, elements: elements.filter((e) => e !== el) });
       onActive(null);
     }
@@ -401,7 +412,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
   const pageOf = (target: EventTarget) => (target as Element).closest?.("[data-face]")?.getAttribute("data-face") ?? null;
   /** Element handles keep one size on screen, whatever the zoom. */
   const handle = HANDLE_PX / cam.s;
-  const writing = frame && elements.find((e) => e.id === editing);
+  const writing = frame && elements.find((e): e is TextElement => e.id === editing && e.kind === "text");
   const whole = inRoom((vw, vh) => fitNet(net, vw, vh), size, room);
   const lo = whole.s * MIN_ZOOM;
 
@@ -426,7 +437,8 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
           onActive(null);
         }}
         onDoubleClick={(e) => {
-          if (pressed.current) return setEditing(pressed.current);
+          // A text is written in on a double-click; a sticker or the photo has no words to write.
+          if (pressed.current) return elements.some((x) => x.id === pressed.current && x.kind === "text") && setEditing(pressed.current);
           const id = pageOf(e.target);
           if (id) glideTo(pageFit(net.faces.find((f) => f.id === id)!, size));
           else glideTo(netFit(size));
@@ -472,9 +484,9 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
               <ElementBox
                 key={el.id}
                 at={el}
-                size={textBox(el)}
-                label={`Text: ${el.text}`}
-                what="text"
+                size={elementBox(el)}
+                label={el.kind === "text" ? `Text: ${el.text}` : `Sticker: ${stickerOf(el.sticker).name}`}
+                what={el.kind}
                 picked={el.id === active}
                 handle={handle}
                 onDrag={(e, mode) => startDrag(e, el, mode)}
@@ -625,7 +637,7 @@ function TextField({
   onText,
   onDone,
 }: {
-  el: FaceElement;
+  el: TextElement;
   /** The selected page's frame (mm) to screen (px). */
   frame: Matrix;
   onText: (text: string) => void;

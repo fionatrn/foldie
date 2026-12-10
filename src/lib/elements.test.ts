@@ -1,17 +1,38 @@
 import { describe, expect, it } from "vitest";
-import type { TextElement } from "./design";
-import { pasteText, resizeText, rotateText, textBox } from "./elements";
+import type { StickerElement, TextElement } from "./design";
+import { elementBox, pasteElement, resizeElement, rotateText, textBox } from "./elements";
 import type { Face } from "./net";
 
 const hello: TextElement = { id: "a", kind: "text", text: "hello", x: 10, y: 5, size: 8, rotate: 0 };
+const heart: StickerElement = { id: "h", kind: "sticker", sticker: "heart", x: 0, y: 0, size: 12, rotate: 0 };
 
-describe("resizeText", () => {
+describe("resizeElement", () => {
   it("grows the font with the box: pulling a corner twice as far from the middle doubles the size", () => {
-    expect(resizeText(hello, [20, 15], [30, 25]).size).toBe(16);
+    expect(resizeElement(hello, [20, 15], [30, 25]).size).toBe(16);
   });
 
   it("never shrinks the text below 2 mm, even when the corner is dragged onto the middle", () => {
-    expect(resizeText(hello, [20, 15], [10, 5]).size).toBe(2);
+    expect(resizeElement(hello, [20, 15], [10, 5]).size).toBe(2);
+  });
+});
+
+describe("stickers", () => {
+  it("sit in a square box as wide as their size", () => {
+    expect(elementBox(heart)).toEqual({ w: 12, h: 12 });
+    expect(elementBox(hello)).toEqual(textBox(hello));
+  });
+
+  it("grow with the corner pulled out, and never shrink below 3 mm", () => {
+    expect(resizeElement(heart, [6, 6], [12, 12]).size).toBe(24);
+    expect(resizeElement(heart, [6, 6], [0, 0]).size).toBe(3);
+  });
+
+  it("paste beside themselves, a little down and right", () => {
+    const square: Face = { id: "sq", name: "", points: [[0, 0], [60, 0], [60, 60], [0, 60]] };
+    const copy = pasteElement(heart, square, [heart], "c");
+    expect(copy).toMatchObject({ id: "c", kind: "sticker", sticker: "heart" });
+    expect(copy.x).toBeGreaterThan(0);
+    expect(copy.y).toBeGreaterThan(0);
   });
 });
 
@@ -63,25 +84,25 @@ describe("textBox", () => {
   });
 });
 
-describe("pasteText", () => {
+describe("pasteElement", () => {
   const square: Face = { id: "sq", name: "", points: [[0, 0], [60, 0], [60, 60], [0, 60]] };
 
   it("keeps the copy where the original was on a page with nothing there", () => {
-    expect(pasteText(hello, square, [], "b")).toEqual({ ...hello, id: "b" });
+    expect(pasteElement(hello, square, [], "b")).toEqual({ ...hello, id: "b" });
   });
 
   it("nudges the copy down and right past texts on the same spot", () => {
-    const once = pasteText(hello, square, [hello], "b");
+    const once = pasteElement(hello, square, [hello], "b");
     expect(once.x).toBeCloseTo(16.4);
     expect(once.y).toBeCloseTo(11.4);
-    const twice = pasteText(hello, square, [hello, once], "c");
+    const twice = pasteElement(hello, square, [hello, once], "c");
     expect(twice.x).toBeCloseTo(22.8);
     expect(twice.y).toBeCloseTo(17.8);
   });
 
   it("keeps the copy inside a smaller page", () => {
     const far = { ...hello, x: 90, y: -90 };
-    const p = pasteText(far, square, [], "b");
+    const p = pasteElement(far, square, [], "b");
     expect([p.x, p.y]).toEqual([30, -30]);
   });
 });

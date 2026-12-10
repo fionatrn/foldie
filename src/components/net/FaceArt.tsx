@@ -1,6 +1,10 @@
-import { accentOn, fontOf, inkOn, PHOTO_COVER, type FaceDesign, type TextElement } from "@/lib/design";
+import { accentOn, fontOf, inkOn, PHOTO_COVER, type FaceDesign, type StickerElement, type TextElement } from "@/lib/design";
 import { photoBox, textBox } from "@/lib/elements";
 import { artFrame, type Face } from "@/lib/net";
+import { STICKER_GRID, stickerOf } from "@/lib/stickers";
+
+/** A sticker's line, as a share of its size across: as fine as the app's own icons. */
+const STICKER_LINE = 1.9 / STICKER_GRID;
 
 const SPARKLE = "M0,-1 C0.12,-0.12 0.12,-0.12 1,0 C0.12,0.12 0.12,0.12 0,1 C-0.12,0.12 -0.12,0.12 -1,0 C-0.12,-0.12 -0.12,-0.12 0,-1Z";
 
@@ -67,6 +71,25 @@ function TextArt({ el, color }: { el: TextElement; color: string }) {
   );
 }
 
+/** One sticker, its square centred on its own (x, y) in the face's upright frame. */
+export function StickerArt({ el, color }: { el: Pick<StickerElement, "sticker" | "x" | "y" | "size" | "rotate" | "color">; color: string }) {
+  const k = el.size / STICKER_GRID;
+  return (
+    <g
+      transform={`translate(${el.x} ${el.y}) rotate(${el.rotate}) scale(${k}) translate(${-STICKER_GRID / 2} ${-STICKER_GRID / 2})`}
+      fill="none"
+      stroke={el.color ?? color}
+      strokeWidth={STICKER_LINE * STICKER_GRID}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {stickerOf(el.sticker).paths.map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </g>
+  );
+}
+
 /**
  * Artwork for one face, drawn in net coordinates (mm) and clipped to the face.
  * Pattern, photo and elements sit in the face's upright frame (`artFrame`),
@@ -101,7 +124,13 @@ export function FaceArt({ face, design, clipId }: { face: Face; design: FaceDesi
               preserveAspectRatio="xMidYMid slice"
             />
           )}
-          {design.elements.map((el) => el.kind === "text" && el.text && <TextArt key={el.id} el={el} color={ink} />)}
+          {design.elements.map((el) =>
+            el.kind === "sticker" ? (
+              <StickerArt key={el.id} el={el} color={ink} />
+            ) : (
+              el.text && <TextArt key={el.id} el={el} color={ink} />
+            ),
+          )}
         </g>
       </g>
     </g>
