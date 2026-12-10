@@ -2,10 +2,11 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import { BLANK_FACE, type Design } from "@/lib/design";
-import { apply, camera, foldTransforms, mul, type Mat, type NetTemplate, type Vec2, type Vec3 } from "@/lib/net";
+import { flattenPath } from "@/lib/flatten";
+import { apply, artFrame, camera, foldTransforms, mul, type Mat, type NetTemplate, type Vec2, type Vec3 } from "@/lib/net";
 import { LINE } from "@/lib/line";
 import { EYE_DISTANCE, perspective, type Mat3 } from "@/lib/perspective";
-import { FaceArt } from "./FaceArt";
+import { FaceArt, inkLines } from "./FaceArt";
 
 type Props = {
   net: NetTemplate;
@@ -56,6 +57,18 @@ const NEAREST = EYE_DISTANCE / (EYE_DISTANCE - 1);
 /** a · b for 3×3 matrices, row by row. */
 const mul3 = (a: Mat3, b: Mat3): Mat3 =>
   [0, 1, 2].flatMap((r) => [0, 1, 2].map((c) => a[r * 3] * b[c] + a[r * 3 + 1] * b[3 + c] + a[r * 3 + 2] * b[6 + c])) as Mat3;
+
+/** Where a 3×3 map takes a point. */
+const through = (h: Mat3, [x, y]: Vec2): Vec2 => {
+  const w = h[6] * x + h[7] * y + h[8];
+  return [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w];
+};
+
+/** A point turned by `deg` (as SVG's rotate) and moved by (x, y). */
+const place = ([px, py]: Vec2, x: number, y: number, deg: number): Vec2 => {
+  const a = (deg * Math.PI) / 180;
+  return [x + px * Math.cos(a) - py * Math.sin(a), y + px * Math.sin(a) + py * Math.cos(a)];
+};
 
 /** A 3×3 map of the flat page as a CSS matrix3d (column by column), the page staying at depth 0. */
 const matrix3d = (h: Mat3) => `matrix3d(${[h[0], h[3], 0, h[6], h[1], h[4], 0, h[7], 0, 0, 1, 0, h[2], h[5], 0, h[8]].join(",")})`;
@@ -163,6 +176,26 @@ export function FoldedSvg({
     return ahead ? { x0, y0, bw, bh, px, transform: matrix3d(map.map((v) => v / map[8]) as Mat3) } : null;
   };
 
+  /**
+   * A side's sticker and label lines, set in perspective but one width all the way along: laid
+   * on with the picture, a line across the slant would show thin and one along it thick.
+   */
+  const linesOn = (face: NetTemplate["faces"][number], m: Mat) => {
+    const plane: Mat3 = [m[0], m[1], m[3], m[4], m[5], m[7], m[8], m[9], m[11]];
+    const map = mul3(flipY, eyeAt.homography(plane));
+    const { cx, cy, rot } = artFrame(face);
+    return inkLines(design[face.id] ?? BLANK_FACE).map((l) => {
+      const toNet = (p: Vec2) => place(place(p, l.x, l.y, l.rotate), cx, cy, rot);
+      const d = flattenPath(l.d)
+        .map((r) => r.points.map((p, i) => `${i ? "L" : "M"}${through(map, toNet(p)).join(",")}`).join("") + (r.closed ? "Z" : ""))
+        .join("");
+      // How much the side is drawn bigger or smaller where the sticker sits, the same every way.
+      const [o, ox, oy] = [[0, 0], [1, 0], [0, 1]].map((p) => through(map, toNet(p as Vec2)));
+      const grow = Math.sqrt(Math.abs((ox[0] - o[0]) * (oy[1] - o[1]) - (ox[1] - o[1]) * (oy[0] - o[0])));
+      return { d, color: l.color, width: l.width * grow };
+    });
+  };
+
   return (
     <div className={className}>
       <div ref={stage} className="relative isolate size-full">
@@ -182,7 +215,7 @@ export function FoldedSvg({
                   style={{ transform: art.transform }}
                   xmlns="http://www.w3.org/2000/svg"
                 >
-                  <FaceArt face={face} design={design[face.id] ?? BLANK_FACE} clipId={`${idPrefix}-${face.id}`} />
+                  <FaceArt face={face} design={design[face.id] ?? BLANK_FACE} clipId={`${idPrefix}-${face.id}`} lines={false} />
                 </svg>
               )}
               <svg
@@ -196,6 +229,18 @@ export function FoldedSvg({
                   className={onSelect ? "pointer-events-auto cursor-pointer" : undefined}
                 >
                   {!front && <polygon points={poly} fill="#F3F1EE" />}
+                  {art && (
+                    <>
+                      <clipPath id={`${idPrefix}-${face.id}-lines`}>
+                        <polygon points={poly} />
+                      </clipPath>
+                      <g clipPath={`url(#${idPrefix}-${face.id}-lines)`} fill="none" strokeLinecap="round" strokeLinejoin="round">
+                        {linesOn(face, m).map((l, i) => (
+                          <path key={i} d={l.d} stroke={l.color} strokeWidth={l.width} />
+                        ))}
+                      </g>
+                    </>
+                  )}
                   <polygon
                     points={poly}
                     fill="#3A3836"

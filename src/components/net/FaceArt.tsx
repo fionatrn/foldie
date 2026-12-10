@@ -94,11 +94,11 @@ export function StickerArt({ el, color }: { el: Pick<StickerElement, "sticker" |
  * One text sticker: its outline, drawn for its own width and height so the line is one width all
  * round, and its words set to fit inside, in the same ink.
  */
-export function LabelArt({ el, color }: { el: LabelElement; color: string }) {
+export function LabelArt({ el, color, lines = true }: { el: LabelElement; color: string; lines?: boolean }) {
   const ink = el.color ?? color;
   return (
     <g>
-      <path
+      {lines && <path
         d={labelOf(el.label).path(el.w, el.h)}
         transform={`translate(${el.x} ${el.y}) rotate(${el.rotate})`}
         fill="none"
@@ -106,10 +106,27 @@ export function LabelArt({ el, color }: { el: LabelElement; color: string }) {
         strokeWidth={STICKER_LINE * Math.min(el.w, el.h)}
         strokeLinecap="round"
         strokeLinejoin="round"
-      />
+      />}
       {el.text.trim() && <TextArt el={labelText(el)} color={ink} />}
     </g>
   );
+}
+
+/** A sticker's or label's line on a face: its path, ink and width (mm), and where it sits. */
+export type InkLine = { d: string; color: string; width: number; x: number; y: number; rotate: number };
+
+/**
+ * The lines of a face's stickers and labels, for drawing apart from the rest of its art
+ * (`FaceArt` with `lines={false}`). Each sits in the face's upright frame (`artFrame`).
+ */
+export function inkLines(design: FaceDesign): InkLine[] {
+  const ink = design.image ? "#FFFFFF" : inkOn(design.fill);
+  return design.elements.flatMap((el): InkLine[] => {
+    if (el.kind === "text") return [];
+    const paths = el.kind === "sticker" ? stickerOf(el.sticker).paths.map((d) => stretchPath(d, el.w, el.h)) : [labelOf(el.label).path(el.w, el.h)];
+    const width = STICKER_LINE * Math.min(el.w, el.h);
+    return paths.map((d) => ({ d, color: el.color ?? ink, width, x: el.x, y: el.y, rotate: el.rotate }));
+  });
 }
 
 /**
@@ -117,7 +134,7 @@ export function LabelArt({ el, color }: { el: LabelElement; color: string }) {
  * Pattern, photo and elements sit in the face's upright frame (`artFrame`),
  * so they read correctly once the net is folded.
  */
-export function FaceArt({ face, design, clipId }: { face: Face; design: FaceDesign; clipId: string }) {
+export function FaceArt({ face, design, clipId, lines = true }: { face: Face; design: FaceDesign; clipId: string; lines?: boolean }) {
   const { cx, cy, rot, w, h } = artFrame(face);
   const poly = face.points.map((p) => p.join(",")).join(" ");
   const ink = design.image ? "#FFFFFF" : inkOn(design.fill);
@@ -148,9 +165,9 @@ export function FaceArt({ face, design, clipId }: { face: Face; design: FaceDesi
           )}
           {design.elements.map((el) =>
             el.kind === "sticker" ? (
-              <StickerArt key={el.id} el={el} color={ink} />
+              lines && <StickerArt key={el.id} el={el} color={ink} />
             ) : el.kind === "label" ? (
-              <LabelArt key={el.id} el={el} color={ink} />
+              <LabelArt key={el.id} el={el} color={ink} lines={lines} />
             ) : (
               el.text && <TextArt key={el.id} el={el} color={ink} />
             ),
