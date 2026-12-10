@@ -144,7 +144,7 @@ const f = (fill: string, pattern: FaceDesign["pattern"] = "none", text?: string)
 const PAPER = "#FFFFFF";
 const MIST = "#CFD9E4";
 const DUSK = "#6A83A3";
-const BLUSH = "#F2C4CE";
+const BLUSH = "#F4B6C4";
 const BUTTER = "#EFD58A";
 
 const EXAMPLE_SKETCHES: Record<string, Record<string, Sketch>> = {

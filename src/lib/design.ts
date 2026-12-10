@@ -12,7 +12,7 @@ export const PALETTE: Swatch[] = [
   { id: "mist", name: "Mist", hex: "#CFD9E4", dark: false },
   { id: "dusk", name: "Dusk", hex: "#6A83A3", dark: true },
   { id: "graphite", name: "Graphite", hex: "#3A3836", dark: true },
-  { id: "blush", name: "Blush", hex: "#F2C4CE", dark: false },
+  { id: "blush", name: "Blush", hex: "#F4B6C4", dark: false },
   { id: "butter", name: "Butter", hex: "#EFD58A", dark: false },
 ];
 
@@ -200,7 +200,7 @@ export function normalizeDesign(raw: unknown, faces: Face[]): Design {
     if (typeof v.text === "string" && v.text.trim() && face && !Array.isArray(v.elements))
       elements.push(textOn(face, v.text, `${id}-text`));
     out[id] = {
-      fill: typeof v.fill === "string" ? v.fill : BLANK_FACE.fill,
+      fill: typeof v.fill === "string" ? renamedFill(v.fill) : BLANK_FACE.fill,
       pattern: PATTERNS.includes(v.pattern as PatternId) ? (v.pattern as PatternId) : "none",
       ...(typeof v.image === "string" ? { image: v.image } : {}),
       ...(isPlace(v.photo) ? { photo: v.photo } : {}),
@@ -209,6 +209,9 @@ export function normalizeDesign(raw: unknown, faces: Face[]): Design {
   }
   return out;
 }
+
+/** Blush was a paler pink before; designs saved with it get today's Blush. */
+const renamedFill = (hex: string) => (hex.toUpperCase() === "#F2C4CE" ? "#F4B6C4" : hex);
 
 function isPlace(p: unknown): p is PhotoPlace {
   if (!p || typeof p !== "object") return false;

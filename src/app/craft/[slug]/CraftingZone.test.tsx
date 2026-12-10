@@ -429,7 +429,7 @@ describe("crafting zone: stickers", () => {
 
     await user.click(within(bar()).getByRole("button", { name: "Sticker colour" }));
     await user.click(within(within(bar()).getByRole("group", { name: "Sticker colours" })).getByRole("button", { name: "Blush ink" }));
-    expect(surface().querySelector('g[stroke="#F2C4CE"]')).not.toBeNull();
+    expect(surface().querySelector('g[stroke="#F4B6C4"]')).not.toBeNull();
 
     await user.click(within(bar()).getByRole("button", { name: "Duplicate" }));
     expect(stickers()).toHaveLength(2);
@@ -525,7 +525,7 @@ describe("crafting zone: text stickers", () => {
     expect(within(bar()).getByRole("button", { name: "Font" })).toHaveTextContent("Typewriter");
     await user.click(within(bar()).getByRole("button", { name: "Text sticker colour" }));
     await user.click(within(within(bar()).getByRole("group", { name: "Text sticker colours" })).getByRole("button", { name: "Blush ink" }));
-    expect(surface().querySelector('path[stroke="#F2C4CE"]')).not.toBeNull();
+    expect(surface().querySelector('path[stroke="#F4B6C4"]')).not.toBeNull();
   });
 });
 
@@ -782,9 +782,9 @@ describe("crafting zone: tool rows", () => {
     renderOnLid();
     await addText(user);
     await user.click(within(await openList(user, "Text colour", "Text colours")).getByRole("button", { name: "Blush ink" }));
-    expect(drawnText("your text")).toHaveAttribute("fill", "#F2C4CE");
+    expect(drawnText("your text")).toHaveAttribute("fill", "#F4B6C4");
     await user.click(within(await openList(user, "Text colour", "Text colours")).getByRole("button", { name: "Ink that suits the page" }));
-    expect(drawnText("your text")).not.toHaveAttribute("fill", "#F2C4CE");
+    expect(drawnText("your text")).not.toHaveAttribute("fill", "#F4B6C4");
   });
 
   it("lays colours, patterns and photos out in rows down the card, with no sideways scrolling", async () => {

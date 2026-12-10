@@ -109,3 +109,10 @@ describe("blankDesign", () => {
     for (const f of Object.values(design)) expect(f).toEqual({ fill: START_OVER_FILL, pattern: "none", elements: [] });
   });
 });
+
+describe("normalizeDesign and the old blush", () => {
+  it("turns a face saved in the paler blush into today's", () => {
+    const out = normalizeDesign({ lid: { fill: "#F2C4CE", pattern: "none", elements: [] } }, [{ id: "lid" }] as never);
+    expect(out.lid.fill).toBe("#F4B6C4");
+  });
+});
