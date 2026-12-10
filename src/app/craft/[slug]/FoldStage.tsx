@@ -15,7 +15,8 @@ type Props = {
   /** 0 flat, 1 folded. */
   progress: number;
   selected: string | null;
-  onSelect: (faceId: string) => void;
+  /** A side clicked, or null for a click beside the shape. */
+  onSelect: (faceId: string | null) => void;
   /** The shape was turned by hand for the first time. */
   onTurned?: () => void;
   /** Where the zoom and turn buttons go; none while the shape is out of sight. */
@@ -176,6 +177,8 @@ export function FoldStage({ net, design, progress, selected, onSelect, onTurned,
   const pinch = useRef<{ dist: number; mid: Vec2 } | null>(null);
   const dialFrom = useRef<Quat>(START.turn);
   const [grabbing, setGrabbing] = useState(false);
+  /** The click going on landed on a side of the shape. */
+  const sidePicked = useRef(false);
   const distance = () => {
     const [a, b] = [...pointers.current.values()];
     return Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -265,7 +268,12 @@ export function FoldStage({ net, design, progress, selected, onSelect, onTurned,
           setGrabbing(false);
         }}
         onClickCapture={(e) => {
+          sidePicked.current = false;
           if (drag.current?.moved) e.stopPropagation();
+        }}
+        onClick={() => {
+          // A click beside the shape, not on a side of it: the page is let go.
+          if (!sidePicked.current) onSelect(null);
         }}
       >
         <div className="size-full" style={{ transform: `translate(${view.pan[0]}px, ${view.pan[1]}px)` }}>
@@ -278,6 +286,7 @@ export function FoldStage({ net, design, progress, selected, onSelect, onTurned,
           frame={frame}
           selected={selected}
           onSelect={(id) => {
+            sidePicked.current = true;
             onSelect(id);
             // Picked again after turning away: face it again.
             if (id === selected) focusOn(id);

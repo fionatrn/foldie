@@ -40,6 +40,13 @@ function drag(target: Element, from: [number, number], to: [number, number]) {
   fireEvent.pointerUp(surface(), { clientX: x1, clientY: y1, pointerId: 1 });
 }
 
+/** The crafting zone, opened on the cube with its Lid picked to work on. */
+function renderOnLid() {
+  const r = render(<CraftingZone slug="cube" />);
+  fireEvent.click(page("Lid"));
+  return r;
+}
+
 /** With a page picked, the first click on another lets it go and the second picks the other. */
 async function pickAnother(user: ReturnType<typeof userEvent.setup>, name: string) {
   await user.click(page(name));
@@ -73,7 +80,7 @@ async function openList(user: User, button: string, list: string) {
 describe("crafting zone: picking and zooming", () => {
   it("fades every page but the selected one", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     flatten();
     expect(veiled("Lid")).toBe(false);
     expect(veiled("Front")).toBe(true);
@@ -85,7 +92,7 @@ describe("crafting zone: picking and zooming", () => {
 
   it("picks nothing when the paper around the net is clicked", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     flatten();
 
     await user.click(surface());
@@ -96,7 +103,7 @@ describe("crafting zone: picking and zooming", () => {
   });
 
   it("zooms with the mouse wheel and a trackpad pinch, and moves with two fingers on a trackpad", () => {
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     flatten();
     const start = zoom();
 
@@ -115,7 +122,7 @@ describe("crafting zone: picking and zooming", () => {
   });
 
   it("zooms with two fingers on a touch screen", () => {
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     flatten();
     const start = zoom();
     const touch = (type: "pointerDown" | "pointerMove", id: number, x: number) =>
@@ -132,7 +139,7 @@ describe("crafting zone: picking and zooming", () => {
 
   it("has + and − buttons, and Whole net to see everything again", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     flatten();
     const start = zoom();
 
@@ -147,7 +154,7 @@ describe("crafting zone: picking and zooming", () => {
 
   it("zooms to a page on a double-click, turning it the right way up", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     flatten();
     const start = zoom();
 
@@ -160,7 +167,7 @@ describe("crafting zone: picking and zooming", () => {
 
   it("zooms in to a page clicked while zoomed out, putting it in the middle", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     flatten();
     const start = zoom();
     await user.click(screen.getByRole("button", { name: "Zoom out" }));
@@ -174,7 +181,7 @@ describe("crafting zone: picking and zooming", () => {
 
   it("keeps the picked page the right way up when zooming out again", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     flatten();
     await user.dblClick(page("Back"));
 
@@ -185,7 +192,7 @@ describe("crafting zone: picking and zooming", () => {
 
   it("turns the net a quarter at a time with the turn dial", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     flatten();
     const dial = screen.getByRole("button", { name: "Turn" });
 
@@ -196,7 +203,7 @@ describe("crafting zone: picking and zooming", () => {
   });
 
   it("turns the net freely when the dial is dragged, settling on a straight turn nearby", () => {
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     flatten();
     const dial = screen.getByRole("button", { name: "Turn" });
     const press = (type: "pointerDown" | "pointerMove", x: number) =>
@@ -212,7 +219,7 @@ describe("crafting zone: picking and zooming", () => {
   });
 
   it("turns the net with two fingers on a touch screen", () => {
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     flatten();
     const touch = (type: "pointerDown" | "pointerMove", id: number, x: number, y: number) =>
       fireEvent[type](surface(), { pointerId: id, pointerType: "touch", clientX: x, clientY: y, button: 0 });
@@ -225,7 +232,7 @@ describe("crafting zone: picking and zooming", () => {
 
   it("lets the page go when a veiled page beside it is clicked, and glides back out to the net", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     flatten();
     const start = zoom();
     await pickAnother(user, "Back");
@@ -243,7 +250,7 @@ describe("crafting zone: picking and zooming", () => {
 describe("crafting zone: text on a page", () => {
   it("adds a text box in the middle of the page and zooms in to it", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     const start = zoom();
 
     await addText(user);
@@ -255,7 +262,7 @@ describe("crafting zone: text on a page", () => {
 
   it("edits the text on a double-click, and shows it on the page when done", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     await addText(user);
 
     await user.dblClick(within(surface()).getByRole("button", { name: "Text: your text" }));
@@ -271,7 +278,7 @@ describe("crafting zone: text on a page", () => {
 
   it("still edits on a double-click when the browser hands it to the surface that captured the pointer", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     await addText(user);
 
     // Real browsers send clicks to the element holding pointer capture: the surface's SVG.
@@ -285,7 +292,7 @@ describe("crafting zone: text on a page", () => {
 
   it("removes a text box that is left empty", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     await addText(user);
 
     await user.dblClick(within(surface()).getByRole("button", { name: "Text: your text" }));
@@ -297,7 +304,7 @@ describe("crafting zone: text on a page", () => {
 
   it("grows the font with the box when a corner is pulled outwards", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     await addText(user);
     expect(drawnText("your text")).toHaveAttribute("font-size", "8.5");
 
@@ -309,7 +316,7 @@ describe("crafting zone: text on a page", () => {
 
   it("turns the text with the handle above it", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     await addText(user);
 
     // Pull the handle round to the right of the text's middle: a quarter turn.
@@ -320,7 +327,7 @@ describe("crafting zone: text on a page", () => {
 
   it("moves the text when the box is dragged", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     await addText(user);
 
     drag(within(surface()).getByRole("button", { name: "Text: your text" }), [2, 1], [8, -3]);
@@ -342,7 +349,7 @@ describe("crafting zone: fonts and the clipboard", () => {
 
   it("sets the picked text in the font chosen, and starts new text in it too", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     await addText(user);
     let fonts = await openList(user, "Font", "Fonts");
     expect(within(fonts).getByRole("button", { name: "Hand" })).toHaveAttribute("aria-pressed", "true");
@@ -360,7 +367,7 @@ describe("crafting zone: fonts and the clipboard", () => {
 
   it("copies the picked text and pastes it beside itself, with its font, and picks the copy", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     await addText(user);
     await user.click(within(await openList(user, "Font", "Fonts")).getByRole("button", { name: "Script" }));
 
@@ -378,7 +385,7 @@ describe("crafting zone: fonts and the clipboard", () => {
 
   it("pastes the copied text onto another page", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     await addText(user);
     const clip = clipboard("copy");
 
@@ -392,7 +399,7 @@ describe("crafting zone: fonts and the clipboard", () => {
 
   it("cuts the picked text with Ctrl + X", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     await addText(user);
 
     expect(clipboard("cut").get("text/plain")).toBe("your text");
@@ -401,7 +408,7 @@ describe("crafting zone: fonts and the clipboard", () => {
   });
 
   it("pastes words copied elsewhere as a new text on the page", () => {
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
 
     clipboard("paste", new Map([["text/plain", "happy birthday"]]));
 
@@ -410,7 +417,7 @@ describe("crafting zone: fonts and the clipboard", () => {
 
   it("leaves copy and paste to the field while the text is being written", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     await addText(user);
     await user.dblClick(within(surface()).getByRole("button", { name: "Text: your text" }));
 
@@ -425,7 +432,7 @@ describe("crafting zone: fonts and the clipboard", () => {
 describe("crafting zone: keeping the work", () => {
   it("brings text back with its words, size, turn and place after a reload", async () => {
     const user = userEvent.setup();
-    const first = render(<CraftingZone slug="cube" />);
+    const first = renderOnLid();
     await addText(user);
     await user.dblClick(within(surface()).getByRole("button", { name: "Text: your text" }));
     await user.clear(screen.getByRole("textbox", { name: "Edit text" }));
@@ -437,7 +444,7 @@ describe("crafting zone: keeping the work", () => {
     first.unmount();
 
     render(<CraftingZone slug="cube" />);
-    await user.click(page("Lid"));
+    fireEvent.click(page("Lid"));
     const text = drawnText("hi there");
     expect(Number(text.getAttribute("font-size"))).toBeCloseTo(12.75);
     const [x, y, r] = text.getAttribute("transform")!.match(/-?[\d.]+/g)!.map(Number);
@@ -447,7 +454,7 @@ describe("crafting zone: keeping the work", () => {
   it("keeps a design saved before pages could hold several texts", async () => {
     const user = userEvent.setup();
     localStorage.setItem("foldie:design:cube", JSON.stringify({ front: { fill: "#FFFFFF", pattern: "none", text: "old note" } }));
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
 
     await pickAnother(user, "Front");
     expect(within(surface()).getByRole("button", { name: "Text: old note" })).toBeInTheDocument();
@@ -457,7 +464,7 @@ describe("crafting zone: keeping the work", () => {
 describe("crafting zone: layout", () => {
   it("keeps the top bar to logo and steps, with Save & export on the stage", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
 
     const banner = screen.getByRole("banner");
     for (const name of [/save/i, /print/i, /finish/i])
@@ -469,7 +476,7 @@ describe("crafting zone: layout", () => {
   });
 
   it("opens on the folded shape, with the zoom and turn buttons for it, and a hint to drag it", () => {
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     expect(foldSlider()).toHaveValue("1");
     expect(screen.getByRole("img", { name: "Drag to turn" })).toBeInTheDocument();
     const view = screen.getByRole("toolbar", { name: "View" });
@@ -479,7 +486,7 @@ describe("crafting zone: layout", () => {
 
   it("zooms the folded shape with + and −, and back to the whole shape", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     const view = screen.getByRole("toolbar", { name: "View" });
     const percent = () => within(view).getByRole("status", { name: "Zoom" }).textContent;
     expect(percent()).toBe("100%");
@@ -490,7 +497,7 @@ describe("crafting zone: layout", () => {
   });
 
   it("lays the net flat at the flat end of the slider, with the net's own buttons", () => {
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     flatten();
     expect(within(screen.getByRole("toolbar", { name: "View" })).getByRole("button", { name: "Whole net" })).toBeInTheDocument();
     expect(screen.queryByRole("img", { name: "Drag to turn" })).not.toBeInTheDocument();
@@ -498,7 +505,7 @@ describe("crafting zone: layout", () => {
 
   it("picks a side clicked on the shape, leaving it folded as far as it was", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     fireEvent.change(foldSlider(), { target: { value: "0.5" } });
     const side = document.querySelector("#craft-3d-front")!.closest("g.cursor-pointer")!;
     await user.click(side);
@@ -509,7 +516,7 @@ describe("crafting zone: layout", () => {
   });
 
   it("moves the folded shape up, down and sideways: two fingers on a trackpad, or a drag with Shift held", () => {
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     const shape = document.querySelector("#craft-3d-front")!.closest("svg")!;
     const moved = () => shape.parentElement!.style.transform;
     expect(moved()).toBe("translate(0px, 0px)");
@@ -525,7 +532,7 @@ describe("crafting zone: layout", () => {
 
   it("lays the net flat to place new text on the page", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     await addText(user);
     await vi.waitFor(() => expect(foldSlider()).toHaveValue("0"));
     expect(within(surface()).getByRole("button", { name: "Text: your text" })).toBeInTheDocument();
@@ -534,14 +541,14 @@ describe("crafting zone: layout", () => {
 
 describe("crafting zone: tool rows", () => {
   it("names the tool open, not the page: pages are picked on the net", () => {
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     expect(heading()).toHaveTextContent("Background");
     expect(within(tools()).queryByText("Lid")).not.toBeInTheDocument();
     expect(within(tools()).queryByRole("tab")).not.toBeInTheDocument();
   });
 
   it("shows the tools in the rail as icons, named by their hover tips", () => {
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     const rail = within(tools()).getByRole("navigation", { name: "Tools" });
     for (const name of ["Background", "Photo", "Text"]) {
       const button = within(rail).getByRole("button", { name });
@@ -552,7 +559,7 @@ describe("crafting zone: tool rows", () => {
 
   it("picks a tool from the rail and shows its card, one at a time", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     expect(within(tools()).getByRole("button", { name: "Background" })).toHaveAttribute("aria-pressed", "true");
     await openTool(user, "Photo");
     expect(within(tools()).getByRole("group", { name: "Photos" })).toBeInTheDocument();
@@ -563,14 +570,14 @@ describe("crafting zone: tool rows", () => {
   });
 
   it("puts the colours and the patterns of a page together under Background", () => {
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     expect(within(tools()).getByRole("group", { name: "Colours" })).toBeInTheDocument();
     expect(within(tools()).getByRole("group", { name: "Patterns" })).toBeInTheDocument();
   });
 
   it("inks the picked text in the colour chosen, or back in one that suits the page", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     await addText(user);
     await user.click(within(await openList(user, "Text colour", "Text colours")).getByRole("button", { name: "Blush ink" }));
     expect(drawnText("your text")).toHaveAttribute("fill", "#F2C4CE");
@@ -580,7 +587,7 @@ describe("crafting zone: tool rows", () => {
 
   it("lays colours, patterns and photos out in rows down the card, with no sideways scrolling", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     for (const [tool, row] of [["Background", "Colours"], ["Background", "Patterns"], ["Photo", "Photos"]]) {
       await openTool(user, tool);
       expect(within(tools()).getByRole("group", { name: row })).toBeInTheDocument();
@@ -590,7 +597,7 @@ describe("crafting zone: tool rows", () => {
 
   it("keeps the text tool to Add text alone", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     await openTool(user, "Text");
     const card = tools().querySelector("fieldset")!;
     expect(within(card).getAllByRole("button").map((b) => b.textContent)).toEqual(["Add text"]);
@@ -598,7 +605,7 @@ describe("crafting zone: tool rows", () => {
 
   it("mixes a colour in a popup, saves it next to the + field and paints the page with it", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     const colours = within(tools()).getByRole("group", { name: "Colours" });
     const mix = within(colours).getByRole("button", { name: "Mix your own colour" });
     expect(within(colours).getAllByRole("button")[0]).toBe(mix);
@@ -619,7 +626,7 @@ describe("crafting zone: tool rows", () => {
 
   it("mixes a new text colour too, and keeps it for the page background as well", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     await addText(user);
     const inks = await openList(user, "Text colour", "Text colours");
     await user.click(within(inks).getByRole("button", { name: "Mix your own colour" }));
@@ -636,7 +643,7 @@ describe("crafting zone: tool rows", () => {
 
   it("closes the colour popup on Escape without saving", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     await user.click(within(tools()).getByRole("button", { name: "Mix your own colour" }));
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -649,7 +656,7 @@ describe("crafting zone: tool rows", () => {
       "foldie:design:cube",
       JSON.stringify({ front: { fill: "#FFFFFF", pattern: "none", image: "data:image/png;base64,AAAA", elements: [] } }),
     );
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     await openTool(user, "Photo");
     const photos = within(tools()).getByRole("group", { name: "Photos" });
     const cards = within(photos).getAllByRole("button");
@@ -667,7 +674,7 @@ describe("crafting zone: tool rows", () => {
 describe("crafting zone: the text bar", () => {
   it("floats over the stage only while a text is picked, and goes on Escape", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     expect(screen.queryByRole("toolbar", { name: "Text" })).not.toBeInTheDocument();
 
     await addText(user);
@@ -681,7 +688,7 @@ describe("crafting zone: the text bar", () => {
 
   it("goes when the paper around the net is clicked", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     await addText(user);
     await user.click(surface());
     expect(screen.queryByRole("toolbar", { name: "Text" })).not.toBeInTheDocument();
@@ -689,7 +696,7 @@ describe("crafting zone: the text bar", () => {
 
   it("sets the text bold, italic and underlined, and back", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     await addText(user);
 
     for (const [name, attr, value] of [
@@ -708,7 +715,7 @@ describe("crafting zone: the text bar", () => {
 
   it("sets bold, italic and underline with Ctrl + B, I and U, also while writing", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     await addText(user);
     await user.keyboard("{Control>}b{/Control}");
     expect(drawnText("your text")).toHaveAttribute("font-weight", "700");
@@ -720,7 +727,7 @@ describe("crafting zone: the text bar", () => {
 
   it("aligns the lines left, right and back to the middle with one button", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     await addText(user);
     const align = () => within(textBar()).getByRole("button", { name: /^Align/ });
     expect(align()).toHaveAccessibleName("Align: Centre");
@@ -737,7 +744,7 @@ describe("crafting zone: the text bar", () => {
 
   it("starts new text in the look picked last", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     await addText(user);
     await user.click(within(textBar()).getByRole("button", { name: "Bold" }));
     await addText(user);
@@ -747,7 +754,7 @@ describe("crafting zone: the text bar", () => {
 
   it("duplicates the picked text beside itself, and deletes it", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     await addText(user);
     await user.click(within(textBar()).getByRole("button", { name: "Duplicate" }));
     const boxes = within(surface()).getAllByRole("button", { name: "Text: your text" });
@@ -761,7 +768,7 @@ describe("crafting zone: the text bar", () => {
 
   it("deletes the picked text with the Delete key, but not while it is being written", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     await addText(user);
     await user.dblClick(within(surface()).getByRole("button", { name: "Text: your text" }));
     await user.keyboard("{Delete}");
@@ -774,7 +781,7 @@ describe("crafting zone: the text bar", () => {
 
   it("keeps the text being written in its field while the bar is used", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     await addText(user);
     await user.dblClick(within(surface()).getByRole("button", { name: "Text: your text" }));
     await user.click(within(textBar()).getByRole("button", { name: "Underline" }));
@@ -787,7 +794,7 @@ describe("crafting zone: starting over", () => {
   const dialog = () => screen.getByRole("alertdialog", { name: "Start over?" });
 
   it("sits with Save & export in one card, away from the tools, with no Save of its own", () => {
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     expect(startOver().parentElement).toContainElement(screen.getByRole("button", { name: "Save & export" }));
     expect(tools()).not.toContainElement(startOver());
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
@@ -795,7 +802,7 @@ describe("crafting zone: starting over", () => {
 
   it("asks first, and keeps the design when told to, with focus back on the button", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     await addText(user);
 
     await user.click(startOver());
@@ -809,7 +816,7 @@ describe("crafting zone: starting over", () => {
 
   it("keeps the design on Escape", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     await addText(user);
     await user.click(startOver());
     await user.keyboard("{Escape}");
@@ -819,7 +826,7 @@ describe("crafting zone: starting over", () => {
 
   it("goes back to the example design once it is confirmed", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    renderOnLid();
     await addText(user);
     await user.click(startOver());
     await user.click(within(dialog()).getByRole("button", { name: "Start over" }));

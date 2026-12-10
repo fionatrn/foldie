@@ -112,7 +112,8 @@ function Pages() {
 export function CraftingZone({ slug }: { slug: string }) {
   const router = useRouter();
   const { net, design, setDesign, save, storageOk } = useProject(slug);
-  const [selected, setSelected] = useState<string | null>(net?.faces[0]?.id ?? null);
+  // Nothing picked to begin with: the tools rest and "Select a page" says what they wait for.
+  const [selected, setSelected] = useState<string | null>(null);
   const workspace = useRef<WorkspaceHandle>(null);
   /** The element picked on the close-up page, if any. */
   const [active, setActive] = useState<string | null>(null);
