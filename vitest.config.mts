@@ -24,5 +24,7 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./vitest.setup.ts"],
     include: ["src/**/*.test.{ts,tsx}"],
+    // The crafting zone tests click through whole flows in jsdom; on a busy machine they run past 5 s.
+    testTimeout: 15_000,
   },
 });

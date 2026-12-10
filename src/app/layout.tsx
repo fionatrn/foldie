@@ -1,9 +1,16 @@
 import type { Metadata } from "next";
-import { Sunshiney, Swanky_and_Moo_Moo } from "next/font/google";
+import { Lora, Nunito, Pacifico, Special_Elite, Sunshiney, Swanky_and_Moo_Moo } from "next/font/google";
+import { HoverTips } from "@/components/HoverTips";
 import "./globals.css";
 
 const sunshiney = Sunshiney({ weight: "400", subsets: ["latin"], variable: "--font-sunshiney" });
 const swanky = Swanky_and_Moo_Moo({ weight: "400", subsets: ["latin"], variable: "--font-swanky" });
+// The other fonts a text on a page can be set in (see FONTS in lib/design).
+// Both come in italic too, so italic text is drawn, not slanted.
+const nunito = Nunito({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-nunito" });
+const lora = Lora({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-lora" });
+const typewriter = Special_Elite({ weight: "400", subsets: ["latin"], variable: "--font-typewriter" });
+const pacifico = Pacifico({ weight: "400", subsets: ["latin"], variable: "--font-pacifico" });
 
 export const metadata: Metadata = {
   title: { default: "foldie · print, fold, gift", template: "%s · foldie" },
@@ -13,10 +20,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${sunshiney.variable} ${swanky.variable} h-full antialiased`}>
+    <html lang="en" className={`${sunshiney.variable} ${swanky.variable} ${nunito.variable} ${lora.variable} ${typewriter.variable} ${pacifico.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         <div className="mist" aria-hidden />
         {children}
+        <HoverTips />
       </body>
     </html>
   );

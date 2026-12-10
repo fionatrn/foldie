@@ -69,16 +69,18 @@ export const wrap = (deg: number) => {
   return d === -180 ? 180 : d;
 };
 
-/**
- * How far the view is turned at zoom `s`: not at all with the whole net in
- * view, all the way upright for `face` once zoomed to fit it, in between on the way.
- */
-export function turnAt(s: number, face: Face | null, net: NetTemplate, w: number, h: number) {
-  if (!face) return 0;
-  const lo = fitNet(net, w, h).s;
-  const page = fitPage(face, w, h);
-  if (page.s <= lo) return page.r;
-  return wrap(page.r) * Math.min(1, Math.max(0, (s - lo) / (page.s - lo)));
+/** How close (degrees) a turn must come to a straight one (0, 90, 180, 270) to settle on it. */
+export const SNAP = 8;
+
+/** A turn, settled on the nearest straight one when it comes within SNAP of it. */
+export function snapTurn(deg: number) {
+  const straight = Math.round(deg / 90) * 90;
+  return wrap(Math.abs(deg - straight) <= SNAP ? straight : deg);
+}
+
+/** The next straight turn clockwise from `deg`: a quarter on from a straight turn, or the nearest ahead from a crooked one. */
+export function nextQuarter(deg: number) {
+  return wrap((Math.floor(deg / 90 + 1e-6) + 1) * 90);
 }
 
 /**

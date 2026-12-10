@@ -6,6 +6,10 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 The designs for Foldie live in [Figma](https://www.figma.com/design/J5fuqFQpmXqWH9INLbTBkV/Foldie-).
 
+## UX principle
+
+Foldie should be usable without being explained. The interface itself shows what can be done: clear controls, visible states, familiar gestures and shortcuts (drag, pinch, double-click, Ctrl/⌘ + C, X and V). No hint texts, help paragraphs or instructions for things the UI can make obvious. When something needs explaining, improve the UI first. Only a short `title` tooltip on an icon button is fine.
+
 ## Getting Started
 
 First, run the development server:

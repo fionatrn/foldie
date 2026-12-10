@@ -2,24 +2,40 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useRef, useState } from "react";
-import { appGrid, appPage, foldViewer, nextPill, outlinePill, panel, scrollBody, scrollPanel, text, title } from "@/components/appStyles";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { appPage, nextPill, outlinePill, panel, scrollBody, text, title } from "@/components/appStyles";
 import { ButtonLink } from "@/components/Button";
 import { DrawnArrow } from "@/components/DrawnArrow";
 import { FaceArt } from "@/components/net/FaceArt";
-import { FoldViewer } from "@/components/net/FoldViewer";
 import { PrintSheet } from "@/components/PrintSheet";
-import { ScrollRow } from "@/components/ScrollRow";
 import { SiteHeader } from "@/components/SiteNav";
 import { Steps } from "@/components/Steps";
 import { TurnHint } from "@/components/TurnHint";
-import { BLANK_FACE, loadColours, PALETTE, PATTERNS, readImage, saveColours, swatchFor, textOn, type FaceDesign, type PatternId } from "@/lib/design";
+import {
+  BLANK_FACE,
+  loadColours,
+  PALETTE,
+  PATTERNS,
+  PHOTO_ID,
+  readImage,
+  saveColours,
+  swatchFor,
+  textOn,
+  type FaceDesign,
+  type PatternId,
+  type TextElement,
+  type TextLook,
+} from "@/lib/design";
+import { pasteText } from "@/lib/elements";
 import type { Face } from "@/lib/net";
-import { LINE } from "@/lib/line";
+import { iconStroke } from "@/lib/line";
 import { exampleDesign } from "@/lib/templates";
 import { useProject } from "@/lib/useProject";
-import { ColourPicker } from "./ColourPicker";
-import { Workspace, type WorkspaceHandle } from "./Workspace";
+import { ColourRow } from "./ColourRow";
+import { FoldStage } from "./FoldStage";
+import { StartOverDialog } from "./StartOverDialog";
+import { TextBar } from "./TextBar";
+import { Workspace, type Room, type WorkspaceHandle } from "./Workspace";
 
 const PATTERN_LABEL: Record<PatternId, string> = {
   none: "Plain",
@@ -31,13 +47,64 @@ const PATTERN_LABEL: Record<PatternId, string> = {
   "ribbon-cross": "Bow",
 };
 const SAMPLE_FACE: Face = { id: "sample", name: "", points: [[0, 0], [40, 0], [40, 40], [0, 40]] };
+/** What the cards cover of the stage on large screens (px): the tool card left, the bottom bar below, a margin right. */
+const ROOM: Room = { left: 512, top: 70, right: 88, bottom: 104 };
 /** Saved colours kept at most; the oldest go first. */
 const MAX_COLOURS = 12;
+
+/**
+ * The tools in the rail, in order. More join here as the crafting grows. Drawn by hand like the
+ * blank net of "Create your own": soft corners, a little wobble, round ends; on a 32 grid.
+ */
+const TOOLS = [
+  {
+    id: "background",
+    name: "Background",
+    icon: (
+      <>
+        <path d="M7.4 5.5C11.8 5.3 16.5 5.8 24.5 5.4C25.8 5.4 26.5 6 26.5 7.3C26.3 12.2 26.7 17.6 26.4 24.6C26.4 25.9 25.8 26.5 24.5 26.5C19.4 26.3 14.2 26.7 7.5 26.5C6.2 26.5 5.5 25.9 5.6 24.6C5.8 18.9 5.3 13.4 5.5 7.4C5.5 6.1 6.1 5.5 7.4 5.5Z" />
+        <path d="M11 11.1L11.1 11.2M20.9 11L21 11.1M16 16L16.1 16.1M11.1 20.9L11.2 21M21 21L21.1 21.1" strokeWidth={iconStroke(32, 32) * 1.45} />
+      </>
+    ),
+  },
+  {
+    id: "photo",
+    name: "Photo",
+    icon: (
+      <>
+        <path d="M7.4 5.5C11.8 5.3 16.5 5.8 24.5 5.4C25.8 5.4 26.5 6 26.5 7.3C26.3 12.2 26.7 17.6 26.4 24.6C26.4 25.9 25.8 26.5 24.5 26.5C19.4 26.3 14.2 26.7 7.5 26.5C6.2 26.5 5.5 25.9 5.6 24.6C5.8 18.9 5.3 13.4 5.5 7.4C5.5 6.1 6.1 5.5 7.4 5.5Z" />
+        <path d="M13.7 11.9C13.8 10.7 12.8 9.9 11.8 10C10.7 10.1 10 11 10.1 12C10.2 13 11.1 13.7 12.1 13.6C13 13.5 13.7 12.8 13.7 11.9Z" />
+        <path d="M5.8 21.9C9 19.3 11.2 17.4 13.7 17.7C15.8 18 16.8 20 18.6 19.9C20.7 19.7 22.2 16.1 24.2 16.2C25.2 16.3 25.9 17 26.4 17.7" />
+      </>
+    ),
+  },
+  {
+    id: "text",
+    name: "Text",
+    icon: (
+      <>
+        <path d="M7.5 10.9C7.6 9.9 7.4 8.9 7.6 7.9C12.9 7.6 19 8.1 24.6 7.7C24.8 8.8 24.6 9.8 24.7 10.8" />
+        <path d="M16.1 8C15.9 13.9 16.3 19.8 16.1 25.3M12.4 25.6C14.9 25.4 17.4 25.7 19.9 25.5" />
+      </>
+    ),
+  },
+] as const;
+type ToolId = (typeof TOOLS)[number]["id"];
 
 function Plus() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
-      <path d="M8 2.5v11M2.5 8h11" stroke="currentColor" strokeWidth={LINE} strokeLinecap="round" />
+      <path d="M8 2.5v11M2.5 8h11" stroke="currentColor" strokeWidth={iconStroke(16, 16)} strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Two pages stacked: one look, put on every page. Drawn like Plus, so the two pills match. */
+function Pages() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
+      <rect x="2" y="5" width="9" height="9" rx="2" stroke="currentColor" strokeWidth={iconStroke(16, 16)} />
+      <path d="M5 2h7a2 2 0 0 1 2 2v7" stroke="currentColor" strokeWidth={iconStroke(16, 16)} strokeLinecap="round" />
     </svg>
   );
 }
@@ -45,25 +112,153 @@ function Plus() {
 export function CraftingZone({ slug }: { slug: string }) {
   const router = useRouter();
   const { net, design, setDesign, save, storageOk } = useProject(slug);
-  const [selected, setSelected] = useState<string | null>(net?.faces[0]?.id ?? null);
+  // Nothing picked to begin with: the tools rest and "Select a page" says what they wait for.
+  const [selected, setSelected] = useState<string | null>(null);
   const workspace = useRef<WorkspaceHandle>(null);
   /** The element picked on the close-up page, if any. */
   const [active, setActive] = useState<string | null>(null);
+  const [noticeClosed, setNoticeClosed] = useState(false);
+  /** A short note along the bottom. */
   const [toast, setToast] = useState<string | null>(null);
-  /** The folded preview has been turned once, so the drag hint can go. */
+  const toastTimer = useRef<number | null>(null);
+  /** Asking whether to start over; focus goes back to the button that asked. */
+  const [confirming, setConfirming] = useState(false);
+  const startOverButton = useRef<HTMLButtonElement>(null);
+  /** The folded shape has been turned once, so the drag hint can go. */
   const [turned, setTurned] = useState(false);
   const [busy, setBusy] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   /** Colours the user mixed, kept in this browser. */
   const [colours, setColours] = useState<string[]>(() => loadColours());
-  const [mixing, setMixing] = useState(false);
-  const mixButton = useRef<HTMLButtonElement>(null);
   /** Photos added this visit, newest first; ones already on pages join them below. */
   const [uploads, setUploads] = useState<string[]>([]);
-  const closeMixer = useCallback(() => {
-    setMixing(false);
-    mixButton.current?.focus();
+  /** Keeps a newly mixed colour first among the saved ones, for every colour row. */
+  const saveColour = useCallback((hex: string) => {
+    setColours((cs) => {
+      const next = [hex, ...cs.filter((c) => c !== hex)].slice(0, MAX_COLOURS);
+      saveColours(next);
+      return next;
+    });
   }, []);
+  /** The look new text starts in: the font, ink, weight and alignment picked last. */
+  const [look, setLook] = useState<TextLook>({});
+  /** The text last copied or cut here, kept whole (font, size, turn, colour). */
+  const copied = useRef<TextElement | null>(null);
+  /** The tool whose card is open. */
+  const [tool, setTool] = useState<ToolId>("background");
+  /** How far the shape is folded: 0 is the flat net you work on, 1 the finished shape. */
+  const [progress, setProgress] = useState(1);
+  const foldGlide = useRef<number | null>(null);
+  /** Where the visible view puts its zoom and turn buttons. */
+  const [controls, setControls] = useState<HTMLDivElement | null>(null);
+  const flat = progress === 0;
+
+  const foldTo = (to: number) => {
+    if (foldGlide.current !== null) cancelAnimationFrame(foldGlide.current);
+    foldGlide.current = null;
+    const from = progress;
+    const still = typeof requestAnimationFrame === "undefined" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (still || from === to) return setProgress(to);
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - t0) / 600);
+      const k = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+      setProgress(t >= 1 ? to : from + (to - from) * k);
+      foldGlide.current = t >= 1 ? null : requestAnimationFrame(step);
+    };
+    foldGlide.current = requestAnimationFrame(step);
+  };
+
+  // Ctrl/⌘ + C, X and V copy, cut and paste the picked text, onto this page or another one.
+  // Text copied from elsewhere pastes as a new text. While typing, the keys do what they always do.
+  useEffect(() => {
+    if (!net) return;
+    const pageId = selected;
+    const face = net.faces.find((f) => f.id === pageId);
+    const onPage = (pageId && design[pageId]) || BLANK_FACE;
+    const picked = onPage.elements.find((e) => e.id === active);
+    const typing = () => {
+      const a = document.activeElement;
+      return a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement || (a instanceof HTMLElement && a.isContentEditable);
+    };
+    const onCopy = (e: ClipboardEvent) => {
+      if (!picked || !pageId || typing() || window.getSelection()?.toString()) return;
+      e.preventDefault();
+      e.clipboardData?.setData("text/plain", picked.text);
+      copied.current = picked;
+      if (e.type !== "cut") return;
+      setDesign({ ...design, [pageId]: { ...onPage, elements: onPage.elements.filter((x) => x !== picked) } });
+      setActive(null);
+    };
+    const onPaste = (e: ClipboardEvent) => {
+      if (!face || typing()) return;
+      const text = (e.clipboardData?.getData("text/plain") ?? "").trim();
+      const mine = copied.current && (!text || text === copied.current.text.trim()) ? copied.current : null;
+      const from = mine ?? (text ? { ...textOn(face, text.slice(0, 200)), ...look } : null);
+      if (!from) return;
+      e.preventDefault();
+      const el = pasteText(from, face, onPage.elements);
+      setDesign({ ...design, [face.id]: { ...onPage, elements: [...onPage.elements, el] } });
+      setActive(el.id);
+    };
+    document.addEventListener("copy", onCopy);
+    document.addEventListener("cut", onCopy);
+    document.addEventListener("paste", onPaste);
+    return () => {
+      document.removeEventListener("copy", onCopy);
+      document.removeEventListener("cut", onCopy);
+      document.removeEventListener("paste", onPaste);
+    };
+  }, [net, design, selected, active, look, setDesign]);
+
+  // With a text picked: Ctrl/⌘ + B, I and U set it bold, italic or underlined, also while writing it.
+  // Delete or Backspace bins it and Escape lets it go, unless it is being written.
+  useEffect(() => {
+    const pageId = selected;
+    const onPage = (pageId && design[pageId]) || BLANK_FACE;
+    const picked = onPage.elements.find((e) => e.id === active);
+    // The photo picked: Delete or Backspace takes it off the page, Escape lets it go.
+    if (pageId && active === PHOTO_ID && onPage.image) {
+      const onPhotoKey = (e: KeyboardEvent) => {
+        const a = document.activeElement;
+        if (a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement || (a instanceof HTMLElement && a.isContentEditable)) return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key === "Escape") setActive(null);
+        else if (e.key === "Delete" || e.key === "Backspace") {
+          e.preventDefault();
+          setDesign({ ...design, [pageId]: { ...onPage, image: undefined, photo: undefined } });
+          setActive(null);
+        }
+      };
+      window.addEventListener("keydown", onPhotoKey);
+      return () => window.removeEventListener("keydown", onPhotoKey);
+    }
+    if (!pageId || !picked) return;
+    const typing = () => {
+      const a = document.activeElement;
+      return a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement || (a instanceof HTMLElement && a.isContentEditable);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && (key === "b" || key === "i" || key === "u")) {
+        e.preventDefault();
+        const flag = key === "b" ? "bold" : key === "i" ? "italic" : "underline";
+        const patch = { [flag]: !picked[flag] };
+        setLook((l) => ({ ...l, ...patch }));
+        setDesign({ ...design, [pageId]: { ...onPage, elements: onPage.elements.map((x) => (x === picked ? { ...x, ...patch } : x)) } });
+        return;
+      }
+      if (typing() || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "Escape") setActive(null);
+      else if (e.key === "Delete" || e.key === "Backspace") {
+        e.preventDefault();
+        setDesign({ ...design, [pageId]: { ...onPage, elements: onPage.elements.filter((x) => x !== picked) } });
+        setActive(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [design, selected, active, setDesign]);
 
   if (!net) {
     return (
@@ -81,10 +276,13 @@ export function CraftingZone({ slug }: { slug: string }) {
 
   const face = net.faces.find((f) => f.id === selected) ?? null;
   const current: FaceDesign = (selected && design[selected]) || BLANK_FACE;
+  const activeText = current.elements.find((e) => e.id === active) ?? null;
 
+  /** Shows `msg` for a moment. */
   const flash = (msg: string) => {
+    if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
     setToast(msg);
-    window.setTimeout(() => setToast(null), 2200);
+    toastTimer.current = window.setTimeout(() => setToast(null), 2200);
   };
   const update = (patch: Partial<FaceDesign>) => {
     if (!selected) return;
@@ -93,20 +291,61 @@ export function CraftingZone({ slug }: { slug: string }) {
   const pickPage = (id: string | null) => {
     setSelected(id);
     setActive(null);
+    // Closing the "Select a page" bar holds until the next time no page is picked.
+    setNoticeClosed(false);
   };
-  /** New text sits in the middle of the page, picked, with the page close up. */
+  /** New text sits in the middle of the page, picked, with the net laid flat and the page close up. */
   const addText = () => {
     if (!face) return;
-    const el = textOn(face, "your text");
+    const el = { ...textOn(face, "your text"), ...look };
     update({ elements: [...current.elements, el] });
     setActive(el.id);
+    foldTo(0);
     workspace.current?.zoomToPage(face.id);
+  };
+  /** A photo put on the page sits picked, with the net laid flat and the page close up, ready to move, size and turn. */
+  const showPhoto = () => {
+    if (!face) return;
+    setActive(PHOTO_ID);
+    foldTo(0);
+    workspace.current?.zoomToPage(face.id);
+  };
+  /** Changes the picked text, if any. */
+  const updateText = (patch: Partial<TextElement>) => {
+    if (activeText) update({ elements: current.elements.map((e) => (e.id === activeText.id ? { ...e, ...patch } : e)) });
+  };
+  /** Sets the picked text in a new look (font, ink, weight, alignment), and new text after it. */
+  const styleText = (patch: TextLook) => {
+    setLook((l) => ({ ...l, ...patch }));
+    updateText(patch);
+  };
+  /** A copy of the picked text beside it, picked in its place. */
+  const duplicateText = () => {
+    if (!activeText || !face) return;
+    const el = pasteText(activeText, face, current.elements);
+    update({ elements: [...current.elements, el] });
+    setActive(el.id);
+  };
+  const deleteText = () => {
+    if (!activeText) return;
+    update({ elements: current.elements.filter((e) => e.id !== activeText.id) });
+    setActive(null);
+  };
+  const closeConfirm = () => {
+    setConfirming(false);
+    startOverButton.current?.focus();
+  };
+  /** Back to the example design, once the dialog has been answered with yes. */
+  const startOver = () => {
+    setDesign(exampleDesign(slug));
+    setActive(null);
+    closeConfirm();
   };
   const applyToAll = () => {
     const next = { ...design };
     for (const f of net.faces) next[f.id] = { ...(next[f.id] ?? BLANK_FACE), fill: current.fill, pattern: current.pattern };
     setDesign(next);
-    flash("Colour and pattern copied to every page");
+    flash("Background copied to every page");
   };
   const onFile = async (file?: File) => {
     if (!file) return;
@@ -115,6 +354,7 @@ export function CraftingZone({ slug }: { slug: string }) {
       const image = await readImage(file);
       setUploads((u) => [image, ...u.filter((x) => x !== image)]);
       update({ image });
+      showPhoto();
     } catch {
       flash("That image couldn't be read");
     } finally {
@@ -122,21 +362,22 @@ export function CraftingZone({ slug }: { slug: string }) {
     }
   };
 
-  const saveColour = (hex: string) => {
-    const next = [hex, ...colours.filter((c) => c !== hex)].slice(0, MAX_COLOURS);
-    setColours(next);
-    saveColours(next);
-    update({ fill: hex });
-    closeMixer();
-  };
   const swatches = [
     ...colours.filter((c) => !PALETTE.some((p) => p.hex === c)).map((c) => swatchFor(c)),
     ...PALETTE,
   ];
   const photos = [...new Set([...uploads, ...net.faces.map((f) => design[f.id]?.image).filter((x): x is string => !!x)])];
 
-  const label = `${text} mb-2`;
-  const hint = "mt-2.5 text-[18px] leading-[24px] text-ink-soft";
+  const quietLink = "text-ink-soft transition-colors hover:text-dusk";
+  const useEverywhere = (
+    <button type="button" onClick={applyToAll} className={outlinePill}>
+      <Pages />
+      Use on every page
+    </button>
+  );
+  const floating = `${panel} pointer-events-auto`;
+  // With no page picked, everything in the tool card rests, faded, until a page is clicked.
+  const resting = face ? "" : "pointer-events-none opacity-35";
 
   return (
     <div className={appPage}>
@@ -144,218 +385,274 @@ export function CraftingZone({ slug }: { slug: string }) {
         <Steps current={1} hrefs={["/templates", undefined, `/craft/${slug}/print`]} onStep={(i) => i === 2 && save()} />
       </SiteHeader>
 
-      <main className={appGrid}>
-        {/* Tools for the selected page */}
-        <aside aria-label="Page tools" className={scrollPanel}>
-          <div className={`p-5 ${text} lg:pb-5 lg:pr-4 lg:pt-2 ${scrollBody}`}>
-            <h1 className={`${title} ${face ? "" : "text-ink-soft"}`}>{face ? face.name : "No page selected"}</h1>
-            {!face && <p className={hint}>Click a page of the net to decorate it.</p>}
+      <main className="relative flex w-full flex-1 flex-col gap-4 px-6 pb-6 pt-2 sm:px-16 sm:pb-[38px] lg:block lg:min-h-0 lg:p-0">
+        {/* The stage: the piece stands free on the paper; only the tools around it are cards. */}
+        <section aria-label={net.name} className="relative h-[68svh] min-h-[460px] max-lg:order-1 lg:absolute lg:inset-0 lg:h-auto lg:min-h-0">
+          {/* The flat net to work on, and the shape folding up from it: one shows at a time. */}
+          <Workspace
+            ref={workspace}
+            net={net}
+            design={design}
+            selected={selected}
+            onSelect={pickPage}
+            onChange={(next) => selected && setDesign({ ...design, [selected]: next })}
+            active={active}
+            onActive={setActive}
+            room={ROOM}
+            controls={flat ? controls : null}
+            className={`absolute inset-0 transition-opacity duration-300 ${flat ? "" : "pointer-events-none invisible opacity-0"}`}
+          />
+          <FoldStage
+            net={net}
+            design={design}
+            progress={progress}
+            selected={selected}
+            onSelect={pickPage}
+            onTurned={() => setTurned(true)}
+            controls={flat ? null : controls}
+            className={`absolute inset-0 transition-opacity duration-300 lg:bottom-[104px] lg:left-[512px] lg:right-[88px] lg:top-0 ${
+              flat ? "pointer-events-none invisible opacity-0" : ""
+            }`}
+          />
+          {!flat && !turned && <TurnHint className="right-[20%] top-[14%] text-dusk lg:right-[calc(88px+12%)]" />}
 
-            {face && (
-              <div className="mt-5 space-y-7">
-                <fieldset className="relative min-w-0">
-                  <legend className={label}>Colour</legend>
-                  <ScrollRow label="Colours">
-                    <button
-                      ref={mixButton}
-                      type="button"
-                      aria-label="Mix your own colour"
-                      title="Mix your own colour"
-                      aria-haspopup="dialog"
-                      aria-expanded={mixing}
-                      onClick={() => setMixing((m) => !m)}
-                      className={`grid size-[34px] place-items-center rounded-full border-[length:var(--line)] border-dashed text-ink-soft transition-[transform,border-color,color] hover:scale-110 hover:border-dusk hover:text-dusk ${
-                        mixing ? "border-dusk text-dusk" : "border-ink-soft/45"
-                      }`}
-                    >
-                      <Plus />
-                    </button>
-                    {swatches.map((s) => {
-                      const on = current.fill.toLowerCase() === s.hex.toLowerCase();
-                      return (
-                        <button
-                          key={s.id}
-                          type="button"
-                          title={s.name}
-                          aria-label={s.name}
-                          aria-pressed={on}
-                          onClick={() => update({ fill: s.hex })}
-                          className={`size-[34px] rounded-full border-[length:var(--line)] outline-offset-2 transition-transform hover:scale-110 ${
-                            on ? "outline-[length:var(--line)] outline-dusk outline-solid" : ""
-                          } ${s.id === "paper" ? "border-ink-soft/30" : "border-transparent"}`}
-                          style={{ background: s.hex }}
-                        />
-                      );
-                    })}
-                  </ScrollRow>
-                  {mixing && <ColourPicker start={current.fill} trigger={mixButton} onSave={saveColour} onClose={closeMixer} />}
-                </fieldset>
-
-                <fieldset className="min-w-0">
-                  <legend className={label}>Pattern</legend>
-                  <ScrollRow label="Patterns" arrowTop="48px">
-                    {PATTERNS.map((p) => (
-                      <button
-                        key={p}
-                        type="button"
-                        aria-pressed={current.pattern === p}
-                        onClick={() => update({ pattern: p })}
-                        className="group block w-[76px] text-center"
-                      >
-                        <svg
-                          viewBox="0 0 40 40"
-                          className={`block aspect-square w-full overflow-hidden rounded-[12px] border-[length:var(--line)] transition-[transform,border-color] duration-200 ease-out group-hover:-translate-y-0.5 ${
-                            current.pattern === p ? "border-dusk" : "border-transparent"
-                          }`}
-                        >
-                          <FaceArt face={SAMPLE_FACE} design={{ fill: current.fill, pattern: p, elements: [] }} clipId={`pat-${p}`} />
-                        </svg>
-                        <span className="mt-1.5 block">{PATTERN_LABEL[p]}</span>
-                      </button>
-                    ))}
-                  </ScrollRow>
-                </fieldset>
-
-                <fieldset className="min-w-0">
-                  <legend className={label}>Photo</legend>
-                  <input
-                    ref={fileInput}
-                    type="file"
-                    accept="image/*"
-                    className="sr-only"
-                    tabIndex={-1}
-                    aria-hidden
-                    onChange={(e) => {
-                      onFile(e.target.files?.[0]);
-                      e.target.value = "";
-                    }}
-                  />
-                  <ScrollRow label="Photos">
-                    <button
-                      type="button"
-                      onClick={() => fileInput.current?.click()}
-                      disabled={busy}
-                      className="grid size-[76px] place-items-center content-center gap-1 rounded-[12px] border-[length:var(--line)] border-dashed border-ink-soft/45 bg-[#FFFCFA] text-[16px] leading-[20px] text-ink-soft transition-[transform,border-color,color] duration-200 ease-out hover:-translate-y-0.5 hover:border-dusk hover:text-dusk disabled:opacity-50"
-                    >
-                      <Plus />
-                      {busy ? "Loading…" : "Add photo"}
-                    </button>
-                    {photos.map((src, i) => {
-                      const on = current.image === src;
-                      return (
-                        <button
-                          key={src}
-                          type="button"
-                          aria-label={`Photo ${i + 1}`}
-                          aria-pressed={on}
-                          title={on ? "Take it off this page" : "Put it on this page"}
-                          onClick={() => update({ image: on ? undefined : src })}
-                          className={`size-[76px] overflow-hidden rounded-[12px] border-[length:var(--line)] transition-[transform,border-color] duration-200 ease-out hover:-translate-y-0.5 ${
-                            on ? "border-dusk" : "border-transparent"
-                          }`}
-                        >
-                          {/* eslint-disable-next-line @next/next/no-img-element -- a local data: URL */}
-                          <img alt="" src={src} className="size-full object-cover" />
-                        </button>
-                      );
-                    })}
-                  </ScrollRow>
-                </fieldset>
-
-                <div>
-                  <p className={label}>Text</p>
-                  <button type="button" className={outlinePill} onClick={addText}>
-                    Add text
-                  </button>
-                </div>
-
-                <div className="flex flex-wrap gap-x-5 gap-y-1 border-t-[length:var(--line)] border-dashed border-ink-soft/40 pt-4">
-                  <button type="button" onClick={applyToAll} className="hover:text-dusk">
-                    Use on every page
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDesign(exampleDesign(slug));
-                      flash("Back to the example design");
-                    }}
-                    className="hover:text-dusk"
-                  >
-                    Reset design
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </aside>
-
-        {/* The working surface: the flat net, zoomed and moved by wheel, trackpad or touch. */}
-        <section aria-labelledby="net-title" className={`${panel} flex min-h-[420px] flex-col px-5 pb-5 pt-4 sm:px-6 lg:min-h-0`}>
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="net-title" className={title}>
-              {net.name}
-            </h2>
-            <p className={`flex items-center gap-5 ${text}`}>
-              <span className="flex items-center gap-2">
-                <svg width="24" height="4" aria-hidden>
-                  <line x1="2" y1="2" x2="22" y2="2" stroke="#3A3836" strokeWidth={LINE} strokeLinecap="round" />
-                </svg>
-                cut
-              </span>
-              <span className="flex items-center gap-2">
-                <svg width="24" height="4" aria-hidden>
-                  <line x1="2" y1="2" x2="22" y2="2" stroke="#6A83A3" strokeWidth={LINE} strokeDasharray="5 4" strokeLinecap="round" />
-                </svg>
-                fold
-              </span>
-            </p>
-          </div>
-          <div className="mt-3 flex min-h-[360px] flex-1 flex-col lg:min-h-0">
-            <Workspace
-              ref={workspace}
-              net={net}
-              design={design}
-              selected={selected}
-              onSelect={pickPage}
-              onChange={(next) => selected && setDesign({ ...design, [selected]: next })}
-              active={active}
-              onActive={setActive}
-            />
-          </div>
-        </section>
-
-        {/* Folded preview, and the way on to the last step underneath */}
-        <div className="flex flex-col justify-between gap-5 lg:min-h-0">
-          <aside aria-labelledby="folded-title" className={`${panel} px-5 pb-6 pt-4`}>
-            <h2 id="folded-title" className={title}>
-              Folded
-            </h2>
-            <div
-              className="relative"
-              onPointerDownCapture={(e) => {
-                if ((e.target as Element).closest("svg")) setTurned(true);
-              }}
-            >
-              <FoldViewer net={net} design={design} idPrefix="craft-3d" selected={selected} onSelect={pickPage} className={foldViewer} />
-              {!turned && <TurnHint />}
-            </div>
+          {/* Over the piece: the way back to a custom net's editor, and the bar for the picked text.
+              Centred over the same stretch as the fold bar along the bottom, so the two line up. */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center gap-2 px-2 text-center lg:left-[512px] lg:right-[344px] lg:top-[22px]">
             {slug === "custom" && (
-              <Link href="/templates/new" className={`mt-4 inline-block ${text} text-ink-soft hover:text-dusk`}>
+              <Link href="/templates/new" className={`pointer-events-auto ${text} ${quietLink}`}>
                 ← Change the net
               </Link>
             )}
-          </aside>
-          <div className={`flex items-center justify-end gap-5 ${text}`}>
-            <button
-              type="button"
-              className="text-ink-soft transition-colors hover:text-dusk"
-              onClick={() => flash(save() ? "Saved in this browser" : "Couldn't save: try smaller photos")}
+            {activeText && (
+              <TextBar el={activeText} swatches={swatches} onMix={saveColour} onStyle={styleText} onDuplicate={duplicateText} onDelete={deleteText} />
+            )}
+          </div>
+
+          {/* With no page picked, the tools rest faded; this says what they wait for, across from the tool card to the right edge. */}
+          {!face && !noticeClosed && (
+            <div
+              role="status"
+              className="pointer-events-auto absolute inset-x-2 top-0 flex items-center gap-4 rounded-[16px] bg-butter py-2.5 pl-3 pr-2.5 text-ink lg:left-[512px] lg:right-16 lg:top-[22px]"
             >
-              Save
+              <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-white/70">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={iconStroke(24, 24)} strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M5 3l14 7-6 2-2 6z" />
+                </svg>
+              </span>
+              <p className="flex-1 font-display text-[30px] leading-[36px]">Select a page</p>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={() => setNoticeClosed(true)}
+                className="grid size-10 shrink-0 place-items-center rounded-full transition-colors hover:bg-white/60"
+              >
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={iconStroke(20, 20)} strokeLinecap="round" aria-hidden>
+                  <path d="M5 5l10 10M15 5L5 15" />
+                </svg>
+              </button>
+            </div>
+          )}
+        </section>
+
+        {/* Tools for the selected page, in one card on the left: the rail of tools, a dashed line, the picked tool. */}
+        <aside
+          aria-label="Page tools"
+          className={`${floating} flex flex-col overflow-hidden max-lg:order-2 lg:absolute lg:bottom-[38px] lg:left-16 lg:top-[22px] lg:w-[420px] lg:flex-row`}
+        >
+            <nav
+              aria-label="Tools"
+              className={`flex shrink-0 gap-1 p-1.5 lg:flex-col ${resting}`}
+            >
+              {TOOLS.map((t) => {
+                const on = tool === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    aria-label={t.name}
+                    data-tip={t.name}
+                    data-tip-side="right"
+                    aria-pressed={on}
+                    disabled={!face}
+                    onClick={() => setTool(t.id)}
+                    className={`grid size-[54px] place-items-center rounded-[12px] transition-colors ${
+                      on ? "bg-dusk text-white" : "text-ink hover:bg-[#E7EDF3] hover:text-dusk"
+                    }`}
+                  >
+                    <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth={iconStroke(32, 32)} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      {t.icon}
+                    </svg>
+                  </button>
+                );
+              })}
+            </nav>
+            {/* The dashed line the app draws its other divisions with: across on small screens, down the card on large ones. */}
+            <span
+              aria-hidden
+              className="mx-3 shrink-0 border-t-[length:var(--line)] border-dashed border-ink-soft/40 lg:mx-0 lg:my-4 lg:border-l-[length:var(--line)] lg:border-t-0"
+            />
+
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden py-3 pr-1">
+              <div className={`px-5 pb-2 pt-1 ${text} ${scrollBody}`}>
+                <h1 className={`${title} ${resting}`}>{TOOLS.find((t) => t.id === tool)!.name}</h1>
+
+                <fieldset disabled={!face} className={`mt-4 min-w-0 ${resting}`}>
+                {/* The page's ground: a colour, and a pattern drawn over it in a darker tone of that colour. */}
+                {tool === "background" && (
+                  <div className="space-y-5">
+                    <ColourRow label="Colours" swatches={swatches} value={current.fill} onPick={(fill) => update({ fill })} onMix={saveColour} />
+                    <span aria-hidden className="block border-t-[length:var(--line)] border-dashed border-ink-soft/40" />
+                      <div role="group" aria-label="Patterns" className="grid grid-cols-4 gap-3">
+                        {PATTERNS.map((p) => (
+                          <button
+                            key={p}
+                            type="button"
+                            aria-pressed={current.pattern === p}
+                            onClick={() => update({ pattern: p })}
+                            className="group block min-w-0 text-center"
+                          >
+                            <svg
+                              viewBox="0 0 40 40"
+                              className={`block aspect-square w-full overflow-hidden rounded-[12px] border-[length:var(--line)] transition-[scale,border-color] group-hover:scale-110 ${
+                                current.pattern === p ? "border-dusk" : "border-transparent"
+                              }`}
+                            >
+                              <FaceArt face={SAMPLE_FACE} design={{ fill: current.fill, pattern: p, elements: [] }} clipId={`pat-${p}`} />
+                            </svg>
+                            <span className="mt-1.5 block">{PATTERN_LABEL[p]}</span>
+                          </button>
+                        ))}
+                      </div>
+                    {useEverywhere}
+                  </div>
+                )}
+
+                {tool === "photo" && (
+                  <div>
+                      <input
+                        ref={fileInput}
+                        type="file"
+                        accept="image/*"
+                        className="sr-only"
+                        tabIndex={-1}
+                        aria-hidden
+                        onChange={(e) => {
+                          onFile(e.target.files?.[0]);
+                          e.target.value = "";
+                        }}
+                      />
+                      <div role="group" aria-label="Photos" className="grid grid-cols-4 gap-3">
+                        <button
+                          type="button"
+                          onClick={() => fileInput.current?.click()}
+                          disabled={busy}
+                          className="grid aspect-square w-full place-items-center content-center gap-1 rounded-[12px] border-[length:var(--line)] border-dashed border-ink-soft/45 bg-[#FFFCFA] text-[16px] leading-[20px] text-ink-soft transition-transform hover:scale-110 disabled:opacity-50"
+                        >
+                          <Plus />
+                          {busy ? "Loading…" : "Add photo"}
+                        </button>
+                        {photos.map((src, i) => {
+                          const on = current.image === src;
+                          return (
+                            <button
+                              key={src}
+                              type="button"
+                              aria-label={`Photo ${i + 1}`}
+                              aria-pressed={on}
+                              data-tip={on ? "Take it off this page" : "Put it on this page"}
+                              onClick={() => {
+                                update(on ? { image: undefined, photo: undefined } : { image: src });
+                                if (on) setActive(null);
+                                else showPhoto();
+                              }}
+                              className={`aspect-square w-full overflow-hidden rounded-[12px] border-[length:var(--line)] transition-[scale,border-color] hover:scale-110 ${
+                                on ? "border-dusk" : "border-transparent"
+                              }`}
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element -- a local data: URL */}
+                              <img alt="" src={src} className="size-full object-cover" />
+                            </button>
+                          );
+                        })}
+                      </div>
+                  </div>
+                )}
+
+                {/* Text starts with a new text; how it looks is set in the bar over the stage once it is picked. */}
+                {tool === "text" && (
+                  <button type="button" className={outlinePill} onClick={addText}>
+                    <Plus />
+                    Add text
+                  </button>
+                )}
+                </fieldset>
+              </div>
+            </div>
+        </aside>
+
+        {/* Along the bottom, between the cards: flat to folded, and the view's zoom and turn. */}
+        <div className="pointer-events-none flex justify-center max-lg:order-1 lg:absolute lg:bottom-[38px] lg:left-[512px] lg:right-[344px]">
+            <div className={`${floating} flex min-h-[58px] flex-wrap items-center justify-center gap-2 rounded-full px-3 py-1.5`}>
+              <div className={`flex items-center gap-3 px-1 ${text}`}>
+                <button type="button" onClick={() => foldTo(0)} className={`transition-colors hover:text-dusk ${flat ? "text-dusk" : "text-ink-soft"}`}>
+                  flat
+                </button>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.01}
+                  value={progress}
+                  onChange={(e) => {
+                    if (foldGlide.current !== null) cancelAnimationFrame(foldGlide.current);
+                    foldGlide.current = null;
+                    // Folding up lets the picked text go: it can only be worked on flat.
+                    if (Number(e.target.value) > 0) setActive(null);
+                    setProgress(Number(e.target.value));
+                  }}
+                  className="foldie-range w-[clamp(120px,16vw,220px)]"
+                  aria-label="Fold progress"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActive(null);
+                    foldTo(1);
+                  }}
+                  className={`transition-colors hover:text-dusk ${progress === 1 ? "text-dusk" : "text-ink-soft"}`}>
+                  folded
+                </button>
+              </div>
+              <span aria-hidden className="h-6 w-px bg-ink-soft/25" />
+              <div ref={setControls} role="toolbar" aria-label="View" className="flex items-center gap-0.5" />
+            </div>
+        </div>
+
+        {/* The whole design, bottom right, in a card like the bar beside it: start over, quietly, and the way on.
+            Every change is kept as it is made, so there is no Save of its own. */}
+        <div className="flex justify-end max-lg:order-3 lg:absolute lg:bottom-[38px] lg:right-16">
+          <div className={`${floating} flex items-center gap-2 rounded-full p-1.5`}>
+            <button
+              ref={startOverButton}
+              type="button"
+              aria-label="Start over"
+              data-tip="Start over"
+              aria-haspopup="dialog"
+              onClick={() => setConfirming(true)}
+              className="grid size-[42px] place-items-center rounded-full text-ink transition-colors hover:bg-[#E7EDF3] hover:text-dusk"
+            >
+              {/* A rubber, rubbing out down to the paper: drawn by hand like the tools in the rail */}
+              <svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth={iconStroke(30, 32)} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M14.7 25.1C12.3 22.8 9.9 20.5 7.5 18.1C6.7 17.3 6.7 16.3 7.5 15.5C10.7 12.2 14 9 17.2 5.8C18 5 19 5 19.8 5.8C21.9 7.9 24.1 10 26.2 12.1C27 12.9 27 13.9 26.2 14.7C23 17.9 19.8 21.3 16.6 24.5C16 25.2 15.3 25.5 14.7 25.1Z" />
+                <path d="M12.2 10.8C15.3 13.9 18.3 16.9 21.3 19.9" />
+                <path d="M18.4 26.3C21.1 26.1 23.9 26.4 26.6 26.2" />
+              </svg>
             </button>
+            <span aria-hidden className="h-6 w-px bg-ink-soft/25" />
             <button
               type="button"
-              className={nextPill}
+              className={`${nextPill} whitespace-nowrap`}
               onClick={() => {
                 save();
                 router.push(`/craft/${slug}/print`);
@@ -376,6 +673,8 @@ export function CraftingZone({ slug }: { slug: string }) {
           {toast ?? "Photos are too big to keep in this browser. They'll be lost on reload."}
         </div>
       )}
+
+      {confirming && <StartOverDialog onKeep={closeConfirm} onStartOver={startOver} />}
 
       <PrintSheet net={net} design={design} />
     </div>

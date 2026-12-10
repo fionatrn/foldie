@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TextElement } from "./design";
-import { resizeText, rotateText, textBox } from "./elements";
+import { pasteText, resizeText, rotateText, textBox } from "./elements";
+import type { Face } from "./net";
 
 const hello: TextElement = { id: "a", kind: "text", text: "hello", x: 10, y: 5, size: 8, rotate: 0 };
 
@@ -59,5 +60,34 @@ describe("textBox", () => {
 
   it("keeps a typing space when the text is empty", () => {
     expect(textBox({ ...hello, text: "" }).w).toBeGreaterThan(0);
+  });
+});
+
+describe("pasteText", () => {
+  const square: Face = { id: "sq", name: "", points: [[0, 0], [60, 0], [60, 60], [0, 60]] };
+
+  it("keeps the copy where the original was on a page with nothing there", () => {
+    expect(pasteText(hello, square, [], "b")).toEqual({ ...hello, id: "b" });
+  });
+
+  it("nudges the copy down and right past texts on the same spot", () => {
+    const once = pasteText(hello, square, [hello], "b");
+    expect(once.x).toBeCloseTo(16.4);
+    expect(once.y).toBeCloseTo(11.4);
+    const twice = pasteText(hello, square, [hello, once], "c");
+    expect(twice.x).toBeCloseTo(22.8);
+    expect(twice.y).toBeCloseTo(17.8);
+  });
+
+  it("keeps the copy inside a smaller page", () => {
+    const far = { ...hello, x: 90, y: -90 };
+    const p = pasteText(far, square, [], "b");
+    expect([p.x, p.y]).toEqual([30, -30]);
+  });
+});
+
+describe("textBox", () => {
+  it("is wider in a wide font", () => {
+    expect(textBox({ ...hello, font: "typewriter" }).w).toBeGreaterThan(textBox(hello).w);
   });
 });

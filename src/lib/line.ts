@@ -6,3 +6,12 @@
  * SVG strokes that scale with their drawing set `vectorEffect="non-scaling-stroke"`.
  */
 export const LINE = 2.4;
+
+/**
+ * The stroke icons are drawn with, in screen pixels, whatever size they are shown
+ * at: a touch finer than LINE, so small glyphs do not turn heavy.
+ */
+export const ICON_LINE = 2.1;
+
+/** The strokeWidth (in viewBox units) that shows as ICON_LINE px for an icon of `px` drawn on a `viewBox` grid. */
+export const iconStroke = (px: number, viewBox: number) => (ICON_LINE * viewBox) / px;
