@@ -72,10 +72,24 @@ export type TextLook = Pick<TextElement, "font" | "color" | "bold" | "italic" | 
 /** One kind for now; stickers join this union later. */
 export type FaceElement = TextElement;
 
+/**
+ * Where a page's photo sits, in the face's upright frame: its middle (mm from
+ * the face's middle), its size as a share of the face's own box, and its turn
+ * in degrees, clockwise. Left out, the photo covers the face.
+ */
+export type PhotoPlace = { x: number; y: number; scale: number; rotate: number };
+
+export const PHOTO_COVER: PhotoPlace = { x: 0, y: 0, scale: 1, rotate: 0 };
+
+/** The id the photo goes by when it is the picked thing on a page. */
+export const PHOTO_ID = "photo";
+
 export type FaceDesign = {
   fill: string;
   pattern: PatternId;
   image?: string;
+  /** Where the photo sits; left out, it covers the face. */
+  photo?: PhotoPlace;
   /** Drawn in order: later ones sit on top. */
   elements: FaceElement[];
 };
@@ -126,10 +140,17 @@ export function normalizeDesign(raw: unknown, faces: Face[]): Design {
       fill: typeof v.fill === "string" ? v.fill : BLANK_FACE.fill,
       pattern: PATTERNS.includes(v.pattern as PatternId) ? (v.pattern as PatternId) : "none",
       ...(typeof v.image === "string" ? { image: v.image } : {}),
+      ...(isPlace(v.photo) ? { photo: v.photo } : {}),
       elements,
     };
   }
   return out;
+}
+
+function isPlace(p: unknown): p is PhotoPlace {
+  if (!p || typeof p !== "object") return false;
+  const q = p as Partial<PhotoPlace>;
+  return [q.x, q.y, q.scale, q.rotate].every((n) => typeof n === "number" && Number.isFinite(n)) && q.scale! > 0;
 }
 
 function isElement(e: unknown): e is FaceElement {

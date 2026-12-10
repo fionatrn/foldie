@@ -2,12 +2,12 @@
 // (mm from the face's middle), the same frame the elements are stored in.
 
 import { artFrame, type Face, type Vec2 } from "./net";
-import { fontOf, newElementId, type TextElement } from "./design";
+import { fontOf, newElementId, type PhotoPlace, type TextElement } from "./design";
 
 /** Smallest font size a resize can reach, in mm: still legible once printed. */
 export const MIN_TEXT_SIZE = 2;
 
-const dist = (el: TextElement, p: Vec2) => Math.hypot(p[0] - el.x, p[1] - el.y);
+const dist = (el: { x: number; y: number }, p: Vec2) => Math.hypot(p[0] - el.x, p[1] - el.y);
 
 /** How much wider bold glyphs run than regular ones. */
 const BOLD_WIDER = 1.08;
@@ -34,7 +34,7 @@ const SNAP = 4;
  * Drag the turn handle (straight above the text) to `pointer`: the text turns
  * to face it, in whole degrees, snapping straight near 0°, 90°, 180° and -90°.
  */
-export function rotateText(el: TextElement, pointer: Vec2): TextElement {
+export function rotateText<T extends { x: number; y: number; rotate: number }>(el: T, pointer: Vec2): T {
   let deg = Math.round((Math.atan2(pointer[0] - el.x, el.y - pointer[1]) * 180) / Math.PI);
   const straight = Math.round(deg / 90) * 90;
   if (Math.abs(deg - straight) <= SNAP) deg = straight;
@@ -48,6 +48,19 @@ export function rotateText(el: TextElement, pointer: Vec2): TextElement {
  */
 export function resizeText(el: TextElement, from: Vec2, to: Vec2): TextElement {
   return { ...el, size: Math.max(MIN_TEXT_SIZE, el.size * (dist(el, to) / dist(el, from))) };
+}
+
+/** Smallest a photo can be made, as a share of its face. */
+export const MIN_PHOTO_SCALE = 0.1;
+
+/** The box a page's photo fills, unturned, centred on (x, y): the face's own box, scaled. */
+export function photoBox(place: PhotoPlace, face: { w: number; h: number }) {
+  return { w: face.w * place.scale, h: face.h * place.scale };
+}
+
+/** Drag the photo's corner handle from `from` to `to`: it scales about its middle, as text does. */
+export function resizePhoto(place: PhotoPlace, from: Vec2, to: Vec2): PhotoPlace {
+  return { ...place, scale: Math.max(MIN_PHOTO_SCALE, place.scale * (dist(place, to) / Math.max(1e-6, dist(place, from)))) };
 }
 
 /**

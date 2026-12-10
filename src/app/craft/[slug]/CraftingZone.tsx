@@ -16,6 +16,7 @@ import {
   loadColours,
   PALETTE,
   PATTERNS,
+  PHOTO_ID,
   readImage,
   saveColours,
   swatchFor,
@@ -115,6 +116,7 @@ export function CraftingZone({ slug }: { slug: string }) {
   const workspace = useRef<WorkspaceHandle>(null);
   /** The element picked on the close-up page, if any. */
   const [active, setActive] = useState<string | null>(null);
+  const [noticeClosed, setNoticeClosed] = useState(false);
   /** A short note along the bottom. */
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | null>(null);
@@ -214,6 +216,22 @@ export function CraftingZone({ slug }: { slug: string }) {
     const pageId = selected;
     const onPage = (pageId && design[pageId]) || BLANK_FACE;
     const picked = onPage.elements.find((e) => e.id === active);
+    // The photo picked: Delete or Backspace takes it off the page, Escape lets it go.
+    if (pageId && active === PHOTO_ID && onPage.image) {
+      const onPhotoKey = (e: KeyboardEvent) => {
+        const a = document.activeElement;
+        if (a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement || (a instanceof HTMLElement && a.isContentEditable)) return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key === "Escape") setActive(null);
+        else if (e.key === "Delete" || e.key === "Backspace") {
+          e.preventDefault();
+          setDesign({ ...design, [pageId]: { ...onPage, image: undefined, photo: undefined } });
+          setActive(null);
+        }
+      };
+      window.addEventListener("keydown", onPhotoKey);
+      return () => window.removeEventListener("keydown", onPhotoKey);
+    }
     if (!pageId || !picked) return;
     const typing = () => {
       const a = document.activeElement;
@@ -272,6 +290,8 @@ export function CraftingZone({ slug }: { slug: string }) {
   const pickPage = (id: string | null) => {
     setSelected(id);
     setActive(null);
+    // Closing the "Select a page" bar holds until the next time no page is picked.
+    setNoticeClosed(false);
   };
   /** New text sits in the middle of the page, picked, with the net laid flat and the page close up. */
   const addText = () => {
@@ -326,6 +346,7 @@ export function CraftingZone({ slug }: { slug: string }) {
       const image = await readImage(file);
       setUploads((u) => [image, ...u.filter((x) => x !== image)]);
       update({ image });
+      setActive(PHOTO_ID);
     } catch {
       flash("That image couldn't be read");
     } finally {
@@ -347,6 +368,8 @@ export function CraftingZone({ slug }: { slug: string }) {
     </button>
   );
   const floating = `${panel} pointer-events-auto`;
+  // With no page picked, everything in the tool card rests, faded, until a page is clicked.
+  const resting = face ? "" : "pointer-events-none opacity-35";
 
   return (
     <div className={appPage}>
@@ -397,6 +420,31 @@ export function CraftingZone({ slug }: { slug: string }) {
               <TextBar el={activeText} swatches={swatches} onMix={saveColour} onStyle={styleText} onDuplicate={duplicateText} onDelete={deleteText} />
             )}
           </div>
+
+          {/* With no page picked, the tools rest faded; this says what they wait for, across from the tool card to the right edge. */}
+          {!face && !noticeClosed && (
+            <div
+              role="status"
+              className="pointer-events-auto absolute inset-x-2 top-0 flex items-center gap-4 rounded-[16px] bg-butter py-2.5 pl-3 pr-2.5 text-ink lg:left-[512px] lg:right-16 lg:top-[22px]"
+            >
+              <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-white/70">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={iconStroke(24, 24)} strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M5 3l14 7-6 2-2 6z" />
+                </svg>
+              </span>
+              <p className="flex-1 font-display text-[30px] leading-[36px]">Select a page</p>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={() => setNoticeClosed(true)}
+                className="grid size-10 shrink-0 place-items-center rounded-full transition-colors hover:bg-white/60"
+              >
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={iconStroke(20, 20)} strokeLinecap="round" aria-hidden>
+                  <path d="M5 5l10 10M15 5L5 15" />
+                </svg>
+              </button>
+            </div>
+          )}
         </section>
 
         {/* Tools for the selected page, in one card on the left: the rail of tools, a dashed line, the picked tool. */}
@@ -406,7 +454,7 @@ export function CraftingZone({ slug }: { slug: string }) {
         >
             <nav
               aria-label="Tools"
-              className="flex shrink-0 gap-1 p-1.5 lg:flex-col"
+              className={`flex shrink-0 gap-1 p-1.5 lg:flex-col ${resting}`}
             >
               {TOOLS.map((t) => {
                 const on = tool === t.id;
@@ -418,6 +466,7 @@ export function CraftingZone({ slug }: { slug: string }) {
                     data-tip={t.name}
                     data-tip-side="right"
                     aria-pressed={on}
+                    disabled={!face}
                     onClick={() => setTool(t.id)}
                     className={`grid size-[54px] place-items-center rounded-[12px] transition-colors ${
                       on ? "bg-dusk text-white" : "text-ink hover:bg-[#E7EDF3] hover:text-dusk"
@@ -438,10 +487,9 @@ export function CraftingZone({ slug }: { slug: string }) {
 
             <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden py-3 pr-1">
               <div className={`px-5 pb-2 pt-1 ${text} ${scrollBody}`}>
-                <h1 className={title}>{TOOLS.find((t) => t.id === tool)!.name}</h1>
+                <h1 className={`${title} ${resting}`}>{TOOLS.find((t) => t.id === tool)!.name}</h1>
 
-                {/* With no page picked, the tool shows but rests, faded, until a page is clicked. */}
-                <fieldset disabled={!face} className={`mt-4 min-w-0 ${face ? "" : "pointer-events-none opacity-35"}`}>
+                <fieldset disabled={!face} className={`mt-4 min-w-0 ${resting}`}>
                 {/* The page's ground: a colour, and a pattern drawn over it in a darker tone of that colour. */}
                 {tool === "background" && (
                   <div className="space-y-5">
@@ -505,7 +553,10 @@ export function CraftingZone({ slug }: { slug: string }) {
                               aria-label={`Photo ${i + 1}`}
                               aria-pressed={on}
                               data-tip={on ? "Take it off this page" : "Put it on this page"}
-                              onClick={() => update({ image: on ? undefined : src })}
+                              onClick={() => {
+                                update(on ? { image: undefined, photo: undefined } : { image: src });
+                                setActive(on ? null : PHOTO_ID);
+                              }}
                               className={`aspect-square w-full overflow-hidden rounded-[12px] border-[length:var(--line)] transition-[scale,border-color] hover:scale-110 ${
                                 on ? "border-dusk" : "border-transparent"
                               }`}

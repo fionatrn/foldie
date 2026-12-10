@@ -1,5 +1,5 @@
-import { accentOn, fontOf, inkOn, type FaceDesign, type TextElement } from "@/lib/design";
-import { textBox } from "@/lib/elements";
+import { accentOn, fontOf, inkOn, PHOTO_COVER, type FaceDesign, type TextElement } from "@/lib/design";
+import { photoBox, textBox } from "@/lib/elements";
 import { artFrame, type Face } from "@/lib/net";
 
 const SPARKLE = "M0,-1 C0.12,-0.12 0.12,-0.12 1,0 C0.12,0.12 0.12,0.12 0,1 C-0.12,0.12 -0.12,0.12 -1,0 C-0.12,-0.12 -0.12,-0.12 0,-1Z";
@@ -76,6 +76,8 @@ export function FaceArt({ face, design, clipId }: { face: Face; design: FaceDesi
   const { cx, cy, rot, w, h } = artFrame(face);
   const poly = face.points.map((p) => p.join(",")).join(" ");
   const ink = design.image ? "#FFFFFF" : inkOn(design.fill);
+  const place = design.photo ?? PHOTO_COVER;
+  const photo = photoBox(place, { w, h });
 
   return (
     <g>
@@ -91,10 +93,11 @@ export function FaceArt({ face, design, clipId }: { face: Face; design: FaceDesi
           {design.image && (
             <image
               href={design.image}
-              x={-w / 2}
-              y={-h / 2}
-              width={w}
-              height={h}
+              transform={`translate(${place.x} ${place.y}) rotate(${place.rotate})`}
+              x={-photo.w / 2}
+              y={-photo.h / 2}
+              width={photo.w}
+              height={photo.h}
               preserveAspectRatio="xMidYMid slice"
             />
           )}

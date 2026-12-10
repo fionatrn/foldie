@@ -40,6 +40,12 @@ function drag(target: Element, from: [number, number], to: [number, number]) {
   fireEvent.pointerUp(surface(), { clientX: x1, clientY: y1, pointerId: 1 });
 }
 
+/** With a page picked, the first click on another lets it go and the second picks the other. */
+async function pickAnother(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click(page(name));
+  await user.click(page(name));
+}
+
 /** The drawn text on the net (not the box around it). */
 const drawnText = (text: string) => within(surface()).getByText(text, { selector: "tspan" }).closest("text")!;
 
@@ -72,7 +78,7 @@ describe("crafting zone: picking and zooming", () => {
     expect(veiled("Lid")).toBe(false);
     expect(veiled("Front")).toBe(true);
 
-    await user.click(page("Front"));
+    await pickAnother(user, "Front");
     expect(veiled("Front")).toBe(false);
     expect(veiled("Lid")).toBe(true);
   });
@@ -159,7 +165,7 @@ describe("crafting zone: picking and zooming", () => {
     const start = zoom();
     await user.click(screen.getByRole("button", { name: "Zoom out" }));
 
-    await user.click(page("Back"));
+    await pickAnother(user, "Back");
 
     expect(veiled("Back")).toBe(false);
     expect(zoom()).toBeGreaterThan(start * 2);
@@ -217,15 +223,19 @@ describe("crafting zone: picking and zooming", () => {
     expect(turn()).toBe(45);
   });
 
-  it("glides on to a neighbouring page clicked while zoomed in", async () => {
+  it("lets the page go when a veiled page beside it is clicked, and glides back out to the net", async () => {
     const user = userEvent.setup();
     render(<CraftingZone slug="cube" />);
     flatten();
-    await user.dblClick(page("Back"));
+    const start = zoom();
+    await pickAnother(user, "Back");
 
     await user.click(page("Base"));
 
+    expect(screen.getByText("Select a page")).toBeInTheDocument();
+    expect(veiled("Back")).toBe(false);
     expect(veiled("Base")).toBe(false);
+    expect(zoom()).toBeCloseTo(start);
     expect(turn()).toBe(0);
   });
 });
@@ -372,7 +382,7 @@ describe("crafting zone: fonts and the clipboard", () => {
     await addText(user);
     const clip = clipboard("copy");
 
-    await user.click(page("Front"));
+    await pickAnother(user, "Front");
     clipboard("paste", clip);
 
     expect(veiled("Front")).toBe(false);
@@ -439,7 +449,7 @@ describe("crafting zone: keeping the work", () => {
     localStorage.setItem("foldie:design:cube", JSON.stringify({ front: { fill: "#FFFFFF", pattern: "none", text: "old note" } }));
     render(<CraftingZone slug="cube" />);
 
-    await user.click(page("Front"));
+    await pickAnother(user, "Front");
     expect(within(surface()).getByRole("button", { name: "Text: old note" })).toBeInTheDocument();
   });
 });

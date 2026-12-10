@@ -20,10 +20,10 @@ import {
   type Camera,
   type Matrix,
 } from "@/lib/camera";
-import { BLANK_FACE, fontOf, type Design, type FaceDesign, type FaceElement } from "@/lib/design";
-import { resizeText, rotateText, textBox } from "@/lib/elements";
+import { BLANK_FACE, fontOf, PHOTO_COVER, PHOTO_ID, type Design, type FaceDesign, type FaceElement, type PhotoPlace } from "@/lib/design";
+import { photoBox, resizePhoto, resizeText, rotateText, textBox } from "@/lib/elements";
 import { LINE } from "@/lib/line";
-import type { Face, NetTemplate, Vec2 } from "@/lib/net";
+import { artFrame, type Face, type NetTemplate, type Vec2 } from "@/lib/net";
 import { ViewControls } from "./ViewControls";
 
 export type WorkspaceHandle = {
@@ -53,7 +53,7 @@ type Props = {
 export type Room = { left: number; top: number; right: number; bottom: number };
 
 type DragMode = "move" | "resize" | "turn";
-type Drag = { mode: DragMode; start: Vec2; from: FaceElement };
+type Drag = { mode: DragMode; start: Vec2 } & ({ from: FaceElement } | { from: PhotoPlace; photo: true });
 
 /** Size used before the view has been measured (and in tests, where nothing has a size). */
 const FALLBACK = 600;
@@ -196,14 +196,14 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
   );
 
   // A new page picked: glide to it, centred, the right way up and filling the view, however far out you were.
-  // Nothing picked: the view stays as it is.
+  // The page let go: glide back out to the whole net, so the next page is there to pick.
   const shownFace = useRef(face);
   useEffect(() => {
     const prev = shownFace.current;
     shownFace.current = face;
-    if (prev === face || !face) return;
-    glideTo(pageFit(face, sizeRef.current));
-  }, [face, glideTo, pageFit]);
+    if (prev === face) return;
+    glideTo(face ? pageFit(face, sizeRef.current) : netFit(sizeRef.current));
+  }, [face, glideTo, pageFit, netFit]);
 
   // Wheel and Safari's pinch gestures need non-passive listeners to keep the page itself from zooming.
   useEffect(() => {
@@ -272,6 +272,9 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
   // While dragging, the element changes here and is saved once on letting go.
   const [draft, setDraft] = useState<FaceElement | null>(null);
   const elements = draft ? page.elements.map((e) => (e.id === draft.id ? draft : e)) : page.elements;
+  // The photo, the same: moved, sized and turned here, saved on letting go.
+  const [photoDraft, setPhotoDraft] = useState<PhotoPlace | null>(null);
+  const photo = page.image ? (photoDraft ?? page.photo ?? PHOTO_COVER) : null;
 
   const local = (e: React.PointerEvent | React.MouseEvent): Vec2 => {
     const r = svg.current!.getBoundingClientRect();
@@ -287,6 +290,16 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
     if (e.button !== 0 || editing === el.id) return;
     stopGlide();
     drag.current = { mode, start: toFrame(e), from: el };
+    svg.current!.setPointerCapture(e.pointerId);
+  };
+
+  const startPhotoDrag = (e: React.PointerEvent, place: PhotoPlace, mode: DragMode) => {
+    e.stopPropagation();
+    pressed.current = PHOTO_ID;
+    onActive(PHOTO_ID);
+    if (e.button !== 0) return;
+    stopGlide();
+    drag.current = { mode, start: toFrame(e), from: place, photo: true };
     svg.current!.setPointerCapture(e.pointerId);
   };
 
@@ -307,6 +320,14 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
 
   const onPointerMove = (e: React.PointerEvent) => {
     const d = drag.current;
+    if (d && "photo" in d) {
+      const p = toFrame(e);
+      const at = d.from;
+      if (d.mode === "resize") setPhotoDraft(resizePhoto(at, d.start, p));
+      else if (d.mode === "turn") setPhotoDraft(rotateText(at, p));
+      else setPhotoDraft({ ...at, x: at.x + p[0] - d.start[0], y: at.y + p[1] - d.start[1] });
+      return;
+    }
     if (d) {
       const p = toFrame(e);
       const el = d.from;
@@ -350,6 +371,10 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
     pointers.current.delete(e.pointerId);
     if (!pointers.current.size) setPanning(false);
     drag.current = null;
+    if (photoDraft) {
+      setPhotoDraft(null);
+      onChange({ ...page, photo: photoDraft });
+    }
     if (!draft) return;
     setDraft(null);
     change(draft.id, draft);
@@ -368,7 +393,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
 
   // The text being written shows in the field, not twice.
   const shown: Design = selected
-    ? { ...design, [selected]: { ...page, elements: elements.filter((e) => e.id !== editing) } }
+    ? { ...design, [selected]: { ...page, ...(photo && { photo }), elements: elements.filter((e) => e.id !== editing) } }
     : design;
   const pageOf = (target: EventTarget) => (target as Element).closest?.("[data-face]")?.getAttribute("data-face") ?? null;
   /** Element handles keep one size on screen, whatever the zoom. */
@@ -414,18 +439,39 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
             selected={selected}
             onSelect={(id) => {
               if (moved.current) return;
+              // With a page picked, the others lie veiled around it: a click there is a click out, and lets the page go.
+              if (selected && id !== selected) {
+                onSelect(null);
+                onActive(null);
+                return;
+              }
               onSelect(id);
-              if (id !== selected) onActive(null);
             }}
             nested
           />
         </g>
         {frame && (
           <g data-page-frame transform={`matrix(${frame.join(" ")})`}>
+            {/* The photo lies under the texts, so they stay on top to pick. */}
+            {photo && face && (
+              <ElementBox
+                at={photo}
+                size={photoBox(photo, artFrame(face))}
+                label="Photo"
+                what="photo"
+                picked={active === PHOTO_ID}
+                handle={handle}
+                onDrag={(e, mode) => startPhotoDrag(e, photo, mode)}
+                editing={false}
+              />
+            )}
             {elements.map((el) => (
               <ElementBox
                 key={el.id}
-                el={el}
+                at={el}
+                size={textBox(el)}
+                label={`Text: ${el.text}`}
+                what="text"
                 picked={el.id === active}
                 handle={handle}
                 onDrag={(e, mode) => startDrag(e, el, mode)}
@@ -460,27 +506,34 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
   );
 }
 
-/** The hit area and frame of one element, in the page's frame. */
+/** The hit area and frame of one element or the photo, in the page's frame. */
 function ElementBox({
-  el,
+  at,
+  size: { w, h },
+  label,
+  what,
   picked,
   handle,
   onDrag,
   editing,
 }: {
-  el: FaceElement;
+  at: { x: number; y: number; rotate: number };
+  /** The box, unturned, centred on `at`. */
+  size: { w: number; h: number };
+  label: string;
+  /** Names the handles: "Turn text", "Resize photo". */
+  what: string;
   picked: boolean;
   handle: number;
   onDrag: (e: React.PointerEvent, mode: DragMode) => void;
   editing: boolean;
 }) {
-  const { w, h } = textBox(el);
   return (
     <g
       role="button"
-      aria-label={`Text: ${el.text}`}
+      aria-label={label}
       aria-pressed={picked}
-      transform={`translate(${el.x} ${el.y}) rotate(${el.rotate})`}
+      transform={`translate(${at.x} ${at.y}) rotate(${at.rotate})`}
       className="cursor-move outline-none"
       onPointerDown={(e) => onDrag(e, "move")}
     >
@@ -498,14 +551,14 @@ function ElementBox({
       {picked && !editing && (
         <>
           <line y1={-h / 2} y2={-h / 2 - handle * 2} stroke="#6A83A3" strokeWidth={LINE} vectorEffect="non-scaling-stroke" />
-          <Handle label="Turn text" cx={0} cy={-h / 2 - handle * 3} r={handle} cursor="grab" onDrag={(e) => onDrag(e, "turn")}>
+          <Handle label={`Turn ${what}`} cx={0} cy={-h / 2 - handle * 3} r={handle} cursor="grab" onDrag={(e) => onDrag(e, "turn")}>
             {/* A circling arrow, its head at the lower right: turn */}
             <g transform="rotate(-135)">
               <path d="M0 -4.5A4.5 4.5 0 1 1 -4.5 0" />
               <path d="M-6.8 0.6L-4.5 -1.8L-2.2 0.6" />
             </g>
           </Handle>
-          <Handle label="Resize text" cx={w / 2} cy={h / 2} r={handle} cursor="nwse-resize" onDrag={(e) => onDrag(e, "resize")}>
+          <Handle label={`Resize ${what}`} cx={w / 2} cy={h / 2} r={handle} cursor="nwse-resize" onDrag={(e) => onDrag(e, "resize")}>
             {/* A two-headed arrow along the corner: size */}
             <path d="M-3.8 -3.8L3.8 3.8" />
             <path d="M-3.8 0V-3.8H0M3.8 0V3.8H0" />
