@@ -91,6 +91,12 @@ const TOOLS = [
 ] as const;
 type ToolId = (typeof TOOLS)[number]["id"];
 
+/** A field has the keys: the shortcuts here leave them to it. */
+function isTyping() {
+  const a = document.activeElement;
+  return a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement || (a instanceof HTMLElement && a.isContentEditable);
+}
+
 function Plus() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
@@ -111,7 +117,7 @@ function Pages() {
 
 export function CraftingZone({ slug }: { slug: string }) {
   const router = useRouter();
-  const { net, design, setDesign, save, storageOk } = useProject(slug);
+  const { net, design, setDesign, undo, redo, save, storageOk } = useProject(slug);
   // Nothing picked to begin with: the tools rest and "Select a page" says what they wait for.
   const [selected, setSelected] = useState<string | null>(null);
   const workspace = useRef<WorkspaceHandle>(null);
@@ -177,12 +183,8 @@ export function CraftingZone({ slug }: { slug: string }) {
     const face = net.faces.find((f) => f.id === pageId);
     const onPage = (pageId && design[pageId]) || BLANK_FACE;
     const picked = onPage.elements.find((e) => e.id === active);
-    const typing = () => {
-      const a = document.activeElement;
-      return a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement || (a instanceof HTMLElement && a.isContentEditable);
-    };
     const onCopy = (e: ClipboardEvent) => {
-      if (!picked || !pageId || typing() || window.getSelection()?.toString()) return;
+      if (!picked || !pageId || isTyping() || window.getSelection()?.toString()) return;
       e.preventDefault();
       e.clipboardData?.setData("text/plain", picked.text);
       copied.current = picked;
@@ -191,7 +193,7 @@ export function CraftingZone({ slug }: { slug: string }) {
       setActive(null);
     };
     const onPaste = (e: ClipboardEvent) => {
-      if (!face || typing()) return;
+      if (!face || isTyping()) return;
       const text = (e.clipboardData?.getData("text/plain") ?? "").trim();
       const mine = copied.current && (!text || text === copied.current.text.trim()) ? copied.current : null;
       const from = mine ?? (text ? { ...textOn(face, text.slice(0, 200)), ...look } : null);
@@ -211,6 +213,25 @@ export function CraftingZone({ slug }: { slug: string }) {
     };
   }, [net, design, selected, active, look, setDesign]);
 
+  // Ctrl/⌘ + Z undoes the last change, and again the one before; Ctrl/⌘ + Shift + Z or Ctrl + Y brings it back.
+  // While a field is being written in, the keys undo the writing there instead.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || isTyping()) return;
+      const key = e.key.toLowerCase();
+      const back = key === "z" && !e.shiftKey;
+      if (!back && !(key === "z" || (key === "y" && !e.shiftKey))) return;
+      e.preventDefault();
+      const now = back ? undo() : redo();
+      if (!now) return;
+      // The picked text or photo may not be on the page any more.
+      const onPage = selected ? now[selected] : null;
+      if (active && !(active === PHOTO_ID ? onPage?.image : onPage?.elements.some((x) => x.id === active))) setActive(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [undo, redo, selected, active]);
+
   // With a text picked: Ctrl/⌘ + B, I and U set it bold, italic or underlined, also while writing it.
   // Delete or Backspace bins it and Escape lets it go, unless it is being written.
   useEffect(() => {
@@ -220,8 +241,7 @@ export function CraftingZone({ slug }: { slug: string }) {
     // The photo picked: Delete or Backspace takes it off the page, Escape lets it go.
     if (pageId && active === PHOTO_ID && onPage.image) {
       const onPhotoKey = (e: KeyboardEvent) => {
-        const a = document.activeElement;
-        if (a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement || (a instanceof HTMLElement && a.isContentEditable)) return;
+        if (isTyping()) return;
         if (e.ctrlKey || e.metaKey || e.altKey) return;
         if (e.key === "Escape") setActive(null);
         else if (e.key === "Delete" || e.key === "Backspace") {
@@ -234,10 +254,6 @@ export function CraftingZone({ slug }: { slug: string }) {
       return () => window.removeEventListener("keydown", onPhotoKey);
     }
     if (!pageId || !picked) return;
-    const typing = () => {
-      const a = document.activeElement;
-      return a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement || (a instanceof HTMLElement && a.isContentEditable);
-    };
     const onKey = (e: KeyboardEvent) => {
       const key = e.key.toLowerCase();
       if ((e.ctrlKey || e.metaKey) && !e.altKey && (key === "b" || key === "i" || key === "u")) {
@@ -248,7 +264,7 @@ export function CraftingZone({ slug }: { slug: string }) {
         setDesign({ ...design, [pageId]: { ...onPage, elements: onPage.elements.map((x) => (x === picked ? { ...x, ...patch } : x)) } });
         return;
       }
-      if (typing() || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (isTyping() || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "Escape") setActive(null);
       else if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
@@ -395,7 +411,7 @@ export function CraftingZone({ slug }: { slug: string }) {
             design={design}
             selected={selected}
             onSelect={pickPage}
-            onChange={(next) => selected && setDesign({ ...design, [selected]: next })}
+            onChange={(next, group) => selected && setDesign({ ...design, [selected]: next }, group)}
             active={active}
             onActive={setActive}
             room={ROOM}

@@ -1,9 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { CUSTOM_NET_KEY, loadDesign, saveDesign, type Design } from "./design";
 import type { NetTemplate } from "./net";
 import { customToTemplate, exampleDesign, getTemplate, type CustomNet } from "./templates";
+
+/** Steps kept to undo; the oldest go first. */
+const MAX_UNDO = 100;
 
 export function loadCustomNet(): CustomNet | null {
   try {
@@ -32,10 +35,45 @@ export function useProject(slug: string) {
     () => (net && loadDesign(slug, net.faces)) || exampleDesign(slug),
   );
   const [storageOk, setStorageOk] = useState(true);
+  /** Designs to go back to, oldest first, and ones undone that can come back, next first. */
+  const past = useRef<Design[]>([]);
+  const future = useRef<Design[]>([]);
+  /** The run of changes the last one belonged to, if any (a text being written letter by letter). */
+  const run = useRef<string | null>(null);
 
-  const setDesign = (next: Design) => {
+  const keep = (next: Design) => {
     setDesignState(next);
     setStorageOk(saveDesign(slug, next));
+  };
+  /**
+   * Changes the design, as one step to undo. Changes in the same `group` one after another
+   * (a text being written) make a single step together.
+   */
+  const setDesign = (next: Design, group?: string) => {
+    if (!group || group !== run.current) past.current = [...past.current.slice(1 - MAX_UNDO), design];
+    run.current = group ?? null;
+    future.current = [];
+    keep(next);
+  };
+  /** Goes one step back; hands back the design it went to, or null with nothing to undo. */
+  const undo = () => {
+    const prev = past.current.at(-1);
+    if (!prev) return null;
+    past.current = past.current.slice(0, -1);
+    future.current = [design, ...future.current];
+    run.current = null;
+    keep(prev);
+    return prev;
+  };
+  /** Brings back the step undone last; hands back the design it went to, or null with nothing to redo. */
+  const redo = () => {
+    const [next, ...rest] = future.current;
+    if (!next) return null;
+    future.current = rest;
+    past.current = [...past.current, design];
+    run.current = null;
+    keep(next);
+    return next;
   };
   const save = () => {
     const ok = saveDesign(slug, design);
@@ -43,5 +81,5 @@ export function useProject(slug: string) {
     return ok;
   };
 
-  return { net, design, setDesign, save, storageOk };
+  return { net, design, setDesign, undo, redo, save, storageOk };
 }

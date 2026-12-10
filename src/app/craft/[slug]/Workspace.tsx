@@ -37,8 +37,11 @@ type Props = {
   /** The page being worked on; null when nothing is picked. */
   selected: string | null;
   onSelect: (faceId: string | null) => void;
-  /** The selected page's design changed (an element added, moved, sized, turned, rewritten or removed). */
-  onChange: (next: FaceDesign) => void;
+  /**
+   * The selected page's design changed (an element added, moved, sized, turned, rewritten or removed).
+   * Changes with the same `group` one after another are one step to undo: a text written letter by letter.
+   */
+  onChange: (next: FaceDesign, group?: string) => void;
   /** The picked element on the selected page. */
   active: string | null;
   onActive: (id: string | null) => void;
@@ -380,8 +383,8 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
     change(draft.id, draft);
   };
 
-  const change = (id: string, patch: Partial<FaceElement>) =>
-    onChange({ ...page, elements: page.elements.map((e) => (e.id === id ? { ...e, ...patch } : e)) });
+  const change = (id: string, patch: Partial<FaceElement>, group?: string) =>
+    onChange({ ...page, elements: page.elements.map((e) => (e.id === id ? { ...e, ...patch } : e)) }, group);
   const finishEditing = () => {
     const el = elements.find((e) => e.id === editing);
     setEditing(null);
@@ -483,7 +486,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
       </svg>
 
       {/* The text being written: plain HTML at screen size over the page, so the caret is a normal hairline at any zoom. */}
-      {writing && frame && <TextField el={writing} frame={frame} onText={(text) => change(writing.id, { text })} onDone={finishEditing} />}
+      {writing && frame && <TextField el={writing} frame={frame} onText={(text) => change(writing.id, { text }, `write:${writing.id}`)} onDone={finishEditing} />}
 
       {controls &&
         createPortal(

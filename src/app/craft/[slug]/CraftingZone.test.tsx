@@ -856,3 +856,72 @@ describe("crafting zone: starting over", () => {
     expect(within(surface()).queryByRole("button", { name: "Text: your text" })).not.toBeInTheDocument();
   });
 });
+
+describe("crafting zone: undo", () => {
+  const texts = () => within(surface()).queryAllByRole("button", { name: /^Text:/ });
+  const startOver = () => screen.getByRole("button", { name: "Start over" });
+  const dialog = () => screen.getByRole("alertdialog", { name: "Start over?" });
+
+  it("undoes the last change with Ctrl + Z, and the ones before with more", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addText(user);
+    await addText(user);
+    expect(texts()).toHaveLength(2);
+
+    await user.keyboard("{Control>}z{/Control}");
+    expect(texts()).toHaveLength(1);
+    await user.keyboard("{Control>}z{/Control}");
+    expect(texts()).toHaveLength(0);
+    // Nothing left to undo: the keys do nothing.
+    await user.keyboard("{Control>}z{/Control}");
+    expect(texts()).toHaveLength(0);
+  });
+
+  it("brings an undone change back with Ctrl + Shift + Z or Ctrl + Y", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addText(user);
+    await addText(user);
+    await user.keyboard("{Control>}z{/Control}{Control>}z{/Control}");
+
+    await user.keyboard("{Control>}{Shift>}z{/Shift}{/Control}");
+    expect(texts()).toHaveLength(1);
+    await user.keyboard("{Control>}y{/Control}");
+    expect(texts()).toHaveLength(2);
+  });
+
+  it("undoes a text written letter by letter in one go", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addText(user);
+    await user.dblClick(within(surface()).getByRole("button", { name: "Text: your text" }));
+    await user.type(screen.getByRole("textbox", { name: "Edit text" }), " here{Escape}");
+    expect(within(surface()).getByRole("button", { name: "Text: your text here" })).toBeInTheDocument();
+
+    await user.keyboard("{Control>}z{/Control}");
+    expect(within(surface()).getByRole("button", { name: "Text: your text" })).toBeInTheDocument();
+  });
+
+  it("undoes starting over", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addText(user);
+    await user.click(startOver());
+    await user.click(within(dialog()).getByRole("button", { name: "Start over" }));
+    expect(texts()).toHaveLength(0);
+
+    await user.keyboard("{Control>}z{/Control}");
+    expect(texts()).toHaveLength(1);
+  });
+
+  it("lets the undone text go when it was picked", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addText(user);
+    expect(textBar()).toBeInTheDocument();
+
+    await user.keyboard("{Control>}z{/Control}");
+    expect(screen.queryByRole("toolbar", { name: "Text" })).not.toBeInTheDocument();
+  });
+});
