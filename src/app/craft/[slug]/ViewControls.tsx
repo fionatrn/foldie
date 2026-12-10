@@ -23,7 +23,7 @@ export function ControlButton({
     <button
       type="button"
       aria-label={label}
-      title={label}
+      data-tip={label}
       onClick={onClick}
       disabled={disabled}
       className={`${round} disabled:pointer-events-none disabled:opacity-35`}
@@ -78,7 +78,7 @@ export function ViewControls({
       <button
         type="button"
         aria-label="Turn"
-        title="Turn a quarter · drag sideways to turn freely"
+        data-tip="Turn a quarter · drag sideways to turn freely"
         onPointerDown={(e) => {
           if (e.button !== 0) return;
           dial.current = { x: e.clientX, dragged: false };

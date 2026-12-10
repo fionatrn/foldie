@@ -538,11 +538,11 @@ function Handle({
     <g
       role="button"
       aria-label={label}
+      data-tip={label}
       transform={`translate(${cx} ${cy}) scale(${r / HANDLE_PX})`}
       style={{ cursor }}
       onPointerDown={onDrag}
     >
-      <title>{label}</title>
       <circle r={HANDLE_PX} fill="#FFFFFF" stroke="#6A83A3" strokeWidth={LINE} vectorEffect="non-scaling-stroke" />
       <g
         fill="none"

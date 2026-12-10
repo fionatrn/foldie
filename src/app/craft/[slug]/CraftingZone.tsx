@@ -103,7 +103,7 @@ function SwatchButton({ swatch, on, onPick, name = swatch.name }: { swatch: Swat
   return (
     <button
       type="button"
-      title={name}
+      data-tip={name}
       aria-label={name}
       aria-pressed={on}
       onClick={onPick}
@@ -426,7 +426,7 @@ export function CraftingZone({ slug }: { slug: string }) {
                           ref={mixButton}
                           type="button"
                           aria-label="Mix your own colour"
-                          title="Mix your own colour"
+                          data-tip="Mix your own colour"
                           aria-haspopup="dialog"
                           aria-expanded={mixing}
                           onClick={() => setMixing((m) => !m)}
@@ -508,7 +508,7 @@ export function CraftingZone({ slug }: { slug: string }) {
                               type="button"
                               aria-label={`Photo ${i + 1}`}
                               aria-pressed={on}
-                              title={on ? "Take it off this page" : "Put it on this page"}
+                              data-tip={on ? "Take it off this page" : "Put it on this page"}
                               onClick={() => update({ image: on ? undefined : src })}
                               className={`size-[76px] overflow-hidden rounded-[12px] border-[length:var(--line)] transition-[scale,border-color] hover:scale-110 ${
                                 on ? "border-dusk" : "border-transparent"
@@ -537,7 +537,7 @@ export function CraftingZone({ slug }: { slug: string }) {
                             key={f.id}
                             type="button"
                             aria-pressed={shownFont === f.id}
-                            title={activeText ? `Set the picked text in ${f.name}` : `New text in ${f.name}`}
+                            data-tip={activeText ? `Set the picked text in ${f.name}` : `New text in ${f.name}`}
                             onClick={() => pickFont(f.id)}
                             className="group block w-[76px] text-center"
                           >
@@ -560,7 +560,7 @@ export function CraftingZone({ slug }: { slug: string }) {
                         <button
                           type="button"
                           aria-label="Ink that suits the page"
-                          title="Ink that suits the page"
+                          data-tip="Ink that suits the page"
                           aria-pressed={!shownInk}
                           onClick={() => pickInk(undefined)}
                           className={`grid size-[34px] place-items-center rounded-full border-[length:var(--line)] border-ink-soft/30 bg-[linear-gradient(135deg,#FFFFFF_50%,#3A3836_50%)] outline-offset-2 transition-transform hover:scale-110 ${

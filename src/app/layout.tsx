@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Lora, Nunito, Pacifico, Special_Elite, Sunshiney, Swanky_and_Moo_Moo } from "next/font/google";
+import { HoverTips } from "@/components/HoverTips";
 import "./globals.css";
 
 const sunshiney = Sunshiney({ weight: "400", subsets: ["latin"], variable: "--font-sunshiney" });
@@ -22,6 +23,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         <div className="mist" aria-hidden />
         {children}
+        <HoverTips />
       </body>
     </html>
   );

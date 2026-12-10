@@ -294,7 +294,7 @@ export function NetEditor() {
               ))}
 
             {[...ghosts.entries()].map(([id, g]) => (
-              <g key={id} className="group cursor-pointer" onClick={() => addCell(g.col, g.row)}>
+              <g key={id} className="group cursor-pointer" onClick={() => addCell(g.col, g.row)} data-tip="Add a page here">
                 <rect
                   x={g.col * s + s * 0.08}
                   y={g.row * s + s * 0.08}
@@ -319,7 +319,6 @@ export function NetEditor() {
                 >
                   +
                 </text>
-                <title>Add a page here</title>
               </g>
             ))}
 
@@ -366,9 +365,8 @@ export function NetEditor() {
                     vectorEffect="non-scaling-stroke"
                     className="cursor-pointer opacity-0 transition-opacity hover:opacity-80"
                     onClick={() => toggleTab(e.face, e.edge)}
-                  >
-                    <title>{e.kind === "tab" ? "Remove glue tab" : "Add glue tab"}</title>
-                  </line>
+                    data-tip={e.kind === "tab" ? "Remove glue tab" : "Add glue tab"}
+                  />
                 )}
               </g>
             ))}
