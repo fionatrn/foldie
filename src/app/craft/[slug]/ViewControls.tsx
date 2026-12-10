@@ -1,12 +1,12 @@
 "use client";
 
 import { useRef, type ReactNode } from "react";
-import { LINE } from "@/lib/line";
+import { iconStroke } from "@/lib/line";
 
 /** Movement (px) before a press on the turn dial becomes a drag rather than a click. */
 const SLOP = 4;
 
-const round = "grid size-9 place-items-center rounded-full text-ink transition-colors hover:bg-[#E7EDF3] hover:text-dusk";
+const round = "grid size-[42px] place-items-center rounded-full text-ink transition-colors hover:bg-[#E7EDF3] hover:text-dusk";
 
 export function ControlButton({
   label,
@@ -28,7 +28,7 @@ export function ControlButton({
       disabled={disabled}
       className={`${round} disabled:pointer-events-none disabled:opacity-35`}
     >
-      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth={LINE} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={iconStroke(24, 24)} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         {children}
       </svg>
     </button>
@@ -64,16 +64,16 @@ export function ViewControls({
   return (
     <>
       <ControlButton label="Zoom out" disabled={!canZoomOut} onClick={() => onZoom(1 / 1.4)}>
-        <path d="M4 9h10" />
+        <path d="M4.5 12h15" />
       </ControlButton>
-      <output aria-label="Zoom" className="w-[52px] text-center text-[16px] leading-none tabular-nums text-ink-soft">
+      <output aria-label="Zoom" className="relative -mx-3 w-[42px] text-center text-[16px] leading-none tabular-nums text-ink-soft">
         {Math.round(percent)}%
       </output>
       <ControlButton label="Zoom in" onClick={() => onZoom(1.4)}>
-        <path d="M4 9h10M9 4v10" />
+        <path d="M4.5 12h15M12 4.5v15" />
       </ControlButton>
       <ControlButton label={fitLabel} onClick={onFit}>
-        <path d="M3 7V3h4M11 3h4v4M15 11v4h-4M7 15H3v-4" />
+        <path d="M4 9.5V4h5.5M14.5 4H20v5.5M20 14.5V20h-5.5M9.5 20H4v-5.5" />
       </ControlButton>
       <button
         type="button"
@@ -102,10 +102,10 @@ export function ViewControls({
         }}
         className={`${round} cursor-ew-resize touch-none`}
       >
-        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth={LINE} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={iconStroke(24, 24)} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           {/* A circling arrow, clockwise: turn */}
-          <path d="M14.5 9A5.5 5.5 0 1 1 9 3.5h2.5" />
-          <path d="M9.5 1.5l2 2-2 2" />
+          <path d="M20 12.5A8 8 0 1 1 12 4.5h3" />
+          <path d="M12.5 2l2.5 2.5-2.5 2.5" />
         </svg>
       </button>
     </>

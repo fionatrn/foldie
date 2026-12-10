@@ -27,7 +27,7 @@ import {
 } from "@/lib/design";
 import { pasteText } from "@/lib/elements";
 import type { Face } from "@/lib/net";
-import { LINE } from "@/lib/line";
+import { iconStroke } from "@/lib/line";
 import { exampleDesign } from "@/lib/templates";
 import { useProject } from "@/lib/useProject";
 import { ColourRow } from "./ColourRow";
@@ -62,7 +62,7 @@ const TOOLS = [
     icon: (
       <>
         <path d="M7.4 5.5C11.8 5.3 16.5 5.8 24.5 5.4C25.8 5.4 26.5 6 26.5 7.3C26.3 12.2 26.7 17.6 26.4 24.6C26.4 25.9 25.8 26.5 24.5 26.5C19.4 26.3 14.2 26.7 7.5 26.5C6.2 26.5 5.5 25.9 5.6 24.6C5.8 18.9 5.3 13.4 5.5 7.4C5.5 6.1 6.1 5.5 7.4 5.5Z" />
-        <path d="M11 11.1L11.1 11.2M20.9 11L21 11.1M16 16L16.1 16.1M11.1 20.9L11.2 21M21 21L21.1 21.1" strokeWidth={3.4} />
+        <path d="M11 11.1L11.1 11.2M20.9 11L21 11.1M16 16L16.1 16.1M11.1 20.9L11.2 21M21 21L21.1 21.1" strokeWidth={iconStroke(32, 32) * 1.45} />
       </>
     ),
   },
@@ -93,7 +93,7 @@ type ToolId = (typeof TOOLS)[number]["id"];
 function Plus() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
-      <path d="M8 2.5v11M2.5 8h11" stroke="currentColor" strokeWidth={LINE} strokeLinecap="round" />
+      <path d="M8 2.5v11M2.5 8h11" stroke="currentColor" strokeWidth={iconStroke(16, 16)} strokeLinecap="round" />
     </svg>
   );
 }
@@ -102,8 +102,8 @@ function Plus() {
 function Pages() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
-      <rect x="2" y="5" width="9" height="9" rx="2" stroke="currentColor" strokeWidth={LINE} />
-      <path d="M5 2h7a2 2 0 0 1 2 2v7" stroke="currentColor" strokeWidth={LINE} strokeLinecap="round" />
+      <rect x="2" y="5" width="9" height="9" rx="2" stroke="currentColor" strokeWidth={iconStroke(16, 16)} />
+      <path d="M5 2h7a2 2 0 0 1 2 2v7" stroke="currentColor" strokeWidth={iconStroke(16, 16)} strokeLinecap="round" />
     </svg>
   );
 }
@@ -423,7 +423,7 @@ export function CraftingZone({ slug }: { slug: string }) {
                       on ? "bg-dusk text-white" : "text-ink hover:bg-[#E7EDF3] hover:text-dusk"
                     }`}
                   >
-                    <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth={iconStroke(32, 32)} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                       {t.icon}
                     </svg>
                   </button>
@@ -583,7 +583,7 @@ export function CraftingZone({ slug }: { slug: string }) {
               className="grid size-[42px] place-items-center rounded-full text-ink transition-colors hover:bg-[#E7EDF3] hover:text-dusk"
             >
               {/* A rubber, rubbing out down to the paper: drawn by hand like the tools in the rail */}
-              <svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth={iconStroke(30, 32)} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d="M14.7 25.1C12.3 22.8 9.9 20.5 7.5 18.1C6.7 17.3 6.7 16.3 7.5 15.5C10.7 12.2 14 9 17.2 5.8C18 5 19 5 19.8 5.8C21.9 7.9 24.1 10 26.2 12.1C27 12.9 27 13.9 26.2 14.7C23 17.9 19.8 21.3 16.6 24.5C16 25.2 15.3 25.5 14.7 25.1Z" />
                 <path d="M12.2 10.8C15.3 13.9 18.3 16.9 21.3 19.9" />
                 <path d="M18.4 26.3C21.1 26.1 23.9 26.4 26.6 26.2" />

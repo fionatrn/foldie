@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { panel, text } from "@/components/appStyles";
 import { FONTS, fontOf, TEXT_ALIGNS, type Swatch, type TextElement, type TextLook } from "@/lib/design";
-import { LINE } from "@/lib/line";
+import { iconStroke } from "@/lib/line";
 import { ColourRow } from "./ColourRow";
 import { AUTO_INK } from "./SwatchButton";
 
@@ -17,7 +17,7 @@ const popover = `${panel} absolute left-0 top-full z-20 mt-2 p-3.5 ${text} motio
 
 function Icon({ children }: { children: ReactNode }) {
   return (
-    <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth={LINE} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg width="24" height="24" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth={iconStroke(24, 22)} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       {children}
     </svg>
   );
@@ -106,7 +106,7 @@ export function TextBar({
         >
           <span style={{ fontFamily: font.family }}>{font.name}</span>
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden>
-            <path d="M3.5 6 8 10.5 12.5 6" stroke="currentColor" strokeWidth={LINE} strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M3.5 6 8 10.5 12.5 6" stroke="currentColor" strokeWidth={iconStroke(14, 16)} strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </button>
         {open === "font" && (
@@ -179,7 +179,7 @@ export function TextBar({
       <Divider />
       <button type="button" aria-label="Bold" data-tip="Bold" aria-pressed={!!el.bold} onClick={() => onStyle({ bold: !el.bold })} className={toggle(!!el.bold)}>
         <Icon>
-          <path d="M7 4.5h4.5a3 3 0 0 1 0 6H7zM7 10.5h5.5a3.5 3.5 0 0 1 0 7H7z" strokeWidth={LINE * 1.4} />
+          <path d="M7 4.5h4.5a3 3 0 0 1 0 6H7zM7 10.5h5.5a3.5 3.5 0 0 1 0 7H7z" strokeWidth={iconStroke(24, 22) * 1.3} />
         </Icon>
       </button>
       <button type="button" aria-label="Italic" data-tip="Italic" aria-pressed={!!el.italic} onClick={() => onStyle({ italic: !el.italic })} className={toggle(!!el.italic)}>

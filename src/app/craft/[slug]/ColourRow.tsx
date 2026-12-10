@@ -2,14 +2,14 @@
 
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import type { Swatch } from "@/lib/design";
-import { LINE } from "@/lib/line";
+import { iconStroke } from "@/lib/line";
 import { ColourPicker } from "./ColourPicker";
 import { SwatchButton } from "./SwatchButton";
 
 function Plus() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
-      <path d="M8 2.5v11M2.5 8h11" stroke="currentColor" strokeWidth={LINE} strokeLinecap="round" />
+      <path d="M8 2.5v11M2.5 8h11" stroke="currentColor" strokeWidth={iconStroke(16, 16)} strokeLinecap="round" />
     </svg>
   );
 }
