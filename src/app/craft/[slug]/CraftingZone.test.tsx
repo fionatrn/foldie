@@ -494,6 +494,21 @@ describe("crafting zone: layout", () => {
     expect(foldSlider()).toHaveValue("0.5");
   });
 
+  it("moves the folded shape up, down and sideways: two fingers on a trackpad, or a drag with Shift held", () => {
+    render(<CraftingZone slug="cube" />);
+    const shape = document.querySelector("#craft-3d-front")!.closest("svg")!;
+    const moved = () => shape.parentElement!.style.transform;
+    expect(moved()).toBe("translate(0px, 0px)");
+
+    fireEvent.wheel(shape, { deltaX: 30, deltaY: 10 });
+    expect(moved()).toBe("translate(-30px, -10px)");
+
+    fireEvent.pointerDown(shape, { pointerId: 3, clientX: 100, clientY: 100, button: 0, shiftKey: true });
+    fireEvent.pointerMove(shape, { pointerId: 3, clientX: 140, clientY: 160 });
+    fireEvent.pointerUp(shape, { pointerId: 3, clientX: 140, clientY: 160 });
+    expect(moved()).toBe("translate(10px, 50px)");
+  });
+
   it("lays the net flat to place new text on the page", async () => {
     const user = userEvent.setup();
     render(<CraftingZone slug="cube" />);

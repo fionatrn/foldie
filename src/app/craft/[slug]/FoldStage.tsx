@@ -24,12 +24,14 @@ type Props = {
 };
 
 /**
- * How the shape is shown: turned to `turn`, zoomed by `zoom`, and `focus` of
- * the way from the whole shape (0) to the picked page filling the view (1).
+ * How the shape is shown: turned to `turn`, zoomed by `zoom`, `focus` of the
+ * way from the whole shape (0) to the picked page filling the view (1), and
+ * moved `pan` pixels across the screen.
  */
-type View = { turn: Quat; zoom: number; focus: number };
+type View = { turn: Quat; zoom: number; focus: number; pan: Vec2 };
+type Vec2 = [number, number];
 
-const START: View = { turn: quatFromYawPitch(-32, 24), zoom: 1, focus: 0 };
+const START: View = { turn: quatFromYawPitch(-32, 24), zoom: 1, focus: 0, pan: [0, 0] };
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 4;
 /** Degrees the shape turns per pixel dragged sideways on the turn dial. */
@@ -38,6 +40,15 @@ const DIAL = 0.6;
 const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+/** Keep a pointer's moves coming here; a pointer that has already gone (a cancelled touch) is left be. */
+const capture = (el: Element, pointerId: number) => {
+  try {
+    el.setPointerCapture?.(pointerId);
+  } catch {
+    // No such pointer any more: nothing to keep.
+  }
+};
+
 const reducedMotion = () =>
   typeof window === "undefined" || !window.matchMedia || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -74,7 +85,12 @@ export function FoldStage({ net, design, progress, selected, onSelect, onTurned,
         setView(
           t >= 1
             ? to
-            : { turn: quatSlerp(from.turn, to.turn, k), zoom: lerp(from.zoom, to.zoom, k), focus: lerp(from.focus, to.focus, k) },
+            : {
+                turn: quatSlerp(from.turn, to.turn, k),
+                zoom: lerp(from.zoom, to.zoom, k),
+                focus: lerp(from.focus, to.focus, k),
+                pan: [lerp(from.pan[0], to.pan[0], k), lerp(from.pan[1], to.pan[1], k)],
+              },
         );
         glide.current = t >= 1 ? null : requestAnimationFrame(step);
       };
@@ -82,10 +98,22 @@ export function FoldStage({ net, design, progress, selected, onSelect, onTurned,
     },
     [setView],
   );
+  /** Zoom by `factor` about a screen point (px from the middle of the stage; the middle by default), keeping it in place. */
   const zoomBy = useCallback(
-    (factor: number) => {
+    (factor: number, at: Vec2 = [0, 0]) => {
       stopGlide();
-      setView({ ...viewRef.current, zoom: clampZoom(viewRef.current.zoom * factor) });
+      const v = viewRef.current;
+      const zoom = clampZoom(v.zoom * factor);
+      const k = zoom / v.zoom;
+      setView({ ...v, zoom, pan: [at[0] - (at[0] - v.pan[0]) * k, at[1] - (at[1] - v.pan[1]) * k] });
+    },
+    [setView],
+  );
+  const panBy = useCallback(
+    (dx: number, dy: number) => {
+      stopGlide();
+      const v = viewRef.current;
+      setView({ ...v, pan: [v.pan[0] + dx, v.pan[1] + dy] });
     },
     [setView],
   );
@@ -102,7 +130,7 @@ export function FoldStage({ net, design, progress, selected, onSelect, onTurned,
       if (!face) return;
       const { normal, up } = pagePose(face, foldTransforms(net, progressRef.current).get(id)!);
       setFocusId(id);
-      glideTo({ turn: facePage(normal, up), zoom: 1, focus: 1 }, 520);
+      glideTo({ turn: facePage(normal, up), zoom: 1, focus: 1, pan: [0, 0] }, 520);
     },
     [net, glideTo],
   );
@@ -114,27 +142,47 @@ export function FoldStage({ net, design, progress, selected, onSelect, onTurned,
   }, [selected, focusOn]);
 
   const box = useRef<HTMLDivElement>(null);
+  /** A pointer's place, px from the middle of the stage. */
+  const local = (e: { clientX: number; clientY: number }): Vec2 => {
+    const r = box.current!.getBoundingClientRect();
+    return [e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2];
+  };
   // The wheel needs a non-passive listener to keep the page itself from scrolling or zooming.
+  // As on the flat net: a trackpad's two fingers move the shape, a pinch (or ctrl + wheel) and a mouse wheel zoom.
   useEffect(() => {
     const el = box.current;
     if (!el) return;
+    let lastTrackpad = 0;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
-      zoomBy(Math.exp(-e.deltaY * unit * (e.ctrlKey ? 0.01 : 0.0015)));
+      const dx = e.deltaX * unit;
+      const dy = e.deltaY * unit;
+      if (e.ctrlKey) return zoomBy(Math.exp(-dy * 0.01), local(e));
+      // A mouse wheel moves in big single steps; a trackpad in a stream of small ones, often sideways too.
+      const wheel = e.deltaMode !== 0 || (dx === 0 && Math.abs(dy) >= 50 && e.timeStamp - lastTrackpad > 400);
+      if (wheel) return zoomBy(Math.exp(-dy * 0.0015), local(e));
+      lastTrackpad = e.timeStamp;
+      panBy(-dx, -dy);
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [zoomBy]);
+  }, [zoomBy, panBy]);
 
   const pointers = useRef(new Map<number, [number, number]>());
-  const drag = useRef<{ x: number; y: number; turn: Quat; moved: boolean } | null>(null);
-  const pinch = useRef<{ dist: number; zoom: number } | null>(null);
+  /** A press on the shape: it turns it, or with Shift, the middle or the right button, moves it. */
+  const drag = useRef<{ x: number; y: number; turn: Quat; pan: Vec2; move: boolean; moved: boolean } | null>(null);
+  /** Two fingers: they zoom and move it together. */
+  const pinch = useRef<{ dist: number; mid: Vec2 } | null>(null);
   const dialFrom = useRef<Quat>(START.turn);
   const [grabbing, setGrabbing] = useState(false);
   const distance = () => {
     const [a, b] = [...pointers.current.values()];
     return Math.hypot(a[0] - b[0], a[1] - b[1]);
+  };
+  const middle = (): Vec2 => {
+    const [a, b] = [...pointers.current.values()];
+    return local({ clientX: (a[0] + b[0]) / 2, clientY: (a[1] + b[1]) / 2 });
   };
 
   // What is in view: between the whole shape and the picked page, as `focus` says, then zoomed.
@@ -156,17 +204,20 @@ export function FoldStage({ net, design, progress, selected, onSelect, onTurned,
     <div ref={box} className={className}>
       <div
         className={`absolute inset-0 touch-none select-none ${grabbing ? "cursor-grabbing" : "cursor-grab"}`}
+        onContextMenu={(e) => e.preventDefault()}
         onPointerDown={(e) => {
-          if (e.pointerType === "mouse" && e.button !== 0) return;
+          if (e.pointerType === "mouse" && e.button > 2) return;
           stopGlide();
           pointers.current.set(e.pointerId, [e.clientX, e.clientY]);
           if (pointers.current.size === 2) {
-            for (const id of pointers.current.keys()) e.currentTarget.setPointerCapture?.(id);
-            pinch.current = { dist: Math.max(1, distance()), zoom: viewRef.current.zoom };
+            for (const id of pointers.current.keys()) capture(e.currentTarget, id);
+            pinch.current = { dist: Math.max(1, distance()), mid: middle() };
             if (drag.current) drag.current.moved = true;
             return;
           }
-          drag.current = { x: e.clientX, y: e.clientY, turn: viewRef.current.turn, moved: false };
+          const v = viewRef.current;
+          const move = e.shiftKey || e.button === 1 || e.button === 2;
+          drag.current = { x: e.clientX, y: e.clientY, turn: v.turn, pan: v.pan, move, moved: false };
           setGrabbing(true);
         }}
         onPointerMove={(e) => {
@@ -174,7 +225,10 @@ export function FoldStage({ net, design, progress, selected, onSelect, onTurned,
           pointers.current.set(e.pointerId, [e.clientX, e.clientY]);
           const p = pinch.current;
           if (p && pointers.current.size >= 2) {
-            setView({ ...viewRef.current, zoom: clampZoom((p.zoom * distance()) / p.dist) });
+            const [dist, mid] = [Math.max(1, distance()), middle()];
+            panBy(mid[0] - p.mid[0], mid[1] - p.mid[1]);
+            zoomBy(dist / p.dist, mid);
+            pinch.current = { dist, mid };
             return;
           }
           const d = drag.current;
@@ -184,10 +238,14 @@ export function FoldStage({ net, design, progress, selected, onSelect, onTurned,
           if (!d.moved && Math.abs(dx) + Math.abs(dy) <= 3) return;
           if (!d.moved) {
             // Captured only once it is a drag: a captured press would send its click here, not to the side pressed.
-            e.currentTarget.setPointerCapture?.(e.pointerId);
-            onTurned?.();
+            capture(e.currentTarget, e.pointerId);
+            if (!d.move) onTurned?.();
           }
           d.moved = true;
+          if (d.move) {
+            setView({ ...viewRef.current, pan: [d.pan[0] + dx, d.pan[1] + dy] });
+            return;
+          }
           // The shape follows the hand: sideways turns it about the screen's up, up and down about its side.
           const turn = turnOnScreen(turnOnScreen(d.turn, SCREEN_UP, dx * 0.5), SCREEN_RIGHT, dy * 0.4);
           setView({ ...viewRef.current, turn });
@@ -210,6 +268,7 @@ export function FoldStage({ net, design, progress, selected, onSelect, onTurned,
           if (drag.current?.moved) e.stopPropagation();
         }}
       >
+        <div className="size-full" style={{ transform: `translate(${view.pan[0]}px, ${view.pan[1]}px)` }}>
         <FoldedSvg
           net={net}
           design={design}
@@ -225,6 +284,7 @@ export function FoldStage({ net, design, progress, selected, onSelect, onTurned,
           }}
           className="block size-full p-[6%]"
         />
+        </div>
       </div>
 
       {controls &&
@@ -232,7 +292,7 @@ export function FoldStage({ net, design, progress, selected, onSelect, onTurned,
           <ViewControls
             percent={view.zoom * 100}
             canZoomOut={view.zoom > MIN_ZOOM * 1.001}
-            onZoom={zoomBy}
+            onZoom={(f) => zoomBy(f)}
             onFit={() => glideTo(START)}
             fitLabel="Whole shape"
             onQuarter={() => glideTo({ ...viewRef.current, turn: turnOnScreen(viewRef.current.turn, SCREEN_UP, -90) })}
