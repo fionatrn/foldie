@@ -371,6 +371,13 @@ export function CraftingZone({ slug }: { slug: string }) {
     // Closing the "Select a page" bar holds until the next time no page is picked.
     setNoticeClosed(false);
   };
+  /** A text or sticker clicked on the folded shape: the net lays flat, the page close up, with it picked to move or write in. */
+  const pickOnShape = (faceId: string, elementId: string) => {
+    pickPage(faceId);
+    setActive(elementId);
+    foldTo(0);
+    workspace.current?.zoomToPage(faceId);
+  };
   /** New text sits in the middle of the page, picked, with the net laid flat and the page close up. */
   const addText = () => {
     if (!face) return;
@@ -510,6 +517,7 @@ export function CraftingZone({ slug }: { slug: string }) {
             progress={progress}
             selected={selected}
             onSelect={pickPage}
+            onPickElement={pickOnShape}
             onTurned={() => setTurned(true)}
             controls={flat ? null : controls}
             className={`absolute inset-0 transition-opacity duration-300 lg:bottom-[104px] lg:left-[512px] lg:right-[88px] lg:top-0 ${

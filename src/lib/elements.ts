@@ -35,6 +35,20 @@ export function elementBox(el: FaceElement) {
   return el.kind === "text" ? textBox(el) : { w: el.w, h: el.h };
 }
 
+/** The element drawn on top at `at`, if any: the last one whose turned box holds the point. Empty text is not there to hit. */
+export function elementAt(elements: FaceElement[], at: Vec2): FaceElement | null {
+  for (const el of [...elements].reverse()) {
+    if (el.kind === "text" && !el.text) continue;
+    const { w, h } = elementBox(el);
+    const a = (-el.rotate * Math.PI) / 180;
+    const [dx, dy] = [at[0] - el.x, at[1] - el.y];
+    const x = dx * Math.cos(a) - dy * Math.sin(a);
+    const y = dx * Math.sin(a) + dy * Math.cos(a);
+    if (Math.abs(x) <= w / 2 && Math.abs(y) <= h / 2) return el;
+  }
+  return null;
+}
+
 /** `text` broken into `lines` lines of about even length, at spaces. */
 export function wrapWords(text: string, lines: number) {
   const words = text.trim().split(/\s+/);
