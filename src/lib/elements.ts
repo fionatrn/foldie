@@ -31,7 +31,7 @@ export function textBox(el: TextElement) {
 
 /** The box around any element, unturned, centred on (x, y): a text's lines, or a sticker's square. */
 export function elementBox(el: FaceElement) {
-  return el.kind === "text" ? textBox(el) : { w: el.size, h: el.size };
+  return el.kind === "text" ? textBox(el) : { w: el.w, h: el.h };
 }
 
 /** Within this many degrees of a right angle, a turn snaps straight. */
@@ -54,8 +54,22 @@ export function rotateText<T extends { x: number; y: number; rotate: number }>(e
  * and the font (or the sticker) scales with it.
  */
 export function resizeElement<T extends FaceElement>(el: T, from: Vec2, to: Vec2): T {
-  const min = el.kind === "text" ? MIN_TEXT_SIZE : MIN_STICKER_SIZE;
-  return { ...el, size: Math.max(min, el.size * (dist(el, to) / Math.max(1e-6, dist(el, from)))) };
+  const k = dist(el, to) / Math.max(1e-6, dist(el, from));
+  if (el.kind === "text") return { ...el, size: Math.max(MIN_TEXT_SIZE, el.size * k) };
+  // A sticker keeps its shape: its shorter side stops at the smallest size.
+  const fit = Math.max(k, MIN_STICKER_SIZE / Math.min(el.w, el.h));
+  return { ...el, w: el.w * fit, h: el.h * fit };
+}
+
+/**
+ * Drag a side handle to `pointer`: the box grows or shrinks along that one side, about its
+ * middle, as wide (or tall) as twice the pointer's distance from the middle along its own turn.
+ */
+export function stretchElement<T extends { x: number; y: number; rotate: number; w: number; h: number }>(el: T, side: "w" | "h", pointer: Vec2): T {
+  const t = (el.rotate * Math.PI) / 180;
+  const [dx, dy] = [pointer[0] - el.x, pointer[1] - el.y];
+  const along = side === "w" ? dx * Math.cos(t) + dy * Math.sin(t) : -dx * Math.sin(t) + dy * Math.cos(t);
+  return { ...el, [side]: Math.max(MIN_STICKER_SIZE, 2 * Math.abs(along)) };
 }
 
 /** Smallest a photo can be made, as a share of its face. */
@@ -78,7 +92,7 @@ export function resizePhoto(place: PhotoPlace, from: Vec2, to: Vec2): PhotoPlace
  */
 export function pasteElement<T extends FaceElement>(el: T, face: Face, existing: FaceElement[], id = newElementId()): T {
   const { w, h } = artFrame(face);
-  const step = el.size * (el.kind === "text" ? 0.8 : 0.3);
+  const step = el.kind === "text" ? el.size * 0.8 : Math.min(el.w, el.h) * 0.3;
   const inside = (v: number, half: number) => Math.max(-half, Math.min(half, v));
   let x = inside(el.x, w / 2);
   let y = inside(el.y, h / 2);

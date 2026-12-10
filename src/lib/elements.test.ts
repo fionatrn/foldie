@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { StickerElement, TextElement } from "./design";
-import { elementBox, pasteElement, resizeElement, rotateText, textBox } from "./elements";
+import { elementBox, pasteElement, resizeElement, rotateText, stretchElement, textBox } from "./elements";
 import type { Face } from "./net";
 
 const hello: TextElement = { id: "a", kind: "text", text: "hello", x: 10, y: 5, size: 8, rotate: 0 };
-const heart: StickerElement = { id: "h", kind: "sticker", sticker: "heart", x: 0, y: 0, size: 12, rotate: 0 };
+const heart: StickerElement = { id: "h", kind: "sticker", sticker: "heart", x: 0, y: 0, w: 12, h: 12, rotate: 0 };
 
 describe("resizeElement", () => {
   it("grows the font with the box: pulling a corner twice as far from the middle doubles the size", () => {
@@ -17,14 +17,27 @@ describe("resizeElement", () => {
 });
 
 describe("stickers", () => {
-  it("sit in a square box as wide as their size", () => {
+  it("sit in their own box", () => {
     expect(elementBox(heart)).toEqual({ w: 12, h: 12 });
     expect(elementBox(hello)).toEqual(textBox(hello));
   });
 
-  it("grow with the corner pulled out, and never shrink below 3 mm", () => {
-    expect(resizeElement(heart, [6, 6], [12, 12]).size).toBe(24);
-    expect(resizeElement(heart, [6, 6], [0, 0]).size).toBe(3);
+  it("grow with the corner pulled out, keeping their shape, and never shrink below 3 mm", () => {
+    const wide = { ...heart, w: 24 };
+    expect(resizeElement(wide, [12, 6], [24, 12])).toMatchObject({ w: 48, h: 24 });
+    expect(resizeElement(wide, [12, 6], [0, 0])).toMatchObject({ w: 6, h: 3 });
+  });
+
+  it("stretch wider or taller alone from a side, about their middle", () => {
+    expect(stretchElement(heart, "w", [15, 4])).toMatchObject({ w: 30, h: 12 });
+    expect(stretchElement(heart, "h", [3, -10])).toMatchObject({ w: 12, h: 20 });
+    expect(stretchElement(heart, "w", [0.5, 0]).w).toBe(3);
+  });
+
+  it("stretch along their own turn", () => {
+    // Turned a quarter: its width now runs down the page.
+    expect(stretchElement({ ...heart, rotate: 90 }, "w", [0, 15]).w).toBeCloseTo(30);
+    expect(stretchElement({ ...heart, rotate: 90 }, "h", [15, 0]).h).toBeCloseTo(30);
   });
 
   it("paste beside themselves, a little down and right", () => {

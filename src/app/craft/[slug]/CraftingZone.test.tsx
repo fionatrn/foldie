@@ -399,6 +399,26 @@ describe("crafting zone: stickers", () => {
     expect(y).toBeCloseTo(-3);
   });
 
+  it("makes a sticker wider or taller alone from its sides, without stretching its line", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addSticker(user, "Heart");
+    const box = () => within(surface()).getByRole("button", { name: "Sticker: Heart" }).querySelector("rect")!;
+    const side = Number(box().getAttribute("width"));
+    const line = () => surface().querySelector('[data-face] g[stroke-linejoin="round"][stroke-width]');
+    const width = line()?.getAttribute("stroke-width");
+    expect(Number(width)).toBeCloseTo((1.9 / 32) * side);
+
+    drag(within(surface()).getByRole("button", { name: "Width of sticker" }), [side / 2, 0], [side, 0]);
+    expect(Number(box().getAttribute("width"))).toBeCloseTo(side * 2);
+    expect(Number(box().getAttribute("height"))).toBeCloseTo(side);
+    // Its shorter side is as it was, and so is its line: stretching moves the points, not the pen.
+    expect(line()?.getAttribute("stroke-width")).toBe(width);
+
+    drag(within(surface()).getByRole("button", { name: "Height of sticker" }), [0, side / 2], [0, side * 1.5]);
+    expect(Number(box().getAttribute("height"))).toBeCloseTo(side * 3);
+  });
+
   it("inks a sticker, copies it and bins it from the bar, with no text tools there", async () => {
     const user = userEvent.setup();
     renderOnLid();

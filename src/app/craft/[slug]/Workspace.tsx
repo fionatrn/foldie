@@ -31,7 +31,7 @@ import {
   type PhotoPlace,
   type TextElement,
 } from "@/lib/design";
-import { elementBox, photoBox, resizeElement, resizePhoto, rotateText, textBox } from "@/lib/elements";
+import { elementBox, photoBox, resizeElement, resizePhoto, rotateText, stretchElement, textBox } from "@/lib/elements";
 import { LINE } from "@/lib/line";
 import { artFrame, type Face, type NetTemplate, type Vec2 } from "@/lib/net";
 import { stickerOf } from "@/lib/stickers";
@@ -66,7 +66,7 @@ type Props = {
 
 export type Room = { left: number; top: number; right: number; bottom: number };
 
-type DragMode = "move" | "resize" | "turn";
+type DragMode = "move" | "resize" | "turn" | "width" | "height";
 type Drag = { mode: DragMode; start: Vec2 } & ({ from: FaceElement } | { from: PhotoPlace; photo: true });
 
 /** Size used before the view has been measured (and in tests, where nothing has a size). */
@@ -346,6 +346,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
       const p = toFrame(e);
       const el = d.from;
       if (d.mode === "resize") setDraft(resizeElement(el, d.start, p));
+      else if ((d.mode === "width" || d.mode === "height") && el.kind !== "text") setDraft(stretchElement(el, d.mode === "width" ? "w" : "h", p));
       else if (d.mode === "turn") setDraft(rotateText(el, p));
       else setDraft({ ...el, x: el.x + p[0] - d.start[0], y: el.y + p[1] - d.start[1] });
       return;
@@ -487,6 +488,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
                 size={elementBox(el)}
                 label={el.kind === "text" ? `Text: ${el.text}` : `Sticker: ${stickerOf(el.sticker).name}`}
                 what={el.kind}
+                stretch={el.kind !== "text"}
                 picked={el.id === active}
                 handle={handle}
                 onDrag={(e, mode) => startDrag(e, el, mode)}
@@ -531,6 +533,7 @@ function ElementBox({
   handle,
   onDrag,
   editing,
+  stretch = false,
 }: {
   at: { x: number; y: number; rotate: number };
   /** The box, unturned, centred on `at`. */
@@ -542,6 +545,8 @@ function ElementBox({
   handle: number;
   onDrag: (e: React.PointerEvent, mode: DragMode) => void;
   editing: boolean;
+  /** Handles on its right and bottom sides too, to make it wider or taller alone. */
+  stretch?: boolean;
 }) {
   return (
     <g
@@ -578,6 +583,17 @@ function ElementBox({
             <path d="M-3.8 -3.8L3.8 3.8" />
             <path d="M-3.8 0V-3.8H0M3.8 0V3.8H0" />
           </Handle>
+          {stretch && (
+            <>
+              <Handle label={`Width of ${what}`} cx={w / 2} cy={0} r={handle * 0.8} cursor="ew-resize" onDrag={(e) => onDrag(e, "width")}>
+                {/* A two-headed arrow across: wider or narrower */}
+                <path d="M-4.5 0H4.5M-2.3 -2.2L-4.5 0L-2.3 2.2M2.3 -2.2L4.5 0L2.3 2.2" />
+              </Handle>
+              <Handle label={`Height of ${what}`} cx={0} cy={h / 2} r={handle * 0.8} cursor="ns-resize" onDrag={(e) => onDrag(e, "height")}>
+                <path d="M0 -4.5V4.5M-2.2 -2.3L0 -4.5L2.2 -2.3M-2.2 2.3L0 4.5L2.2 2.3" />
+              </Handle>
+            </>
+          )}
         </>
       )}
     </g>

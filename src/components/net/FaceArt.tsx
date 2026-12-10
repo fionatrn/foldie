@@ -1,10 +1,7 @@
 import { accentOn, fontOf, inkOn, PHOTO_COVER, type FaceDesign, type StickerElement, type TextElement } from "@/lib/design";
 import { photoBox, textBox } from "@/lib/elements";
 import { artFrame, type Face } from "@/lib/net";
-import { STICKER_GRID, stickerOf } from "@/lib/stickers";
-
-/** A sticker's line, as a share of its size across: as fine as the app's own icons. */
-const STICKER_LINE = 1.9 / STICKER_GRID;
+import { STICKER_LINE, stickerOf, stretchPath } from "@/lib/stickers";
 
 const SPARKLE = "M0,-1 C0.12,-0.12 0.12,-0.12 1,0 C0.12,0.12 0.12,0.12 0,1 C-0.12,0.12 -0.12,0.12 -1,0 C-0.12,-0.12 -0.12,-0.12 0,-1Z";
 
@@ -71,20 +68,22 @@ function TextArt({ el, color }: { el: TextElement; color: string }) {
   );
 }
 
-/** One sticker, its square centred on its own (x, y) in the face's upright frame. */
-export function StickerArt({ el, color }: { el: Pick<StickerElement, "sticker" | "x" | "y" | "size" | "rotate" | "color">; color: string }) {
-  const k = el.size / STICKER_GRID;
+/**
+ * One sticker, its box centred on its own (x, y) in the face's upright frame. Stretched by moving
+ * its points, never by scaling the drawing, so its line is one width all round.
+ */
+export function StickerArt({ el, color }: { el: Pick<StickerElement, "sticker" | "x" | "y" | "w" | "h" | "rotate" | "color">; color: string }) {
   return (
     <g
-      transform={`translate(${el.x} ${el.y}) rotate(${el.rotate}) scale(${k}) translate(${-STICKER_GRID / 2} ${-STICKER_GRID / 2})`}
+      transform={`translate(${el.x} ${el.y}) rotate(${el.rotate})`}
       fill="none"
       stroke={el.color ?? color}
-      strokeWidth={STICKER_LINE * STICKER_GRID}
+      strokeWidth={STICKER_LINE * Math.min(el.w, el.h)}
       strokeLinecap="round"
       strokeLinejoin="round"
     >
       {stickerOf(el.sticker).paths.map((d) => (
-        <path key={d} d={d} />
+        <path key={d} d={stretchPath(d, el.w, el.h)} />
       ))}
     </g>
   );

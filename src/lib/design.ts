@@ -70,15 +70,16 @@ export type TextAlign = (typeof TEXT_ALIGNS)[number];
 /** The look a text is set in, apart from its words, place, size and turn: what new text takes over from the last one. */
 export type TextLook = Pick<TextElement, "font" | "color" | "bold" | "italic" | "underline" | "align">;
 
-/** A sticker: one of `STICKERS`, drawn in a square `size` mm across, centred on (x, y). */
+/** A sticker: one of `STICKERS`, drawn in a box `w` × `h` mm, centred on (x, y). */
 export type StickerElement = {
   id: string;
   kind: "sticker";
   sticker: StickerId;
   x: number;
   y: number;
-  /** Width and height of its square, in mm. */
-  size: number;
+  /** Width and height of its box, in mm: stretched either way, its lines keep their width. */
+  w: number;
+  h: number;
   /** Degrees, clockwise, on top of the face's own upright turn. */
   rotate: number;
   /** Fixed ink colour; left out, it picks one that reads on the face. */
@@ -139,15 +140,8 @@ export function textOn(face: Face, text: string, id = newElementId(), font?: Fon
 export function stickerOn(face: Face, sticker: StickerId, id = newElementId()): StickerElement {
   const { w, h, rot } = artFrame(face);
   const triangle = face.points.length === 3;
-  return {
-    id,
-    kind: "sticker",
-    sticker,
-    x: 0,
-    y: triangle && rot === 0 ? h * 0.12 : 0,
-    size: Math.max(6, Math.min(w, h) * (triangle ? 0.28 : 0.34)),
-    rotate: 0,
-  };
+  const size = Math.max(6, Math.min(w, h) * (triangle ? 0.28 : 0.34));
+  return { id, kind: "sticker", sticker, x: 0, y: triangle && rot === 0 ? h * 0.12 : 0, w: size, h: size, rotate: 0 };
 }
 
 /**
@@ -185,11 +179,11 @@ function isPlace(p: unknown): p is PhotoPlace {
 
 function isElement(e: unknown): e is FaceElement {
   if (!e || typeof e !== "object") return false;
-  const t = e as Partial<TextElement> | Partial<StickerElement>;
-  const placed = typeof t.id === "string" && [t.x, t.y, t.size, t.rotate].every((n) => typeof n === "number" && Number.isFinite(n));
-  if (!placed) return false;
-  if (t.kind === "text") return typeof t.text === "string";
-  return t.kind === "sticker" && isSticker(t.sticker) && t.size! > 0;
+  const t = e as Partial<TextElement> & Partial<StickerElement>;
+  const num = (...ns: unknown[]) => ns.every((n) => typeof n === "number" && Number.isFinite(n));
+  if (typeof t.id !== "string" || !num(t.x, t.y, t.rotate)) return false;
+  if (t.kind === "text") return typeof t.text === "string" && num(t.size);
+  return t.kind === "sticker" && isSticker(t.sticker) && num(t.w, t.h) && t.w! > 0 && t.h! > 0;
 }
 
 /** A palette colour as it is, or any other `#rrggbb` read as dark or light by its luminance. */

@@ -3,6 +3,22 @@
 
 export const STICKER_GRID = 32;
 
+/** A sticker's line, as a share of its shorter side: as fine as the app's own icons. */
+export const STICKER_LINE = 1.9 / STICKER_GRID;
+
+/**
+ * A drawing's path on the 32 grid, stretched to w × h and centred on the origin. The points move,
+ * not the line: stroked afterwards, it keeps one width all round however far it is stretched.
+ * The drawings use only M, L, C and Z, so every number is an x then a y.
+ */
+export function stretchPath(d: string, w: number, h: number) {
+  let i = 0;
+  return d.replace(/-?\d*\.?\d+(?:e-?\d+)?/gi, (n) => {
+    const v = i++ % 2 === 0 ? (Number(n) / STICKER_GRID - 0.5) * w : (Number(n) / STICKER_GRID - 0.5) * h;
+    return String(Math.round(v * 1000) / 1000);
+  });
+}
+
 export const STICKERS = [
   {
     id: "star",

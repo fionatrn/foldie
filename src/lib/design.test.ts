@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizeDesign, stickerOn, textOn } from "./design";
+import { elementBox } from "./elements";
 import type { Face } from "./net";
 import { EXAMPLE_DESIGNS, getTemplate } from "./templates";
 
@@ -25,7 +26,7 @@ describe("textOn", () => {
 
 describe("stickerOn", () => {
   it("puts a sticker in the middle of a face, a third of it across", () => {
-    expect(stickerOn(square, "heart", "s")).toEqual({ id: "s", kind: "sticker", sticker: "heart", x: 0, y: 0, size: 50 * 0.34, rotate: 0 });
+    expect(stickerOn(square, "heart", "s")).toEqual({ id: "s", kind: "sticker", sticker: "heart", x: 0, y: 0, w: 50 * 0.34, h: 50 * 0.34, rotate: 0 });
   });
 
   it("drops a sticker a little on an upright triangle, as text is", () => {
@@ -64,7 +65,7 @@ describe("normalizeDesign", () => {
   it("keeps stickers, and drops ones it doesn't know", () => {
     const heart = stickerOn(square, "heart", "s");
     const design = normalizeDesign(
-      { front: { fill: "#FFFFFF", pattern: "none", elements: [heart, { ...heart, id: "t", sticker: "unicorn" }, { ...heart, id: "u", size: 0 }] } },
+      { front: { fill: "#FFFFFF", pattern: "none", elements: [heart, { ...heart, id: "t", sticker: "unicorn" }, { ...heart, id: "u", w: 0 }] } },
       [square],
     );
     expect(design.front.elements).toEqual([heart]);
@@ -82,7 +83,7 @@ describe("example designs", () => {
       const faces = new Set(getTemplate(slug)!.faces.map((f) => f.id));
       for (const [id, face] of Object.entries(design)) {
         expect(faces.has(id)).toBe(true);
-        for (const el of face.elements) expect(el.size).toBeGreaterThan(0);
+        for (const el of face.elements) expect(elementBox(el).w).toBeGreaterThan(0);
       }
     }
     expect(EXAMPLE_DESIGNS.cube.front.elements.map((e) => e.kind === "text" && e.text)).toEqual(["hello\nyou"]);

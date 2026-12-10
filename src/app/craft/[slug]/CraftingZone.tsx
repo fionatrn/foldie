@@ -641,7 +641,7 @@ export function CraftingZone({ slug }: { slug: string }) {
                           aria-hidden
                           className="block aspect-square w-full rounded-[12px] bg-[#FFFCFA] transition-[scale] group-hover:scale-110"
                         >
-                          <StickerArt el={{ sticker: s.id, x: 0, y: 0, size: 28, rotate: 0 }} color="#3A3836" />
+                          <StickerArt el={{ sticker: s.id, x: 0, y: 0, w: 28, h: 28, rotate: 0 }} color="#3A3836" />
                         </svg>
                         <span className="mt-1.5 block">{s.name}</span>
                       </button>
