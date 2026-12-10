@@ -196,7 +196,7 @@ body {
    full-bleed. Going home is quieter: the paper fades away, drifting down a touch,
    while the photo settles back to full size. The logo crossfades where it stands. */
 :root {
-  --hand-off: 600ms;
+  --hand-off: 950ms;
   --hand-off-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --card-radius: 16px;
 }
@@ -209,7 +209,7 @@ body {
 }
 ::view-transition-group(.logo) {
   z-index: 2;
-  animation-duration: 300ms;
+  animation-duration: 450ms;
 }
 ::view-transition-new(.paper-in) {
   animation:
@@ -313,18 +313,25 @@ body {
   }
 }
 
-/* Warnings (src/components/Warning.tsx) drop in from above with a small give, and lift away when closed. */
+/* Warnings (src/components/Warning.tsx) unroll like the paper of the hand-off, only downwards and quicker:
+   they slide down from above and open from their top edge to their bottom one. Closing rolls
+   them back up. */
 @keyframes warning-in {
   from {
-    opacity: 0;
-    translate: 0 -16px;
-    scale: 0.96;
+    translate: 0 -28px;
+    clip-path: inset(0 0 100% 0 round 16px);
+  }
+  to {
+    clip-path: inset(0 round 16px);
   }
 }
 @keyframes warning-out {
+  from {
+    clip-path: inset(0 round 16px);
+  }
   to {
     opacity: 0;
-    translate: 0 -10px;
-    scale: 0.97;
+    translate: 0 -12px;
+    clip-path: inset(0 0 100% 0 round 16px);
   }
 }

@@ -29,7 +29,7 @@ describe("warning", () => {
     expect(screen.getByRole("status").className).toContain("warning-in");
   });
 
-  it("lifts away when the cross is clicked, and is gone once the animation ends", async () => {
+  it("rolls back up when the cross is clicked, and is gone once the animation ends", async () => {
     motion(false);
     render(<Bar start />);
     await userEvent.click(screen.getByRole("button", { name: "Close" }));

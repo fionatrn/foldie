@@ -8,7 +8,7 @@ const still = () =>
 
 /**
  * A butter-yellow bar that says what is missing: an icon in a white circle, a few words in the
- * display face, and a cross to close it. It drops in when `open` turns true and lifts away when it
+ * display face, and a cross to close it. It unrolls downwards when `open` turns true and rolls back up when it
  * turns false (at once with reduced motion). Where it sits comes from `className`.
  */
 export function Warning({
@@ -47,8 +47,8 @@ export function Warning({
       }}
       className={`flex items-center gap-4 rounded-[16px] bg-butter py-2.5 pl-3 pr-2.5 text-ink ${
         leaving
-          ? "pointer-events-none motion-safe:animate-[warning-out_180ms_ease-in_both]"
-          : "motion-safe:animate-[warning-in_420ms_cubic-bezier(0.22,1.2,0.36,1)_both]"
+          ? "pointer-events-none motion-safe:animate-[warning-out_220ms_ease-in_both]"
+          : "motion-safe:animate-[warning-in_480ms_var(--hand-off-ease)_both]"
       } ${className}`}
     >
       <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-white/70">
