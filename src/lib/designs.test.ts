@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  defaultName,
   deleteDesign,
   deleteDesignsOn,
   designKey,
@@ -21,11 +22,19 @@ const page = (text: string) => ({ front: { fill: "#FFFFFF", pattern: "none" as c
 describe("designs", () => {
   beforeEach(() => localStorage.clear());
 
-  it("keeps many designs on one template, each named after it", () => {
+  it("keeps many designs on one template, each called My [template] Design", () => {
     expect(storeDesign("a", "cube", page("one"))).toBe(true);
     expect(storeDesign("b", "cube", page("two"))).toBe(true);
-    expect(designsOn("cube").map((d) => d.name).sort()).toEqual(["Cube 1", "Cube 2"]);
+    expect(designsOn("cube").map((d) => d.name).sort()).toEqual(["My Cube Design", "My Cube Design"]);
     expect(loadDesignPages("a", cube.faces)?.front).toBeDefined();
+  });
+
+  it("keeps the default name within the length a name may have", () => {
+    expect(defaultName("little-house")).toBe("My Little house Design");
+    expect(defaultName("gone")).toBe("My Design");
+    localStorage.setItem(SAVED_KEY, JSON.stringify([{ id: "t1", net: { ...cubeCustomNet(), id: "t1", name: "A very long lantern name" }, tabs: [], sides: {}, saved: 1 }]));
+    expect(defaultName("my-t1").length).toBeLessThanOrEqual(24);
+    expect(defaultName("my-t1")).toMatch(/^My A very long .* Design$/);
   });
 
   it("keeps each design's pages under a key of its own, the list holding only names", () => {
@@ -39,7 +48,7 @@ describe("designs", () => {
     storeDesign("b", "pyramid", {});
     storeDesign("a", "cube", page("again"));
     expect(loadDesigns().map((d) => d.id)).toEqual(["a", "b"]);
-    expect(getDesignInfo("a")?.name).toBe("Cube 1");
+    expect(getDesignInfo("a")?.name).toBe("My Cube Design");
   });
 
   it("renames, copies and deletes a design", () => {
@@ -75,8 +84,8 @@ describe("designs", () => {
 
     const list = loadDesigns();
     expect(list.map((d) => [d.name, d.template]).sort()).toEqual([
-      ["Cube", "cube"],
-      ["Lantern", "my-t1"],
+      ["My Cube Design", "cube"],
+      ["My Lantern Design", "my-t1"],
     ]);
     const old = list.find((d) => d.template === "cube")!;
     expect(localStorage.getItem(designKey(old.id))).toContain("old note");

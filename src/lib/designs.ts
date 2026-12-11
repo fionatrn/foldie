@@ -70,7 +70,7 @@ export function moveOldDesigns() {
     const raw = localStorage.getItem(key);
     if (name && raw) {
       const id = newDesignId();
-      const info = { id, name: name.slice(0, NAME_MAX), template, created: now, updated: now };
+      const info = { id, name: defaultName(template), template, created: now, updated: now };
       try {
         localStorage.setItem(designKey(id), raw);
         localStorage.setItem(DESIGNS_KEY, JSON.stringify([info, ...list]));
@@ -108,20 +108,17 @@ export function loadDesignPages(id: string, faces: Face[]): Design | null {
   }
 }
 
-/** A name for a new design on `template`: the template's, numbered past the ones already there. */
-export function nextName(template: string, list = loadDesigns()): string {
-  const base = (templateName(template) ?? "Design").slice(0, NAME_MAX - 3);
-  const taken = new Set(list.map((d) => d.name));
-  let n = list.filter((d) => d.template === template).length + 1;
-  while (taken.has(`${base} ${n}`)) n++;
-  return `${base} ${n}`;
+/** The name a new design on `template` starts with: "My Cube Design". */
+export function defaultName(template: string): string {
+  const base = (templateName(template) ?? "").slice(0, NAME_MAX - "My  Design".length).trim();
+  return base ? `My ${base} Design` : "My Design";
 }
 
 /**
- * Keeps `design` as design `id` on `template`, made new if there is none by that id.
- * False where storage is full.
+ * Keeps `design` as design `id` on `template`, made new if there is none by that id,
+ * called `name` where one is given. False where storage is full.
  */
-export function storeDesign(id: string, template: string, design: Design): boolean {
+export function storeDesign(id: string, template: string, design: Design, name?: string): boolean {
   try {
     localStorage.setItem(designKey(id), JSON.stringify(design));
   } catch {
@@ -130,7 +127,8 @@ export function storeDesign(id: string, template: string, design: Design): boole
   const list = loadDesigns();
   const now = Date.now();
   const at = list.find((d) => d.id === id);
-  const info: DesignInfo = at ? { ...at, updated: now } : { id, name: nextName(template, list), template, created: now, updated: now };
+  const called = name?.trim().slice(0, NAME_MAX) || at?.name || defaultName(template);
+  const info: DesignInfo = at ? { ...at, name: called, updated: now } : { id, name: called, template, created: now, updated: now };
   return writeList([info, ...list.filter((d) => d.id !== id)]);
 }
 

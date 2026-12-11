@@ -28,8 +28,8 @@ describe("designs page", () => {
     storeDesign("a", "cube", {});
     storeDesign("b", "pyramid", {});
     render(<DesignsPage />);
-    expect(tiles().map((t) => t.getAttribute("aria-label"))).toEqual(["Pyramid 1", "Cube 1"]);
-    expect(within(card()).getByRole("heading", { level: 2 })).toHaveTextContent("Pyramid 1");
+    expect(tiles().map((t) => t.getAttribute("aria-label"))).toEqual(["My Pyramid Design", "My Cube Design"]);
+    expect(within(card()).getByRole("heading", { level: 2 })).toHaveTextContent("My Pyramid Design");
     expect(within(card()).getByText("Template").nextSibling).toHaveTextContent("Pyramid");
     expect(screen.getByRole("link", { name: /keep designing/i })).toHaveAttribute("href", "/design/b");
     expect(screen.getByRole("link", { name: "Export" })).toHaveAttribute("href", "/design/b/print");
@@ -47,7 +47,7 @@ describe("designs page", () => {
     const user = userEvent.setup();
     storeDesign("a", "cube", {});
     render(<DesignsPage />);
-    await user.dblClick(within(shelf()).getByText("Cube 1"));
+    await user.dblClick(within(shelf()).getByText("My Cube Design"));
     const field = screen.getByRole("textbox", { name: "Design name" });
     await user.clear(field);
     await user.type(field, "For Mia{Enter}");
@@ -59,9 +59,9 @@ describe("designs page", () => {
     const user = userEvent.setup();
     storeDesign("a", "cube", {});
     render(<DesignsPage />);
-    await user.click(within(card()).getByRole("button", { name: "Copy Cube 1" }));
+    await user.click(within(card()).getByRole("button", { name: "Copy My Cube Design" }));
     expect(loadDesigns()).toHaveLength(2);
-    expect(within(card()).getByRole("heading", { level: 2 })).toHaveTextContent("Cube 1 copy");
+    expect(within(card()).getByRole("heading", { level: 2 })).toHaveTextContent("My Cube Design copy");
   });
 
   it("deletes the picked design once asked", async () => {
@@ -69,9 +69,9 @@ describe("designs page", () => {
     storeDesign("a", "cube", {});
     storeDesign("b", "cube", {});
     render(<DesignsPage />);
-    await user.click(within(card()).getByRole("button", { name: "Delete Cube 2" }));
-    await user.click(within(screen.getByRole("alertdialog", { name: "Delete Cube 2?" })).getByRole("button", { name: "Delete" }));
+    await user.click(within(card()).getByRole("button", { name: "Delete My Cube Design" }));
+    await user.click(within(screen.getByRole("alertdialog", { name: "Delete My Cube Design?" })).getByRole("button", { name: "Delete" }));
     expect(loadDesigns().map((d) => d.id)).toEqual(["a"]);
-    expect(tiles().map((t) => t.getAttribute("aria-label"))).toEqual(["Cube 1"]);
+    expect(tiles().map((t) => t.getAttribute("aria-label"))).toEqual(["My Cube Design"]);
   });
 });

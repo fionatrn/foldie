@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import type { Design } from "./design";
-import { getDesignInfo, loadDesignPages, newDesignId, storeDesign, type DesignInfo } from "./designs";
+import { defaultName, getDesignInfo, loadDesignPages, newDesignId, storeDesign, type DesignInfo } from "./designs";
 import { getSaved, savedId, savedToTemplate } from "./finish";
 import type { NetTemplate } from "./net";
 import { exampleDesign, getTemplate } from "./templates";
@@ -42,6 +42,8 @@ export function useDesign(at: DesignAt) {
   const [design, setDesignState] = useState<Design>(
     () => (info && net && loadDesignPages(info.id, net.faces)) || (template ? exampleDesign(template) : {}),
   );
+  /** The name as written, blank while the field is cleared; kept as soon as it holds something. */
+  const [name, setNameState] = useState(() => info?.name ?? (template ? defaultName(template) : ""));
   const [storageOk, setStorageOk] = useState(true);
   /** Designs to go back to, oldest first, and ones undone that can come back, next first. */
   const past = useRef<Design[]>([]);
@@ -50,10 +52,10 @@ export function useDesign(at: DesignAt) {
   const run = useRef<string | null>(null);
 
   /** Keeps `next` and hands back the design's id; null where there is nothing to keep it on or storage is full. */
-  const store = (next: Design): string | null => {
+  const store = (next: Design, called = name): string | null => {
     if (!template) return null;
     const keepAs = kept.current ?? newDesignId();
-    const ok = storeDesign(keepAs, template, next);
+    const ok = storeDesign(keepAs, template, next, called);
     setStorageOk(ok);
     if (!ok) return null;
     if (!kept.current) {
@@ -99,6 +101,15 @@ export function useDesign(at: DesignAt) {
   };
   /** Keeps the design as it is, new ones too; hands back its id, or null where storage is full. */
   const save = () => store(design);
+  /** Renames the design as it is written; a blank name waits, and goes back to the default when left blank. */
+  const setName = (to: string) => {
+    setNameState(to);
+    if (to.trim()) store(design, to);
+  };
+  const settleName = () => {
+    if (name.trim() || !template) return;
+    setName(defaultName(template));
+  };
 
-  return { id, template, net, design, setDesign, undo, redo, save, storageOk };
+  return { id, template, net, design, setDesign, undo, redo, save, name, setName, settleName, storageOk };
 }

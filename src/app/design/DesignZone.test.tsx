@@ -324,7 +324,7 @@ describe("design page: text on a page", () => {
     await user.clear(field);
     await user.type(field, "for you{Escape}");
 
-    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Edit text" })).not.toBeInTheDocument();
     expect(within(surface()).getByRole("button", { name: "Text: for you" })).toBeInTheDocument();
     expect(within(surface()).getByText("for you", { selector: "tspan" })).toBeInTheDocument();
   });
@@ -705,8 +705,24 @@ describe("design page: designs of their own", () => {
     await addText(user);
     const [made] = loadDesigns();
     expect(loadDesigns()).toHaveLength(1);
-    expect(made).toMatchObject({ name: "Cube 1", template: "cube" });
+    expect(made).toMatchObject({ name: "My Cube Design", template: "cube" });
     expect(window.location.pathname).toBe(`/design/${made.id}`);
+  });
+
+  it("is called My Cube Design and renamed in place, the name kept as written", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    const field = screen.getByRole("textbox", { name: "Name" });
+    expect(field).toHaveValue("My Cube Design");
+
+    await user.clear(field);
+    await user.type(field, "For Mia");
+    expect(loadDesigns().map((d) => d.name)).toEqual(["For Mia"]);
+
+    await user.clear(field);
+    await user.tab();
+    expect(field).toHaveValue("My Cube Design");
+    expect(loadDesigns().map((d) => d.name)).toEqual(["My Cube Design"]);
   });
 
   it("starts another design on the same template beside the first, leaving it as it was", async () => {
@@ -716,7 +732,7 @@ describe("design page: designs of their own", () => {
 
     renderOnLid();
     await addText(user);
-    expect(loadDesigns().map((d) => d.name).sort()).toEqual(["Cube 1", "Cube 2"]);
+    expect(loadDesigns().map((d) => d.name).sort()).toEqual(["My Cube Design", "My Cube Design"]);
     expect(localStorage.getItem("foldie:my-design:kept")).toContain("mine");
   });
 });

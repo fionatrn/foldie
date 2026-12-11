@@ -11,6 +11,7 @@ import { FoldViewer } from "@/components/net/FoldViewer";
 import { NetSvg } from "@/components/net/NetSvg";
 import { Fact, TILE_BG, TileName } from "@/components/Shelf";
 import { SiteHeader } from "@/components/SiteNav";
+import { Steps } from "@/components/Steps";
 import { TurnHint } from "@/components/TurnHint";
 import {
   deleteDesign,
@@ -100,10 +101,9 @@ export function DesignShelf() {
 
   return (
     <div className={appPage}>
+      {/* The steps as on the design page: the designs are where step two is. */}
       <SiteHeader tone="fold-blue">
-        <Link href="/templates" className={`${text} nav-link whitespace-nowrap`}>
-          Templates
-        </Link>
+        <Steps current={1} hrefs={["/templates", undefined, selected ? `/design/${selected.info.id}/print` : undefined]} />
       </SiteHeader>
 
       <main className={`${appGrid} lg:grid-cols-[minmax(0,1fr)_340px]!`}>
