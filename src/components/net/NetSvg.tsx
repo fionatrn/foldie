@@ -124,6 +124,21 @@ export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSe
         />
       ))}
 
+      {/* Cuts inside pages, where another page goes through: dashed like a fold, in the cut's colour. */}
+      {net.slots?.map((s, i) => (
+        <line
+          key={`slot-${s.face}-${i}`}
+          data-slot={s.face}
+          x1={s.a[0]}
+          y1={s.a[1]}
+          x2={s.b[0]}
+          y2={s.b[1]}
+          stroke="#3A3836"
+          strokeDasharray={print ? `${3 / scale} ${1.2 / scale}` : "8 4"}
+          strokeLinecap="round"
+          {...line}
+        />
+      ))}
     </svg>
   );
 }

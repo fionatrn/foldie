@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest";
+import { finishedTemplate, innerCuts, slotsOf } from "./finish";
+import type { NetTemplate, Vec2 } from "./net";
+import { cubeCustomNet, customToTemplate } from "./templates";
+
+const rect = (x: number, y: number, w: number, h: number): Vec2[] => [
+  [x, y],
+  [x + w, y],
+  [x + w, y + h],
+  [x, y + h],
+];
+
+/** A base with a wall standing on its right, and a long page on its left leant over so far it goes through the wall. */
+const through = (lean: number): NetTemplate => ({
+  slug: "t",
+  name: "t",
+  blurb: "",
+  root: "base",
+  tabs: [],
+  faces: [
+    { id: "base", name: "Base", points: rect(0, 0, 50, 50) },
+    { id: "lean", name: "Lean", points: rect(-80, 0, 80, 50), fold: lean },
+    { id: "wall", name: "Wall", points: rect(50, 0, 50, 50), fold: 90 },
+  ],
+});
+
+describe("innerCuts", () => {
+  it("finds none where pages only meet along their edges, as on a cube", () => {
+    expect(innerCuts(customToTemplate(cubeCustomNet()))).toEqual([]);
+  });
+
+  it("finds where a page goes through another, as far as it goes in, on both pages", () => {
+    const cuts = innerCuts(through(150));
+    expect(cuts).toHaveLength(1);
+    const [cut] = cuts;
+    expect(cut.faces.sort()).toEqual(["lean", "wall"]);
+    // On the wall, 50 / tan 60° up from the fold; on the leaning page, 50 / cos 30° out from its fold.
+    for (const p of cut.on.wall) expect(p[0]).toBeCloseTo(50 + 50 / Math.tan(Math.PI / 3), 3);
+    for (const p of cut.on.lean) expect(p[0]).toBeCloseTo(-50 / Math.cos(Math.PI / 6), 3);
+    const len = Math.hypot(cut.on.wall[1][0] - cut.on.wall[0][0], cut.on.wall[1][1] - cut.on.wall[0][1]);
+    expect(len).toBeCloseTo(50, 3);
+  });
+
+  it("finds none where the leaning page stops short of the wall", () => {
+    expect(innerCuts(through(100))).toEqual([]);
+  });
+
+  it("puts the cut on the page the user chose, or leaves it out", () => {
+    const cuts = innerCuts(through(150));
+    const key = cuts[0].key;
+    expect(slotsOf(cuts, {}).map((s) => s.face)).toEqual([cuts[0].side]);
+    expect(slotsOf(cuts, { [key]: "lean" }).map((s) => s.face)).toEqual(["lean"]);
+    expect(slotsOf(cuts, { [key]: null })).toEqual([]);
+  });
+});
+
+describe("finishedTemplate", () => {
+  it("keeps the tabs chosen, not the ones worked out", () => {
+    const net = cubeCustomNet();
+    const auto = customToTemplate(net).tabs;
+    expect(finishedTemplate(net, auto.slice(1), {}).tabs).toHaveLength(auto.length - 1);
+  });
+});

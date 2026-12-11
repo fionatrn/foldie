@@ -218,6 +218,8 @@ export type Page = { corners: string[]; fold: number; name?: string };
 
 export type CustomNet = {
   name: string;
+  /** The saved template this net was finished as, if it was: finishing it again keeps it in that one's place. */
+  id?: string;
   /** The page that stays put while the rest folds around it. */
   root: string;
   /** Every corner, in mm on the flat net. */

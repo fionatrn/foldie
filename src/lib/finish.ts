@@ -1,0 +1,232 @@
+// Finishing a custom net: its glue tabs and the cuts inside pages where pages pass through each other,
+// and keeping the finished templates in this browser.
+
+import { apply, foldTransforms, foldTree, type Mat, type NetTemplate, type Slot, type Tab, type Vec2, type Vec3 } from "./net";
+import { CUSTOM_NET_KEY } from "./design";
+import { customToTemplate, NAME_MAX, newId, readCustomNet, type CustomNet } from "./templates";
+
+/**
+ * Where two pages pass through each other once folded: the line they share there, on each page's flat outline.
+ * The cut goes on one of them, so the other can slide through it.
+ */
+export type InnerCut = {
+  /** Stays the same while the two pages do: "pageA|pageB|n", the pages in order. */
+  key: string;
+  faces: [string, string];
+  /** The cut on each of the two pages, in that page's own (flat net) coordinates. */
+  on: Record<string, [Vec2, Vec2]>;
+  /** The page the cut goes on unless the user moves it: the one farther from the base. */
+  side: string;
+};
+
+const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+/** Cuts shorter than this (mm) are left out: the pages only graze. */
+const MIN_CUT = 0.5;
+/** How near (mm) a cut may run to a page's outline and still count as lying on it. */
+const ON_EDGE = 0.05;
+
+/** A point in space, back on the flat page whose fold is `m`. */
+function local(m: Mat, w: Vec3): Vec2 {
+  const d: Vec3 = [w[0] - m[3], w[1] - m[7], w[2] - m[11]];
+  return [m[0] * d[0] + m[4] * d[1] + m[8] * d[2], m[1] * d[0] + m[5] * d[1] + m[9] * d[2]];
+}
+
+function distToSegment(p: Vec2, a: Vec2, b: Vec2) {
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  const l2 = dx * dx + dy * dy;
+  const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0;
+  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+}
+
+const onOutline = (p: Vec2, poly: Vec2[]) => poly.some((a, i) => distToSegment(p, a, poly[(i + 1) % poly.length]) < ON_EDGE);
+
+/**
+ * Every place two pages pass through each other once the net is folded. Pages that only touch — along a fold,
+ * a glued seam, or one page's edge resting on another — are left out: only where one truly goes through the other,
+ * as far as it goes in.
+ */
+export function innerCuts(net: Pick<NetTemplate, "faces" | "tabs" | "root">): InnerCut[] {
+  const t = foldTransforms(net, 1);
+  const tree = foldTree(net);
+  const depth = (id: string): number => {
+    const link = tree.get(id);
+    return link ? 1 + depth(link.parent) : 0;
+  };
+  const frames = net.faces
+    .filter((f) => tree.has(f.id))
+    .map((f, i) => {
+      const m = t.get(f.id)!;
+      return { f, i, m, n: [m[2], m[6], m[10]] as Vec3, o: [m[3], m[7], m[11]] as Vec3, world: f.points.map((p) => apply(m, [p[0], p[1], 0])) };
+    });
+  type Frame = (typeof frames)[number];
+
+  /** Where page `a`'s outline crosses page `b`'s plane, as stretches along the line `u` the two planes share. */
+  const spans = (a: Frame, b: Frame, u: Vec3) => {
+    const s = a.world.map((w) => dot(b.n, sub(w, b.o)));
+    const at: { t: number; w: Vec3 }[] = [];
+    for (let k = 0; k < s.length; k++) {
+      const [s1, s2] = [s[k], s[(k + 1) % s.length]];
+      // A corner just on the plane counts as in front of it, so touching is not crossing.
+      if (s1 >= -1e-7 === s2 >= -1e-7) continue;
+      const [w1, w2] = [a.world[k], a.world[(k + 1) % s.length]];
+      const f = s1 / (s1 - s2);
+      const w: Vec3 = [w1[0] + (w2[0] - w1[0]) * f, w1[1] + (w2[1] - w1[1]) * f, w1[2] + (w2[2] - w1[2]) * f];
+      at.push({ t: dot(u, w), w });
+    }
+    at.sort((p, q) => p.t - q.t);
+    const out: { from: number; to: number; base: Vec3 }[] = [];
+    for (let k = 0; k + 1 < at.length; k += 2) out.push({ from: at[k].t, to: at[k + 1].t, base: at[k].w });
+    return out;
+  };
+
+  const cuts: InnerCut[] = [];
+  for (let i = 0; i < frames.length; i++)
+    for (let j = i + 1; j < frames.length; j++) {
+      const [A, B] = [frames[i], frames[j]];
+      const d = cross(A.n, B.n);
+      const dl = Math.hypot(...d);
+      // Parallel pages never cross along a line.
+      if (dl < 1e-4) continue;
+      const u = d.map((v) => v / dl) as Vec3;
+      let n = 0;
+      for (const sa of spans(A, B, u))
+        for (const sb of spans(B, A, u)) {
+          const [from, to] = [Math.max(sa.from, sb.from), Math.min(sa.to, sb.to)];
+          if (to - from < MIN_CUT) continue;
+          const at = (tt: number): Vec3 => {
+            const k = tt - dot(u, sa.base);
+            return [sa.base[0] + u[0] * k, sa.base[1] + u[1] * k, sa.base[2] + u[2] * k];
+          };
+          const [p, q] = [at(from), at(to)];
+          const onA: [Vec2, Vec2] = [local(A.m, p), local(A.m, q)];
+          const onB: [Vec2, Vec2] = [local(B.m, p), local(B.m, q)];
+          const mid = (s: [Vec2, Vec2]): Vec2 => [(s[0][0] + s[1][0]) / 2, (s[0][1] + s[1][1]) / 2];
+          // Along either page's outline it only rests there.
+          if (onOutline(mid(onA), A.f.points) || onOutline(mid(onB), B.f.points)) continue;
+          const [da, db] = [depth(A.f.id), depth(B.f.id)];
+          cuts.push({
+            key: `${A.f.id}|${B.f.id}|${n++}`,
+            faces: [A.f.id, B.f.id],
+            on: { [A.f.id]: onA, [B.f.id]: onB },
+            side: db > da || (db === da && B.i > A.i) ? B.f.id : A.f.id,
+          });
+        }
+    }
+  return cuts;
+}
+
+/** Which page each inner cut is on, by its key: a page, or null where it was taken away. Cuts not listed keep their own side. */
+export type CutSides = Record<string, string | null>;
+
+/** The cuts inside pages, as drawn on the net, with the user's choices made. */
+export function slotsOf(cuts: InnerCut[], sides: CutSides): Slot[] {
+  return cuts.flatMap((c) => {
+    const face = c.key in sides ? sides[c.key] : c.side;
+    if (!face || !c.on[face]) return [];
+    const [a, b] = c.on[face];
+    return [{ face, a, b }];
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Finished templates, kept in this browser.
+
+/** A finished template: the net, its glue tabs and where its inner cuts go. */
+export type SavedTemplate = { id: string; net: CustomNet; tabs: Tab[]; sides: CutSides; saved: number };
+
+export const SAVED_KEY = "foldie:my-templates";
+/** Saved templates are crafted under this slug prefix, each with a design of its own. */
+export const SAVED_PREFIX = "my-";
+export const savedSlug = (id: string) => `${SAVED_PREFIX}${id}`;
+export const savedId = (slug: string) => (slug.startsWith(SAVED_PREFIX) ? slug.slice(SAVED_PREFIX.length) : null);
+
+function readSaved(raw: string | null): SavedTemplate[] {
+  try {
+    const list = JSON.parse(raw ?? "[]");
+    if (!Array.isArray(list)) return [];
+    return list.flatMap((s) => {
+      const net = readCustomNet(s?.net);
+      if (!net || typeof s.id !== "string") return [];
+      return [{ id: s.id, net: { ...net, name: net.name.slice(0, NAME_MAX) }, tabs: Array.isArray(s.tabs) ? s.tabs : [], sides: s.sides ?? {}, saved: Number(s.saved) || 0 }];
+    });
+  } catch {
+    return [];
+  }
+}
+
+export function loadSaved(): SavedTemplate[] {
+  try {
+    return readSaved(localStorage.getItem(SAVED_KEY));
+  } catch {
+    return [];
+  }
+}
+
+export function getSaved(id: string) {
+  return loadSaved().find((s) => s.id === id) ?? null;
+}
+
+/** Keeps `t`, in place of the one with its id if there is one. False where storage is full. */
+export function storeSaved(t: SavedTemplate): boolean {
+  const list = loadSaved();
+  const at = list.findIndex((s) => s.id === t.id);
+  const next = at < 0 ? [t, ...list] : list.map((s, i) => (i === at ? t : s));
+  try {
+    localStorage.setItem(SAVED_KEY, JSON.stringify(next));
+    window.dispatchEvent(new Event(SAVED_EVENT));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export const SAVED_EVENT = "foldie:saved";
+export const newSavedId = () => newId("t");
+
+/** A saved template as a net to craft and print: its own tabs, its inner cuts on the pages chosen. */
+export function savedToTemplate(s: SavedTemplate): NetTemplate {
+  return finishedTemplate(s.net, s.tabs, s.sides, savedSlug(s.id));
+}
+
+export function finishedTemplate(net: CustomNet, tabs: Tab[], sides: CutSides, slug = "custom"): NetTemplate {
+  const t = customToTemplate(net);
+  return { ...t, slug, tabs, slots: slotsOf(innerCuts(t), sides) };
+}
+
+/** Opens saved template `slug` in the editor, so finishing it again keeps it in its own place. */
+export function editSaved(slug: string) {
+  const id = savedId(slug);
+  const saved = id && getSaved(id);
+  if (!saved) return;
+  try {
+    localStorage.setItem(CUSTOM_NET_KEY, JSON.stringify({ ...saved.net, id: saved.id }));
+  } catch {
+    /* storage full: the editor opens on what it had */
+  }
+}
+
+// The saved list as a store React can watch, the same list for as long as storage holds the same text.
+let cache: { raw: string | null; list: SavedTemplate[] } = { raw: null, list: [] };
+const EMPTY: SavedTemplate[] = [];
+export function savedSnapshot(): SavedTemplate[] {
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(SAVED_KEY);
+  } catch {
+    return EMPTY;
+  }
+  if (raw !== cache.raw) cache = { raw, list: readSaved(raw) };
+  return cache.list;
+}
+export const savedServerSnapshot = () => EMPTY;
+export function subscribeSaved(on: () => void) {
+  window.addEventListener("storage", on);
+  window.addEventListener(SAVED_EVENT, on);
+  return () => {
+    window.removeEventListener("storage", on);
+    window.removeEventListener(SAVED_EVENT, on);
+  };
+}

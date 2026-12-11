@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { CUSTOM_NET_KEY, loadDesign, saveDesign, type Design } from "./design";
+import { getSaved, savedId, savedToTemplate } from "./finish";
 import type { NetTemplate } from "./net";
 import { customToTemplate, exampleDesign, getTemplate, readCustomNet, type CustomNet } from "./templates";
 
@@ -21,6 +22,11 @@ function loadNet(slug: string): NetTemplate | null {
   if (slug === "custom") {
     const custom = loadCustomNet();
     return custom ? customToTemplate(custom) : null;
+  }
+  const id = savedId(slug);
+  if (id) {
+    const saved = getSaved(id);
+    return saved ? savedToTemplate(saved) : null;
   }
   return getTemplate(slug) ?? null;
 }
