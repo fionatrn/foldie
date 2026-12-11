@@ -183,6 +183,21 @@ export function storeSaved(t: SavedTemplate): boolean {
   }
 }
 
+/** Renames saved template `id`, and the net open in the editor if it is that one. False where nothing changed. */
+export function renameSaved(id: string, name: string): boolean {
+  const saved = getSaved(id);
+  const to = name.trim().slice(0, NAME_MAX);
+  if (!saved || !to || to === saved.net.name) return false;
+  if (!storeSaved({ ...saved, net: { ...saved.net, name: to } })) return false;
+  try {
+    const open = readCustomNet(JSON.parse(localStorage.getItem(CUSTOM_NET_KEY) ?? "null"));
+    if (open?.id === id) localStorage.setItem(CUSTOM_NET_KEY, JSON.stringify({ ...open, name: to }));
+  } catch {
+    /* the editor keeps the old name */
+  }
+  return true;
+}
+
 export const SAVED_EVENT = "foldie:saved";
 export const newSavedId = () => newId("t");
 

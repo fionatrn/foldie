@@ -591,7 +591,6 @@ export function CraftingZone({ slug }: { slug: string }) {
   ];
   const photos = [...new Set([...uploads, ...net.faces.map((f) => design[f.id]?.image).filter((x): x is string => !!x)])];
 
-  const quietLink = "text-ink-soft transition-colors hover:text-dusk";
   const useEverywhere = (
     <button type="button" onClick={applyToAll} className={outlinePill}>
       <Pages />
@@ -650,14 +649,9 @@ export function CraftingZone({ slug }: { slug: string }) {
           />
           {!flat && !turned && <TurnHint className="right-[20%] top-[14%] text-dusk lg:right-[calc(88px+12%)]" />}
 
-          {/* Over the piece: the way back to a custom net's editor, and the bar for the picked text.
+          {/* Over the piece: the bar for the picked text.
               Centred over the same stretch as the fold bar along the bottom, so the two line up. */}
           <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center-safe gap-2 px-2 text-center lg:left-[512px] lg:right-[344px] lg:top-[22px]">
-            {(slug === "custom" || savedId(slug)) && (
-              <Link href="/templates/new" onClick={() => editSaved(slug)} className={`pointer-events-auto ${text} ${quietLink}`}>
-                ← Change the net
-              </Link>
-            )}
             {(activeEl || photoPicked || (face && clip)) && (
               <TextBar
                 el={activeEl}
@@ -696,7 +690,7 @@ export function CraftingZone({ slug }: { slug: string }) {
           }}
           onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setDropping(false)}
           onDrop={dropOnTools}
-          className={`${floating} ${dropping ? "outline-dashed outline-[length:var(--line)] -outline-offset-8 outline-dusk" : ""} flex flex-col overflow-hidden max-lg:order-2 lg:absolute lg:bottom-[38px] lg:left-16 lg:top-[22px] lg:w-[420px] lg:flex-row`}
+          className={`${floating} ${dropping ? "outline-dashed outline-[length:var(--line)] -outline-offset-8 outline-dusk" : ""} flex flex-col overflow-hidden max-lg:order-2 lg:absolute lg:bottom-[102px] lg:left-16 lg:top-[22px] lg:w-[420px] lg:flex-row`}
         >
             <nav
               aria-label="Tools"
@@ -913,10 +907,27 @@ export function CraftingZone({ slug }: { slug: string }) {
             </div>
         </div>
 
-        {/* The whole design, bottom right, in a card like the bar beside it: start over, quietly, and the way on.
+        {/* The way back, bottom left, as in the editor: to a template of one's own in the editor, else to the templates. */}
+        <div className="flex justify-start max-lg:order-3 lg:absolute lg:bottom-[38px] lg:left-16">
+          <div className="pointer-events-auto">
+            {slug === "custom" || savedId(slug) ? (
+              <Link href="/templates/new" onClick={() => editSaved(slug)} className={`${nextPill} whitespace-nowrap pl-[18px]! pr-5!`}>
+                <DrawnArrow back />
+                Change the net
+              </Link>
+            ) : (
+              <Link href="/templates" className={`${nextPill} whitespace-nowrap pl-[18px]! pr-5!`}>
+                <DrawnArrow back />
+                Templates
+              </Link>
+            )}
+          </div>
+        </div>
+
+        {/* The whole design, bottom right, as in the editor: start over, quietly, and the way on.
             Every change is kept as it is made, so there is no Save of its own. */}
         <div className="flex justify-end max-lg:order-3 lg:absolute lg:bottom-[38px] lg:right-16">
-          <div ref={setExportCard} className={`${floating} flex items-center gap-2 rounded-full p-1.5`}>
+          <div ref={setExportCard} className="pointer-events-auto flex items-center gap-2">
             <button
               ref={startOverButton}
               type="button"
@@ -928,10 +939,9 @@ export function CraftingZone({ slug }: { slug: string }) {
             >
               <EraserIcon />
             </button>
-            <span aria-hidden className="h-6 w-px bg-ink-soft/25" />
             <button
               type="button"
-              className={`${nextPill} whitespace-nowrap`}
+              className={`${nextPill} ml-2 whitespace-nowrap`}
               onClick={() => {
                 save();
                 router.push(`/craft/${slug}/print`);

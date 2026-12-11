@@ -87,6 +87,12 @@ async function openList(user: User, button: string, list: string) {
 }
 
 describe("crafting zone: picking and zooming", () => {
+  it("leads back to the templates from one of ours", () => {
+    render(<CraftingZone slug="cube" />);
+    expect(screen.getByRole("link", { name: "Templates" })).toHaveAttribute("href", "/templates");
+    expect(screen.queryByRole("link", { name: "Change the net" })).toBeNull();
+  });
+
   it("starts with no page picked, the tools resting and Select a page saying what they wait for", () => {
     render(<CraftingZone slug="cube" />);
     expect(screen.getByText("Select a page")).toBeInTheDocument();

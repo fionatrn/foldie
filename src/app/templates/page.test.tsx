@@ -1,6 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { SAVED_KEY } from "@/lib/finish";
+import { cubeCustomNet } from "@/lib/templates";
 import TemplatesPage from "./page";
 
 const push = vi.fn();
@@ -8,14 +10,72 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/templates", useRouter: 
 
 const grid = () => screen.getByRole("region", { name: "Pick a template to fold" });
 
+const saveMine = (n: number) =>
+  localStorage.setItem(
+    SAVED_KEY,
+    JSON.stringify(Array.from({ length: n }, (_, i) => ({ id: `t${i}`, net: { ...cubeCustomNet(), id: `t${i}`, name: `Mine ${i}` }, tabs: [], sides: {}, saved: i }))),
+  );
+
 describe("templates page", () => {
-  it("offers Create your own and the five templates, in Figma order", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    window.location.hash = "";
+  });
+
+  it("shows the five templates, in Figma order, on the first shelf", () => {
     render(<TemplatesPage />);
-    expect(within(grid()).getByRole("link", { name: /create your own/i })).toHaveAttribute("href", "/templates/new");
-    const choices = within(grid()).getAllByRole("button");
+    expect(screen.getByRole("tab", { name: "Templates" })).toHaveAttribute("aria-selected", "true");
+    const choices = within(screen.getByRole("tabpanel")).getAllByRole("button");
     const names = ["Cube", "Gift box", "Little house", "Pyramid", "Tent card"];
     expect(choices).toHaveLength(names.length);
     names.forEach((name, i) => expect(choices[i]).toHaveAccessibleName(name));
+    expect(screen.queryByRole("link", { name: /create your own/i })).toBeNull();
+  });
+
+  it("keeps Create your own and the user's templates on their own shelf", async () => {
+    const user = userEvent.setup();
+    saveMine(2);
+    render(<TemplatesPage />);
+    await user.click(screen.getByRole("tab", { name: "Your templates" }));
+    const panel = screen.getByRole("tabpanel");
+    expect(within(panel).getByRole("link", { name: /create your own/i })).toHaveAttribute("href", "/templates/new");
+    expect(within(panel).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Mine 0", "Mine 1"]);
+  });
+
+  it("renames one of the user's templates on a double-click on its name", async () => {
+    const user = userEvent.setup();
+    saveMine(1);
+    render(<TemplatesPage />);
+    await user.click(screen.getByRole("tab", { name: "Your templates" }));
+    await user.dblClick(within(screen.getByRole("tabpanel")).getByText("Mine 0"));
+    const field = screen.getByRole("textbox", { name: "Template name" });
+    await user.clear(field);
+    await user.type(field, "Lantern{Enter}");
+
+    expect(within(screen.getByRole("tabpanel")).getByRole("button", { name: "Lantern" })).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem(SAVED_KEY)!)[0].net.name).toBe("Lantern");
+  });
+
+  it("opens one of the user's templates in the editor from its edit button", async () => {
+    const user = userEvent.setup();
+    saveMine(2);
+    render(<TemplatesPage />);
+    await user.click(screen.getByRole("tab", { name: "Your templates" }));
+    const edit = screen.getByRole("link", { name: "Edit Mine 1" });
+    expect(edit).toHaveAttribute("href", "/templates/new");
+    await user.click(edit);
+    expect(JSON.parse(localStorage.getItem("foldie:custom-net") ?? "{}")).toMatchObject({ id: "t1", name: "Mine 1" });
+  });
+
+  it("opens on the user's shelf with the template just saved selected and scrolled to", () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    saveMine(3);
+    window.location.hash = "my-t2";
+    render(<TemplatesPage />);
+    expect(screen.getByRole("tab", { name: "Your templates" })).toHaveAttribute("aria-selected", "true");
+    expect(within(screen.getByRole("tabpanel")).getByRole("button", { name: "Mine 2" })).toHaveAttribute("aria-pressed", "true");
+    expect(scroll.mock.contexts[0]).toBe(within(screen.getByRole("tabpanel")).getByRole("button", { name: "Mine 2" }).closest("li"));
   });
 
   it("starts with the cube selected and describes it on the left", () => {
@@ -69,7 +129,7 @@ describe("templates page", () => {
   it("shows the selected template folded, with a flat-to-folded slider", async () => {
     const user = userEvent.setup();
     render(<TemplatesPage />);
-    const folded = screen.getByRole("region", { name: "Folded" });
+    const folded = screen.getByRole("complementary", { name: "Selected template" });
     expect(within(folded).getByRole("img", { name: "Cube, folded" })).toBeInTheDocument();
     expect(within(folded).getByRole("slider", { name: "Fold progress" })).toHaveValue("1");
 
@@ -80,7 +140,7 @@ describe("templates page", () => {
   it("hints that the folded shape can be turned until you turn it", async () => {
     const user = userEvent.setup();
     render(<TemplatesPage />);
-    const folded = screen.getByRole("region", { name: "Folded" });
+    const folded = screen.getByRole("complementary", { name: "Selected template" });
     expect(within(folded).getByRole("img", { name: "Drag to turn" })).toBeInTheDocument();
 
     await user.pointer({ keys: "[MouseLeft]", target: within(folded).getByRole("img", { name: "Cube, folded" }) });
