@@ -110,8 +110,21 @@ export function loadDesignPages(id: string, faces: Face[]): Design | null {
 
 /** The name a new design on `template` starts with: "My Cube Design". */
 export function defaultName(template: string): string {
-  const base = (templateName(template) ?? "").slice(0, NAME_MAX - "My  Design".length).trim();
-  return base ? `My ${base} Design` : "My Design";
+  const base = (templateName(template) ?? "").trim();
+  if (!base) return "My Design";
+  const mine = /^[Mm][Yy](?!\p{Ll})/u.test(base);
+  const end = /(^|\s)design$/i.test(base) ? "" : " Design";
+  const full = `${mine ? "" : "My "}${base}${end}`;
+  if (full.length <= NAME_MAX) return full;
+  return fitName(base, end);
+}
+
+/** `base` then `end`, `base` cut after a whole word and marked … where the two are too long for a name. */
+function fitName(base: string, end: string): string {
+  if (base.length + end.length <= NAME_MAX) return `${base}${end}`;
+  const room = NAME_MAX - end.length - 1;
+  const cut = base.slice(0, room + 1).lastIndexOf(" ");
+  return `${base.slice(0, cut > 0 ? cut : room).trimEnd()}…${end}`;
 }
 
 /**
@@ -154,7 +167,7 @@ export function duplicateDesign(id: string): string | null {
     return null;
   }
   const now = Date.now();
-  const name = `${at.name.slice(0, NAME_MAX - 5)} copy`;
+  const name = fitName(at.name, " copy");
   return writeList([{ id: copy, name, template: at.template, created: now, updated: now }, ...list]) ? copy : null;
 }
 

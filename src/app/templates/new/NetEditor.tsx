@@ -21,6 +21,7 @@ import {
   growPage,
   insertCorner,
   NAME_MAX,
+  TEMPLATE_DEFAULT,
   pagesAt,
   removeCorner,
   removePages,
@@ -253,13 +254,13 @@ export function NetEditor() {
             <input
               aria-label="Name"
               value={net.name}
-              placeholder="My template"
+              placeholder={TEMPLATE_DEFAULT}
               maxLength={NAME_MAX}
               spellCheck={false}
               // Focus shows in the field itself (white ground, dusk line, dusk pencil), not in the app's dashed ring around it.
               style={{ outline: "none" }}
               onChange={(e) => setNet({ ...net, name: e.target.value }, "name")}
-              onBlur={() => !net.name.trim() && keep({ ...net, name: "My template" })}
+              onBlur={() => !net.name.trim() && keep({ ...net, name: TEMPLATE_DEFAULT })}
               className="field-sizing-content min-w-[4ch] max-w-full border-b-[length:var(--line)] border-dashed border-ink-soft/45 bg-transparent pb-1 font-display text-[36px] leading-[50px] outline-none transition-colors group-hover:border-dusk focus:border-dusk"
             />
             <span aria-hidden className="text-ink-soft transition-colors group-hover:text-dusk group-focus-within:text-dusk">

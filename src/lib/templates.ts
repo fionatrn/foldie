@@ -245,7 +245,7 @@ function customShape(net: CustomNet): NetTemplate {
   });
   return {
     slug: "custom",
-    name: net.name || "My template",
+    name: net.name || TEMPLATE_DEFAULT,
     blurb: "Your own net.",
     root: net.pages[net.root] ? net.root : ids[0],
     faces,
@@ -268,12 +268,12 @@ function fromSquares(name: string, root: [number, number], cells: [number, numbe
 }
 
 export function emptyCustomNet(): CustomNet {
-  return fromSquares("My template", [2, 2], [[2, 2]]);
+  return fromSquares(TEMPLATE_DEFAULT, [2, 2], [[2, 2]]);
 }
 
 export function cubeCustomNet(): CustomNet {
   return fromSquares(
-    "My cube",
+    TEMPLATE_DEFAULT,
     [2, 3],
     [
       [2, 1],
@@ -290,12 +290,15 @@ export function cubeCustomNet(): CustomNet {
 /** The longest name a net can have: it stays on one line beside the bar over the shape. */
 export const NAME_MAX = 24;
 
+/** What a template is called until it is given a name. */
+export const TEMPLATE_DEFAULT = "My Template";
+
 export function readCustomNet(raw: unknown): CustomNet | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
   if (r.pages && r.points) {
     const net = raw as CustomNet;
-    return { ...net, name: String(net.name ?? "My template").slice(0, NAME_MAX) };
+    return { ...net, name: String(net.name ?? TEMPLATE_DEFAULT).slice(0, NAME_MAX) };
   }
   if (!r.cells) return null;
   // The grid form: squares and triangles in cells of `size` mm. Each cell keeps its id, so its design stays on it.
@@ -339,7 +342,7 @@ export function readCustomNet(raw: unknown): CustomNet | null {
           ][c.dir % 4] as Vec2[]);
     pages[id] = { corners: corners.map(at), fold: c.fold, ...(c.name && { name: c.name }) };
   }
-  return { name: String(r.name ?? "My template").slice(0, NAME_MAX), root: String(r.root), points, pages };
+  return { name: String(r.name ?? TEMPLATE_DEFAULT).slice(0, NAME_MAX), root: String(r.root), points, pages };
 }
 
 // ---- Changing a custom net ----
