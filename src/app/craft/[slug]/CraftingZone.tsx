@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent } from "react";
 import { appPage, nextPill, outlinePill, panel, scrollBody, text, title } from "@/components/appStyles";
 import { ButtonLink } from "@/components/Button";
 import { DrawnArrow } from "@/components/DrawnArrow";
@@ -223,6 +223,24 @@ export function CraftingZone({ slug }: { slug: string }) {
   const [colours, setColours] = useState<string[]>(() => loadColours());
   /** Photos added this visit, newest first; ones already on pages join them below. */
   const [uploads, setUploads] = useState<string[]>([]);
+  /** A photo card being dragged from the tool card, to drop on a page. */
+  const draggedPhoto = useRef<string | null>(null);
+  /** Files are being dragged over the tool card, to drop among the photos. */
+  const [dropping, setDropping] = useState(false);
+  // A file let go anywhere else stays out: the browser would leave the page to open it.
+  useEffect(() => {
+    const hold = (e: globalThis.DragEvent) => {
+      if (e.defaultPrevented || !e.dataTransfer?.types.includes("Files")) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "none";
+    };
+    window.addEventListener("dragover", hold);
+    window.addEventListener("drop", hold);
+    return () => {
+      window.removeEventListener("dragover", hold);
+      window.removeEventListener("drop", hold);
+    };
+  }, []);
   /** Keeps a newly mixed colour first among the saved ones, for every colour row. */
   const saveColour = useCallback((hex: string) => {
     setColours((cs) => {
@@ -506,19 +524,63 @@ export function CraftingZone({ slug }: { slug: string }) {
     setDesign(next);
     flash("Background copied to every page");
   };
-  const onFile = async (file?: File) => {
-    if (!file) return;
+  /** The images among `files`, read and kept first among the photos to pick, in the order given. */
+  const readPhotos = async (files: File[]) => {
+    const images = files.filter((f) => f.type.startsWith("image/"));
+    if (!images.length) {
+      if (files.length) flash("That image couldn't be read");
+      return [];
+    }
     setBusy(true);
     try {
-      const image = await readImage(file);
-      setUploads((u) => [image, ...u.filter((x) => x !== image)]);
-      update({ image });
-      showPhoto();
-    } catch {
-      flash("That image couldn't be read");
+      const read = (await Promise.all(images.map((f) => readImage(f).catch(() => null)))).filter((x): x is string => !!x);
+      if (read.length < images.length) flash("That image couldn't be read");
+      setUploads((u) => [...read, ...u.filter((x) => !read.includes(x))]);
+      return read;
     } finally {
       setBusy(false);
     }
+  };
+  /** `image` on page `faceId`, picked, with the net laid flat and the page close up. */
+  const putPhoto = (faceId: string, image: string) => {
+    setDesign({ ...design, [faceId]: { ...(design[faceId] ?? BLANK_FACE), image } });
+    setSelected(faceId);
+    setNoticeClosed(false);
+    setActive(PHOTO_ID);
+    setTool("photo");
+    foldTo(0);
+    workspace.current?.zoomToPage(faceId);
+  };
+  const onFile = async (file?: File) => {
+    if (!file || !face) return;
+    const [image] = await readPhotos([file]);
+    if (image) putPhoto(face.id, image);
+  };
+  /** The page `target` is on: a page of the flat net, the close-up page's frame, or a side of the folded shape. */
+  const pageAt = (target: EventTarget) => {
+    const el = target as Element;
+    if (!el.closest) return null;
+    if (selected && el.closest("[data-page-frame]")) return selected;
+    return el.closest("[data-face]")?.getAttribute("data-face") ?? el.closest("[data-side]")?.getAttribute("data-side") ?? null;
+  };
+  /** Files, or a photo card, dragged over a page: they can be let go there. */
+  const canDrop = (e: DragEvent) => !!draggedPhoto.current || e.dataTransfer.types.includes("Files");
+  /** Photos dropped on a page: the first goes on it, all join the photos to pick. */
+  const dropOnStage = async (e: DragEvent) => {
+    if (!canDrop(e)) return;
+    e.preventDefault();
+    const at = pageAt(e.target);
+    const image = draggedPhoto.current ?? (await readPhotos([...e.dataTransfer.files]))[0];
+    draggedPhoto.current = null;
+    if (at && image) putPhoto(at, image);
+  };
+  /** Photos dropped on the tool card join the photos to pick, first among them. */
+  const dropOnTools = async (e: DragEvent) => {
+    setDropping(false);
+    if (!e.dataTransfer.types.includes("Files")) return;
+    e.preventDefault();
+    setTool("photo");
+    await readPhotos([...e.dataTransfer.files]);
   };
 
   const swatches = [
@@ -546,7 +608,17 @@ export function CraftingZone({ slug }: { slug: string }) {
 
       <main className="relative flex w-full flex-1 flex-col gap-4 px-6 pb-6 pt-2 sm:px-16 sm:pb-[38px] lg:block lg:min-h-0 lg:p-0">
         {/* The stage: the piece stands free on the paper; only the tools around it are cards. */}
-        <section ref={setStage} aria-label={net.name} className="relative h-[68svh] min-h-[460px] max-lg:order-1 lg:absolute lg:inset-0 lg:h-auto lg:min-h-0">
+        <section
+          ref={setStage}
+          aria-label={net.name}
+          onDragOver={(e) => {
+            if (!canDrop(e)) return;
+            e.preventDefault();
+            // Only a page takes a photo: the paper around it shows it can't be let go there.
+            e.dataTransfer.dropEffect = pageAt(e.target) ? "copy" : "none";
+          }}
+          onDrop={dropOnStage}
+          className="relative h-[68svh] min-h-[460px] max-lg:order-1 lg:absolute lg:inset-0 lg:h-auto lg:min-h-0">
           {/* The flat net to work on, and the shape folding up from it: one shows at a time. */}
           <Workspace
             ref={workspace}
@@ -614,7 +686,15 @@ export function CraftingZone({ slug }: { slug: string }) {
         <aside
           ref={setToolCard}
           aria-label="Page tools"
-          className={`${floating} flex flex-col overflow-hidden max-lg:order-2 lg:absolute lg:bottom-[38px] lg:left-16 lg:top-[22px] lg:w-[420px] lg:flex-row`}
+          onDragOver={(e) => {
+            if (!e.dataTransfer.types.includes("Files")) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "copy";
+            setDropping(true);
+          }}
+          onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setDropping(false)}
+          onDrop={dropOnTools}
+          className={`${floating} ${dropping ? "outline-dashed outline-[length:var(--line)] -outline-offset-8 outline-dusk" : ""} flex flex-col overflow-hidden max-lg:order-2 lg:absolute lg:bottom-[38px] lg:left-16 lg:top-[22px] lg:w-[420px] lg:flex-row`}
         >
             <nav
               aria-label="Tools"
@@ -717,6 +797,12 @@ export function CraftingZone({ slug }: { slug: string }) {
                               aria-label={`Photo ${i + 1}`}
                               aria-pressed={on}
                               data-tip={on ? "Take it off this page" : "Put it on this page"}
+                              draggable
+                              onDragStart={(e) => {
+                                draggedPhoto.current = src;
+                                e.dataTransfer.effectAllowed = "copy";
+                              }}
+                              onDragEnd={() => (draggedPhoto.current = null)}
                               onClick={() => {
                                 update(on ? { image: undefined, photo: undefined } : { image: src });
                                 if (on) setActive(null);
