@@ -9,6 +9,8 @@ type Props = {
   idPrefix: string;
   /** True-scale output in millimetres, with print line weights. */
   print?: boolean;
+  /** Printed this many times the net's own size. */
+  scale?: number;
   /** The page being worked on: every other page and tab is faded back. */
   selected?: string | null;
   onSelect?: (faceId: string) => void;
@@ -24,13 +26,13 @@ type Props = {
 };
 
 /** The flat dieline: artwork, glue tabs, solid cut lines and dashed fold lines. */
-export function NetSvg({ net, design, idPrefix, print, selected, onSelect, className, margin = 6, nested, line: width }: Props) {
+export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSelect, className, margin = 6, nested, line: width }: Props) {
   const b = netBounds(net);
   const faces = new Map(net.faces.map((f) => [f.id, f]));
   const edges = classifyEdges(net);
   const vb = [b.minX - margin, b.minY - margin, b.w + margin * 2, b.h + margin * 2];
   const line = print
-    ? { strokeWidth: 0.3 }
+    ? { strokeWidth: 0.3 / scale }
     : {
         strokeWidth: LINE,
         vectorEffect: "non-scaling-stroke" as const,
@@ -53,7 +55,7 @@ export function NetSvg({ net, design, idPrefix, print, selected, onSelect, class
       viewBox={vb.join(" ")}
       {...(nested
         ? { x: vb[0], y: vb[1], width: vb[2], height: vb[3], overflow: "visible" }
-        : { width: print ? `${vb[2]}mm` : undefined, height: print ? `${vb[3]}mm` : undefined })}
+        : { width: print ? `${vb[2] * scale}mm` : undefined, height: print ? `${vb[3] * scale}mm` : undefined })}
       className={className}
       xmlns="http://www.w3.org/2000/svg"
     >
@@ -116,7 +118,7 @@ export function NetSvg({ net, design, idPrefix, print, selected, onSelect, class
           x2={e.b[0]}
           y2={e.b[1]}
           stroke={e.kind === "cut" ? "#3A3836" : "#6A83A3"}
-          strokeDasharray={e.kind === "cut" ? undefined : print ? "2 1.4" : "5 4"}
+          strokeDasharray={e.kind === "cut" ? undefined : print ? `${2 / scale} ${1.4 / scale}` : "5 4"}
           strokeLinecap="round"
           {...line}
         />

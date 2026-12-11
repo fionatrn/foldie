@@ -1,0 +1,1111 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState, type PointerEvent, type SVGProps } from "react";
+import { panel } from "@/components/appStyles";
+import { TURN_CURSOR } from "@/components/cursors";
+import { ViewControls } from "@/app/craft/[slug]/ViewControls";
+import { LINE } from "@/lib/line";
+import {
+  apply,
+  camera,
+  centroid,
+  foldTransforms,
+  meetingFolds,
+  mul,
+  samePlane,
+  seamEdges,
+  type Mat,
+  type NetTemplate,
+  type Vec2,
+  type Vec3,
+} from "@/lib/net";
+import { EYE_DISTANCE, perspective, type Mat3 } from "@/lib/perspective";
+
+/** An open edge of a page, where a new page can grow. */
+export type Spot = { face: string; edge: number; a: Vec2; b: Vec2 };
+/** A corner of a picked page, to drag or pick. */
+export type Corner = { point: string; page: string; at: Vec2 };
+
+type Props = {
+  net: NetTemplate;
+  /** What each page shows: its number. */
+  labels: Map<string, string>;
+  picked: string[];
+  /** A page clicked, or null beside the shape; `add` with Shift or Ctrl/⌘ held. */
+  onPick: (id: string | null, add: boolean) => void;
+  /** A page dragged round its fold to `deg`; one drag undoes as one. */
+  onFold: (id: string, deg: number, group: string) => void;
+  spots: Spot[];
+  /** The open edge picked, as "page:edge", or null. */
+  edge: string | null;
+  /** An open edge clicked: it is picked. */
+  onEdge: (spot: Spot) => void;
+  /** An open edge double-clicked: a square page grows on it. */
+  onAdd: (spot: Spot) => void;
+  /** The net with a page added on `spot`, to show where it would go; null where it can't go. */
+  preview: (spot: Spot) => NetTemplate | null;
+  /** Every page's corners, in order round the page, and the one picked. */
+  corners: Corner[];
+  corner: string | null;
+  onCorner: (point: string | null) => void;
+  /** A corner dragged to `to` (mm on the flat net); one drag undoes as one. */
+  onMoveCorner: (point: string, to: Vec2, group: string) => void;
+  /** An edge of a picked page dragged: both its corners moved, to `toA` and `toB`; one drag undoes as one. */
+  onMoveEdge: (a: string, b: string, toA: Vec2, toB: Vec2, group: string) => void;
+  /** A new corner halfway along an open edge of a picked page; gives its id, to drag it on. Undone with the drag in `group`. */
+  onInsertCorner: (page: string, edge: number, group: string) => string;
+  /** Where corner `point` may settle when dragged near: the other pages' corners, each with a page it is on. */
+  snapTargets: (point: string) => {
+    corners: { at: Vec2; page: string }[];
+    edges: { a: Vec2; b: Vec2; page: string }[];
+  };
+};
+
+/** Where the view starts: turned a little, looking down onto the base. */
+const START = { yaw: -32, pitch: 34, zoom: 1, pan: [0, 0] as Vec2 };
+const MIN_ZOOM = 0.4;
+const MAX_ZOOM = 5;
+/** Movement (px) before a press becomes a drag rather than a click. */
+const SLOP = 4;
+/** Degrees the shape turns per pixel dragged on the background or the turn dial. */
+const TURN = 0.5;
+const DIAL = 0.6;
+/** A dragged page settles where its edges meet another page's when its middle comes within this many px of there. */
+const MEET_SNAP = 22;
+/** An angle as shown: whole degrees, or to a tenth where it settled between them. */
+const angleText = (deg: number) => String(Math.round(deg * 10) / 10);
+/** A dragged page settles on a multiple of SNAP_STEP degrees when it comes within SNAP of one. */
+const SNAP_STEP = 45;
+const SNAP = 4;
+/** A dragged edge goes straight out from itself unless pulled more than this many px sideways: going aslant takes a will. */
+const EDGE_SIDEWAYS = 24;
+/** A dragged corner settles on another within this many px of it. */
+const CORNER_SNAP = 10;
+/** Ctrl/⌘ or Alt held: a drag goes exactly where the pointer is, settling nowhere. */
+const freeHand = (e: { ctrlKey: boolean; metaKey: boolean; altKey: boolean }) => e.ctrlKey || e.metaKey || e.altKey;
+
+const LIGHT: Vec3 = (() => {
+  const v: Vec3 = [0.35, 0.65, 0.75];
+  const l = Math.hypot(...v);
+  return [v[0] / l, v[1] / l, v[2] / l];
+})();
+
+const clampPitch = (p: number) => Math.max(-85, Math.min(89, p));
+
+/** a · b for 3×3 matrices, row by row. */
+const mul3 = (a: Mat3, b: Mat3): Mat3 =>
+  [0, 1, 2].flatMap((r) => [0, 1, 2].map((c) => a[r * 3] * b[c] + a[r * 3 + 1] * b[3 + c] + a[r * 3 + 2] * b[6 + c])) as Mat3;
+const invert3 = (h: Mat3): Mat3 => {
+  const [a, b, c, d, e, f, g, k, i] = h;
+  const det = a * (e * i - f * k) - b * (d * i - f * g) + c * (d * k - e * g);
+  return [e * i - f * k, c * k - b * i, b * f - c * e, f * g - d * i, a * i - c * g, c * d - a * f, d * k - e * g, b * g - a * k, a * e - b * d].map(
+    (v) => v / det,
+  ) as Mat3;
+};
+const through = (h: Mat3, [x, y]: Vec2): Vec2 => {
+  const w = h[6] * x + h[7] * y + h[8];
+  return [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w];
+};
+const FLIP_Y: Mat3 = [1, 0, 0, 0, -1, 0, 0, 0, 1];
+
+/** A fold angle settled on the nearest multiple of 45° when close to one. */
+export function snapFold(deg: number, free = false) {
+  if (free) return Math.round(deg);
+  const near = Math.round(deg / SNAP_STEP) * SNAP_STEP;
+  return Math.abs(deg - near) <= SNAP ? near : Math.round(deg);
+}
+
+/** A line a dragged corner can settle along, in mm on its page: another page's edge (a segment), one of its own edges carried on, or a grid line. */
+/** An edge of a page, in mm on that page: what a dragged corner has settled against, lit up while it stays there. */
+type Glow = { page: string; a: Vec2; b: Vec2 };
+type Guide = { a: Vec2; b: Vec2; kind: "edge" | "line" | "grid"; glow?: Glow };
+/** A corner being dragged: whether it settled, on which page's plane, the grid there and the guides it settled on. */
+type CornerDrag = { snapped: boolean; page: string; at: Vec2; step: number; guides: Guide[]; free: boolean; glow: Glow[] };
+
+/** What has settled against something else glows in this pink, pulsing. */
+const GLOW = "#E58AA6";
+/** A picked page, and the base with all in its plane: the same here as on the net beside. */
+export const PICKED = "#9FB5D0";
+export const GROUND = "#7D7974";
+/** Page numbers: dark grey, and the beige of the page behind on the grey base. */
+export const NUMBER = "#55524E";
+export const NUMBER_ON_GROUND = "#F8F4EF";
+const GLOW_CLASS = "motion-safe:animate-[snap-glow_0.9s_ease-in-out_infinite]";
+
+/** The grid's sizes, in mm: the finest that still shows at least GRID_PX apart is used. */
+const GRID_STEPS = [1, 2, 5, 10, 25, 50];
+const GRID_PX = 14;
+
+/** The point of guide `g` nearest `p`; an edge stops at its ends. */
+function footOn(g: Guide, p: Vec2): Vec2 {
+  const [dx, dy] = [g.b[0] - g.a[0], g.b[1] - g.a[1]];
+  let t = ((p[0] - g.a[0]) * dx + (p[1] - g.a[1]) * dy) / (dx * dx + dy * dy || 1);
+  if (g.kind === "edge") t = Math.max(0, Math.min(1, t));
+  return [g.a[0] + dx * t, g.a[1] + dy * t];
+}
+
+/** Where two guides cross, if they do (on an edge, within it). */
+function crossing(g: Guide, h: Guide): Vec2 | null {
+  const [dx, dy] = [g.b[0] - g.a[0], g.b[1] - g.a[1]];
+  const [ex, ey] = [h.b[0] - h.a[0], h.b[1] - h.a[1]];
+  const det = dx * ey - dy * ex;
+  if (Math.abs(det) < 1e-9 * Math.hypot(dx, dy) * Math.hypot(ex, ey)) return null;
+  const t = ((h.a[0] - g.a[0]) * ey - (h.a[1] - g.a[1]) * ex) / det;
+  const u = ((h.a[0] - g.a[0]) * dy - (h.a[1] - g.a[1]) * dx) / det;
+  const inside = (k: Guide, v: number) => k.kind !== "edge" || (v >= -1e-6 && v <= 1 + 1e-6);
+  return inside(g, t) && inside(h, u) ? [g.a[0] + dx * t, g.a[1] + dy * t] : null;
+}
+
+/** The middle and radius of a folded net, to frame it by. */
+function sphere(net: NetTemplate, t: Map<string, Mat>) {
+  const pts: Vec3[] = net.faces.flatMap((f) => f.points.map((p) => apply(t.get(f.id)!, [p[0], p[1], 0])));
+  const mid = [0, 1, 2].map((i) => pts.reduce((s, p) => s + p[i], 0) / pts.length) as Vec3;
+  const radius = Math.max(1, ...pts.map((p) => Math.hypot(p[0] - mid[0], p[1] - mid[1], p[2] - mid[2])));
+  return { mid, radius };
+}
+
+type Press = {
+  x: number;
+  y: number;
+  moved: boolean;
+  kind: "fold" | "turn" | "move" | "corner" | "edge";
+  id?: string;
+  spot?: Spot;
+  /** The corner pressed, the page whose plane it is dragged in, and the new corner's edge when it is yet to be made. */
+  point?: string;
+  page?: string;
+  insert?: number;
+  /** Where the corner was when the drag began, on its page. */
+  start?: Vec2;
+  /** An edge being dragged: its index on `page`, its corners and where they and the pointer were when the drag began. */
+  edge?: { index: number; a: string; b: string; from: [Vec2, Vec2]; pointer: Vec2 };
+  yaw: number;
+  pitch: number;
+  pan: Vec2;
+  /** From the pointer to the page's middle on the drawing, kept as it is dragged. */
+  offset?: Vec2;
+  fold?: number;
+  /** The folds at which the page's edges meet another page's edges, found when the fold drag begins. */
+  meets?: number[];
+  /** The edges already glued to another when the fold drag began: the ones a fold brings together are the rest. */
+  seams?: Set<string>;
+  group: string;
+};
+
+/**
+ * The shape being built, folded, in the middle of the page. Click a page to pick it, drag it to fold it
+ * round its hinge, click an open edge to grow a new page there. A picked page shows its corners: drag one
+ * to move it, drag the dot halfway along an edge for a new one. Drag beside the shape to turn it, wheel or
+ * pinch to zoom, the bar below for the rest.
+ */
+export function NetStage(props: Props) {
+  const {
+    net,
+    labels,
+    picked,
+    onPick,
+    onFold,
+    spots,
+    edge,
+    onEdge,
+    onAdd,
+    preview,
+    corners,
+    corner,
+    onCorner,
+    onMoveCorner,
+    onMoveEdge,
+    onInsertCorner,
+    snapTargets,
+  } = props;
+  const [view, setView] = useState(START);
+  const svg = useRef<SVGSVGElement>(null);
+  /** The spot under the pointer: its new page shows where it would fold to. */
+  const [hover, setHover] = useState<Spot | null>(null);
+
+  const transforms = foldTransforms(net, 1);
+  const live = sphere(net, transforms);
+  /** While something is dragged, the framing holds still, so the shape does not swim under the pointer. */
+  const [held, setHeld] = useState<{ mid: Vec3; radius: number } | null>(null);
+  const { mid, radius } = held ?? live;
+
+  const cam = camera(view.yaw, view.pitch);
+  const eye = perspective(apply(cam, mid), radius * EYE_DISTANCE);
+  /** A point of page `m` to the drawing, with its depth (bigger is nearer). */
+  const project = (m: Mat, p: Vec2): Vec3 => {
+    const q = apply(mul(cam, m), [p[0], p[1], 0]);
+    const s = eye.project(q);
+    return [s[0], -s[1], q[2]];
+  };
+  /** A point on the drawing taken back onto page `m`'s plane, in mm on the flat net. */
+  const unproject = (m: Mat, at: Vec2): Vec2 => {
+    const r = mul(cam, m);
+    const plane: Mat3 = [r[0], r[1], r[3], r[4], r[5], r[7], r[8], r[9], r[11]];
+    return through(invert3(mul3(FLIP_Y, eye.homography(plane))), at);
+  };
+  /** The grid size on page `m` near `at`: the finest whose lines show at least GRID_PX apart. */
+  const gridStep = (m: Mat, at: Vec2) => {
+    const [a, b] = [project(m, at), project(m, [at[0] + 1, at[1]])];
+    const [a2, b2] = [a, project(m, [at[0], at[1] + 1])];
+    const pxPerMm = Math.min(Math.hypot(b[0] - a[0], b[1] - a[1]), Math.hypot(b2[0] - a2[0], b2[1] - a2[1])) / unit;
+    return GRID_STEPS.find((g) => g * pxPerMm >= GRID_PX) ?? GRID_STEPS.at(-1)!;
+  };
+  const c = eye.project(apply(cam, mid));
+  const half = (radius * 1.25) / view.zoom;
+  const box = [c[0] - half - view.pan[0], -c[1] - half - view.pan[1], half * 2, half * 2];
+  /** Drawing units per px, for lines and handles that keep one size on screen. */
+  const [unit, setUnit] = useState(1);
+  useEffect(() => {
+    const el = svg.current;
+    if (!el) return;
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      if (r.width && r.height) setUnit((half * 2) / Math.min(r.width, r.height));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [half]);
+
+  /** The base and every page in its plane: what the shape stands on, in grey. */
+  const ground = useMemo(() => samePlane(net, net.root), [net]);
+  const faces = net.faces
+    .map((face) => {
+      const m = transforms.get(face.id)!;
+      const pts = face.points.map((p) => project(m, p));
+      const depth = pts.reduce((s, p) => s + p[2], 0) / pts.length;
+      const r = mul(cam, m);
+      const n: Vec3 = [r[2], r[6], r[10]];
+      const mid3 = apply(r, [...centroid(face.points), 0] as Vec3);
+      const toEye = eye.eye.map((v, i) => v - mid3[i]);
+      const front = n[0] * toEye[0] + n[1] * toEye[1] + n[2] * toEye[2] > 0;
+      const light = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
+      const label = project(m, centroid(face.points));
+      return { face, m, pts, depth, front, light, label };
+    })
+    .sort((a, b) => a.depth - b.depth);
+
+  const ghost = (() => {
+    if (!hover) return null;
+    const t = preview(hover);
+    if (!t) return "blocked" as const;
+    const f = t.faces.at(-1)!;
+    const m = foldTransforms(t, 1).get(f.id);
+    return m ? f.points.map((p) => project(m, p)) : null;
+  })();
+
+  // ---- Pointers: a click picks, a drag on a page folds it, on a corner moves it, beside the shape turns it ----
+  const press = useRef<Press | null>(null);
+  const lastEdgeClick = useRef<{ key: string; t: number } | null>(null);
+  /** The fold angle left standing by a page after it is dragged or clicked, where the pointer let go (px from the page's middle). */
+  const [angle, setAngle] = useState<{ id: string; off: Vec2 } | null>(null);
+  /** The angle being typed, while its field has the focus. */
+  const [typed, setTyped] = useState<string | null>(null);
+  // A press anywhere but on the angle lets it go, on the page or beside it; a drag or click on a page brings it back.
+  useEffect(() => {
+    if (!angle) return;
+    const away = (e: Event) => {
+      if (!(e.target as Element).closest?.("[data-angle]")) setAngle(null);
+    };
+    document.addEventListener("pointerdown", away, true);
+    return () => document.removeEventListener("pointerdown", away, true);
+  }, [angle]);
+  /** px from page `id`'s middle to `at` on the drawing. */
+  const offFrom = (id: string, at: Vec2): Vec2 => {
+    const face = net.faces.find((f) => f.id === id)!;
+    const [cx, cy] = project(transforms.get(id)!, centroid(face.points));
+    return [(at[0] - cx) / unit, (at[1] - cy) / unit];
+  };
+  const [dragging, setDragging] = useState<{ deg: number; at: Vec2; meets: boolean; seams: Set<string> } | CornerDrag | null>(null);
+
+  const toDrawing = (x: number, y: number): Vec2 => {
+    const m = svg.current?.getScreenCTM();
+    if (!m) return [x, y];
+    const p = new DOMPoint(x, y).matrixTransform(m.inverse());
+    return [p.x, p.y];
+  };
+
+  /** The fold that brings page `id`'s middle nearest `target` on the drawing; near `prev` where two would do. */
+  const bestFold = (id: string, target: Vec2, prev: number, free: boolean, meets: number[]): { deg: number; meets: boolean } => {
+    const face = net.faces.find((f) => f.id === id)!;
+    const cen = centroid(face.points);
+    const off = (deg: number) => {
+      const t = {
+        ...net,
+        faces: net.faces.map((f) => (f.id === id ? { ...f, fold: deg } : f)),
+      };
+      const [x, y] = project(foldTransforms(t, 1).get(id)!, cen);
+      return Math.hypot(x - target[0], y - target[1]);
+    };
+    // Where an edge would meet another page's edge cleanly, the page settles first, when the pointer comes near.
+    if (!free) {
+      const meet = meets
+        .map((deg) => [deg, off(deg)] as const)
+        .filter(([, d]) => d / unit <= MEET_SNAP)
+        .sort((a, b) => a[1] - b[1])[0];
+      if (meet) return { deg: meet[0], meets: true };
+    }
+    const at = (deg: number) => off(deg) + (Math.abs(deg - prev) / 180) * radius * 0.08;
+    let best = prev;
+    let cost = Infinity;
+    for (let d = 0; d <= 180; d += 4) {
+      const k = at(d);
+      if (k < cost) [best, cost] = [d, k];
+    }
+    for (let d = Math.max(0, best - 4); d <= Math.min(180, best + 4); d++) {
+      const k = at(d);
+      if (k < cost) [best, cost] = [d, k];
+    }
+    return { deg: snapFold(best, free), meets: false };
+  };
+
+  const onPointerDown = (e: PointerEvent<SVGSVGElement>) => {
+    if (e.pointerType === "mouse" && e.button !== 0 && e.button !== 1 && e.button !== 2) return;
+    const el = e.target as Element;
+    if (el.closest("[data-angle]")) return;
+    const base = {
+      x: e.clientX,
+      y: e.clientY,
+      moved: false,
+      yaw: view.yaw,
+      pitch: view.pitch,
+      pan: view.pan,
+      group: `${e.clientX},${e.clientY},${e.timeStamp}`,
+    };
+    const cornerEl = el.closest("[data-corner]");
+    if (cornerEl) {
+      press.current = {
+        ...base,
+        kind: "corner",
+        point: cornerEl.getAttribute("data-corner")!,
+        page: cornerEl.getAttribute("data-on")!,
+      };
+      return;
+    }
+    const edgeEl = el.closest("[data-edge]");
+    if (edgeEl) {
+      const [page, idx] = edgeEl.getAttribute("data-edge")!.split(":");
+      const index = Number(idx);
+      const ring = corners.filter((c) => c.page === page);
+      const [ka, kb] = [ring[index], ring[(index + 1) % ring.length]];
+      const spot = spots.find((s) => s.face === page && s.edge === index);
+      press.current = {
+        ...base,
+        kind: "edge",
+        page,
+        // A click on a hinge is a click on its page; on an open edge it picks the edge.
+        id: page,
+        spot,
+        edge: { index, a: ka.point, b: kb.point, from: [ka.at, kb.at], pointer: unproject(transforms.get(page)!, toDrawing(e.clientX, e.clientY)) },
+      };
+      return;
+    }
+    const insertEl = el.closest("[data-insert]");
+    if (insertEl) {
+      const [page, edge] = insertEl.getAttribute("data-insert")!.split(":");
+      press.current = { ...base, kind: "corner", page, insert: Number(edge) };
+      return;
+    }
+    const id = el.closest("[data-page]")?.getAttribute("data-page") ?? undefined;
+    const spotId = el.closest("[data-spot]")?.getAttribute("data-spot");
+    const spot = spotId ? spots[Number(spotId)] : undefined;
+    const moving = e.button === 1 || e.button === 2 || e.shiftKey;
+    // Only a picked page folds; dragging any other turns the view, as beside the shape.
+    const kind = moving && !id ? "move" : id && picked.includes(id) && id !== net.root && !spot ? "fold" : "turn";
+    if (kind === "fold" && id) {
+      const face = net.faces.find((f) => f.id === id)!;
+      const [cx, cy] = project(transforms.get(id)!, centroid(face.points));
+      const [px, py] = toDrawing(e.clientX, e.clientY);
+      press.current = {
+        ...base,
+        kind,
+        id,
+        offset: [cx - px, cy - py],
+        fold: face.fold ?? 90,
+        meets: meetingFolds(net, id),
+        seams: seamEdges(net),
+      };
+    } else press.current = { ...base, kind, id, spot };
+  };
+
+  const onPointerMove = (e: PointerEvent<SVGSVGElement>) => {
+    const p = press.current;
+    if (!p) return;
+    const dx = e.clientX - p.x;
+    const dy = e.clientY - p.y;
+    if (!p.moved && Math.hypot(dx, dy) < SLOP) return;
+    if (!p.moved) {
+      p.moved = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      setHover(null);
+      if (p.kind === "fold" || p.kind === "corner" || p.kind === "edge") setHeld({ mid, radius });
+      // A corner or edge of a page not picked yet: grabbing it picks the page, so its grid and outline show.
+      if ((p.kind === "corner" || p.kind === "edge") && p.page && !picked.includes(p.page)) onPick(p.page, false);
+      if (p.kind === "corner" && p.insert !== undefined) p.point = onInsertCorner(p.page!, p.insert, `corner:${p.group}`);
+      if (p.kind === "corner") onCorner(p.point!);
+      if (p.kind === "corner") {
+        // A new corner starts halfway along its edge, so the edge stays straight as it is pulled out.
+        const ring = corners.filter((c) => c.page === p.page);
+        const half = p.insert !== undefined && ring.length ? [ring[p.insert].at, ring[(p.insert + 1) % ring.length].at] : null;
+        p.start = half
+          ? [(half[0][0] + half[1][0]) / 2, (half[0][1] + half[1][1]) / 2]
+          : corners.find((c) => c.point === p.point && c.page === p.page)?.at;
+      }
+    }
+    if (p.kind === "edge" && p.edge && p.page) {
+      // Straight out from the edge, forwards or back, a grid step at a time; sideways only when pulled well off that line.
+      const m = transforms.get(p.page)!;
+      const { from, pointer } = p.edge;
+      const [A, B] = from;
+      const len = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1;
+      const u: Vec2 = [(B[0] - A[0]) / len, (B[1] - A[1]) / len];
+      const nrm: Vec2 = [-u[1], u[0]];
+      const now = unproject(m, toDrawing(e.clientX, e.clientY));
+      const d: Vec2 = [now[0] - pointer[0], now[1] - pointer[1]];
+      let dn = d[0] * nrm[0] + d[1] * nrm[1];
+      let dt = d[0] * u[0] + d[1] * u[1];
+      const midStart: Vec2 = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+      const free = freeHand(e);
+      const step = gridStep(m, midStart);
+      if (!free) {
+        // How far the pointer is, on screen, from the straight track out from where it grabbed the edge:
+        // measured there rather than on the page, so it feels the same however the page is turned.
+        const track = project(m, [pointer[0] + nrm[0] * dn, pointer[1] + nrm[1] * dn]);
+        const at = toDrawing(e.clientX, e.clientY);
+        if (Math.hypot(at[0] - track[0], at[1] - track[1]) / unit < EDGE_SIDEWAYS) dt = 0;
+        dn = Math.round(dn / step) * step;
+        dt = Math.round(dt / step) * step;
+      }
+      const round = (v: number) => Math.round(v * 100) / 100;
+      const shift = (q: Vec2): Vec2 => [round(q[0] + nrm[0] * dn + u[0] * dt), round(q[1] + nrm[1] * dn + u[1] * dt)];
+      const [toA, toB] = [shift(A), shift(B)];
+      const midNow: Vec2 = [(toA[0] + toB[0]) / 2, (toA[1] + toB[1]) / 2];
+      setDragging({
+        snapped: false,
+        glow: [],
+        page: p.page,
+        at: midNow,
+        step,
+        // The track it moves along, while it goes straight.
+        guides: !free && dt === 0 && dn !== 0 ? [{ a: midStart, b: midNow, kind: "line" }] : [],
+        free,
+      });
+      onMoveEdge(p.edge.a, p.edge.b, toA, toB, `edge:${p.group}`);
+    } else if (p.kind === "corner" && p.point && p.page) {
+      const m = transforms.get(p.page)!;
+      const at = toDrawing(e.clientX, e.clientY);
+      const [x, y] = unproject(m, at);
+      // What a corner settles on, nearest first, measured on screen so it feels the same at any zoom:
+      // another corner; else where two guides cross; else along one guide. Guides are other pages' edges,
+      // its own edges carried on past their corners, and the grid. Only where the page can truly reach in
+      // space: in its own plane, or where another page's edge passes through that plane.
+      const reach = CORNER_SNAP * unit;
+      const o: Vec3 = [m[3], m[7], m[11]];
+      const n: Vec3 = [m[2], m[6], m[10]];
+      const rel = (w: Vec3) => [w[0] - o[0], w[1] - o[1], w[2] - o[2]] as Vec3;
+      const dot = (u: Vec3, v: Vec3) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+      const height = (w: Vec3) => dot(rel(w), n);
+      /** A point in space on the page's plane, in mm on the page. */
+      const local = (w: Vec3): Vec2 => [dot(rel(w), [m[0], m[4], m[8]]), dot(rel(w), [m[1], m[5], m[9]])];
+      const world = (page: string, p2: Vec2) => apply(transforms.get(page)!, [p2[0], p2[1], 0]);
+      const onScreen = (q: Vec2) => Math.hypot(project(m, q)[0] - at[0], project(m, q)[1] - at[1]);
+      const FLAT = 0.5;
+      const free = freeHand(e);
+      const targets = free ? null : snapTargets(p.point);
+      const step = gridStep(m, [x, y]);
+
+      /** Points to settle on, in mm on the page: corners in its plane, and edges crossing it. */
+      const points: { at: Vec2; glow: Glow[] }[] = [];
+      const guides: Guide[] = [];
+      const same = (u: Vec2, v: Vec2) => Math.hypot(u[0] - v[0], u[1] - v[1]) < 0.01;
+      for (const q of targets?.corners ?? []) {
+        const w = world(q.page, q.at);
+        // A corner of another page: it lights up with the edges meeting there.
+        if (Math.abs(height(w)) < FLAT)
+          points.push({ at: local(w), glow: (targets?.edges ?? []).filter((k) => k.page === q.page && (same(k.a, q.at) || same(k.b, q.at))) });
+      }
+      for (const q of targets?.edges ?? []) {
+        const [wa, wb] = [world(q.page, q.a), world(q.page, q.b)];
+        const [ha, hb] = [height(wa), height(wb)];
+        if (Math.abs(ha) < FLAT && Math.abs(hb) < FLAT) guides.push({ a: local(wa), b: local(wb), kind: "edge", glow: q });
+        else if (ha * hb < 0) {
+          const t = ha / (ha - hb);
+          points.push({ at: local([wa[0] + (wb[0] - wa[0]) * t, wa[1] + (wb[1] - wa[1]) * t, wa[2] + (wb[2] - wa[2]) * t]), glow: [q] });
+        }
+      }
+      if (!free) {
+        // At each corner either side: its edge carried on in the way it ran when the drag began, so pulling the corner
+        // out keeps the edge straight; and square to that corner's other edge, for right angles.
+        const ring = corners.filter((k) => k.page === p.page);
+        const i = ring.findIndex((k) => k.point === p.point);
+        if (i >= 0 && ring.length >= 3 && p.start) {
+          const at2 = (d: number) => ring[(i + d + ring.length) % ring.length].at;
+          for (const [b, other] of [
+            [at2(-1), at2(-2)],
+            [at2(1), at2(2)],
+          ]) {
+            if (Math.hypot(p.start[0] - b[0], p.start[1] - b[1]) > 0.01) guides.push({ a: b, b: p.start, kind: "line" });
+            const [ox, oy] = [other[0] - b[0], other[1] - b[1]];
+            if (Math.hypot(ox, oy) > 0.01) guides.push({ a: b, b: [b[0] - oy, b[1] + ox], kind: "line" });
+          }
+        }
+        // The grid, square to the flat net: corners on it make right angles and straight lines easy.
+        const [gx, gy] = [Math.round(x / step) * step, Math.round(y / step) * step];
+        guides.push({ a: [gx, 0], b: [gx, 1], kind: "grid" }, { a: [0, gy], b: [1, gy], kind: "grid" });
+      }
+
+      const target = points
+        .map((q) => [q, onScreen(q.at)] as const)
+        .filter(([, d]) => d <= reach)
+        .sort((u, v) => u[1] - v[1])[0]?.[0];
+      const atPoint = target?.at;
+      // The guides within reach, nearest first; where the two nearest cross near the pointer, it settles there.
+      const nearGuides = atPoint
+        ? []
+        : guides
+            .map((g) => [g, footOn(g, [x, y])] as const)
+            .map(([g, q]) => [g, q, onScreen(q)] as const)
+            .filter(([, , d]) => d <= reach)
+            .sort((u, v) => u[2] - v[2]);
+      let found: Vec2 | undefined = atPoint;
+      let used: Guide[] = [];
+      for (let i = 0; !found && i < nearGuides.length; i++)
+        for (let j = i + 1; !found && j < nearGuides.length; j++) {
+          const q = crossing(nearGuides[i][0], nearGuides[j][0]);
+          if (q && onScreen(q) <= reach * 1.5) {
+            found = q;
+            used = [nearGuides[i][0], nearGuides[j][0]];
+          }
+        }
+      if (!found && nearGuides.length) {
+        found = nearGuides[0][1];
+        used = [nearGuides[0][0]];
+      }
+      const round = (v: number) => Math.round(v * 100) / 100;
+      const near = found && ([round(found[0]), round(found[1])] as Vec2);
+      const to = near ?? [round(x), round(y)];
+      setDragging({
+        snapped: !!near,
+        page: p.page,
+        at: to,
+        step,
+        guides: used.filter((g) => g.kind !== "grid"),
+        free,
+        // Settled on another page's corner or edge, not only the grid or its own lines: those light up.
+        glow: target ? target.glow : used.flatMap((g) => (g.glow ? [g.glow] : [])),
+      });
+      onMoveCorner(p.point, to, `corner:${p.group}`);
+    } else if (p.kind === "fold" && p.id) {
+      const [px, py] = toDrawing(e.clientX, e.clientY);
+      const { deg, meets } = bestFold(p.id, [px + p.offset![0], py + p.offset![1]], p.fold!, freeHand(e), p.meets ?? []);
+      p.fold = deg;
+      setDragging({ deg, at: [px, py], meets, seams: p.seams ?? new Set() });
+      onFold(p.id, deg, `drag:${p.group}`);
+    } else if (p.kind === "move") {
+      setView((v) => ({
+        ...v,
+        pan: [p.pan[0] + dx * unit, p.pan[1] + dy * unit],
+      }));
+    } else {
+      setView((v) => ({
+        ...v,
+        yaw: p.yaw - dx * TURN,
+        pitch: clampPitch(p.pitch + dy * TURN),
+      }));
+    }
+  };
+
+  const onPointerUp = (e: PointerEvent<SVGSVGElement>) => {
+    const p = press.current;
+    press.current = null;
+    setHeld(null);
+    setDragging(null);
+    if (p?.kind === "fold" && p.moved && p.id)
+      setAngle({
+        id: p.id,
+        off: offFrom(p.id, toDrawing(e.clientX, e.clientY)),
+      });
+    if (!p || p.moved) return;
+    const add = e.shiftKey || e.ctrlKey || e.metaKey;
+    if (p.kind !== "corner" && !p.spot && p.id && !add && p.id !== net.root)
+      setAngle({
+        id: p.id,
+        off: offFrom(p.id, toDrawing(e.clientX, e.clientY)),
+      });
+    if (p.kind === "corner") {
+      // A click on a corner picks it, with its page; on the dot along an edge, it makes the corner there.
+      if (p.page && !picked.includes(p.page)) onPick(p.page, false);
+      onCorner(p.point ?? onInsertCorner(p.page!, p.insert!, `corner:${p.group}`));
+    } else if (p.spot) {
+      // A click picks the edge; a second one soon after on the same edge grows a page there.
+      const key = `${p.spot.face}:${p.spot.edge}`;
+      const last = lastEdgeClick.current;
+      lastEdgeClick.current = { key, t: e.timeStamp };
+      if (last && last.key === key && e.timeStamp - last.t < 400) {
+        lastEdgeClick.current = null;
+        onAdd(p.spot);
+      } else onEdge(p.spot);
+    } else onPick(p.id ?? null, add);
+  };
+
+  // A mouse wheel or a pinch zooms; a trackpad's two fingers move the shape. The page itself stays put.
+  const wheel = useRef<(e: WheelEvent) => void>(() => {});
+  const lastTrackpad = useRef(0);
+  useEffect(() => {
+    wheel.current = (e) => {
+      e.preventDefault();
+      const unitPx = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
+      const dx = e.deltaX * unitPx;
+      const dy = e.deltaY * unitPx;
+      const zoomBy = (f: number) =>
+        setView((v) => ({
+          ...v,
+          zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, v.zoom * f)),
+        }));
+      if (e.ctrlKey) return zoomBy(Math.exp(-dy * 0.01));
+      const mouse = e.deltaMode !== 0 || (dx === 0 && Math.abs(dy) >= 50 && e.timeStamp - lastTrackpad.current > 400);
+      if (mouse) return zoomBy(Math.exp(-dy * 0.0015));
+      lastTrackpad.current = e.timeStamp;
+      setView((v) => ({
+        ...v,
+        pan: [v.pan[0] - dx * unit, v.pan[1] - dy * unit],
+      }));
+    };
+  });
+  useEffect(() => {
+    const el = svg.current;
+    if (!el) return;
+    const on = (e: WheelEvent) => wheel.current(e);
+    el.addEventListener("wheel", on, { passive: false });
+    return () => el.removeEventListener("wheel", on);
+  }, []);
+  const dialFrom = useRef(0);
+
+  /** Grips along each edge of `page`: drag to move the edge, corners and all; hovering an open one shows the page that could grow there. */
+  const edgeGrips = (page: string) => {
+    const ring = corners.filter((c) => c.page === page);
+    const m = transforms.get(page);
+    if (!m) return [];
+    return ring.map((k, i) => {
+      const next = ring[(i + 1) % ring.length];
+      const [a, b] = [project(m, k.at), project(m, next.at)];
+      // The way it goes, across the edge on screen, picks the resize cursor that points that way.
+      const mid2: Vec2 = [(k.at[0] + next.at[0]) / 2, (k.at[1] + next.at[1]) / 2];
+      const len = Math.hypot(next.at[0] - k.at[0], next.at[1] - k.at[1]) || 1;
+      const out = project(m, [mid2[0] - (next.at[1] - k.at[1]) / len, mid2[1] + (next.at[0] - k.at[0]) / len]);
+      const q = project(m, mid2);
+      const deg = ((Math.atan2(out[1] - q[1], out[0] - q[0]) * 180) / Math.PI + 180) % 180;
+      const cursor = deg < 22.5 || deg >= 157.5 ? "ew-resize" : deg < 67.5 ? "nwse-resize" : deg < 112.5 ? "ns-resize" : "nesw-resize";
+      const spot = spots.find((s) => s.face === page && s.edge === i);
+      const lit = !!spot && hover === spot;
+      const blocked = lit && ghost === "blocked";
+      return (
+        <line
+          key={`edge-${page}-${i}`}
+          data-edge={`${page}:${i}`}
+          role={spot ? "button" : undefined}
+          aria-label={spot ? "Edge" : undefined}
+          aria-pressed={spot ? edge === `${page}:${i}` : undefined}
+          data-tip={blocked ? "No room on the flat net" : spot ? "Drag to move · double-click for a page" : "Drag to move"}
+          x1={a[0]}
+          y1={a[1]}
+          x2={b[0]}
+          y2={b[1]}
+          stroke={blocked ? "#E8B4B4" : lit ? "#EFD58A" : "#4F6A8C"}
+          strokeWidth={10 * unit}
+          strokeLinecap="butt"
+          className={lit ? "[stroke-opacity:0.9]" : "[stroke-opacity:0] transition-[stroke-opacity] hover:[stroke-opacity:0.3]"}
+          style={{ cursor }}
+          onPointerEnter={() => spot && setHover(spot)}
+          onPointerLeave={() => spot && setHover((h) => (h === spot ? null : h))}
+        />
+      );
+    });
+  };
+
+  const pts = (p: Vec3[]) => p.map((q) => `${q[0]},${q[1]}`).join(" ");
+  const line = LINE * unit;
+  /** The open edges of the picked pages, each with a dot halfway along for a new corner. */
+  const inserts = dragging ? [] : spots.filter((s) => picked.includes(s.face));
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="relative min-h-0 flex-1">
+        <svg
+          ref={svg}
+          viewBox={box.join(" ")}
+          aria-label={`${net.name}, folded`}
+          className={`absolute inset-0 size-full touch-none select-none ${!dragging ? "cursor-grab" : "deg" in dragging ? "" : "cursor-move"}`}
+          style={dragging && "deg" in dragging ? { cursor: TURN_CURSOR } : undefined}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={() => ((press.current = null), setHeld(null), setDragging(null))}
+          onContextMenu={(e) => e.preventDefault()}
+        >
+          {faces.map(({ face, pts: p, front, light, label }) => {
+            const on = picked.includes(face.id);
+            const root = face.id === net.root;
+            return (
+              <g key={face.id}>
+                <g
+                  data-page={face.id}
+                  role="button"
+                  aria-label={`Page ${labels.get(face.id)}`}
+                  aria-pressed={on}
+                  data-tip={!on || root || dragging ? undefined : "Drag to fold · Ctrl for no snap"}
+                  className={!on || root ? "cursor-pointer" : undefined}
+                  style={on && !root ? { cursor: TURN_CURSOR } : undefined}
+                >
+                  <polygon points={pts(p)} fill={on ? PICKED : ground.has(face.id) ? GROUND : front ? "#FFFFFF" : "#F3F1EE"} />
+                  <polygon
+                    points={pts(p)}
+                    fill="#3A3836"
+                    fillOpacity={(1 - light) * (front ? 0.2 : 0.12)}
+                    stroke="#3A3836"
+                    strokeWidth={line}
+                    strokeLinejoin="round"
+                  />
+                  {/* Numbered on both sides: inside a box is worked on as much as outside. */}
+                  <text
+                    x={label[0]}
+                    y={label[1]}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fontSize={14 * unit * Math.max(0.6, view.zoom)}
+                    fill={!on && ground.has(face.id) ? NUMBER_ON_GROUND : NUMBER}
+                    pointerEvents="none"
+                    style={{ fontFamily: "var(--font-swanky)" }}
+                  >
+                    {root ? `${labels.get(face.id)} · base` : labels.get(face.id)}
+                  </text>
+                </g>
+                {/* Its edges and corners, grabbed straight away: a drag moves them (and picks the page), a click on an open edge
+                    picks the edge. In the page's own layer, so a page in front covers them. A picked page has them on top instead. */}
+                {!dragging && !on && edgeGrips(face.id)}
+                {!dragging &&
+                  !on &&
+                  corners
+                    .filter((k) => k.page === face.id)
+                    .map((k) => {
+                      const q = project(transforms.get(face.id)!, k.at);
+                      return (
+                        <g key={`grip-${k.point}`} data-corner={k.point} data-on={face.id} data-tip="Drag to move" className="group cursor-move">
+                          <circle cx={q[0]} cy={q[1]} r={9 * unit} fill="transparent" />
+                          <circle
+                            cx={q[0]}
+                            cy={q[1]}
+                            r={4.5 * unit}
+                            fill="#FFFFFF"
+                            stroke="#4F6A8C"
+                            strokeWidth={line}
+                            className="opacity-0 transition-opacity group-hover:opacity-100"
+                          />
+                        </g>
+                      );
+                    })}
+              </g>
+            );
+          })}
+
+          {ghost && ghost !== "blocked" && (
+            <polygon
+              points={pts(ghost)}
+              fill="#CFD9E4"
+              fillOpacity={0.35}
+              stroke="#6A83A3"
+              strokeWidth={line}
+              strokeDasharray={`${5 * unit} ${4 * unit}`}
+              strokeLinejoin="round"
+              pointerEvents="none"
+            />
+          )}
+
+          {/* The grid on the picked page's plane, around the page: faint while it is picked, clearer while a corner is dragged,
+              then around the pointer too, with the guides the corner settled on. */}
+          {(() => {
+            const grid =
+              dragging && "page" in dragging
+                ? dragging.free
+                  ? null
+                  : dragging
+                : !dragging && picked.length
+                  ? { page: picked.at(-1)!, at: null, step: 0, guides: [] as Guide[] }
+                  : null;
+            const m = grid && transforms.get(grid.page);
+            if (!grid || !m) return null;
+            const ring = corners.filter((k) => k.page === grid.page).map((k) => k.at);
+            if (!ring.length) return null;
+            const all = grid.at ? [...ring, grid.at] : ring;
+            const g = grid.step || gridStep(m, centroid(ring));
+            const faint = !grid.at;
+            const pad = g * 4;
+            const lo = [Math.min(...all.map((q) => q[0])) - pad, Math.min(...all.map((q) => q[1])) - pad];
+            const hi = [Math.max(...all.map((q) => q[0])) + pad, Math.max(...all.map((q) => q[1])) + pad];
+            const from = [Math.ceil(lo[0] / g) * g, Math.ceil(lo[1] / g) * g];
+            const seg = (a: Vec2, b: Vec2, key: string, props: SVGProps<SVGLineElement>) => {
+              const [p1, p2] = [project(m, a), project(m, b)];
+              return <line key={key} x1={p1[0]} y1={p1[1]} x2={p2[0]} y2={p2[1]} {...props} />;
+            };
+            const lines = [];
+            for (let x = from[0], i = 0; x <= hi[0] && i < 80; x += g, i++)
+              lines.push(seg([x, lo[1]], [x, hi[1]], `gx${i}`, { stroke: "#6E6B67", strokeOpacity: faint ? 0.13 : 0.22, strokeWidth: line * 0.6 }));
+            for (let y = from[1], i = 0; y <= hi[1] && i < 80; y += g, i++)
+              lines.push(seg([lo[0], y], [hi[0], y], `gy${i}`, { stroke: "#6E6B67", strokeOpacity: faint ? 0.13 : 0.22, strokeWidth: line * 0.6 }));
+            const guide = { stroke: "#4F6A8C", strokeWidth: line * 1.2, strokeDasharray: `${6 * unit} ${4 * unit}` };
+            const tip = grid.at;
+            grid.guides.forEach((k, i) => {
+              if (k.kind !== "edge" && tip) {
+                // Its own edge carried on, or square to the next: from the corner beside through the dragged one, and a little past it.
+                const [dx, dy] = [tip[0] - k.a[0], tip[1] - k.a[1]];
+                const len = Math.hypot(dx, dy) || 1;
+                lines.push(seg(k.a, [tip[0] + (dx / len) * g * 3, tip[1] + (dy / len) * g * 3], `guide${i}`, guide));
+              }
+            });
+            return <g pointerEvents="none">{lines}</g>;
+          })()}
+
+          {/* The picked edge, on top like a picked page's outline. */}
+          {spots
+            .filter((s) => edge === `${s.face}:${s.edge}`)
+            .map((s) => {
+              const m = transforms.get(s.face)!;
+              const [a, b] = [project(m, s.a), project(m, s.b)];
+              return (
+                <line
+                  key="edge"
+                  x1={a[0]}
+                  y1={a[1]}
+                  x2={b[0]}
+                  y2={b[1]}
+                  stroke="#4F6A8C"
+                  strokeWidth={line * 3.2}
+                  strokeLinecap="round"
+                  pointerEvents="none"
+                />
+              );
+            })}
+
+          {/* The picked pages' outline on top, so a pick shows even behind other pages. */}
+          {faces
+            .filter(({ face }) => picked.includes(face.id))
+            .map(({ face, pts: p }) => (
+              <polygon
+                key={`out-${face.id}`}
+                points={pts(p)}
+                fill="none"
+                stroke="#4F6A8C"
+                strokeWidth={line * 2.4}
+                strokeLinejoin="round"
+                pointerEvents="none"
+              />
+            ))}
+
+          {/* The picked pages' edges: drag one to move it, its corners going with it; a click on an open one picks it. */}
+          {!dragging && picked.flatMap((page) => edgeGrips(page))}
+
+          {/* The picked pages' corners on top: drag to move, click to pick (Delete takes it away); a dot halfway along an open edge makes a new one. */}
+          {inserts.map((s) => {
+            const m = transforms.get(s.face)!;
+            const q = project(m, [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2]);
+            return (
+              <g key={`ins-${s.face}-${s.edge}`} data-insert={`${s.face}:${s.edge}`} data-tip="Add a corner" className="cursor-copy">
+                <circle cx={q[0]} cy={q[1]} r={9 * unit} fill="transparent" />
+                <circle cx={q[0]} cy={q[1]} r={3.5 * unit} fill="#FFFFFF" stroke="#6A83A3" strokeWidth={line} />
+              </g>
+            );
+          })}
+          {corners
+            .filter((k) => picked.includes(k.page))
+            .map((k) => {
+              const q = project(transforms.get(k.page)!, k.at);
+              const on = corner === k.point;
+              const snapped = on && dragging && "snapped" in dragging && dragging.snapped;
+              const touches = on && dragging && "glow" in dragging && dragging.glow.length > 0;
+              return (
+                <g
+                  key={`${k.point}-${k.page}`}
+                  data-corner={k.point}
+                  data-on={k.page}
+                  data-tip="Drag to move · Ctrl for no snap"
+                  className="cursor-move"
+                >
+                  <circle cx={q[0]} cy={q[1]} r={10 * unit} fill="transparent" />
+                  {/* A halo round a corner that has settled on another page's corner or edge. */}
+                  {touches && (
+                    <circle
+                      cx={q[0]}
+                      cy={q[1]}
+                      r={15 * unit}
+                      fill={GLOW}
+                      fillOpacity={0.5}
+                      stroke={GLOW}
+                      strokeWidth={line * 1.5}
+                      pointerEvents="none"
+                      className={GLOW_CLASS}
+                    />
+                  )}
+                  <circle
+                    cx={q[0]}
+                    cy={q[1]}
+                    r={(on ? 6 : 5) * unit}
+                    fill={touches ? GLOW : snapped ? "#EFD58A" : on ? "#4F6A8C" : "#FFFFFF"}
+                    className={touches ? GLOW_CLASS : undefined}
+                    stroke="#4F6A8C"
+                    strokeWidth={line * 1.2}
+                  />
+                </g>
+              );
+            })}
+
+          {/* What a dragged corner has settled against: the other page's edges, glowing while it stays there. */}
+          {dragging &&
+            "glow" in dragging &&
+            dragging.glow.map((k, i) => {
+              const m = transforms.get(k.page);
+              if (!m) return null;
+              const [p1, p2] = [project(m, k.a), project(m, k.b)];
+              return (
+                <line
+                  key={`glow-${i}`}
+                  x1={p1[0]}
+                  y1={p1[1]}
+                  x2={p2[0]}
+                  y2={p2[1]}
+                  stroke={GLOW}
+                  strokeWidth={line * 3.5}
+                  strokeLinecap="round"
+                  pointerEvents="none"
+                  className={GLOW_CLASS}
+                />
+              );
+            })}
+
+          {/* The edges a fold has just brought together, glowing while the page stays there. */}
+          {dragging &&
+            "deg" in dragging &&
+            dragging.meets &&
+            ((seamsNow) =>
+              net.faces.flatMap((f) =>
+                f.points.flatMap((a, i) => {
+                  const key = `${f.id}:${i}`;
+                  if (dragging.seams.has(key) || !seamsNow.has(key)) return [];
+                  const m = transforms.get(f.id)!;
+                  const [p1, p2] = [project(m, a), project(m, f.points[(i + 1) % f.points.length])];
+                  return [
+                    <line
+                      key={`meet-${key}`}
+                      x1={p1[0]}
+                      y1={p1[1]}
+                      x2={p2[0]}
+                      y2={p2[1]}
+                      stroke={GLOW}
+                      strokeWidth={line * 3}
+                      strokeLinecap="round"
+                      pointerEvents="none"
+                      className={GLOW_CLASS}
+                    />,
+                  ];
+                }),
+              ))(seamEdges(net))}
+
+          {dragging && "deg" in dragging && (
+            <g pointerEvents="none" transform={`translate(${dragging.at[0] + 16 * unit} ${dragging.at[1] - 16 * unit})`}>
+              {/* In dusk when the page has settled where its edges meet another page's. */}
+              <rect x={0} y={-15 * unit} width={68 * unit} height={30 * unit} rx={15 * unit} fill={dragging.meets ? GLOW : "#3A3836"} />
+              <text
+                x={34 * unit}
+                y={0}
+                textAnchor="middle"
+                dominantBaseline="central"
+                fontSize={16 * unit}
+                fill={dragging.meets ? "#3A3836" : "#F8F4EF"}
+                style={{ fontFamily: "var(--font-swanky)" }}
+              >
+                {angleText(dragging.deg)}°
+              </text>
+            </g>
+          )}
+          {/* The angle stays where the drag let go: click it to type another; a click elsewhere lets it go. */}
+          {!dragging &&
+            angle &&
+            picked.includes(angle.id) &&
+            (() => {
+              const face = net.faces.find((f) => f.id === angle.id);
+              if (!face) return null;
+              const [cx, cy] = project(transforms.get(angle.id)!, centroid(face.points));
+              const fold = face.fold ?? 90;
+              const set = (v: string) => {
+                setTyped(v);
+                const n = Number(v);
+                if (v.trim() !== "" && Number.isFinite(n)) onFold(angle.id, Math.max(0, Math.min(180, Math.round(n * 10) / 10)), `type:${angle.id}`);
+              };
+              return (
+                <g transform={`translate(${cx + (angle.off[0] + 16) * unit} ${cy + (angle.off[1] - 16) * unit}) scale(${unit})`}>
+                  <foreignObject x={0} y={-15} width={72} height={30} data-angle>
+                    <label
+                      data-tip="Type an angle"
+                      className="flex h-[30px] w-fit cursor-text items-center rounded-full bg-ink pl-3 pr-2.5 text-[16px] leading-none text-paper transition-colors hover:bg-dusk focus-within:bg-dusk"
+                      style={{ fontFamily: "var(--font-swanky)" }}
+                    >
+                      <input
+                        aria-label="Fold"
+                        inputMode="numeric"
+                        value={typed ?? angleText(fold)}
+                        onFocus={(e) => (setTyped(angleText(fold)), e.currentTarget.select())}
+                        onChange={(e) => set(e.target.value.replace(/[^\d.]/g, ""))}
+                        onBlur={() => setTyped(null)}
+                        onKeyDown={(e) => {
+                          if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+                            e.preventDefault();
+                            set(String(Math.max(0, Math.min(180, fold + (e.key === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 15 : 1)))));
+                          } else if (e.key === "Enter") e.currentTarget.blur();
+                          else if (e.key === "Escape") {
+                            e.currentTarget.blur();
+                            setAngle(null);
+                          }
+                        }}
+                        style={{
+                          outline: "none",
+                          width: `${Math.max(1, (typed ?? angleText(fold)).length)}ch`,
+                        }}
+                        className="bg-transparent text-right text-paper"
+                      />
+                      °
+                    </label>
+                  </foreignObject>
+                </g>
+              );
+            })()}
+        </svg>
+      </div>
+
+      {/* Along the bottom, as on the craft page: zoom, see the whole shape, and the turn dial. */}
+      <div className="flex justify-center pt-3 lg:pointer-events-none lg:absolute lg:inset-x-0 lg:bottom-[38px] lg:pt-0">
+        <div
+          role="toolbar"
+          aria-label="View"
+          className={`${panel} pointer-events-auto flex min-h-[58px] items-center gap-0.5 rounded-full px-3 py-1.5`}
+        >
+          <ViewControls
+            percent={view.zoom * 100}
+            canZoomOut={view.zoom > MIN_ZOOM * 1.001}
+            onZoom={(f) =>
+              setView((v) => ({
+                ...v,
+                zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, v.zoom * f)),
+              }))
+            }
+            onFit={() => setView(START)}
+            fitLabel="See the whole shape"
+            onQuarter={() => setView((v) => ({ ...v, yaw: v.yaw + 90 }))}
+            onDialStart={() => (dialFrom.current = view.yaw)}
+            onDial={(dx) => setView((v) => ({ ...v, yaw: dialFrom.current + dx * DIAL }))}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}

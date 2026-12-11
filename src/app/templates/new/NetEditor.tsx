@@ -1,56 +1,82 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { appGrid, appPage, foldViewer, nextPill, outlinePill, panel, scrollBody, scrollPanel, text, title } from "@/components/appStyles";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { StartOverDialog } from "@/app/craft/[slug]/StartOverDialog";
+import { barShell, Divider, Icon as BarIcon, toggle } from "@/app/craft/[slug]/TextBar";
+import { appGrid, appPage, foldViewer, nextPill, panel, text, title } from "@/components/appStyles";
 import { DrawnArrow } from "@/components/DrawnArrow";
+import { EraserIcon } from "@/components/EraserIcon";
 import { FoldViewer } from "@/components/net/FoldViewer";
 import { SiteHeader } from "@/components/SiteNav";
 import { Steps } from "@/components/Steps";
 import { TurnHint } from "@/components/TurnHint";
-import { LINE } from "@/lib/line";
+import { iconStroke } from "@/lib/line";
 import { CUSTOM_NET_KEY, textOn, type Design } from "@/lib/design";
-import { centroid, classifyEdges, foldTree, tabPolygon, tabSides, type Vec2 } from "@/lib/net";
+import { classifyEdges, foldTree, samePlane, seamEdges } from "@/lib/net";
 import {
-  cellId,
   cubeCustomNet,
   customToTemplate,
   emptyCustomNet,
-  type Cell,
+  growPage,
+  insertCorner,
+  NAME_MAX,
+  pagesAt,
+  removeCorner,
+  removePages,
   type CustomNet,
+  type Page,
 } from "@/lib/templates";
 import { loadCustomNet } from "@/lib/useProject";
+import { GROUND, NetStage, NUMBER, NUMBER_ON_GROUND, PICKED, type Corner, type Spot } from "./NetStage";
 
-/** Tips and notes under the controls: a touch smaller and softer than running text. */
-const hint = "text-[18px] leading-[24px] text-ink-soft";
-
-const pts = (p: Vec2[]) => p.map((q) => q.join(",")).join(" ");
-
-/** The cell on the far side of an edge, if the edge is a full grid side. */
-function cellAcross(a: Vec2, b: Vec2, faceCentre: Vec2, s: number) {
-  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  const axisAligned = Math.abs(a[0] - b[0]) < 0.01 || Math.abs(a[1] - b[1]) < 0.01;
-  if (!axisAligned || Math.abs(len - s) > 0.01) return null;
-  const m: Vec2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-  const n: Vec2 = [m[0] - faceCentre[0], m[1] - faceCentre[1]];
-  const nl = Math.hypot(...n);
-  const p: Vec2 = [m[0] + (n[0] / nl) * (s / 2), m[1] + (n[1] / nl) * (s / 2)];
-  // Snap the outward direction to the grid axis.
-  const horizontal = Math.abs(a[1] - b[1]) < 0.01;
-  const col = Math.floor((horizontal ? m[0] : p[0]) / s);
-  const row = Math.floor((horizontal ? p[1] : m[1]) / s);
-  return { col, row };
+/** A field has the keys: the shortcuts here leave them to it. */
+function isTyping() {
+  const a = document.activeElement;
+  return a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement || (a instanceof HTMLElement && a.isContentEditable);
 }
+
+/** Round icon buttons, as in the crafting zone. */
+const round = "grid size-[42px] place-items-center rounded-full text-ink transition-colors hover:bg-[#E7EDF3] hover:text-dusk";
+
+function Icon({ size = 22, grid = 22, children }: { size?: number; grid?: number; children: ReactNode }) {
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${grid} ${grid}`} fill="none" stroke="currentColor" strokeWidth={iconStroke(size, grid)} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      {children}
+    </svg>
+  );
+}
+
+/** The bin, as on the craft page's bar. */
+const BIN = <path d="M4.5 6.5h13M9 6.5V4.5h4v2M6.5 6.5l.8 11h7.4l.8-11" />;
+
+/** Changes kept to undo at most. */
+const HISTORY = 80;
 
 export function NetEditor() {
   const router = useRouter();
   const [net, setNetState] = useState<CustomNet>(() => loadCustomNet() ?? emptyCustomNet());
-  const [selected, setSelected] = useState<string | null>(net.root);
+  /** The net as it is now, also between a change and the render it brings: a drag may change it twice in one go. */
+  const netRef = useRef(net);
+  /** The pages picked: a click picks one, Shift or Ctrl/⌘ + click adds or takes away. */
+  const [picked, setPicked] = useState<string[]>(() => [net.root]);
+  /** The corner picked on a picked page, to take away with Delete. */
+  const [corner, setCorner] = useState<string | null>(null);
+  /** The open edge picked, as "page:edge": the bar above then grows pages or corners on it. */
+  const [edge, setEdge] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  /** The folded preview has been turned once, so the drag hint can go. */
+  const toastTimer = useRef<number | null>(null);
+  /** Asking whether to start over; focus goes back to the button that asked. */
+  const [confirming, setConfirming] = useState(false);
+  const startOverButton = useRef<HTMLButtonElement>(null);
+  /** The preview on the right has been turned once, so the drag hint can go. */
   const [turned, setTurned] = useState(false);
 
-  const setNet = (next: CustomNet) => {
+  /** Earlier and undone nets, and the kind of the last change, so a drag or typing undoes as one. */
+  const history = useRef<{ past: CustomNet[]; future: CustomNet[]; group: string | null }>({ past: [], future: [], group: null });
+
+  const keep = (next: CustomNet) => {
+    netRef.current = next;
     setNetState(next);
     try {
       localStorage.setItem(CUSTOM_NET_KEY, JSON.stringify(next));
@@ -58,344 +84,311 @@ export function NetEditor() {
       /* storage full: keep working in memory */
     }
   };
+  /** A change made from the net as it is now; changes in one `group` undo as one. */
+  const change = (make: (n: CustomNet) => CustomNet, group?: string) => {
+    const was = netRef.current;
+    const h = history.current;
+    if (!group || group !== h.group) h.past = [...h.past, was].slice(-HISTORY);
+    h.future = [];
+    h.group = group ?? null;
+    keep(make(was));
+  };
+  const setNet = (next: CustomNet, group?: string) => change(() => next, group);
+
   const flash = (msg: string) => {
+    if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
     setToast(msg);
-    window.setTimeout(() => setToast(null), 2400);
+    toastTimer.current = window.setTimeout(() => setToast(null), 2200);
   };
 
-  const s = net.size;
   const template = customToTemplate(net);
-  const edges = classifyEdges(template);
-  const facesById = new Map(template.faces.map((f) => [f.id, f]));
-  const cell = selected ? net.cells[selected] : null;
+  const order = Object.keys(net.pages);
+  const cells = picked.filter((id) => net.pages[id]);
+  const one = cells.length === 1 ? cells[0] : null;
 
-  // Empty grid cells next to a face: where a new page can go.
-  const ghosts = new Map<string, { col: number; row: number }>();
-  for (const e of edges) {
-    if (e.kind === "fold") continue;
-    const f = facesById.get(e.face)!;
-    const c = cellAcross(e.a, e.b, centroid(f.points), s);
-    if (c && !net.cells[cellId(c.col, c.row)]) ghosts.set(cellId(c.col, c.row), c);
-  }
-
-  // A fixed 6×6 board that only grows when the net outgrows it, so nothing jumps while you click.
-  const cols = [0, 5, ...Object.values(net.cells).map((c) => c.col), ...[...ghosts.values()].map((g) => g.col)];
-  const rows = [0, 5, ...Object.values(net.cells).map((c) => c.row), ...[...ghosts.values()].map((g) => g.row)];
-  const vb = {
-    x: (Math.min(...cols) - 0.6) * s,
-    y: (Math.min(...rows) - 0.6) * s,
-    w: (Math.max(...cols) - Math.min(...cols) + 2.2) * s,
-    h: (Math.max(...rows) - Math.min(...rows) + 2.2) * s,
+  const pick = (id: string, add: boolean) => {
+    setCorner(null);
+    setEdge(null);
+    if (add) setPicked(cells.includes(id) ? cells.filter((x) => x !== id) : [...cells, id]);
+    else setPicked([id]);
   };
 
-  const addCell = (col: number, row: number) => {
-    const id = cellId(col, row);
-    setNet({ ...net, cells: { ...net.cells, [id]: { col, row, shape: "square", dir: 0, fold: 90 } } });
-    setSelected(id);
-  };
-
-  const updateCell = (patch: Partial<Cell>) => {
-    if (!selected || !cell) return;
-    const shapeChanged = patch.shape && patch.shape !== cell.shape;
-    const dirChanged = patch.dir !== undefined && patch.dir !== cell.dir;
-    setNet({
-      ...net,
-      cells: { ...net.cells, [selected]: { ...cell, ...patch } },
-      tabs: shapeChanged || dirChanged ? net.tabs.filter((t) => !t.startsWith(`${selected}:`)) : net.tabs,
-    });
-  };
-
-  const makeTriangle = () => {
-    if (!cell) return;
-    // Put the base against a neighbouring page.
-    const n = [
-      [cell.col, cell.row - 1, 2],
-      [cell.col + 1, cell.row, 3],
-      [cell.col, cell.row + 1, 0],
-      [cell.col - 1, cell.row, 1],
-    ].find(([c, r]) => net.cells[cellId(c, r)]);
-    updateCell({ shape: "triangle", dir: n ? n[2] : 0 });
-  };
-
-  const removeCell = () => {
-    if (!selected) return;
-    const ids = Object.keys(net.cells);
-    if (ids.length === 1) return flash("A net needs at least one page");
-    const cells = { ...net.cells };
-    delete cells[selected];
-    const root = selected === net.root ? Object.keys(cells)[0] : net.root;
-    const next: CustomNet = { ...net, cells, root, tabs: net.tabs.filter((t) => !t.startsWith(`${selected}:`)) };
-    const reached = foldTree(customToTemplate(next)).size;
-    if (reached < Object.keys(cells).length) return flash("That would cut the net in two");
+  const removePicked = () => {
+    if (!cells.length) return;
+    const next = removePages(net, cells);
+    if (!Object.keys(next.pages).length) return flash("A net needs at least one page");
+    if (foldTree(customToTemplate(next)).size < Object.keys(next.pages).length) return flash("That would cut the net in two");
     setNet(next);
-    setSelected(null);
+    setPicked([]);
+  };
+  const removePickedCorner = () => {
+    if (!corner) return;
+    const next = removeCorner(net, corner);
+    if (typeof next === "string") return flash(next);
+    setNet(next);
+    setCorner(null);
+  };
+  const remove = () => (corner ? removePickedCorner() : removePicked());
+
+  // Ctrl/⌘ + Z undoes the last change, Ctrl/⌘ + Shift + Z or Ctrl + Y brings it back, Ctrl/⌘ + A picks every page;
+  // Delete or Backspace takes the picked corner or pages away and Escape lets them go. While typing, the keys stay with the field.
+  const keys = useRef<(e: KeyboardEvent) => void>(() => {});
+  useEffect(() => {
+    keys.current = (e) => {
+      if (isTyping() || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (e.ctrlKey || e.metaKey) {
+        if (key === "a" && !e.shiftKey) {
+          e.preventDefault();
+          setPicked(order);
+          return;
+        }
+        const back = key === "z" && !e.shiftKey;
+        if (!back && !(key === "z" || (key === "y" && !e.shiftKey))) return;
+        e.preventDefault();
+        const h = history.current;
+        const to = (back ? h.past : h.future).at(-1);
+        if (!to) return;
+        if (back) {
+          h.past = h.past.slice(0, -1);
+          h.future = [...h.future, net];
+        } else {
+          h.future = h.future.slice(0, -1);
+          h.past = [...h.past, net];
+        }
+        h.group = null;
+        keep(to);
+        setPicked((p) => p.filter((id) => to.pages[id]));
+        setCorner((c) => (c && to.points[c] ? c : null));
+        setEdge(null);
+        return;
+      }
+      if (e.key === "Escape") {
+        if (corner) setCorner(null);
+        else if (edge) setEdge(null);
+        else setPicked([]);
+      } else if ((e.key === "Delete" || e.key === "Backspace") && (corner || cells.length)) {
+        e.preventDefault();
+        remove();
+      }
+    };
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => keys.current(e);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // Open edges, not glued to another once folded: where a new page can grow.
+  const seams = seamEdges(template);
+  const spots: Spot[] = classifyEdges(template)
+    .filter((e) => e.kind !== "fold" && !seams.has(`${e.face}:${e.edge}`))
+    .map((e) => ({ face: e.face, edge: e.edge, a: e.a, b: e.b }));
+  const labels = new Map(order.map((id, i) => [id, String(i + 1)]));
+  const corners: Corner[] = order.flatMap((page) => net.pages[page].corners.map((point) => ({ point, page, at: net.points[point] })));
+
+  /** A new page on `spot`, picked: the one that closes the hole there, else a square whose corners can be moved into any shape. */
+  const addPage = (spot: Spot) => {
+    const made = growPage(net, spot.face, spot.edge);
+    if (!made) return flash("It would lie over another page on the flat net");
+    setNet(made.net);
+    setCorner(null);
+    setEdge(null);
+    setPicked([made.id]);
+  };
+  const pickedSpot = spots.find((s) => `${s.face}:${s.edge}` === edge) ?? null;
+  /** A new corner halfway along the picked edge, picked with its page, to drag or take away again. */
+  const splitEdge = (spot: Spot) => {
+    const made = insertCorner(net, spot.face, spot.edge);
+    setNet(made.net);
+    setEdge(null);
+    setPicked([spot.face]);
+    setCorner(made.point);
   };
 
-  const toggleTab = (face: string, edge: number) => {
-    const k = `${face}:${edge}`;
-    setNet({ ...net, tabs: net.tabs.includes(k) ? net.tabs.filter((t) => t !== k) : [...net.tabs, k] });
+  /** `patch` on each of `ids`. */
+  const updatePages = (ids: string[], patch: Partial<Page>, group?: string) => {
+    if (!ids.length) return;
+    change((n) => ({ ...n, pages: { ...n.pages, ...Object.fromEntries(ids.map((id) => [id, { ...n.pages[id], ...patch }])) } }), group);
   };
 
-  const order = Object.keys(net.cells);
+  const closeConfirm = () => {
+    setConfirming(false);
+    startOverButton.current?.focus();
+  };
+  const startOver = () => {
+    const next = emptyCustomNet();
+    setNet({ ...next, name: net.name });
+    setPicked([next.root]);
+    setCorner(null);
+    closeConfirm();
+  };
+
+  const ground = samePlane(template, template.root);
+  /** Each page's colour, as in the middle: picked pages blue, the base and all in its plane grey. */
+  const tint = (id: string) => (cells.includes(id) ? PICKED : ground.has(id) ? GROUND : undefined);
+  const backs = Object.fromEntries(template.faces.flatMap((f) => (tint(f.id) ? [[f.id, tint(f.id)!]] : [])));
   const previewDesign: Design = Object.fromEntries(
-    order.map((id, i) => {
-      const face = facesById.get(id);
-      return [
-        id,
-        { fill: i % 2 ? "#CFD9E4" : "#FFFFFF", pattern: "none", elements: face ? [textOn(face, String(i + 1), `${id}-n`)] : [] },
-      ];
-    }),
+    template.faces.map((face, i) => [
+      face.id,
+      { fill: tint(face.id) ?? "#FFFFFF", pattern: "none", elements: [{ ...textOn(face, String(i + 1), `${face.id}-n`), color: tint(face.id) === GROUND ? NUMBER_ON_GROUND : NUMBER }] },
+    ]),
   );
+
+  /** What the bar above the shape is for: the picked corner, else the picked edge, else the picked pages. */
+  const bar = corner ? "Corner" : pickedSpot ? "Edge" : cells.length ? (one ? "Page" : "Pages") : null;
 
   return (
     <div className={appPage}>
       <SiteHeader tone="fold-blue">
-        <Steps current={0} hrefs={["/templates", "/craft/custom"]} onStep={(i) => i === 1 && setNet(net)} />
+        <Steps current={0} hrefs={["/templates", "/craft/custom"]} />
       </SiteHeader>
 
-      <main className={appGrid}>
-        <aside aria-label="Template settings" className={scrollPanel}>
-          <div className={`space-y-7 p-5 ${text} lg:pb-5 lg:pr-4 lg:pt-2 ${scrollBody}`}>
-          <div>
-            <h1 className={title}>Your own template</h1>
-            <ul className={`mt-3 space-y-2 ${hint}`}>
-              <li>
-                <span className="text-dusk">+</span> next to a page adds a new page
-              </li>
-              <li>Click a solid edge to add or remove a glue tab</li>
-              <li>Click a page to change its shape or fold</li>
-            </ul>
-          </div>
-
-          <label className="block">
-            <span className="mb-2 block">Name</span>
+      {/* The shape is what is worked on: it gets the page, with the flat net beside it. What can be done to the picked part floats above it, as on the craft page. */}
+      <main className={`${appGrid} relative lg:grid-cols-[minmax(0,1fr)_300px]! xl:grid-cols-[minmax(0,1fr)_340px]!`}>
+        {/* The shape being built, folded, standing free on the paper as on the craft page; its name above it, written in place. */}
+        <section className="flex min-h-[440px] flex-col lg:min-h-0" aria-label="Net editor">
+          {/* A field from the start: a dashed line to write on and a pencil beside it; the whole of it puts the caret in. */}
+          <label className="group flex max-w-full cursor-text lg:max-w-[calc(50vw-64px-110px)] items-center gap-2 self-start rounded-[12px] px-2 py-1 transition-colors hover:bg-white/70 focus-within:bg-white">
             <input
+              aria-label="Name"
               value={net.name}
-              onChange={(e) => setNet({ ...net, name: e.target.value })}
-              className="w-full rounded-[10px] border-[length:var(--line)] border-ink-soft/30 bg-white px-3 py-1.5 outline-none focus:border-dusk"
+              placeholder="My template"
+              maxLength={NAME_MAX}
+              spellCheck={false}
+              // Focus shows in the field itself (white ground, dusk line, dusk pencil), not in the app's dashed ring around it.
+              style={{ outline: "none" }}
+              onChange={(e) => setNet({ ...net, name: e.target.value }, "name")}
+              onBlur={() => !net.name.trim() && keep({ ...net, name: "My template" })}
+              className="field-sizing-content min-w-[4ch] max-w-full border-b-[length:var(--line)] border-dashed border-ink-soft/45 bg-transparent pb-1 font-display text-[36px] leading-[50px] outline-none transition-colors group-hover:border-dusk focus:border-dusk"
             />
-          </label>
-
-          <label className="block">
-            <span className="mb-2 flex justify-between">
-              Page size <span>{s} mm</span>
+            <span aria-hidden className="text-ink-soft transition-colors group-hover:text-dusk group-focus-within:text-dusk">
+              <Icon size={24}>
+                <path d="M14.5 4.5l3 3L8 17l-4 1 1-4z M12.5 6.5l3 3" />
+              </Icon>
             </span>
-            <input
-              type="range"
-              min={20}
-              max={100}
-              step={5}
-              value={s}
-              onChange={(e) => setNet({ ...net, size: Number(e.target.value) })}
-              className="foldie-range w-full"
-            />
           </label>
-
-          {cell && selected ? (
-            <div className="space-y-5 border-t-[length:var(--line)] border-dashed border-ink-soft/40 pt-6">
-              <h2 className={title}>
-                Page {order.indexOf(selected) + 1}
-                {selected === net.root && <span className={`ml-2 font-sans ${text} text-dusk`}>base</span>}
-              </h2>
-
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  aria-pressed={cell.shape === "square"}
-                  className={`${outlinePill} ${cell.shape === "square" ? "border-dusk! bg-[#CFD9E4]!" : ""}`}
-                  onClick={() => updateCell({ shape: "square" })}
-                >
-                  Square
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={cell.shape === "triangle"}
-                  className={`${outlinePill} ${cell.shape === "triangle" ? "border-dusk! bg-[#CFD9E4]!" : ""}`}
-                  onClick={makeTriangle}
-                >
-                  Triangle
-                </button>
-                {cell.shape === "triangle" && (
-                  <button
-                    type="button"
-                    className="px-2 text-ink-soft hover:text-dusk"
-                    onClick={() => updateCell({ dir: (cell.dir + 1) % 4 })}
-                    aria-label="Turn triangle"
-                  >
-                    ↻
+          {/* On a wide screen the bars float over the whole page, centred in the window, the top one level with the name and the card. */}
+          <div className="relative flex min-h-0 flex-1 flex-col lg:static">
+          {bar && (
+            <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center px-2 lg:top-[22px]">
+              <div role="toolbar" aria-label={bar} onMouseDown={(e) => e.preventDefault()} className={barShell}>
+                {bar === "Corner" && (
+                  <button type="button" aria-label="Delete corner" data-tip="Delete corner · Del" onClick={removePickedCorner} className={toggle(false)}>
+                    <BarIcon>{BIN}</BarIcon>
                   </button>
                 )}
-              </div>
-
-              {selected === net.root ? (
-                <p className={hint}>The base stays flat; everything else folds around it.</p>
-              ) : (
-                <label className="block">
-                  <span className="mb-2 flex justify-between">
-                    Fold <span>{cell.fold}°</span>
-                  </span>
-                  <input
-                    type="range"
-                    min={0}
-                    max={180}
-                    value={cell.fold}
-                    onChange={(e) => updateCell({ fold: Number(e.target.value) })}
-                    className="foldie-range w-full"
-                  />
-                  <span className="mt-2 flex gap-4">
-                    {[90, 120, 135].map((a) => (
-                      <button key={a} type="button" onClick={() => updateCell({ fold: a })} className="text-ink-soft hover:text-dusk">
-                        {a}°
-                      </button>
-                    ))}
-                  </span>
-                </label>
-              )}
-
-              <div className="flex flex-wrap gap-x-5 gap-y-1">
-                {selected !== net.root && (
-                  <button type="button" onClick={() => setNet({ ...net, root: selected })} className="hover:text-dusk">
-                    Make this the base
-                  </button>
+                {bar === "Edge" && pickedSpot && (
+                  <>
+                    <button type="button" aria-label="Add page" data-tip="Add page" onClick={() => addPage(pickedSpot)} className={toggle(false)}>
+                      <BarIcon>
+                        <rect x="5" y="5" width="12" height="12" rx="1" />
+                        <path d="M11 8.5v5M8.5 11h5" />
+                      </BarIcon>
+                    </button>
+                    <button type="button" aria-label="Add corner" data-tip="Add corner" onClick={() => splitEdge(pickedSpot)} className={toggle(false)}>
+                      <BarIcon>
+                        <path d="M3.5 15.5L9 9.5M13 12.5l5.5-6" />
+                        <circle cx="11" cy="11" r="2.2" />
+                      </BarIcon>
+                    </button>
+                  </>
                 )}
-                <button type="button" onClick={removeCell} className="hover:text-[#9b3b3b]">
-                  Delete page
-                </button>
+                {(bar === "Page" || bar === "Pages") && (
+                  <>
+                    {one && (
+                      <>
+                        <button
+                          type="button"
+                          aria-label="Base"
+                          data-tip={one === net.root ? "The base" : "Make it the base"}
+                          aria-pressed={one === net.root}
+                          onClick={() => one !== net.root && setNet({ ...net, root: one })}
+                          className={toggle(one === net.root)}
+                        >
+                          <BarIcon>
+                            <path d="M6.5 4.5h9v9h-9zM3.5 17.5h15" />
+                          </BarIcon>
+                        </button>
+                        {one !== net.root && (
+                          <button
+                            type="button"
+                            aria-label="Lay flat"
+                            data-tip="Lay flat"
+                            disabled={net.pages[one].fold === 0}
+                            onClick={() => updatePages([one], { fold: 0 })}
+                            className={`${toggle(false)} disabled:pointer-events-none disabled:opacity-35`}
+                          >
+                            <BarIcon>
+                              <path d="M3.5 14.5h15M7 10.5l4-4 4 4" />
+                            </BarIcon>
+                          </button>
+                        )}
+                        <Divider />
+                      </>
+                    )}
+                    <button type="button" aria-label={one ? "Delete page" : "Delete pages"} data-tip={one ? "Delete page · Del" : "Delete pages · Del"} onClick={removePicked} className={toggle(false)}>
+                      <BarIcon>{BIN}</BarIcon>
+                    </button>
+                  </>
+                )}
               </div>
             </div>
-          ) : (
-            <p className="border-t-[length:var(--line)] border-dashed border-ink-soft/40 pt-5">
-              {order.length} {order.length === 1 ? "page" : "pages"}, {net.tabs.length} glue tabs
-            </p>
           )}
+          <NetStage
+            net={template}
+            labels={labels}
+            picked={cells}
+            onPick={(id, add) => (id ? pick(id, add) : (setPicked([]), setCorner(null), setEdge(null)))}
+            onFold={(id, deg, group) => {
+              updatePages([id], { fold: deg }, group);
+            }}
+            spots={spots}
+            edge={edge}
+            onEdge={(spot) => (setEdge(`${spot.face}:${spot.edge}`), setPicked([]), setCorner(null))}
+            onAdd={(spot) => addPage(spot)}
+            preview={(spot) => {
+              const made = growPage(net, spot.face, spot.edge);
+              return made ? customToTemplate(made.net) : null;
+            }}
+            corners={corners}
+            corner={corner}
+            onCorner={(c) => (setCorner(c), setEdge(null))}
+            snapTargets={(point) => {
+              // The corner's own pages are left out: settling on one of them would fold a page onto itself.
+              const mine = pagesAt(net, point);
+              const own = new Set(mine.flatMap((id) => net.pages[id].corners));
+              const others = order.filter((id) => !mine.includes(id));
+              return {
+                corners: Object.entries(net.points)
+                  .filter(([id]) => !own.has(id))
+                  .map(([id, at]) => ({ at, page: pagesAt(net, id)[0] }))
+                  .filter((c) => c.page),
+                edges: others.flatMap((page) => {
+                  const cs = net.pages[page].corners;
+                  return cs.map((k, i) => ({ a: net.points[k], b: net.points[cs[(i + 1) % cs.length]], page }));
+                }),
+              };
+            }}
+            onMoveCorner={(point, to, group) => change((n) => ({ ...n, points: { ...n.points, [point]: to } }), group)}
+            onMoveEdge={(a, b, toA, toB, group) => change((n) => ({ ...n, points: { ...n.points, [a]: toA, [b]: toB } }), group)}
+            onInsertCorner={(page, edge, group) => {
+              let point = "";
+              change((n) => {
+                const made = insertCorner(n, page, edge);
+                point = made.point;
+                return made.net;
+              }, group);
+              return point;
+            }}
+          />
           </div>
-        </aside>
-
-        <section className={`${panel} grid min-h-[440px] place-items-center p-4 lg:min-h-0`} aria-label="Net editor">
-          <svg viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} className="h-full max-h-[72vh] w-full">
-            <defs>
-              <pattern id="grid" width={s} height={s} patternUnits="userSpaceOnUse">
-                <path d={`M ${s} 0 L 0 0 0 ${s}`} fill="none" stroke="#CFD9E4" strokeWidth={1} vectorEffect="non-scaling-stroke" />
-              </pattern>
-            </defs>
-            <rect x={vb.x} y={vb.y} width={vb.w} height={vb.h} fill="url(#grid)" />
-
-            {edges
-              .filter((e) => e.kind === "tab")
-              .map((e) => {
-                const tab = tabPolygon(facesById.get(e.face)!, e.a, e.b, Math.max(6, s * 0.16));
-                return (
-                  <g key={`t${e.face}${e.edge}`}>
-                    <polygon points={pts(tab)} fill="#E8EEF4" />
-                    <polyline
-                      points={pts(tabSides(tab))}
-                      fill="none"
-                      stroke="#3A3836"
-                      strokeWidth={LINE}
-                      strokeLinejoin="round"
-                      strokeLinecap="round"
-                      vectorEffect="non-scaling-stroke"
-                    />
-                  </g>
-                );
-              })}
-
-            {[...ghosts.entries()].map(([id, g]) => (
-              <g key={id} className="group cursor-pointer" onClick={() => addCell(g.col, g.row)} data-tip="Add a page here">
-                <rect
-                  x={g.col * s + s * 0.08}
-                  y={g.row * s + s * 0.08}
-                  width={s * 0.84}
-                  height={s * 0.84}
-                  rx={s * 0.06}
-                  fill="transparent"
-                  stroke="#6A83A3"
-                  strokeDasharray="4 4"
-                  strokeWidth={LINE}
-                  vectorEffect="non-scaling-stroke"
-                  className="opacity-0 transition-opacity group-hover:opacity-100"
-                />
-                <text
-                  x={g.col * s + s / 2}
-                  y={g.row * s + s / 2}
-                  textAnchor="middle"
-                  dominantBaseline="central"
-                  fontSize={s * 0.32}
-                  fill="#6A83A3"
-                  className="opacity-50 transition-opacity group-hover:opacity-100"
-                >
-                  +
-                </text>
-              </g>
-            ))}
-
-            {template.faces.map((f, i) => {
-              const [cx, cy] = centroid(f.points);
-              return (
-                <g key={f.id} className="cursor-pointer" onClick={() => setSelected(f.id)}>
-                  <polygon points={pts(f.points)} fill={f.id === selected ? "#CFD9E4" : "#FFFFFF"} className="transition-colors hover:fill-[#E8EEF4]" />
-                  <text x={cx} y={cy} textAnchor="middle" dominantBaseline="central" fontSize={s * 0.22} fill="#6E6B67" pointerEvents="none" style={{ fontFamily: "var(--font-swanky)" }}>
-                    {i + 1}
-                  </text>
-                  {f.id === net.root && (
-                    <text x={cx} y={cy + s * 0.24} textAnchor="middle" fontSize={s * 0.13} fill="#6A83A3" pointerEvents="none" style={{ fontFamily: "var(--font-swanky)" }}>
-                      base
-                    </text>
-                  )}
-                </g>
-              );
-            })}
-
-            {edges.map((e) => (
-              <g key={`e${e.face}${e.edge}`}>
-                <line
-                  x1={e.a[0]}
-                  y1={e.a[1]}
-                  x2={e.b[0]}
-                  y2={e.b[1]}
-                  stroke={e.kind === "fold" ? "#6A83A3" : "#3A3836"}
-                  strokeDasharray={e.kind === "fold" ? "5 4" : undefined}
-                  strokeWidth={LINE}
-                  strokeLinecap="round"
-                  vectorEffect="non-scaling-stroke"
-                  pointerEvents="none"
-                />
-                {e.kind !== "fold" && (
-                  <line
-                    x1={e.a[0]}
-                    y1={e.a[1]}
-                    x2={e.b[0]}
-                    y2={e.b[1]}
-                    stroke="#EFD58A"
-                    strokeWidth={10}
-                    strokeLinecap="round"
-                    vectorEffect="non-scaling-stroke"
-                    className="cursor-pointer opacity-0 transition-opacity hover:opacity-80"
-                    onClick={() => toggleTab(e.face, e.edge)}
-                    data-tip={e.kind === "tab" ? "Remove glue tab" : "Add glue tab"}
-                  />
-                )}
-              </g>
-            ))}
-
-            {cell && selected && facesById.get(selected) && (
-              <polygon
-                points={pts(facesById.get(selected)!.points)}
-                fill="none"
-                stroke="#6A83A3"
-                strokeWidth={LINE * 1.5}
-                strokeLinejoin="round"
-                vectorEffect="non-scaling-stroke"
-                pointerEvents="none"
-              />
-            )}
-          </svg>
         </section>
 
         <div className="flex flex-col justify-between gap-5 lg:min-h-0">
-          <aside aria-labelledby="editor-folded-title" className={`${panel} px-5 pb-6 pt-4`}>
-            <h2 id="editor-folded-title" className={title}>
-              Folded
+          <aside aria-labelledby="editor-flat-title" className={`${panel} px-5 pb-6 pt-4`}>
+            <h2 id="editor-flat-title" className={title}>
+              Net
             </h2>
             <div
               className="relative"
@@ -406,29 +399,37 @@ export function NetEditor() {
               <FoldViewer
                 net={template}
                 design={previewDesign}
+                backs={backs}
                 idPrefix="editor-3d"
-                selected={selected}
-                onSelect={setSelected}
+                startFlat
+                onSelect={(id) => pick(id, false)}
                 className={foldViewer}
               />
               {!turned && <TurnHint />}
             </div>
           </aside>
-          <div className={`flex items-center justify-end gap-4 whitespace-nowrap ${text}`}>
-            <button type="button" className="text-ink-soft transition-colors hover:text-dusk" onClick={() => (setNet(cubeCustomNet()), setSelected(null))}>
-              Start from a cube
-            </button>
-            <button type="button" className="text-ink-soft transition-colors hover:text-dusk" onClick={() => (setNet(emptyCustomNet()), setSelected(null))}>
-              Clear
+
+          {/* The whole net, as on the craft page: start again, quietly, and the way on. */}
+          <div className="flex items-center justify-end gap-2">
+            <button type="button" aria-label="Start from a cube" data-tip="Start from a cube" onClick={() => (setNet(cubeCustomNet()), setPicked([]), setCorner(null))} className={round}>
+              <Icon size={30} grid={32}>
+                {/* A cube, drawn by hand like the rubber beside it */}
+                <path d="M16 5.4C19.6 7.2 23.1 9 26.6 10.8C26.5 14.6 26.7 18.4 26.6 22.1C23.1 23.9 19.6 25.6 16 27.4C12.5 25.7 8.9 23.9 5.4 22.1C5.5 18.4 5.3 14.6 5.4 10.8C8.9 9 12.5 7.2 16 5.4Z" />
+                <path d="M5.4 10.8C8.9 12.6 12.5 14.4 16 16.2C19.6 14.4 23.1 12.6 26.6 10.8M16 16.2C15.9 19.9 16.1 23.7 16 27.4" />
+              </Icon>
             </button>
             <button
+              ref={startOverButton}
               type="button"
-              className={nextPill}
-              onClick={() => {
-                setNet(net);
-                router.push("/craft/custom");
-              }}
+              aria-label="Start over"
+              data-tip="Start over"
+              aria-haspopup="dialog"
+              onClick={() => setConfirming(true)}
+              className={round}
             >
+              <EraserIcon />
+            </button>
+            <button type="button" className={`${nextPill} ml-2 whitespace-nowrap`} onClick={() => router.push("/craft/custom")}>
               Craft it
               <DrawnArrow />
             </button>
@@ -440,6 +441,10 @@ export function NetEditor() {
         <div role="status" className={`fixed bottom-6 left-1/2 z-10 -translate-x-1/2 rounded-full bg-ink px-5 py-2 text-paper shadow-lg ${text}`}>
           {toast}
         </div>
+      )}
+
+      {confirming && (
+        <StartOverDialog onKeep={closeConfirm} onStartOver={startOver} text="Only one page is left." keepLabel="Keep my net" />
       )}
     </div>
   );

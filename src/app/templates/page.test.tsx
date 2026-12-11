@@ -26,7 +26,6 @@ describe("templates page", () => {
     expect(within(info).getByRole("heading", { level: 2 })).toHaveTextContent("Cube");
     expect(info).toHaveTextContent("Six equal squares. The classic photo cube.");
     expect(within(info).getByText("Pages").nextSibling).toHaveTextContent("6");
-    expect(within(info).getByText("Size").nextSibling).toHaveTextContent("50 × 50 × 50 mm");
     expect(within(info).getByText("Glue tabs").nextSibling).toHaveTextContent("7");
   });
 
@@ -41,7 +40,7 @@ describe("templates page", () => {
     expect(within(grid()).getByRole("button", { name: "Cube" })).toHaveAttribute("aria-pressed", "false");
     const info = screen.getByRole("complementary", { name: "Selected template" });
     expect(within(info).getByRole("heading", { level: 2 })).toHaveTextContent("Gift box");
-    expect(within(info).getByText("Size").nextSibling).toHaveTextContent("70 × 45 × 30 mm");
+    expect(within(info).queryByText("Size")).toBeNull();
     expect(screen.getByRole("link", { name: /craft it/i })).toHaveAttribute("href", "/craft/gift-box");
   });
 

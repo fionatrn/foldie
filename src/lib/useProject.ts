@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { CUSTOM_NET_KEY, loadDesign, saveDesign, type Design } from "./design";
 import type { NetTemplate } from "./net";
-import { customToTemplate, exampleDesign, getTemplate, type CustomNet } from "./templates";
+import { customToTemplate, exampleDesign, getTemplate, readCustomNet, type CustomNet } from "./templates";
 
 /** Steps kept to undo; the oldest go first. */
 const MAX_UNDO = 100;
@@ -11,7 +11,7 @@ const MAX_UNDO = 100;
 export function loadCustomNet(): CustomNet | null {
   try {
     const raw = localStorage.getItem(CUSTOM_NET_KEY);
-    return raw ? (JSON.parse(raw) as CustomNet) : null;
+    return raw ? readCustomNet(JSON.parse(raw)) : null;
   } catch {
     return null;
   }

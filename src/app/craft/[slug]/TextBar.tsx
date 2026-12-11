@@ -8,7 +8,7 @@ import { ColourRow } from "./ColourRow";
 import { AUTO_INK } from "./SwatchButton";
 
 /** Off: ink, tinted on hover. On: filled in dusk. Round and as large as the view buttons in the bar along the bottom. */
-const toggle = (on: boolean) =>
+export const toggle = (on: boolean) =>
   `grid size-[42px] shrink-0 place-items-center rounded-full transition-colors ${
     on ? "bg-dusk text-white" : "text-ink hover:bg-[#E7EDF3] hover:text-dusk"
   }`;
@@ -21,7 +21,7 @@ const popover = `${panel} absolute left-0 top-full z-20 mt-2 p-3.5 ${text} motio
  */
 const ICON = 27;
 
-function Icon({ children }: { children: ReactNode }) {
+export function Icon({ children }: { children: ReactNode }) {
   return (
     <svg width={ICON} height={ICON} viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth={iconStroke(ICON, 22)} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       {children}
@@ -36,9 +36,12 @@ const ALIGN_ICON = {
 };
 const ALIGN_NAME = { left: "Left", center: "Centre", right: "Right" };
 
-function Divider() {
+export function Divider() {
   return <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-ink-soft/25" />;
 }
+
+/** The bar's own look, floating over the stage: a white pill as tall as the view bar along the bottom. */
+export const barShell = `${panel} pointer-events-auto flex w-max max-w-full items-center justify-center gap-0.5 min-h-[58px] rounded-[29px] px-3 py-1.5 motion-safe:animate-[pop_160ms_ease-out]`;
 
 /**
  * What the picked text can be set in, floating over the stage while a text is
