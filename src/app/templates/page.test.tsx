@@ -56,6 +56,17 @@ describe("templates page", () => {
     expect(JSON.parse(localStorage.getItem(SAVED_KEY)!)[0].net.name).toBe("Lantern");
   });
 
+  it("opens one of the user's templates in the editor from its edit button", async () => {
+    const user = userEvent.setup();
+    saveMine(2);
+    render(<TemplatesPage />);
+    await user.click(screen.getByRole("tab", { name: "Your templates" }));
+    const edit = screen.getByRole("link", { name: "Edit Mine 1" });
+    expect(edit).toHaveAttribute("href", "/templates/new");
+    await user.click(edit);
+    expect(JSON.parse(localStorage.getItem("foldie:custom-net") ?? "{}")).toMatchObject({ id: "t1", name: "Mine 1" });
+  });
+
   it("opens on the user's shelf with the template just saved selected and scrolled to", () => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;

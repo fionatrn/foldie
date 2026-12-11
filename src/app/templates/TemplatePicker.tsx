@@ -11,10 +11,10 @@ import { DrawnArrow } from "@/components/DrawnArrow";
 import { SiteHeader } from "@/components/SiteNav";
 import { Steps } from "@/components/Steps";
 import { TurnHint } from "@/components/TurnHint";
-import { smallLine } from "@/lib/line";
+import { ICON_LINE, smallLine } from "@/lib/line";
 import { netBounds, type NetTemplate } from "@/lib/net";
 import { loadDesign, type Design } from "@/lib/design";
-import { renameSaved, savedId, savedServerSnapshot, savedSnapshot, savedToTemplate, subscribeSaved } from "@/lib/finish";
+import { editSaved, renameSaved, savedId, savedServerSnapshot, savedSnapshot, savedToTemplate, subscribeSaved } from "@/lib/finish";
 import { EXAMPLE_DESIGNS, NAME_MAX, TEMPLATES } from "@/lib/templates";
 
 /* eslint-disable @next/next/no-img-element -- static SVG icon */
@@ -67,7 +67,8 @@ function TileName({ name, onPick, onRename }: { name: string; onPick: () => void
           if (e.key === "Enter") done(true);
           if (e.key === "Escape") done(false);
         }}
-        className={`${box} rounded-[8px] border-[length:var(--line)] border-dusk bg-white px-1 outline-none`}
+        style={{ outline: "none" }}
+        className={`${box} rounded-[8px] border-[length:var(--line)] border-dashed border-ink-soft/45 bg-transparent px-1`}
       />
     );
   }
@@ -116,7 +117,7 @@ export function TemplatePicker() {
     const line = smallLine(Math.max(b.w, b.h));
     const id = savedId(t.slug);
     return (
-      <li key={t.slug} data-slug={t.slug}>
+      <li key={t.slug} data-slug={t.slug} className="group/tile relative">
         <button
           type="button"
           aria-pressed={on}
@@ -148,6 +149,20 @@ export function TemplatePicker() {
             />
           </span>
         </button>
+        {id && (
+          // As the round buttons on a net being finished: the way back into the editor with this template.
+          <Link
+            href="/templates/new"
+            aria-label={`Edit ${t.name}`}
+            data-tip="Edit"
+            onClick={() => editSaved(t.slug)}
+            className={`absolute right-2 top-2 grid size-[42px] place-items-center rounded-full bg-dusk transition-[background-color,opacity] duration-150 hover:bg-ink focus-visible:opacity-100 group-hover/tile:opacity-100 ${on ? "opacity-100" : "opacity-0"}`}
+          >
+            <svg width={27} height={27} viewBox="0 0 22 22" aria-hidden fill="none" stroke="#F8F4EF" strokeWidth={ICON_LINE} strokeLinecap="round" strokeLinejoin="round">
+              <path d="M14.5 4.5l3 3L8 17l-4 1 1-4z M12.5 6.5l3 3" vectorEffect="non-scaling-stroke" />
+            </svg>
+          </Link>
+        )}
         <TileName name={t.name} onPick={() => setSlug(t.slug)} onRename={id ? (to) => renameSaved(id, to) : undefined} />
       </li>
     );
