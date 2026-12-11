@@ -122,7 +122,10 @@ describe("markFor", () => {
     expect(markFor("#3A3836")).toBe("#F4B6C4");
     expect(markFor("#6A83A3")).toBe("#F4B6C4");
   });
-  it("gives pale text a marker it shows on", () => {
-    for (const pale of ["#F4B6C4", "#EFD58A", "#FFFFFF", "#CFD9E4"]) expect(markFor(pale)).toBe("#6A83A3");
+  it("gives pale text a deeper pink", () => {
+    for (const pale of ["#F4B6C4", "#EFD58A", "#FFFFFF", "#CFD9E4"]) expect(markFor(pale)).toBe("#C9557A");
+  });
+  it("gives text a shade darker than blush a paler pink", () => {
+    expect(markFor("#B89AA2")).toBe("#FCE4EA");
   });
 });

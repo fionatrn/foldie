@@ -106,12 +106,12 @@ body {
 }
 
 /* Highlighted text keeps its own colour on a blush-pink marker (from the Figma folded examples).
-   Where the text itself is too pale for blush, the element sets --mark to a marker it shows on. */
+   Where the text itself is too pale for blush, the element sets --mark to a deeper or paler pink. */
 ::selection {
   background-color: var(--mark, var(--color-blush));
 }
 :where(.text-white, .text-paper) {
-  --mark: var(--color-dusk);
+  --mark: #c9557a;
 }
 
 :focus-visible {

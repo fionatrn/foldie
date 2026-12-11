@@ -256,12 +256,12 @@ const contrast = (a: string, b: string) => {
 
 /**
  * The marker that highlights text written in `ink`: blush, unless the ink is too close to it to
- * read on it (blush, butter, paper…); then whichever of the other markers it stands out on best.
+ * read on it; then a deeper pink under pale ink (blush, butter, paper…) and a paler one under darker ink.
  */
 export function markFor(ink: string) {
   const BLUSH = "#F4B6C4";
   if (!isHex(ink) || contrast(ink, BLUSH) >= 2) return BLUSH;
-  return ["#CFD9E4", "#EFD58A", "#6A83A3"].reduce((best, m) => (contrast(ink, m) > contrast(ink, best) ? m : best), BLUSH);
+  return luminance(ink) >= luminance(BLUSH) * 0.8 ? "#C9557A" : "#FCE4EA";
 }
 
 /** Colour for patterns and text drawn on top of a fill. */
