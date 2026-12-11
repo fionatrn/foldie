@@ -184,3 +184,14 @@ describe("custom nets", () => {
     expect(classifyEdges(customToTemplate(net)).filter((e) => e.kind === "fold")).toHaveLength(1);
   });
 });
+
+describe("template names", () => {
+  it("calls a new template, or one kept without a name, My Template", () => {
+    expect(emptyCustomNet().name).toBe("My Template");
+    expect(readCustomNet({ ...emptyCustomNet(), name: undefined })?.name).toBe("My Template");
+  });
+
+  it("calls a template started from a cube My Template too", () => {
+    expect(cubeCustomNet().name).toBe("My Template");
+  });
+});

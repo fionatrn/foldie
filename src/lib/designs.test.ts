@@ -29,12 +29,9 @@ describe("designs", () => {
     expect(loadDesignPages("a", cube.faces)?.front).toBeDefined();
   });
 
-  it("keeps the default name within the length a name may have", () => {
+  it("calls a design on a built-in template My [template] Design, and on a gone one My Design", () => {
     expect(defaultName("little-house")).toBe("My Little house Design");
     expect(defaultName("gone")).toBe("My Design");
-    localStorage.setItem(SAVED_KEY, JSON.stringify([{ id: "t1", net: { ...cubeCustomNet(), id: "t1", name: "A very long lantern name" }, tabs: [], sides: {}, saved: 1 }]));
-    expect(defaultName("my-t1").length).toBeLessThanOrEqual(24);
-    expect(defaultName("my-t1")).toMatch(/^My A very long .* Design$/);
   });
 
   it("keeps each design's pages under a key of its own, the list holding only names", () => {
@@ -90,5 +87,61 @@ describe("designs", () => {
     const old = list.find((d) => d.template === "cube")!;
     expect(localStorage.getItem(designKey(old.id))).toContain("old note");
     expect(Object.keys(localStorage).filter((k) => k.startsWith("foldie:design:"))).toEqual([]);
+  });
+});
+
+describe("a new design's name", () => {
+  beforeEach(() => localStorage.clear());
+
+  /** Keeps a template of the user's called `name`; its slug. */
+  const template = (name: string) => {
+    localStorage.setItem(SAVED_KEY, JSON.stringify([{ id: "t1", net: { ...cubeCustomNet(), id: "t1", name }, tabs: [], sides: {}, saved: 1 }]));
+    return "my-t1";
+  };
+
+  it("says My only once where the template's name already starts with it", () => {
+    expect(defaultName(template("My Template"))).toBe("My Template Design");
+  });
+
+  it("calls a design on a template called just My, My Design", () => {
+    expect(defaultName(template("My"))).toBe("My Design");
+  });
+
+  it("takes my run into a word, as in myWhatever, MyBox or my-box, as the user's own My", () => {
+    expect(defaultName(template("myWhatever"))).toBe("myWhatever Design");
+    expect(defaultName(template("MyBox"))).toBe("MyBox Design");
+    expect(defaultName(template("my-box"))).toBe("my-box Design");
+    expect(defaultName(template("My2"))).toBe("My2 Design");
+  });
+
+  it("still says My before a word that only begins with my, as in Mylar", () => {
+    expect(defaultName(template("Mylar Box"))).toBe("My Mylar Box Design");
+    expect(defaultName(template("myrtle"))).toBe("My myrtle Design");
+  });
+
+  it("says Design only once where the template's name already ends with it", () => {
+    expect(defaultName(template("Lantern Design"))).toBe("My Lantern Design");
+    expect(defaultName(template("my design"))).toBe("my design");
+  });
+
+  it("leaves out its own My first where the name would be too long", () => {
+    expect(defaultName(template("Lantern for Gran"))).toBe("Lantern for Gran Design");
+  });
+
+  it("cuts a name still too long after a whole word, marked with an ellipsis", () => {
+    expect(defaultName(template("A very long lantern name"))).toBe("A very long… Design");
+  });
+
+  it("cuts into a first word too long to keep whole", () => {
+    expect(defaultName(template("Supercalifragilisticexp"))).toBe("Supercalifragili… Design");
+  });
+
+  it("keeps the user's own my when cutting", () => {
+    expect(defaultName(template("my very long lantern"))).toBe("my very long… Design");
+  });
+
+  it("cuts a long design's name after a whole word for its copy", () => {
+    storeDesign("a", "cube", {}, "A very long lantern name");
+    expect(getDesignInfo(duplicateDesign("a")!)?.name).toBe("A very long… copy");
   });
 });
