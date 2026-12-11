@@ -2,20 +2,20 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { FoldedSvg } from "@/components/net/FoldedSvg";
 import { FoldViewer } from "@/components/net/FoldViewer";
 import { NetSvg } from "@/components/net/NetSvg";
-import { appGrid, appPage, foldViewer, nextPill, scrollBody, scrollPanel, panel, text, title } from "@/components/appStyles";
+import { appGrid, appPage, foldViewer, nextPill, scrollBody, scrollPanel, text, title } from "@/components/appStyles";
 import { DrawnArrow } from "@/components/DrawnArrow";
 import { SiteHeader } from "@/components/SiteNav";
 import { Steps } from "@/components/Steps";
 import { TurnHint } from "@/components/TurnHint";
 import { smallLine } from "@/lib/line";
-import { netBounds } from "@/lib/net";
+import { netBounds, type NetTemplate } from "@/lib/net";
 import { loadDesign, type Design } from "@/lib/design";
-import { savedServerSnapshot, savedSnapshot, savedToTemplate, subscribeSaved } from "@/lib/finish";
-import { EXAMPLE_DESIGNS, TEMPLATES } from "@/lib/templates";
+import { renameSaved, savedId, savedServerSnapshot, savedSnapshot, savedToTemplate, subscribeSaved } from "@/lib/finish";
+import { EXAMPLE_DESIGNS, NAME_MAX, TEMPLATES } from "@/lib/templates";
 
 /* eslint-disable @next/next/no-img-element -- static SVG icon */
 
@@ -28,12 +28,53 @@ const TILE_BG: Record<string, string> = {
   "tent-card": "#F8F4EF",
 };
 
+type Shelf = "ours" | "mine";
+const SHELVES: { id: Shelf; label: string }[] = [
+  { id: "ours", label: "Templates" },
+  { id: "mine", label: "Your templates" },
+];
+
 function Fact({ label, value }: { label: string; value: string | number }) {
   return (
     <div className="flex items-baseline justify-between gap-4 whitespace-nowrap border-t-[length:var(--line)] border-dashed border-ink-soft/40 py-2.5">
       <dt>{label}</dt>
       <dd>{value}</dd>
     </div>
+  );
+}
+
+/** A tile's name; the user's own can be renamed in place with a double-click. */
+function TileName({ name, onPick, onRename }: { name: string; onPick: () => void; onRename?: (to: string) => void }) {
+  const [editing, setEditing] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (editing) field.current?.select();
+  }, [editing]);
+  const done = (keep: boolean) => {
+    if (keep && field.current) onRename?.(field.current.value);
+    setEditing(false);
+  };
+  const box = `mt-2.5 block w-full text-center break-words ${text}`;
+  if (editing) {
+    return (
+      <input
+        ref={field}
+        aria-label="Template name"
+        defaultValue={name}
+        maxLength={NAME_MAX}
+        onBlur={() => done(true)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") done(true);
+          if (e.key === "Escape") done(false);
+        }}
+        className={`${box} rounded-[8px] border-[length:var(--line)] border-dusk bg-white px-1 outline-none`}
+      />
+    );
+  }
+  return (
+    <span aria-hidden className={`${box} ${onRename ? "cursor-text" : "cursor-pointer"}`} onClick={onPick} onDoubleClick={onRename && (() => setEditing(true))}>
+      {name}
+    </span>
   );
 }
 
@@ -44,28 +85,42 @@ const subscribeHash = (on: () => void) => {
   return () => window.removeEventListener("hashchange", on);
 };
 
-/** 05 Templates: info on the left, the six choices in the middle, the selected one folded on the right. */
+/** 05 Templates: the templates on two shelves, ours and the user's own; the selected one described and folded on the right. */
 export function TemplatePicker() {
   const saved = useSyncExternalStore(subscribeSaved, savedSnapshot, savedServerSnapshot);
   const hash = useSyncExternalStore(subscribeHash, hashSnapshot, () => "");
   const mine = useMemo(() => saved.map(savedToTemplate), [saved]);
   const [picked, setSlug] = useState<string | null>(null);
+  const [chosenShelf, setShelf] = useState<Shelf | null>(null);
   const [turned, setTurned] = useState(false);
   const router = useRouter();
   const all = [...TEMPLATES, ...mine];
-  const slug = picked ?? (mine.some((t) => t.slug === hash) ? hash : TEMPLATES[0].slug);
+  const justSaved = mine.some((t) => t.slug === hash) ? hash : null;
+  const shelf = chosenShelf ?? (justSaved ? "mine" : "ours");
+  const slug = picked ?? justSaved ?? TEMPLATES[0].slug;
   const selected = all.find((t) => t.slug === slug) ?? TEMPLATES[0];
   /** How a template looks: the built-in ones as examples, the user's own as they crafted them. */
-  const designOf = (t: (typeof all)[number]): Design => EXAMPLE_DESIGNS[t.slug] ?? loadDesign(t.slug, t.faces) ?? {};
-  const tile = (t: (typeof all)[number]) => {
+  const designOf = (t: NetTemplate): Design => EXAMPLE_DESIGNS[t.slug] ?? loadDesign(t.slug, t.faces) ?? {};
+
+  // The one just saved is in view on arrival, however far down the shelf it sits.
+  const shown = useRef<string | null>(null);
+  useEffect(() => {
+    if (!justSaved || shown.current === justSaved) return;
+    shown.current = justSaved;
+    document.querySelector(`[data-slug="${CSS.escape(justSaved)}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [justSaved]);
+
+  const tile = (t: NetTemplate) => {
     const on = t.slug === selected.slug;
     const b = netBounds(t);
     const line = smallLine(Math.max(b.w, b.h));
+    const id = savedId(t.slug);
     return (
-      <li key={t.slug}>
+      <li key={t.slug} data-slug={t.slug}>
         <button
           type="button"
           aria-pressed={on}
+          aria-label={t.name}
           onClick={() => setSlug(t.slug)}
           onDoubleClick={() => router.push(`/craft/${t.slug}`)}
           className="group block w-full cursor-pointer text-center"
@@ -92,8 +147,8 @@ export function TemplatePicker() {
               className="absolute inset-[8%] h-[84%] w-[84%] opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100"
             />
           </span>
-          <span className={`mt-2.5 block break-words ${text}`}>{t.name}</span>
         </button>
+        <TileName name={t.name} onPick={() => setSlug(t.slug)} onRename={id ? (to) => renameSaved(id, to) : undefined} />
       </li>
     );
   };
@@ -104,72 +159,74 @@ export function TemplatePicker() {
         <Steps current={0} hrefs={[undefined, `/craft/${selected.slug}`]} />
       </SiteHeader>
 
-      <main className={appGrid}>
-        <aside aria-label="Selected template" className={scrollPanel}>
-          <div className={`p-5 ${text} lg:pb-5 lg:pr-4 lg:pt-2 ${scrollBody}`}>
-            <h2 className={title}>{selected.name}</h2>
-            <p className="mt-3">{selected.blurb}</p>
-            <dl className="mt-6 border-b-[length:var(--line)] border-dashed border-ink-soft/40">
-              <Fact label="Pages" value={selected.faces.length} />
-              <Fact label="Glue tabs" value={selected.tabs.length} />
-              {!!selected.slots?.length && <Fact label="Inner cuts" value={selected.slots.length} />}
-            </dl>
-          </div>
-        </aside>
-
+      <main className={`${appGrid} lg:grid-cols-[minmax(0,1fr)_340px]!`}>
         <section aria-labelledby="templates-title" className={scrollPanel}>
-          <div className={`px-5 pb-8 pt-4 sm:px-6 lg:pb-5 lg:pr-5 lg:pt-1 ${scrollBody}`}>
-            <h1 id="templates-title" className={title}>
-              Pick a template to fold
-            </h1>
-            <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-6 sm:mt-8 sm:grid-cols-3 sm:gap-y-11">
-              <li>
-                <Link href="/templates/new" className="group block text-center">
-                  <span className="relative block aspect-square overflow-hidden rounded-[12px] border-[length:var(--line)] border-dashed border-ink-soft/45 bg-[#FFFCFA] transition-colors duration-200 ease-out group-hover:border-dusk">
-                    <span className="absolute inset-0 grid place-items-center">
-                      <img alt="" src="/templates/blank-net.svg" width={47} height={47} className="h-auto w-[40%]" />
+          <h1 id="templates-title" className="sr-only">
+            Pick a template to fold
+          </h1>
+          <div role="tablist" aria-label="Shelves" className="flex flex-wrap gap-x-7 px-5 pt-4 sm:px-6 lg:pt-1">
+            {SHELVES.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                role="tab"
+                id={`shelf-${s.id}`}
+                aria-selected={shelf === s.id}
+                aria-controls="shelf"
+                onClick={() => setShelf(s.id)}
+                className={`${title} cursor-pointer transition-colors duration-200 ${shelf === s.id ? "text-ink" : "text-ink-soft/45 hover:text-dusk"}`}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+          <div id="shelf" role="tabpanel" aria-labelledby={`shelf-${shelf}`} className={`px-5 pb-8 pt-6 sm:px-6 sm:pt-8 lg:pb-5 lg:pr-5 ${scrollBody}`}>
+            <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 sm:gap-y-11 xl:grid-cols-4">
+              {shelf === "mine" && (
+                <li>
+                  <Link href="/templates/new" className="group block text-center">
+                    <span className="relative block aspect-square overflow-hidden rounded-[12px] border-[length:var(--line)] border-dashed border-ink-soft/45 bg-[#FFFCFA] transition-colors duration-200 ease-out group-hover:border-dusk">
+                      <span className="absolute inset-0 grid place-items-center">
+                        <img alt="" src="/templates/blank-net.svg" width={47} height={47} className="h-auto w-[40%]" />
+                      </span>
                     </span>
-                  </span>
-                  <span className={`mt-2.5 block ${text}`}>Create your own</span>
-                </Link>
-              </li>
-              {TEMPLATES.map(tile)}
+                    <span className={`mt-2.5 block ${text}`}>Create your own</span>
+                  </Link>
+                </li>
+              )}
+              {(shelf === "mine" ? mine : TEMPLATES).map(tile)}
             </ul>
-            {mine.length > 0 && (
-              <>
-                <h2 id="mine-title" className={`${title} mt-10 sm:mt-12`}>
-                  Your templates
-                </h2>
-                <ul aria-labelledby="mine-title" className="mt-6 grid grid-cols-2 gap-x-4 gap-y-6 sm:mt-8 sm:grid-cols-3 sm:gap-y-11">
-                  {mine.map(tile)}
-                </ul>
-              </>
-            )}
           </div>
         </section>
 
         <div className="flex flex-col justify-between gap-5 lg:min-h-0">
-          <section aria-labelledby="folded-title" className={`${panel} px-5 pb-6 pt-4`}>
-            <h2 id="folded-title" className={title}>
-              Folded
-            </h2>
-            <div
-              className="relative"
-              onPointerDownCapture={(e) => {
-                if ((e.target as Element).closest('[role="img"]')) setTurned(true);
-              }}
-            >
-              <FoldViewer
-                key={selected.slug}
-                net={selected}
-                design={designOf(selected)}
-                idPrefix={`folded-${selected.slug}`}
-                label={`${selected.name}, folded`}
-                className={foldViewer}
-              />
-              {!turned && <TurnHint />}
+          <aside aria-label="Selected template" className={`${scrollPanel} lg:flex-1`}>
+            <div className={`px-5 pb-6 pt-4 ${text} lg:pt-1 ${scrollBody}`}>
+              <h2 className={`${title} break-words`}>{selected.name}</h2>
+              <div
+                className="relative"
+                onPointerDownCapture={(e) => {
+                  if ((e.target as Element).closest('[role="img"]')) setTurned(true);
+                }}
+              >
+                <FoldViewer
+                  key={selected.slug}
+                  net={selected}
+                  design={designOf(selected)}
+                  idPrefix={`folded-${selected.slug}`}
+                  label={`${selected.name}, folded`}
+                  className={`${foldViewer} lg:[&>div:first-child]:max-w-[clamp(120px,calc(100svh-560px),300px)]!`}
+                />
+                {!turned && <TurnHint />}
+              </div>
+              {selected.blurb && <p className="mt-5">{selected.blurb}</p>}
+              <dl className="mt-5 border-b-[length:var(--line)] border-dashed border-ink-soft/40">
+                <Fact label="Pages" value={selected.faces.length} />
+                <Fact label="Glue tabs" value={selected.tabs.length} />
+                {!!selected.slots?.length && <Fact label="Inner cuts" value={selected.slots.length} />}
+              </dl>
             </div>
-          </section>
+          </aside>
           <div className="flex justify-end">
             <Link href={`/craft/${selected.slug}`} className={nextPill}>
               Craft it
