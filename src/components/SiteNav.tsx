@@ -8,6 +8,7 @@ import { Logo, type LogoTone } from "./Logo";
 
 const LINKS = [
   { href: "/templates", label: "Templates" },
+  { href: "/designs", label: "Designs" },
   { href: "/about", label: "About" },
 ];
 

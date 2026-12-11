@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { LINE } from "@/lib/line";
 
-const STEPS = ["Templates", "Craft", "Save & export"];
+const STEPS = ["Templates", "Design", "Save & export"];
 
 /**
- * Figma "Steps" (67:165): where the user is in the flow, Templates → Craft → Save & export.
- * A step with an href is a link when it is done or the very next one; `onStep` runs before that link navigates.
+ * Figma "Steps" (67:165): where the user is in the flow, Templates → Design → Save & export.
+ * A step with an href is a link when it is done or the very next one; `onStep` runs before that link navigates,
+ * and may take the navigation over by preventing the click's default.
  */
 export function Steps({
   current,
@@ -14,7 +15,7 @@ export function Steps({
 }: {
   current: number;
   hrefs?: (string | undefined)[];
-  onStep?: (index: number) => void;
+  onStep?: (index: number, e: React.MouseEvent) => void;
 }) {
   return (
     <ol className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[18px] text-ink" aria-label="Progress">
@@ -40,7 +41,7 @@ export function Steps({
         return (
           <li key={label} className="flex items-center gap-3" aria-current={state === "now" ? "step" : undefined}>
             {href && (state === "done" || i === current + 1) ? (
-              <Link href={href} onClick={onStep && (() => onStep(i))} className="group flex items-center gap-2">
+              <Link href={href} onClick={onStep && ((e) => onStep(i, e))} className="group flex items-center gap-2">
                 {inner}
               </Link>
             ) : (

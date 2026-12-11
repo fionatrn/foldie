@@ -295,7 +295,7 @@ body {
   }
 }
 
-/* Popups in the crafting tools (the colour mixer) open from their trigger. */
+/* Popups in the design tools (the colour mixer) open from their trigger. */
 @keyframes pop {
   from {
     opacity: 0;

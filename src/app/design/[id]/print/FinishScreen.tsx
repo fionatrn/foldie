@@ -10,7 +10,7 @@ import { fitA4Scale, PrintSheet, sheetInfo } from "@/components/PrintSheet";
 import { SiteHeader } from "@/components/SiteNav";
 import { Steps } from "@/components/Steps";
 import { foldedSize } from "@/lib/net";
-import { useProject } from "@/lib/useProject";
+import { useDesign } from "@/lib/useDesign";
 
 const HOW = [
   ["Print", "At 100 % scale, on thick paper (160–250 g/m²). Turn off “fit to page”."],
@@ -23,8 +23,9 @@ const scaleKey = (slug: string) => `foldie-scale-${slug}`;
 /** The smallest the shape prints at, as a share of the template's own size. */
 const MIN_SCALE = 0.3;
 
-export function FinishScreen({ slug }: { slug: string }) {
-  const { net, design } = useProject(slug);
+export function FinishScreen({ id }: { id: string }) {
+  const { net, design, template } = useDesign({ id });
+  const slug = template ?? id;
   /** How large the shape prints, as a share of the template's own size; kept per template in this browser. */
   const [scale, setScaleState] = useState(() => {
     const kept = Number(typeof localStorage === "undefined" ? NaN : localStorage.getItem(scaleKey(slug)));
@@ -33,8 +34,8 @@ export function FinishScreen({ slug }: { slug: string }) {
   if (!net) {
     return (
       <main className="grid flex-1 place-items-center p-10 text-center">
-        <ButtonLink href="/templates" variant="primary">
-          Choose a template
+        <ButtonLink href="/designs" variant="primary">
+          Your designs
         </ButtonLink>
       </main>
     );
@@ -74,11 +75,11 @@ export function FinishScreen({ slug }: { slug: string }) {
   return (
     <div className={appPage}>
       <SiteHeader tone="fold-blue">
-        <Steps current={2} hrefs={["/templates", `/craft/${slug}`]} />
+        <Steps current={2} hrefs={["/templates", `/design/${id}`]} />
       </SiteHeader>
 
       <main className={`${appGrid} lg:grid-cols-[minmax(0,1fr)_340px]!`}>
-        {/* Same frame as the net card on the craft page: the shape sits in the middle, the slider on the
+        {/* Same frame as the net card on the design page: the shape sits in the middle, the slider on the
             card's bottom line, where the caption sits there. */}
         <div className="flex flex-col gap-5 lg:min-h-0">
         <section aria-label={`${net.name}, folded`} className={`${panel} flex flex-1 flex-col px-5 pb-5 pt-4 sm:px-6 lg:min-h-0`}>
@@ -90,11 +91,11 @@ export function FinishScreen({ slug }: { slug: string }) {
             className="flex w-full flex-1 flex-col [&>div:first-child]:mx-auto [&>div:first-child]:my-auto [&>div:first-child]:max-w-[520px] lg:[&>div:first-child]:max-w-[clamp(160px,calc(100svh-320px),520px)] [&_label]:mx-auto [&_label]:mt-6 [&_label]:w-full [&_label]:max-w-[440px] [&_label]:text-[20px] [&_label]:leading-[26px] [&_label]:text-ink [&_label_span]:w-auto"
           />
         </section>
-          {/* The way back to the design, bottom left, as on the craft page. */}
+          {/* The way back to the design, bottom left, as on the design page. */}
           <div className="flex justify-start">
-            <Link href={`/craft/${slug}`} className={`${nextPill} whitespace-nowrap pl-[18px]! pr-5!`}>
+            <Link href={`/design/${id}`} className={`${nextPill} whitespace-nowrap pl-[18px]! pr-5!`}>
               <DrawnArrow back />
-              Keep crafting
+              Keep designing
             </Link>
           </div>
         </div>
@@ -159,6 +160,9 @@ export function FinishScreen({ slug }: { slug: string }) {
             </ol>
 
             <div className="mt-auto flex flex-wrap justify-end gap-x-6 gap-y-2 border-t-[length:var(--line)] border-dashed border-ink-soft/40 pt-4 lg:mt-8">
+              <Link href="/designs" className="transition-colors hover:text-dusk">
+                Your designs
+              </Link>
               <Link href="/templates" className="transition-colors hover:text-dusk">
                 Fold something else
               </Link>

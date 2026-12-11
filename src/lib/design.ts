@@ -275,7 +275,6 @@ export function accentOn(hex: string) {
 // ---------------------------------------------------------------------------
 // Local persistence
 
-const designKey = (slug: string) => `foldie:design:${slug}`;
 export const CUSTOM_NET_KEY = "foldie:custom-net";
 const COLOURS_KEY = "foldie:colours";
 
@@ -295,29 +294,6 @@ export function saveColours(colours: string[]) {
   } catch {
     // Not kept past this visit; the colours still work now.
   }
-}
-
-/** The stored design for `slug`, migrated to the current shape for these faces. */
-export function loadDesign(slug: string, faces: Face[]): Design | null {
-  try {
-    const raw = localStorage.getItem(designKey(slug));
-    return raw ? normalizeDesign(JSON.parse(raw), faces) : null;
-  } catch {
-    return null;
-  }
-}
-
-export function saveDesign(slug: string, design: Design): boolean {
-  try {
-    localStorage.setItem(designKey(slug), JSON.stringify(design));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export function clearDesign(slug: string) {
-  localStorage.removeItem(designKey(slug));
 }
 
 /** Read an image file and shrink it so a handful fit into local storage. */

@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { loadDesigns, storeDesign } from "@/lib/designs";
 import { SAVED_KEY } from "@/lib/finish";
 import { cubeCustomNet } from "@/lib/templates";
 import TemplatesPage from "./page";
@@ -39,7 +40,8 @@ describe("templates page", () => {
     await user.click(screen.getByRole("tab", { name: "Your templates" }));
     const panel = screen.getByRole("tabpanel");
     expect(within(panel).getByRole("link", { name: /create your own/i })).toHaveAttribute("href", "/templates/new");
-    expect(within(panel).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Mine 0", "Mine 1"]);
+    const tiles = within(panel).getAllByRole("button").filter((b) => b.hasAttribute("aria-pressed"));
+    expect(tiles.map((b) => b.getAttribute("aria-label"))).toEqual(["Mine 0", "Mine 1"]);
   });
 
   it("renames one of the user's templates on a double-click on its name", async () => {
@@ -67,6 +69,38 @@ describe("templates page", () => {
     expect(JSON.parse(localStorage.getItem("foldie:custom-net") ?? "{}")).toMatchObject({ id: "t1", name: "Mine 1" });
   });
 
+  it("shows the designs on the selected template, each opening where it was left", () => {
+    storeDesign("a", "cube", {});
+    storeDesign("b", "cube", {});
+    storeDesign("c", "pyramid", {});
+    render(<TemplatesPage />);
+    const info = screen.getByRole("complementary", { name: "Selected template" });
+    const mine = within(within(info).getByRole("region", { name: "Your designs" })).getAllByRole("link");
+    expect(mine.map((l) => l.getAttribute("href"))).toEqual(["/design/b", "/design/a"]);
+    expect(screen.getByRole("link", { name: /new design/i })).toHaveAttribute("href", "/design/new/cube");
+    expect(screen.getByRole("link", { name: "Your designs" })).toHaveAttribute("href", "/designs");
+  });
+
+  it("deletes one of the user's templates, its designs with it, once asked", async () => {
+    const user = userEvent.setup();
+    saveMine(2);
+    storeDesign("a", "my-t1", {});
+    storeDesign("b", "cube", {});
+    render(<TemplatesPage />);
+    await user.click(screen.getByRole("tab", { name: "Your templates" }));
+
+    await user.click(screen.getByRole("button", { name: "Delete Mine 1" }));
+    const ask = screen.getByRole("alertdialog", { name: "Delete Mine 1?" });
+    expect(ask).toHaveTextContent("Its design goes with it.");
+    await user.click(within(ask).getByRole("button", { name: "Keep it" }));
+    expect(JSON.parse(localStorage.getItem(SAVED_KEY)!)).toHaveLength(2);
+
+    await user.click(screen.getByRole("button", { name: "Delete Mine 1" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete" }));
+    expect(JSON.parse(localStorage.getItem(SAVED_KEY)!).map((t: { id: string }) => t.id)).toEqual(["t0"]);
+    expect(loadDesigns().map((d) => d.id)).toEqual(["b"]);
+  });
+
   it("opens on the user's shelf with the template just saved selected and scrolled to", () => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;
@@ -89,10 +123,10 @@ describe("templates page", () => {
     expect(within(info).getByText("Glue tabs").nextSibling).toHaveTextContent("7");
   });
 
-  it("selects another template on click and crafts that one", async () => {
+  it("selects another template on click and designs on that one", async () => {
     const user = userEvent.setup();
     render(<TemplatesPage />);
-    expect(screen.getByRole("link", { name: /craft it/i })).toHaveAttribute("href", "/craft/cube");
+    expect(screen.getByRole("link", { name: /design it/i })).toHaveAttribute("href", "/design/new/cube");
 
     await user.click(within(grid()).getByRole("button", { name: "Gift box" }));
 
@@ -101,10 +135,10 @@ describe("templates page", () => {
     const info = screen.getByRole("complementary", { name: "Selected template" });
     expect(within(info).getByRole("heading", { level: 2 })).toHaveTextContent("Gift box");
     expect(within(info).queryByText("Size")).toBeNull();
-    expect(screen.getByRole("link", { name: /craft it/i })).toHaveAttribute("href", "/craft/gift-box");
+    expect(screen.getByRole("link", { name: /design it/i })).toHaveAttribute("href", "/design/new/gift-box");
   });
 
-  it("crafts a template straight away on a double-click", async () => {
+  it("starts a design on a template straight away on a double-click", async () => {
     const user = userEvent.setup();
     push.mockClear();
     render(<TemplatesPage />);
@@ -112,18 +146,18 @@ describe("templates page", () => {
     await user.dblClick(within(grid()).getByRole("button", { name: "Little house" }));
 
     expect(within(grid()).getByRole("button", { name: "Little house" })).toHaveAttribute("aria-pressed", "true");
-    expect(push).toHaveBeenCalledWith("/craft/little-house");
+    expect(push).toHaveBeenCalledWith("/design/new/little-house");
   });
 
-  it("lets the next step in the progress bar craft the selected template too", async () => {
+  it("lets the next step in the progress bar start a design on the selected template too", async () => {
     const user = userEvent.setup();
     render(<TemplatesPage />);
     const progress = screen.getByRole("list", { name: "Progress" });
-    expect(within(progress).getByRole("link", { name: /craft/i })).toHaveAttribute("href", "/craft/cube");
+    expect(within(progress).getByRole("link", { name: /design/i })).toHaveAttribute("href", "/design/new/cube");
     expect(within(progress).queryByRole("link", { name: /save & export/i })).toBeNull();
 
     await user.click(within(grid()).getByRole("button", { name: "Pyramid" }));
-    expect(within(progress).getByRole("link", { name: /craft/i })).toHaveAttribute("href", "/craft/pyramid");
+    expect(within(progress).getByRole("link", { name: /design/i })).toHaveAttribute("href", "/design/new/pyramid");
   });
 
   it("shows the selected template folded, with a flat-to-folded slider", async () => {
@@ -152,7 +186,7 @@ describe("templates page", () => {
     render(<TemplatesPage />);
     expect(screen.getByRole("link", { name: "foldie home" })).toHaveAttribute("href", "/");
     const steps = within(screen.getByRole("list", { name: "Progress" })).getAllByRole("listitem");
-    expect(steps.map((s) => s.textContent)).toEqual(["1Templates", "2Craft", "3Save & export"]);
+    expect(steps.map((s) => s.textContent)).toEqual(["1Templates", "2Design", "3Save & export"]);
     expect(steps[0]).toHaveAttribute("aria-current", "step");
   });
 });

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type SVGProps } from "react";
 import { panel } from "@/components/appStyles";
 import { TURN_CURSOR } from "@/components/cursors";
-import { ViewControls } from "@/app/craft/[slug]/ViewControls";
+import { ViewControls } from "@/app/design/ViewControls";
 import { LINE } from "@/lib/line";
 import {
   apply,
@@ -1082,7 +1082,7 @@ export function NetStage(props: Props) {
         </svg>
       </div>
 
-      {/* Along the bottom, as on the craft page: zoom, see the whole shape, and the turn dial. */}
+      {/* Along the bottom, as on the design page: zoom, see the whole shape, and the turn dial. */}
       <div className="flex justify-center pt-3 lg:pointer-events-none lg:absolute lg:inset-x-0 lg:bottom-[38px] lg:pt-0">
         <div
           role="toolbar"

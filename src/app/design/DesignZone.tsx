@@ -39,7 +39,7 @@ import type { Face } from "@/lib/net";
 import { iconStroke } from "@/lib/line";
 import { LABELS, type LabelId } from "@/lib/labels";
 import { STICKERS, type StickerId } from "@/lib/stickers";
-import { useProject } from "@/lib/useProject";
+import { useDesign, type DesignAt } from "@/lib/useDesign";
 import { ColourRow } from "./ColourRow";
 import { FoldStage } from "./FoldStage";
 import { StartOverDialog } from "./StartOverDialog";
@@ -64,7 +64,7 @@ const CARD_GAP = 28;
 const MAX_COLOURS = 12;
 
 /**
- * The tools in the rail, in order. More join here as the crafting grows. Drawn by hand like the
+ * The tools in the rail, in order. More join here as the designing grows. Drawn by hand like the
  * blank net of "Create your own": soft corners, a little wobble, round ends; on a 32 grid,
  * shown RAIL_ICON px across.
  */
@@ -178,9 +178,14 @@ function Pages() {
   );
 }
 
-export function CraftingZone({ slug }: { slug: string }) {
+export function DesignZone({ at }: { at: DesignAt }) {
   const router = useRouter();
-  const { net, design, setDesign, undo, redo, save, storageOk } = useProject(slug);
+  const { id, template, net, design, setDesign, undo, redo, save, storageOk } = useDesign(at);
+  /** Keeps the design, a new one too, and goes on to print it. */
+  const toExport = () => {
+    const to = save() ?? id;
+    if (to) router.push(`/design/${to}/print`);
+  };
   // Nothing picked to begin with: the tools rest and "Select a page" says what they wait for.
   const [selected, setSelected] = useState<string | null>(null);
   const workspace = useRef<WorkspaceHandle>(null);
@@ -387,10 +392,9 @@ export function CraftingZone({ slug }: { slug: string }) {
     return (
       <main className="grid flex-1 place-items-center p-10 text-center">
         <div>
-          <p className="font-display text-4xl">No custom template yet</p>
-          <p className="mt-3 text-ink-soft">Draw your own net first, then come back to decorate it.</p>
-          <ButtonLink href="/templates/new" variant="primary" className="mt-6">
-            Create your own template
+          <p className="font-display text-4xl">This design is gone</p>
+          <ButtonLink href="/designs" variant="primary" className="mt-6">
+            Your designs
           </ButtonLink>
         </div>
       </main>
@@ -604,7 +608,15 @@ export function CraftingZone({ slug }: { slug: string }) {
   return (
     <div className={appPage}>
       <SiteHeader tone="fold-blue">
-        <Steps current={1} hrefs={["/templates", undefined, `/craft/${slug}/print`]} onStep={(i) => i === 2 && save()} />
+        <Steps
+          current={1}
+          hrefs={["/templates", undefined, `/design/${id ?? "new"}/print`]}
+          onStep={(i, e) => {
+            if (i !== 2) return;
+            e.preventDefault();
+            toExport();
+          }}
+        />
       </SiteHeader>
 
       <main className="relative flex w-full flex-1 flex-col gap-4 px-6 pb-6 pt-2 sm:px-16 sm:pb-[38px] lg:block lg:min-h-0 lg:p-0">
@@ -910,8 +922,8 @@ export function CraftingZone({ slug }: { slug: string }) {
         {/* The way back, bottom left, as in the editor: to a template of one's own in the editor, else to the templates. */}
         <div className="flex justify-start max-lg:order-3 lg:absolute lg:bottom-[38px] lg:left-16">
           <div className="pointer-events-auto">
-            {slug === "custom" || savedId(slug) ? (
-              <Link href="/templates/new" onClick={() => editSaved(slug)} className={`${nextPill} whitespace-nowrap pl-[18px]! pr-5!`}>
+            {template && savedId(template) ? (
+              <Link href="/templates/new" onClick={() => editSaved(template)} className={`${nextPill} whitespace-nowrap pl-[18px]! pr-5!`}>
                 <DrawnArrow back />
                 Change the net
               </Link>
@@ -942,10 +954,7 @@ export function CraftingZone({ slug }: { slug: string }) {
             <button
               type="button"
               className={`${nextPill} ml-2 whitespace-nowrap`}
-              onClick={() => {
-                save();
-                router.push(`/craft/${slug}/print`);
-              }}
+              onClick={toExport}
             >
               Save &amp; export
               <DrawnArrow />

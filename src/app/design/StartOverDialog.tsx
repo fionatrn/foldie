@@ -20,12 +20,17 @@ export function StartOverDialog({
   onStartOver,
   text: said = "Every page turns blank again.",
   keepLabel = "Keep my design",
+  heading = "Start over?",
+  goLabel = "Start over",
 }: {
   onKeep: () => void;
   onStartOver: () => void;
   /** What starting over does. */
   text?: string;
   keepLabel?: string;
+  /** The question, and the button that goes ahead: other things than starting over ask the same way. */
+  heading?: string;
+  goLabel?: string;
 }) {
   const keep = useRef<HTMLButtonElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -66,7 +71,7 @@ export function StartOverDialog({
       >
         <div className="flex items-start justify-between gap-4">
           <h2 id="start-over-title" className={title}>
-            Start over?
+            {heading}
           </h2>
           <button
             type="button"
@@ -87,7 +92,7 @@ export function StartOverDialog({
             {keepLabel}
           </button>
           <button type="button" className={startOverPill} onClick={onStartOver}>
-            Start over
+            {goLabel}
           </button>
         </div>
       </div>

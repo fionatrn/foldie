@@ -282,7 +282,7 @@ export function FoldStage({ net, design, progress, selected, onSelect, onPickEle
         <FoldedSvg
           net={net}
           design={design}
-          idPrefix="craft-3d"
+          idPrefix="design-3d"
           progress={progress}
           view={toCamera(view.turn)}
           frame={frame}

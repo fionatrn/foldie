@@ -30,7 +30,7 @@ export const scrollBody = [
 export const foldViewer =
   "mx-auto mt-2 max-w-[300px] lg:[&>div:first-child]:mx-auto lg:[&>div:first-child]:max-w-[clamp(120px,calc(100svh-480px),300px)] [&_label]:mt-4 [&_label]:text-[20px] [&_label]:leading-[26px] [&_label]:text-ink [&_label_span]:w-auto";
 
-/** The way on to the next step: a fold-blue pill with a drawn arrow ("Craft it", "Save & export"). */
+/** The way on to the next step: a fold-blue pill with a drawn arrow ("Design it", "Save & export"). */
 export const nextPill =
   "inline-flex items-center gap-2 rounded-full bg-dusk py-2 pl-5 pr-[18px] text-[20px] text-white transition-[background-color,transform] hover:bg-ink active:translate-y-px";
 

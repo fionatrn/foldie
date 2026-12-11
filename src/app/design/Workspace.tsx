@@ -497,7 +497,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
           <NetSvg
             net={net}
             design={shown}
-            idPrefix="craft-net"
+            idPrefix="design-net"
             selected={selected}
             onSelect={(id) => {
               if (moved.current) return;

@@ -1,4 +1,4 @@
-// The view onto the flat net in the crafting zone: where it looks, how close,
+// The view onto the flat net on the design page: where it looks, how close,
 // and how far it is turned so a zoomed-in page reads upright.
 
 import { artFrame, netBounds, type Face, type NetTemplate, type Vec2 } from "./net";

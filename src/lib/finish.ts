@@ -138,7 +138,7 @@ export function slotsOf(cuts: InnerCut[], sides: CutSides): Slot[] {
 export type SavedTemplate = { id: string; net: CustomNet; tabs: Tab[]; sides: CutSides; saved: number };
 
 export const SAVED_KEY = "foldie:my-templates";
-/** Saved templates are crafted under this slug prefix, each with a design of its own. */
+/** Saved templates go by this slug prefix wherever a template is named. */
 export const SAVED_PREFIX = "my-";
 export const savedSlug = (id: string) => `${SAVED_PREFIX}${id}`;
 export const savedId = (slug: string) => (slug.startsWith(SAVED_PREFIX) ? slug.slice(SAVED_PREFIX.length) : null);
@@ -198,10 +198,30 @@ export function renameSaved(id: string, name: string): boolean {
   return true;
 }
 
+/** Takes saved template `id` out of the list. Its designs are the caller's to take away. */
+export function deleteSaved(id: string) {
+  try {
+    localStorage.setItem(SAVED_KEY, JSON.stringify(loadSaved().filter((s) => s.id !== id)));
+    window.dispatchEvent(new Event(SAVED_EVENT));
+  } catch {
+    /* nothing taken away */
+  }
+}
+
 export const SAVED_EVENT = "foldie:saved";
+
+/** The net open in the template editor, if any. */
+export function loadCustomNet(): CustomNet | null {
+  try {
+    const raw = localStorage.getItem(CUSTOM_NET_KEY);
+    return raw ? readCustomNet(JSON.parse(raw)) : null;
+  } catch {
+    return null;
+  }
+}
 export const newSavedId = () => newId("t");
 
-/** A saved template as a net to craft and print: its own tabs, its inner cuts on the pages chosen. */
+/** A saved template as a net to design on and print: its own tabs, its inner cuts on the pages chosen. */
 export function savedToTemplate(s: SavedTemplate): NetTemplate {
   return finishedTemplate(s.net, s.tabs, s.sides, savedSlug(s.id));
 }

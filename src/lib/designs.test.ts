@@ -1,0 +1,85 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+  deleteDesign,
+  deleteDesignsOn,
+  designKey,
+  designsOn,
+  DESIGNS_KEY,
+  duplicateDesign,
+  getDesignInfo,
+  loadDesignPages,
+  loadDesigns,
+  renameDesign,
+  storeDesign,
+} from "./designs";
+import { SAVED_KEY } from "./finish";
+import { cubeCustomNet, getTemplate } from "./templates";
+
+const cube = getTemplate("cube")!;
+const page = (text: string) => ({ front: { fill: "#FFFFFF", pattern: "none" as const, elements: [], text } });
+
+describe("designs", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("keeps many designs on one template, each named after it", () => {
+    expect(storeDesign("a", "cube", page("one"))).toBe(true);
+    expect(storeDesign("b", "cube", page("two"))).toBe(true);
+    expect(designsOn("cube").map((d) => d.name).sort()).toEqual(["Cube 1", "Cube 2"]);
+    expect(loadDesignPages("a", cube.faces)?.front).toBeDefined();
+  });
+
+  it("keeps each design's pages under a key of its own, the list holding only names", () => {
+    storeDesign("a", "cube", page("one"));
+    expect(localStorage.getItem(designKey("a"))).toContain("one");
+    expect(localStorage.getItem(DESIGNS_KEY)).not.toContain("one");
+  });
+
+  it("lists the design changed last first", () => {
+    storeDesign("a", "cube", page("one"));
+    storeDesign("b", "pyramid", {});
+    storeDesign("a", "cube", page("again"));
+    expect(loadDesigns().map((d) => d.id)).toEqual(["a", "b"]);
+    expect(getDesignInfo("a")?.name).toBe("Cube 1");
+  });
+
+  it("renames, copies and deletes a design", () => {
+    storeDesign("a", "cube", page("one"));
+    expect(renameDesign("a", "  For Mia  ")).toBe(true);
+    expect(getDesignInfo("a")?.name).toBe("For Mia");
+    expect(renameDesign("a", "   ")).toBe(false);
+
+    const copy = duplicateDesign("a")!;
+    expect(getDesignInfo(copy)).toMatchObject({ name: "For Mia copy", template: "cube" });
+    expect(localStorage.getItem(designKey(copy))).toBe(localStorage.getItem(designKey("a")));
+
+    deleteDesign("a");
+    expect(getDesignInfo("a")).toBeNull();
+    expect(localStorage.getItem(designKey("a"))).toBeNull();
+    expect(getDesignInfo(copy)).not.toBeNull();
+  });
+
+  it("takes every design on a template away with it", () => {
+    storeDesign("a", "cube", {});
+    storeDesign("b", "cube", {});
+    storeDesign("c", "pyramid", {});
+    deleteDesignsOn("cube");
+    expect(loadDesigns().map((d) => d.id)).toEqual(["c"]);
+    expect(localStorage.getItem(designKey("a"))).toBeNull();
+  });
+
+  it("moves designs kept the old way, one per template, into the list", () => {
+    localStorage.setItem(SAVED_KEY, JSON.stringify([{ id: "t1", net: { ...cubeCustomNet(), id: "t1", name: "Lantern" }, tabs: [], sides: {}, saved: 1 }]));
+    localStorage.setItem("foldie:design:cube", JSON.stringify(page("old note")));
+    localStorage.setItem("foldie:design:my-t1", JSON.stringify({}));
+    localStorage.setItem("foldie:design:custom", JSON.stringify({}));
+
+    const list = loadDesigns();
+    expect(list.map((d) => [d.name, d.template]).sort()).toEqual([
+      ["Cube", "cube"],
+      ["Lantern", "my-t1"],
+    ]);
+    const old = list.find((d) => d.template === "cube")!;
+    expect(localStorage.getItem(designKey(old.id))).toContain("old note");
+    expect(Object.keys(localStorage).filter((k) => k.startsWith("foldie:design:"))).toEqual([]);
+  });
+});
