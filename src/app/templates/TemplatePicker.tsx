@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { FoldedSvg } from "@/components/net/FoldedSvg";
 import { FoldViewer } from "@/components/net/FoldViewer";
 import { NetSvg } from "@/components/net/NetSvg";
@@ -13,6 +13,8 @@ import { Steps } from "@/components/Steps";
 import { TurnHint } from "@/components/TurnHint";
 import { smallLine } from "@/lib/line";
 import { netBounds } from "@/lib/net";
+import { loadDesign, type Design } from "@/lib/design";
+import { savedServerSnapshot, savedSnapshot, savedToTemplate, subscribeSaved } from "@/lib/finish";
 import { EXAMPLE_DESIGNS, TEMPLATES } from "@/lib/templates";
 
 /* eslint-disable @next/next/no-img-element -- static SVG icon */
@@ -35,12 +37,66 @@ function Fact({ label, value }: { label: string; value: string | number }) {
   );
 }
 
+/** The template named in the address after #, as Save leaves it: the one just saved. */
+const hashSnapshot = () => decodeURIComponent(window.location.hash.slice(1));
+const subscribeHash = (on: () => void) => {
+  window.addEventListener("hashchange", on);
+  return () => window.removeEventListener("hashchange", on);
+};
+
 /** 05 Templates: info on the left, the six choices in the middle, the selected one folded on the right. */
 export function TemplatePicker() {
-  const [slug, setSlug] = useState(TEMPLATES[0].slug);
+  const saved = useSyncExternalStore(subscribeSaved, savedSnapshot, savedServerSnapshot);
+  const hash = useSyncExternalStore(subscribeHash, hashSnapshot, () => "");
+  const mine = useMemo(() => saved.map(savedToTemplate), [saved]);
+  const [picked, setSlug] = useState<string | null>(null);
   const [turned, setTurned] = useState(false);
   const router = useRouter();
-  const selected = TEMPLATES.find((t) => t.slug === slug)!;
+  const all = [...TEMPLATES, ...mine];
+  const slug = picked ?? (mine.some((t) => t.slug === hash) ? hash : TEMPLATES[0].slug);
+  const selected = all.find((t) => t.slug === slug) ?? TEMPLATES[0];
+  /** How a template looks: the built-in ones as examples, the user's own as they crafted them. */
+  const designOf = (t: (typeof all)[number]): Design => EXAMPLE_DESIGNS[t.slug] ?? loadDesign(t.slug, t.faces) ?? {};
+  const tile = (t: (typeof all)[number]) => {
+    const on = t.slug === selected.slug;
+    const b = netBounds(t);
+    const line = smallLine(Math.max(b.w, b.h));
+    return (
+      <li key={t.slug}>
+        <button
+          type="button"
+          aria-pressed={on}
+          onClick={() => setSlug(t.slug)}
+          onDoubleClick={() => router.push(`/craft/${t.slug}`)}
+          className="group block w-full cursor-pointer text-center"
+        >
+          <span
+            aria-hidden
+            className={`relative block aspect-square overflow-hidden rounded-[12px] border-[length:var(--line)] [container-type:inline-size] transition-colors duration-200 ease-out group-hover:border-dusk ${
+              on ? "border-dusk" : "border-transparent"
+            }`}
+            style={{ backgroundColor: TILE_BG[t.slug] ?? "#E7EDF3" }}
+          >
+            <FoldedSvg
+              net={t}
+              design={designOf(t)}
+              idPrefix={`tile-3d-${t.slug}`}
+              line={line}
+              className="absolute inset-[11.09%] h-[77.82%] w-[77.82%] transition-opacity duration-300 group-hover:opacity-0 group-focus-visible:opacity-0"
+            />
+            <NetSvg
+              net={t}
+              design={designOf(t)}
+              idPrefix={`tile-net-${t.slug}`}
+              line={line}
+              className="absolute inset-[8%] h-[84%] w-[84%] opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100"
+            />
+          </span>
+          <span className={`mt-2.5 block break-words ${text}`}>{t.name}</span>
+        </button>
+      </li>
+    );
+  };
 
   return (
     <div className={appPage}>
@@ -56,6 +112,7 @@ export function TemplatePicker() {
             <dl className="mt-6 border-b-[length:var(--line)] border-dashed border-ink-soft/40">
               <Fact label="Pages" value={selected.faces.length} />
               <Fact label="Glue tabs" value={selected.tabs.length} />
+              {!!selected.slots?.length && <Fact label="Inner cuts" value={selected.slots.length} />}
             </dl>
           </div>
         </aside>
@@ -76,47 +133,18 @@ export function TemplatePicker() {
                   <span className={`mt-2.5 block ${text}`}>Create your own</span>
                 </Link>
               </li>
-              {TEMPLATES.map((t) => {
-                const on = t.slug === slug;
-                const b = netBounds(t);
-                const line = smallLine(Math.max(b.w, b.h));
-                return (
-                  <li key={t.slug}>
-                    <button
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => setSlug(t.slug)}
-                      onDoubleClick={() => router.push(`/craft/${t.slug}`)}
-                      className="group block w-full cursor-pointer text-center"
-                    >
-                      <span
-                        aria-hidden
-                        className={`relative block aspect-square overflow-hidden rounded-[12px] border-[length:var(--line)] [container-type:inline-size] transition-colors duration-200 ease-out group-hover:border-dusk ${
-                          on ? "border-dusk" : "border-transparent"
-                        }`}
-                        style={{ backgroundColor: TILE_BG[t.slug] }}
-                      >
-                        <FoldedSvg
-                          net={t}
-                          design={EXAMPLE_DESIGNS[t.slug]}
-                          idPrefix={`tile-3d-${t.slug}`}
-                          line={line}
-                          className="absolute inset-[11.09%] h-[77.82%] w-[77.82%] transition-opacity duration-300 group-hover:opacity-0 group-focus-visible:opacity-0"
-                        />
-                        <NetSvg
-                          net={t}
-                          design={EXAMPLE_DESIGNS[t.slug]}
-                          idPrefix={`tile-net-${t.slug}`}
-                          line={line}
-                          className="absolute inset-[8%] h-[84%] w-[84%] opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100"
-                        />
-                      </span>
-                      <span className={`mt-2.5 block ${text}`}>{t.name}</span>
-                    </button>
-                  </li>
-                );
-              })}
+              {TEMPLATES.map(tile)}
             </ul>
+            {mine.length > 0 && (
+              <>
+                <h2 id="mine-title" className={`${title} mt-10 sm:mt-12`}>
+                  Your templates
+                </h2>
+                <ul aria-labelledby="mine-title" className="mt-6 grid grid-cols-2 gap-x-4 gap-y-6 sm:mt-8 sm:grid-cols-3 sm:gap-y-11">
+                  {mine.map(tile)}
+                </ul>
+              </>
+            )}
           </div>
         </section>
 
@@ -134,7 +162,7 @@ export function TemplatePicker() {
               <FoldViewer
                 key={selected.slug}
                 net={selected}
-                design={EXAMPLE_DESIGNS[selected.slug]}
+                design={designOf(selected)}
                 idPrefix={`folded-${selected.slug}`}
                 label={`${selected.name}, folded`}
                 className={foldViewer}

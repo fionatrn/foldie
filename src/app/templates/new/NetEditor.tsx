@@ -241,7 +241,7 @@ export function NetEditor() {
   return (
     <div className={appPage}>
       <SiteHeader tone="fold-blue">
-        <Steps current={0} hrefs={["/templates", "/craft/custom"]} />
+        <Steps current={0} hrefs={["/templates"]} />
       </SiteHeader>
 
       {/* The shape is what is worked on: it gets the page, with the flat net beside it. What can be done to the picked part floats above it, as on the craft page. */}
@@ -429,8 +429,8 @@ export function NetEditor() {
             >
               <EraserIcon />
             </button>
-            <button type="button" className={`${nextPill} ml-2 whitespace-nowrap`} onClick={() => router.push("/craft/custom")}>
-              Craft it
+            <button type="button" className={`${nextPill} ml-2 whitespace-nowrap`} onClick={() => router.push("/templates/new/finish")}>
+              Finish template
               <DrawnArrow />
             </button>
           </div>

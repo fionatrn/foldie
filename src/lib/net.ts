@@ -20,6 +20,9 @@ export type Face = {
 
 export type Tab = { face: string; edge: number };
 
+/** A cut inside a page, from a to b on the flat net, where another page passes through it once folded. */
+export type Slot = { face: string; a: Vec2; b: Vec2 };
+
 export type NetTemplate = {
   slug: string;
   name: string;
@@ -28,6 +31,8 @@ export type NetTemplate = {
   root: string;
   faces: Face[];
   tabs: Tab[];
+  /** Cuts inside pages, drawn dashed: where pages pass through each other once folded. */
+  slots?: Slot[];
 };
 
 export type EdgeRef = { face: string; edge: number; a: Vec2; b: Vec2 };

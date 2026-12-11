@@ -135,7 +135,7 @@ export function FinishScreen({ slug }: { slug: string }) {
             </div>
 
             <ol className="mt-8 space-y-5">
-              {HOW.map(([step, how], i) => (
+              {HOW.map(([step, how]) => [step, step === "Cut" && net.slots?.length ? `${how} The long dashes inside pages too.` : how]).map(([step, how], i) => (
                 <li key={step} className="flex gap-4">
                   <span className="grid size-8 shrink-0 place-items-center rounded-full border-[length:var(--line)] border-dusk text-[16px] leading-none text-dusk">
                     {i + 1}

@@ -33,6 +33,7 @@ import {
   type TextLook,
 } from "@/lib/design";
 import { pasteElement } from "@/lib/elements";
+import { editSaved, savedId } from "@/lib/finish";
 import { roomAround, sameRoom, type Room } from "@/lib/room";
 import type { Face } from "@/lib/net";
 import { iconStroke } from "@/lib/line";
@@ -652,8 +653,8 @@ export function CraftingZone({ slug }: { slug: string }) {
           {/* Over the piece: the way back to a custom net's editor, and the bar for the picked text.
               Centred over the same stretch as the fold bar along the bottom, so the two line up. */}
           <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center-safe gap-2 px-2 text-center lg:left-[512px] lg:right-[344px] lg:top-[22px]">
-            {slug === "custom" && (
-              <Link href="/templates/new" className={`pointer-events-auto ${text} ${quietLink}`}>
+            {(slug === "custom" || savedId(slug)) && (
+              <Link href="/templates/new" onClick={() => editSaved(slug)} className={`pointer-events-auto ${text} ${quietLink}`}>
                 ← Change the net
               </Link>
             )}
