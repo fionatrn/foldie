@@ -105,10 +105,13 @@ body {
   cursor: pointer;
 }
 
-/* Highlighted text: blush pink from the Figma folded examples. */
+/* Highlighted text keeps its own colour on a blush-pink marker (from the Figma folded examples).
+   Where the text itself is too pale for blush, the element sets --mark to a deeper or paler pink. */
 ::selection {
-  background-color: var(--color-blush);
-  color: var(--color-ink);
+  background-color: var(--mark, var(--color-blush));
+}
+:where(.text-white, .text-paper) {
+  --mark: #c9557a;
 }
 
 :focus-visible {

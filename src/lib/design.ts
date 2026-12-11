@@ -249,6 +249,21 @@ export function luminance(hex: string) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
+const contrast = (a: string, b: string) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+/**
+ * The marker that highlights text written in `ink`: blush, unless the ink is too close to it to
+ * read on it; then a deeper pink under pale ink (blush, butter, paper…) and a paler one under darker ink.
+ */
+export function markFor(ink: string) {
+  const BLUSH = "#F4B6C4";
+  if (!isHex(ink) || contrast(ink, BLUSH) >= 2) return BLUSH;
+  return luminance(ink) >= luminance(BLUSH) * 0.8 ? "#C9557A" : "#FCE4EA";
+}
+
 /** Colour for patterns and text drawn on top of a fill. */
 export function inkOn(hex: string) {
   return swatchFor(hex).dark ? "#FFFFFF" : "#3A3836";

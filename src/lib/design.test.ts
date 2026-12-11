@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blankDesign, labelOn, normalizeDesign, START_OVER_FILL, stickerOn, textOn } from "./design";
+import { blankDesign, labelOn, markFor, normalizeDesign, START_OVER_FILL, stickerOn, textOn } from "./design";
 import { elementBox } from "./elements";
 import type { Face } from "./net";
 import { EXAMPLE_DESIGNS, getTemplate } from "./templates";
@@ -114,5 +114,18 @@ describe("normalizeDesign and the old blush", () => {
   it("turns a face saved in the paler blush into today's", () => {
     const out = normalizeDesign({ lid: { fill: "#F2C4CE", pattern: "none", elements: [] } }, [{ id: "lid" }] as never);
     expect(out.lid.fill).toBe("#F4B6C4");
+  });
+});
+
+describe("markFor", () => {
+  it("highlights dark text in blush", () => {
+    expect(markFor("#3A3836")).toBe("#F4B6C4");
+    expect(markFor("#6A83A3")).toBe("#F4B6C4");
+  });
+  it("gives pale text a deeper pink", () => {
+    for (const pale of ["#F4B6C4", "#EFD58A", "#FFFFFF", "#CFD9E4"]) expect(markFor(pale)).toBe("#C9557A");
+  });
+  it("gives text a shade darker than blush a paler pink", () => {
+    expect(markFor("#B89AA2")).toBe("#FCE4EA");
   });
 });
