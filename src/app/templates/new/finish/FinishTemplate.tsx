@@ -150,12 +150,22 @@ function Finish({ net }: { net: CustomNet }) {
   });
 
   /** A round button drawn on the net, KNOB px across whatever the zoom. */
+  /** The buttons on the net, drawn last so nothing on the net covers them; over one, its part stays hovered. */
+  const top: React.ReactNode[] = [];
+  const float = (k: string, ...nodes: React.ReactNode[]) => {
+    top.push(
+      <g key={`top-${k}`} onPointerEnter={() => setHover(k)} onPointerLeave={() => setHover((h) => (h === k ? null : h))}>
+        {nodes}
+      </g>,
+    );
+    return null;
+  };
   const knob = (at: Vec2, icon: React.ReactNode, tip: string, act: () => void, tone: "add" | "delete", dx = 0) => {
     const r = KNOB / 2 / px;
     const s = KNOB_ICON / px;
     const [x, y] = [at[0] + dx * r * 2.25, at[1]];
     return (
-      <g aria-hidden data-tip={tip} onPointerDown={(e) => (e.stopPropagation(), act())} className="[&:hover>circle]:fill-ink">
+      <g key={tip} aria-hidden data-tip={tip} onPointerDown={(e) => (e.stopPropagation(), act())} className="[&:hover>circle]:fill-ink">
         {/* Dark grey under the pointer, as the way-on pills are. */}
         <circle cx={x} cy={y} r={r} fill={tone === "add" ? ADD : DEL} className="transition-[fill] duration-150" />
         <svg x={x - s / 2} y={y - s / 2} width={s} height={s} viewBox="0 0 22 22" overflow="visible" className="pointer-events-none">
@@ -179,12 +189,7 @@ function Finish({ net }: { net: CustomNet }) {
 
       <main className={`${appGrid} relative lg:grid-cols-[minmax(0,1fr)_300px]! xl:grid-cols-[minmax(0,1fr)_340px]!`}>
         <section className="flex min-h-[440px] flex-col lg:min-h-0" aria-label="Finished net">
-          <div className="flex items-baseline gap-4 px-2">
-            <h1 className={`${title} truncate`}>{net.name}</h1>
-            <Link href="/templates/new" className={`${text} shrink-0 text-ink-soft underline-offset-4 transition-colors hover:text-dusk hover:underline`}>
-              ← Change the net
-            </Link>
-          </div>
+          <h1 className={`${title} truncate px-2`}>{net.name}</h1>
           <div className="relative flex min-h-0 flex-1 flex-col">
             <svg ref={stage} viewBox={vb.join(" ")} className="min-h-0 w-full flex-1 select-none" aria-label={`${net.name}, flat`}>
               {/* Glue tabs, and the one a bare cut edge would get under the pointer: beneath the pages, which hide them where they overlap. */}
@@ -256,7 +261,7 @@ function Finish({ net }: { net: CustomNet }) {
                       {...live(k, has ? `Delete glue tab, page ${pageNo(e.face)}` : `Add glue tab, page ${pageNo(e.face)}`, flip, has ? flip : undefined)}
                       onPointerDown={flip}
                     >
-                      {tab && (has ? knob(centroid(tab), BIN, "Delete glue tab", flip, "delete") : knob(centroid(tab), PLUS, "Add glue tab", flip, "add"))}
+                      {tab && float(k, has ? knob(centroid(tab), BIN, "Delete glue tab", flip, "delete") : knob(centroid(tab), PLUS, "Add glue tab", flip, "add"))}
                       {has ? (
                         <line {...xy} stroke={on ? DEL : DUSK} strokeDasharray="5 4" strokeLinecap="round" {...line} />
                       ) : (
@@ -286,12 +291,12 @@ function Finish({ net }: { net: CustomNet }) {
                       )}
                       <line {...xy} stroke={INK} strokeDasharray="8 4" strokeLinecap="round" {...line} />
                       <line {...xy} {...hit} />
-                      {on && (
-                        <>
-                          {knob(mid(c.on[side]), SWAP, `Move to page ${pageNo(other)}`, move, "add", -0.5)}
-                          {knob(mid(c.on[side]), BIN, "Delete cut", drop, "delete", 0.5)}
-                        </>
-                      )}
+                      {on &&
+                        float(
+                          k,
+                          knob(mid(c.on[side]), SWAP, `Move to page ${pageNo(other)}`, move, "add", -0.5),
+                          knob(mid(c.on[side]), BIN, "Delete cut", drop, "delete", 0.5),
+                        )}
                     </g>
                   );
                 }
@@ -305,12 +310,20 @@ function Finish({ net }: { net: CustomNet }) {
                     <g key={k} {...live(k, `Add cut on page ${pageNo(f)}`, put)} onPointerDown={put}>
                       <line {...xy} stroke={on ? ADD : INK} strokeDasharray="8 4" strokeLinecap="round" opacity={on ? 1 : 0.3} {...line} />
                       <line {...xy} {...hit} />
-                      {on && knob(mid(c.on[f]), PLUS, "Add cut", put, "add")}
+                      {on && float(k, knob(mid(c.on[f]), PLUS, "Add cut", put, "add"))}
                     </g>
                   );
                 });
               })}
+
+              {top}
             </svg>
+          </div>
+          <div className="flex justify-start">
+            <Link href="/templates/new" className={`${nextPill} whitespace-nowrap pl-[18px]! pr-5!`}>
+              <DrawnArrow back />
+              Change the net
+            </Link>
           </div>
         </section>
 
