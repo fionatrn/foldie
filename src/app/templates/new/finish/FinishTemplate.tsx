@@ -155,8 +155,9 @@ function Finish({ net }: { net: CustomNet }) {
     const s = KNOB_ICON / px;
     const [x, y] = [at[0] + dx * r * 2.25, at[1]];
     return (
-      <g aria-hidden data-tip={tip} onPointerDown={(e) => (e.stopPropagation(), act())} className="transition-opacity hover:opacity-85">
-        <circle cx={x} cy={y} r={r} fill={tone === "add" ? ADD : DEL} />
+      <g aria-hidden data-tip={tip} onPointerDown={(e) => (e.stopPropagation(), act())} className="[&:hover>circle]:fill-ink">
+        {/* Dark grey under the pointer, as the way-on pills are. */}
+        <circle cx={x} cy={y} r={r} fill={tone === "add" ? ADD : DEL} className="transition-[fill] duration-150" />
         <svg x={x - s / 2} y={y - s / 2} width={s} height={s} viewBox="0 0 22 22" overflow="visible" className="pointer-events-none">
           <g fill="none" stroke={ON_FILL} strokeWidth={ICON_LINE} vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round">
             {icon}
