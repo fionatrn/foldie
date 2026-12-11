@@ -5,6 +5,11 @@ import { CraftingZone } from "./CraftingZone";
 
 const router = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/craft/cube" }));
+// Images are read as they are named, with no canvas to shrink them in.
+vi.mock("@/lib/design", async (original) => ({
+  ...(await original<typeof import("@/lib/design")>()),
+  readImage: async (file: File) => `data:image/png;base64,${file.name}`,
+}));
 
 beforeEach(() => {
   localStorage.clear();
@@ -1166,5 +1171,46 @@ describe("crafting zone: undo", () => {
 
     await user.keyboard("{Control>}z{/Control}");
     expect(screen.queryByRole("toolbar", { name: "Text" })).not.toBeInTheDocument();
+  });
+});
+
+describe("crafting zone: dropping photos", () => {
+  const files = (...names: string[]) => ({ dataTransfer: { types: ["Files"], files: names.map((n) => new File(["x"], n, { type: "image/png" })) } });
+  const photoCards = () => within(within(tools()).getByRole("group", { name: "Photos" })).getAllByRole("button").slice(1);
+
+  it("keeps photos dropped on the tool card to pick, newest first, without putting them on a page", async () => {
+    renderOnLid();
+    fireEvent.drop(tools(), files("a", "b"));
+    await screen.findByRole("button", { name: "Photo 2" });
+    expect(heading()).toHaveTextContent("Photo");
+    expect(photoCards().map((c) => c.querySelector("img")!.getAttribute("src"))).toEqual(["data:image/png;base64,a", "data:image/png;base64,b"]);
+    expect(photoCards().every((c) => c.getAttribute("aria-pressed") === "false")).toBe(true);
+  });
+
+  it("puts a photo dropped on a page onto that page, picked", async () => {
+    render(<CraftingZone slug="cube" />);
+    fireEvent.drop(page("Front"), files("a"));
+    const bar = await screen.findByRole("toolbar", { name: "Photo" });
+    expect(bar).toBeInTheDocument();
+    expect(page("Front").querySelector('image[href="data:image/png;base64,a"]')).toBeInTheDocument();
+    expect(photoCards()[0]).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("puts a photo card dragged from the tool card onto the page it is dropped on", async () => {
+    renderOnLid();
+    fireEvent.drop(tools(), files("a"));
+    const card = await screen.findByRole("button", { name: "Photo 1" });
+    fireEvent.dragStart(card, { dataTransfer: { types: [], setData() {}, effectAllowed: "" } });
+    fireEvent.drop(page("Back"), { dataTransfer: { types: [], files: [] } });
+    expect(page("Back").querySelector('image[href="data:image/png;base64,a"]')).toBeInTheDocument();
+    expect(page("Lid").querySelector("image")).not.toBeInTheDocument();
+  });
+
+  it("leaves the pages be when a photo is dropped on the paper around them", async () => {
+    renderOnLid();
+    fireEvent.drop(surface(), files("a"));
+    await openTool(userEvent.setup(), "Photo");
+    await screen.findByRole("button", { name: "Photo 1" });
+    expect(document.querySelector('[data-face] image')).not.toBeInTheDocument();
   });
 });
