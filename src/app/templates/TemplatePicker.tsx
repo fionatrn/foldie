@@ -6,78 +6,27 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { FoldedSvg } from "@/components/net/FoldedSvg";
 import { FoldViewer } from "@/components/net/FoldViewer";
 import { NetSvg } from "@/components/net/NetSvg";
-import { appGrid, appPage, foldViewer, nextPill, scrollBody, scrollPanel, text, title } from "@/components/appStyles";
+import { appGrid, appPage, foldViewer, nextPill, outlinePill, scrollBody, scrollPanel, text, title } from "@/components/appStyles";
 import { DrawnArrow } from "@/components/DrawnArrow";
+import { Fact, TILE_BG, TileName } from "@/components/Shelf";
 import { SiteHeader } from "@/components/SiteNav";
 import { Steps } from "@/components/Steps";
 import { TurnHint } from "@/components/TurnHint";
 import { ICON_LINE, smallLine } from "@/lib/line";
 import { netBounds, type NetTemplate } from "@/lib/net";
-import { loadDesign, type Design } from "@/lib/design";
-import { editSaved, renameSaved, savedId, savedServerSnapshot, savedSnapshot, savedToTemplate, subscribeSaved } from "@/lib/finish";
-import { EXAMPLE_DESIGNS, NAME_MAX, TEMPLATES } from "@/lib/templates";
+import type { Design } from "@/lib/design";
+import { deleteDesignsOn, designsOn, designsServerSnapshot, designsSnapshot, loadDesignPages, subscribeDesigns } from "@/lib/designs";
+import { deleteSaved, editSaved, renameSaved, savedId, savedServerSnapshot, savedSnapshot, savedToTemplate, subscribeSaved } from "@/lib/finish";
+import { StartOverDialog } from "@/app/design/StartOverDialog";
+import { EXAMPLE_DESIGNS, TEMPLATES } from "@/lib/templates";
 
 /* eslint-disable @next/next/no-img-element -- static SVG icon */
-
-/** Tile grounds from the Figma frame, one per template. */
-const TILE_BG: Record<string, string> = {
-  cube: "#E7EDF3",
-  "gift-box": "#FBE9EC",
-  "little-house": "#F8EFCB",
-  pyramid: "#E7EDF3",
-  "tent-card": "#F8F4EF",
-};
 
 type Shelf = "ours" | "mine";
 const SHELVES: { id: Shelf; label: string }[] = [
   { id: "ours", label: "Templates" },
   { id: "mine", label: "Your templates" },
 ];
-
-function Fact({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="flex items-baseline justify-between gap-4 whitespace-nowrap border-t-[length:var(--line)] border-dashed border-ink-soft/40 py-2.5">
-      <dt>{label}</dt>
-      <dd>{value}</dd>
-    </div>
-  );
-}
-
-/** A tile's name; the user's own can be renamed in place with a double-click. */
-function TileName({ name, onPick, onRename }: { name: string; onPick: () => void; onRename?: (to: string) => void }) {
-  const [editing, setEditing] = useState(false);
-  const field = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (editing) field.current?.select();
-  }, [editing]);
-  const done = (keep: boolean) => {
-    if (keep && field.current) onRename?.(field.current.value);
-    setEditing(false);
-  };
-  const box = `mt-2.5 block w-full text-center break-words ${text}`;
-  if (editing) {
-    return (
-      <input
-        ref={field}
-        aria-label="Template name"
-        defaultValue={name}
-        maxLength={NAME_MAX}
-        onBlur={() => done(true)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") done(true);
-          if (e.key === "Escape") done(false);
-        }}
-        style={{ outline: "none" }}
-        className={`${box} rounded-[8px] border-[length:var(--line)] border-dashed border-ink-soft/45 bg-transparent px-1`}
-      />
-    );
-  }
-  return (
-    <span aria-hidden className={`${box} ${onRename ? "cursor-text" : "cursor-pointer"}`} onClick={onPick} onDoubleClick={onRename && (() => setEditing(true))}>
-      {name}
-    </span>
-  );
-}
 
 /** The template named in the address after #, as Save leaves it: the one just saved. */
 const hashSnapshot = () => decodeURIComponent(window.location.hash.slice(1));
@@ -89,6 +38,9 @@ const subscribeHash = (on: () => void) => {
 /** 05 Templates: the templates on two shelves, ours and the user's own; the selected one described and folded on the right. */
 export function TemplatePicker() {
   const saved = useSyncExternalStore(subscribeSaved, savedSnapshot, savedServerSnapshot);
+  const designs = useSyncExternalStore(subscribeDesigns, designsSnapshot, designsServerSnapshot);
+  /** The user's own template waiting on the question whether it goes, designs and all. */
+  const [deleting, setDeleting] = useState<NetTemplate | null>(null);
   const hash = useSyncExternalStore(subscribeHash, hashSnapshot, () => "");
   const mine = useMemo(() => saved.map(savedToTemplate), [saved]);
   const [picked, setSlug] = useState<string | null>(null);
@@ -100,8 +52,22 @@ export function TemplatePicker() {
   const shelf = chosenShelf ?? (justSaved ? "mine" : "ours");
   const slug = picked ?? justSaved ?? TEMPLATES[0].slug;
   const selected = all.find((t) => t.slug === slug) ?? TEMPLATES[0];
-  /** How a template looks: the built-in ones as examples, the user's own as they crafted them. */
-  const designOf = (t: NetTemplate): Design => EXAMPLE_DESIGNS[t.slug] ?? loadDesign(t.slug, t.faces) ?? {};
+  /** How a template looks: the built-in ones as examples, the user's own as their latest design on it. */
+  const designOf = (t: NetTemplate): Design => {
+    if (EXAMPLE_DESIGNS[t.slug]) return EXAMPLE_DESIGNS[t.slug];
+    const latest = designsOn(t.slug, designs)[0];
+    return (latest && loadDesignPages(latest.id, t.faces)) || {};
+  };
+  const onSelected = designsOn(selected.slug, designs);
+  const remove = (t: NetTemplate) => {
+    const id = savedId(t.slug);
+    if (!id) return;
+    deleteDesignsOn(t.slug);
+    deleteSaved(id);
+    setSlug(null);
+    setDeleting(null);
+    if (window.location.hash) window.history.replaceState(null, "", "/templates");
+  };
 
   // The one just saved is in view on arrival, however far down the shelf it sits.
   const shown = useRef<string | null>(null);
@@ -123,7 +89,7 @@ export function TemplatePicker() {
           aria-pressed={on}
           aria-label={t.name}
           onClick={() => setSlug(t.slug)}
-          onDoubleClick={() => router.push(`/craft/${t.slug}`)}
+          onDoubleClick={() => router.push(`/design/new/${t.slug}`)}
           className="group block w-full cursor-pointer text-center"
         >
           <span
@@ -163,7 +129,21 @@ export function TemplatePicker() {
             </svg>
           </Link>
         )}
-        <TileName name={t.name} onPick={() => setSlug(t.slug)} onRename={id ? (to) => renameSaved(id, to) : undefined} />
+        {id && (
+          <button
+            type="button"
+            aria-label={`Delete ${t.name}`}
+            data-tip="Delete"
+            aria-haspopup="dialog"
+            onClick={() => setDeleting(t)}
+            className={`absolute right-2 top-[58px] grid size-[42px] cursor-pointer place-items-center rounded-full bg-[#FFFCFA] text-ink transition-[background-color,color,opacity] duration-150 hover:bg-blush focus-visible:opacity-100 group-hover/tile:opacity-100 ${on ? "opacity-100" : "opacity-0"}`}
+          >
+            <svg width={24} height={24} viewBox="0 0 22 22" aria-hidden fill="none" stroke="currentColor" strokeWidth={ICON_LINE} strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4 6.5h14 M9 6.5V4.5h4v2 M6 6.5l1 11.5h8l1-11.5 M9.5 10v5 M12.5 10v5" vectorEffect="non-scaling-stroke" />
+            </svg>
+          </button>
+        )}
+        <TileName label="Template name" name={t.name} onPick={() => setSlug(t.slug)} onRename={id ? (to) => renameSaved(id, to) : undefined} />
       </li>
     );
   };
@@ -171,7 +151,7 @@ export function TemplatePicker() {
   return (
     <div className={appPage}>
       <SiteHeader tone="fold-blue">
-        <Steps current={0} hrefs={[undefined, `/craft/${selected.slug}`]} />
+        <Steps current={0} hrefs={[undefined, `/design/new/${selected.slug}`]} />
       </SiteHeader>
 
       <main className={`${appGrid} lg:grid-cols-[minmax(0,1fr)_340px]!`}>
@@ -240,16 +220,61 @@ export function TemplatePicker() {
                 <Fact label="Glue tabs" value={selected.tabs.length} />
                 {!!selected.slots?.length && <Fact label="Inner cuts" value={selected.slots.length} />}
               </dl>
+              {onSelected.length > 0 && (
+                <section aria-labelledby="on-selected-title" className="mt-6">
+                  <h3 id="on-selected-title">Your designs</h3>
+                  <ul className="mt-3 grid grid-cols-3 gap-2.5">
+                    {onSelected.map((d) => (
+                      <li key={d.id}>
+                        <Link
+                          href={`/design/${d.id}`}
+                          aria-label={d.name}
+                          data-tip={d.name}
+                          className="relative block aspect-square overflow-hidden rounded-[10px] border-[length:var(--line)] border-transparent [container-type:inline-size] transition-colors duration-200 hover:border-dusk"
+                          style={{ backgroundColor: TILE_BG[selected.slug] ?? "#E7EDF3" }}
+                        >
+                          <FoldedSvg
+                            net={selected}
+                            design={loadDesignPages(d.id, selected.faces) ?? {}}
+                            idPrefix={`mine-${d.id}`}
+                            line={smallLine(Math.max(netBounds(selected).w, netBounds(selected).h))}
+                            className="absolute inset-[11%] h-[78%] w-[78%]"
+                          />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
             </div>
           </aside>
-          <div className="flex justify-end">
-            <Link href={`/craft/${selected.slug}`} className={nextPill}>
-              Craft it
+          <div className="flex items-center justify-end gap-3">
+            {designs.length > 0 && (
+              <Link href="/designs" className={outlinePill}>
+                Your designs
+              </Link>
+            )}
+            <Link href={`/design/new/${selected.slug}`} className={nextPill}>
+              {onSelected.length ? "New design" : "Design it"}
               <DrawnArrow />
             </Link>
           </div>
         </div>
       </main>
+
+      {deleting && (
+        <StartOverDialog
+          heading={`Delete ${deleting.name}?`}
+          text={(() => {
+            const n = designsOn(deleting.slug, designs).length;
+            return n ? `Its ${n === 1 ? "design goes" : `${n} designs go`} with it.` : "It can't be brought back.";
+          })()}
+          keepLabel="Keep it"
+          goLabel="Delete"
+          onKeep={() => setDeleting(null)}
+          onStartOver={() => remove(deleting)}
+        />
+      )}
     </div>
   );
 }

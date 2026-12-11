@@ -47,7 +47,7 @@ export function ColourPicker({
   const root = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLDivElement>(null);
 
-  // Close on Escape or a press outside; the trigger takes focus back (see CraftingZone).
+  // Close on Escape or a press outside; the trigger takes focus back (see DesignZone).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     const onDown = (e: PointerEvent) => {

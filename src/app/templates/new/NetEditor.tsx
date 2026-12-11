@@ -2,8 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { StartOverDialog } from "@/app/craft/[slug]/StartOverDialog";
-import { barShell, Divider, Icon as BarIcon, toggle } from "@/app/craft/[slug]/TextBar";
+import { StartOverDialog } from "@/app/design/StartOverDialog";
+import { barShell, Divider, Icon as BarIcon, toggle } from "@/app/design/TextBar";
 import { appGrid, appPage, foldViewer, nextPill, panel, text, title } from "@/components/appStyles";
 import { DrawnArrow } from "@/components/DrawnArrow";
 import { EraserIcon } from "@/components/EraserIcon";
@@ -27,7 +27,7 @@ import {
   type CustomNet,
   type Page,
 } from "@/lib/templates";
-import { loadCustomNet } from "@/lib/useProject";
+import { loadCustomNet } from "@/lib/finish";
 import { GROUND, NetStage, NUMBER, NUMBER_ON_GROUND, PICKED, type Corner, type Spot } from "./NetStage";
 
 /** A field has the keys: the shortcuts here leave them to it. */
@@ -36,7 +36,7 @@ function isTyping() {
   return a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement || (a instanceof HTMLElement && a.isContentEditable);
 }
 
-/** Round icon buttons, as in the crafting zone. */
+/** Round icon buttons, as in the design page. */
 const round = "grid size-[42px] place-items-center rounded-full text-ink transition-colors hover:bg-[#E7EDF3] hover:text-dusk";
 
 function Icon({ size = 22, grid = 22, children }: { size?: number; grid?: number; children: ReactNode }) {
@@ -47,7 +47,7 @@ function Icon({ size = 22, grid = 22, children }: { size?: number; grid?: number
   );
 }
 
-/** The bin, as on the craft page's bar. */
+/** The bin, as on the design page's bar. */
 const BIN = <path d="M4.5 6.5h13M9 6.5V4.5h4v2M6.5 6.5l.8 11h7.4l.8-11" />;
 
 /** Changes kept to undo at most. */
@@ -244,9 +244,9 @@ export function NetEditor() {
         <Steps current={0} hrefs={["/templates"]} />
       </SiteHeader>
 
-      {/* The shape is what is worked on: it gets the page, with the flat net beside it. What can be done to the picked part floats above it, as on the craft page. */}
+      {/* The shape is what is worked on: it gets the page, with the flat net beside it. What can be done to the picked part floats above it, as on the design page. */}
       <main className={`${appGrid} relative lg:grid-cols-[minmax(0,1fr)_300px]! xl:grid-cols-[minmax(0,1fr)_340px]!`}>
-        {/* The shape being built, folded, standing free on the paper as on the craft page; its name above it, written in place. */}
+        {/* The shape being built, folded, standing free on the paper as on the design page; its name above it, written in place. */}
         <section className="flex min-h-[440px] flex-col lg:min-h-0" aria-label="Net editor">
           {/* A field from the start: a dashed line to write on and a pencil beside it; the whole of it puts the caret in. */}
           <label className="group flex max-w-full cursor-text lg:max-w-[calc(50vw-64px-110px)] items-center gap-2 self-start rounded-[12px] px-2 py-1 transition-colors hover:bg-white/70 focus-within:bg-white">
@@ -427,7 +427,7 @@ export function NetEditor() {
             </div>
           </aside>
 
-          {/* The whole net, as on the craft page: start again, quietly, and the way on. */}
+          {/* The whole net, as on the design page: start again, quietly, and the way on. */}
           <div className="flex items-center justify-end gap-2">
             <button type="button" aria-label="Start from a cube" data-tip="Start from a cube" onClick={() => (setNet(cubeCustomNet()), setPicked([]), setCorner(null))} className={round}>
               <Icon size={30} grid={32}>

@@ -39,7 +39,9 @@ import type { Face } from "@/lib/net";
 import { iconStroke } from "@/lib/line";
 import { LABELS, type LabelId } from "@/lib/labels";
 import { STICKERS, type StickerId } from "@/lib/stickers";
-import { useProject } from "@/lib/useProject";
+import { useDesign, type DesignAt } from "@/lib/useDesign";
+import { defaultName } from "@/lib/designs";
+import { NAME_MAX } from "@/lib/templates";
 import { ColourRow } from "./ColourRow";
 import { FoldStage } from "./FoldStage";
 import { StartOverDialog } from "./StartOverDialog";
@@ -64,7 +66,7 @@ const CARD_GAP = 28;
 const MAX_COLOURS = 12;
 
 /**
- * The tools in the rail, in order. More join here as the crafting grows. Drawn by hand like the
+ * The tools in the rail, in order. More join here as the designing grows. Drawn by hand like the
  * blank net of "Create your own": soft corners, a little wobble, round ends; on a 32 grid,
  * shown RAIL_ICON px across.
  */
@@ -178,9 +180,14 @@ function Pages() {
   );
 }
 
-export function CraftingZone({ slug }: { slug: string }) {
+export function DesignZone({ at }: { at: DesignAt }) {
   const router = useRouter();
-  const { net, design, setDesign, undo, redo, save, storageOk } = useProject(slug);
+  const { id, template, net, design, setDesign, undo, redo, save, name, setName, settleName, storageOk } = useDesign(at);
+  /** Keeps the design, a new one too, and goes on to print it. */
+  const toExport = () => {
+    const to = save() ?? id;
+    if (to) router.push(`/design/${to}/print`);
+  };
   // Nothing picked to begin with: the tools rest and "Select a page" says what they wait for.
   const [selected, setSelected] = useState<string | null>(null);
   const workspace = useRef<WorkspaceHandle>(null);
@@ -189,10 +196,11 @@ export function CraftingZone({ slug }: { slug: string }) {
   const [toolCard, setToolCard] = useState<HTMLElement | null>(null);
   const [viewBar, setViewBar] = useState<HTMLElement | null>(null);
   const [exportCard, setExportCard] = useState<HTMLElement | null>(null);
+  const [nameField, setNameField] = useState<HTMLElement | null>(null);
   const [room, setRoom] = useState<Room>(EDGE);
   useLayoutEffect(() => {
     if (!stage) return;
-    const cards = [toolCard, viewBar, exportCard].filter((x): x is HTMLElement => !!x);
+    const cards = [toolCard, viewBar, exportCard, nameField].filter((x): x is HTMLElement => !!x);
     const measure = () => {
       const next = roomAround(stage.getBoundingClientRect(), cards.map((c) => c.getBoundingClientRect()), EDGE, CARD_GAP);
       setRoom((prev) => (sameRoom(prev, next) ? prev : next));
@@ -207,7 +215,7 @@ export function CraftingZone({ slug }: { slug: string }) {
       window.removeEventListener("resize", measure);
       ro.disconnect();
     };
-  }, [stage, toolCard, viewBar, exportCard]);
+  }, [stage, toolCard, viewBar, exportCard, nameField]);
   /** The element picked on the close-up page, if any. */
   const [active, setActive] = useState<string | null>(null);
   const [noticeClosed, setNoticeClosed] = useState(false);
@@ -387,10 +395,9 @@ export function CraftingZone({ slug }: { slug: string }) {
     return (
       <main className="grid flex-1 place-items-center p-10 text-center">
         <div>
-          <p className="font-display text-4xl">No custom template yet</p>
-          <p className="mt-3 text-ink-soft">Draw your own net first, then come back to decorate it.</p>
-          <ButtonLink href="/templates/new" variant="primary" className="mt-6">
-            Create your own template
+          <p className="font-display text-4xl">This design is gone</p>
+          <ButtonLink href="/designs" variant="primary" className="mt-6">
+            Your designs
           </ButtonLink>
         </div>
       </main>
@@ -604,7 +611,15 @@ export function CraftingZone({ slug }: { slug: string }) {
   return (
     <div className={appPage}>
       <SiteHeader tone="fold-blue">
-        <Steps current={1} hrefs={["/templates", undefined, `/craft/${slug}/print`]} onStep={(i) => i === 2 && save()} />
+        <Steps
+          current={1}
+          hrefs={["/templates", undefined, `/design/${id ?? "new"}/print`]}
+          onStep={(i, e) => {
+            if (i !== 2) return;
+            e.preventDefault();
+            toExport();
+          }}
+        />
       </SiteHeader>
 
       <main className="relative flex w-full flex-1 flex-col gap-4 px-6 pb-6 pt-2 sm:px-16 sm:pb-[38px] lg:block lg:min-h-0 lg:p-0">
@@ -643,7 +658,7 @@ export function CraftingZone({ slug }: { slug: string }) {
             onPickElement={pickOnShape}
             onTurned={() => setTurned(true)}
             controls={flat ? null : controls}
-            className={`absolute inset-0 transition-opacity duration-300 lg:bottom-[104px] lg:left-[512px] lg:right-[88px] lg:top-0 ${
+            className={`absolute inset-0 transition-opacity duration-300 lg:bottom-[104px] lg:left-[512px] lg:right-[88px] lg:top-[78px] ${
               flat ? "pointer-events-none invisible opacity-0" : ""
             }`}
           />
@@ -651,7 +666,7 @@ export function CraftingZone({ slug }: { slug: string }) {
 
           {/* Over the piece: the bar for the picked text.
               Centred over the same stretch as the fold bar along the bottom, so the two line up. */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center-safe gap-2 px-2 text-center lg:left-[512px] lg:right-[344px] lg:top-[22px]">
+          <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center-safe gap-2 px-2 text-center lg:left-[512px] lg:right-[344px] lg:top-[100px]">
             {(activeEl || photoPicked || (face && clip)) && (
               <TextBar
                 el={activeEl}
@@ -672,11 +687,36 @@ export function CraftingZone({ slug }: { slug: string }) {
             open={!face && !noticeClosed}
             icon={<path d="M5 3l14 7-6 2-2 6z" />}
             onClose={() => setNoticeClosed(true)}
-            className="pointer-events-auto absolute inset-x-2 top-0 lg:left-[512px] lg:right-16 lg:top-[22px]"
+            className="pointer-events-auto absolute inset-x-2 top-0 lg:left-[512px] lg:right-16 lg:top-[100px]"
           >
             Select a page
           </Warning>
         </section>
+
+        {/* The design's name, above the work as in the template editor: a dashed line to write on and a pencil beside it. */}
+        <label
+          ref={setNameField}
+          className="group pointer-events-auto flex max-w-full cursor-text items-center gap-2 self-start rounded-[12px] px-2 py-1 transition-colors hover:bg-white/70 focus-within:bg-white max-lg:order-0 lg:absolute lg:left-[504px] lg:top-[22px] lg:max-w-[calc(100vw-504px-64px)]"
+        >
+          <input
+            aria-label="Name"
+            value={name}
+            placeholder={template ? defaultName(template) : undefined}
+            maxLength={NAME_MAX}
+            spellCheck={false}
+            // Focus shows in the field itself (white ground, dusk line, dusk pencil), not in the app's dashed ring around it.
+            style={{ outline: "none" }}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={settleName}
+            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+            className="field-sizing-content min-w-[4ch] max-w-full border-b-[length:var(--line)] border-dashed border-ink-soft/45 bg-transparent pb-1 font-display text-[36px] leading-[50px] outline-none transition-colors group-hover:border-dusk focus:border-dusk"
+          />
+          <span aria-hidden className="text-ink-soft transition-colors group-hover:text-dusk group-focus-within:text-dusk">
+            <svg width={24} height={24} viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth={iconStroke(24, 22)} strokeLinecap="round" strokeLinejoin="round">
+              <path d="M14.5 4.5l3 3L8 17l-4 1 1-4z M12.5 6.5l3 3" />
+            </svg>
+          </span>
+        </label>
 
         {/* Tools for the selected page, in one card on the left: the rail of tools, a dashed line, the picked tool. */}
         <aside
@@ -910,8 +950,8 @@ export function CraftingZone({ slug }: { slug: string }) {
         {/* The way back, bottom left, as in the editor: to a template of one's own in the editor, else to the templates. */}
         <div className="flex justify-start max-lg:order-3 lg:absolute lg:bottom-[38px] lg:left-16">
           <div className="pointer-events-auto">
-            {slug === "custom" || savedId(slug) ? (
-              <Link href="/templates/new" onClick={() => editSaved(slug)} className={`${nextPill} whitespace-nowrap pl-[18px]! pr-5!`}>
+            {template && savedId(template) ? (
+              <Link href="/templates/new" onClick={() => editSaved(template)} className={`${nextPill} whitespace-nowrap pl-[18px]! pr-5!`}>
                 <DrawnArrow back />
                 Change the net
               </Link>
@@ -942,10 +982,7 @@ export function CraftingZone({ slug }: { slug: string }) {
             <button
               type="button"
               className={`${nextPill} ml-2 whitespace-nowrap`}
-              onClick={() => {
-                save();
-                router.push(`/craft/${slug}/print`);
-              }}
+              onClick={toExport}
             >
               Save &amp; export
               <DrawnArrow />

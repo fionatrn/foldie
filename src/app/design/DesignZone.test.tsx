@@ -1,15 +1,26 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CraftingZone } from "./CraftingZone";
+import type { Design } from "@/lib/design";
+import type { DesignAt } from "@/lib/useDesign";
+import { loadDesigns, storeDesign } from "@/lib/designs";
+import { DesignZone } from "./DesignZone";
 
 const router = vi.hoisted(() => ({ push: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/craft/cube" }));
+vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/design/new/cube" }));
 // Images are read as they are named, with no canvas to shrink them in.
 vi.mock("@/lib/design", async (original) => ({
   ...(await original<typeof import("@/lib/design")>()),
   readImage: async (file: File) => `data:image/png;base64,${file.name}`,
 }));
+
+/** A new design on the cube, as Design it opens it. */
+const NEW_CUBE: DesignAt = { template: "cube" };
+/** A design on the cube kept already with these pages, opened by its id. */
+function kept(pages: unknown): DesignAt {
+  storeDesign("kept", "cube", pages as Design);
+  return { id: "kept" };
+}
 
 beforeEach(() => {
   localStorage.clear();
@@ -49,9 +60,9 @@ function drag(target: Element, from: [number, number], to: [number, number]) {
   fireEvent.pointerUp(surface(), { clientX: x1, clientY: y1, pointerId: 1 });
 }
 
-/** The crafting zone, opened on the cube with its Lid picked to work on. */
-function renderOnLid() {
-  const r = render(<CraftingZone slug="cube" />);
+/** The design page, opened on the cube with its Lid picked to work on. */
+function renderOnLid(at: DesignAt = NEW_CUBE) {
+  const r = render(<DesignZone at={at} />);
   fireEvent.click(page("Lid"));
   return r;
 }
@@ -86,15 +97,15 @@ async function openList(user: User, button: string, list: string) {
   return within(textBar()).getByRole("group", { name: list });
 }
 
-describe("crafting zone: picking and zooming", () => {
+describe("design page: picking and zooming", () => {
   it("leads back to the templates from one of ours", () => {
-    render(<CraftingZone slug="cube" />);
+    render(<DesignZone at={NEW_CUBE} />);
     expect(screen.getByRole("link", { name: "Templates" })).toHaveAttribute("href", "/templates");
     expect(screen.queryByRole("link", { name: "Change the net" })).toBeNull();
   });
 
   it("starts with no page picked, the tools resting and Select a page saying what they wait for", () => {
-    render(<CraftingZone slug="cube" />);
+    render(<DesignZone at={NEW_CUBE} />);
     expect(screen.getByText("Select a page")).toBeInTheDocument();
     expect(within(tools()).getByRole("button", { name: "Photo" })).toBeDisabled();
     for (const name of ["Lid", "Front", "Back"]) expect(veiled(name)).toBe(false);
@@ -125,7 +136,7 @@ describe("crafting zone: picking and zooming", () => {
   });
 
   it("zooms with the mouse wheel and a trackpad pinch, and moves with two fingers on a trackpad", () => {
-    render(<CraftingZone slug="cube" />);
+    render(<DesignZone at={NEW_CUBE} />);
     flatten();
     const start = zoom();
 
@@ -163,7 +174,7 @@ describe("crafting zone: picking and zooming", () => {
 
   it("has + and − buttons, and Whole net to see everything again", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    render(<DesignZone at={NEW_CUBE} />);
     flatten();
     const start = zoom();
 
@@ -178,7 +189,7 @@ describe("crafting zone: picking and zooming", () => {
 
   it("zooms to a page on a double-click, turning it the right way up", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    render(<DesignZone at={NEW_CUBE} />);
     flatten();
     const start = zoom();
 
@@ -191,7 +202,7 @@ describe("crafting zone: picking and zooming", () => {
 
   it("zooms in to a page clicked while zoomed out, putting it in the middle", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    render(<DesignZone at={NEW_CUBE} />);
     flatten();
     const start = zoom();
     await user.click(screen.getByRole("button", { name: "Zoom out" }));
@@ -256,7 +267,7 @@ describe("crafting zone: picking and zooming", () => {
 
   it("lets the page go when a veiled page beside it is clicked, and glides back out to the net", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    render(<DesignZone at={NEW_CUBE} />);
     flatten();
     const start = zoom();
     await pickAnother(user, "Back");
@@ -271,10 +282,10 @@ describe("crafting zone: picking and zooming", () => {
   });
 });
 
-describe("crafting zone: text on a page", () => {
+describe("design page: text on a page", () => {
   it("adds a text box in the middle of the page and zooms in to it", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    render(<DesignZone at={NEW_CUBE} />);
     const start = zoom();
     fireEvent.click(page("Lid"));
 
@@ -313,7 +324,7 @@ describe("crafting zone: text on a page", () => {
     await user.clear(field);
     await user.type(field, "for you{Escape}");
 
-    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Edit text" })).not.toBeInTheDocument();
     expect(within(surface()).getByRole("button", { name: "Text: for you" })).toBeInTheDocument();
     expect(within(surface()).getByText("for you", { selector: "tspan" })).toBeInTheDocument();
   });
@@ -380,7 +391,7 @@ describe("crafting zone: text on a page", () => {
   });
 });
 
-describe("crafting zone: stickers", () => {
+describe("design page: stickers", () => {
   async function addSticker(user: User, name: string) {
     await openTool(user, "Stickers");
     await user.click(within(within(tools()).getByRole("group", { name: "Stickers" })).getByRole("button", { name }));
@@ -398,7 +409,7 @@ describe("crafting zone: stickers", () => {
 
   it("puts a sticker in the middle of the page, picked, with the net flat and the page close up", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    render(<DesignZone at={NEW_CUBE} />);
     const start = zoom();
     fireEvent.click(page("Lid"));
     await addSticker(user, "Heart");
@@ -484,12 +495,12 @@ describe("crafting zone: stickers", () => {
     const { unmount } = renderOnLid();
     await addSticker(user, "Cloud");
     unmount();
-    renderOnLid();
+    renderOnLid({ id: loadDesigns()[0].id });
     expect(within(surface()).getByRole("button", { name: "Sticker: Cloud" })).toBeInTheDocument();
   });
 });
 
-describe("crafting zone: text stickers", () => {
+describe("design page: text stickers", () => {
   async function addLabel(user: User, name: string) {
     await openTool(user, "Text stickers");
     await user.click(within(within(tools()).getByRole("group", { name: "Text stickers" })).getByRole("button", { name }));
@@ -561,7 +572,7 @@ describe("crafting zone: text stickers", () => {
   });
 });
 
-describe("crafting zone: fonts and the clipboard", () => {
+describe("design page: fonts and the clipboard", () => {
   const texts = () => within(surface()).getAllByRole("button", { name: /^Text:/ });
   /** The keys the browser sends Ctrl + C, X or V as: a copy, cut or paste event with a clipboard. */
   const clipboard = (kind: "copy" | "cut" | "paste", data = new Map<string, string>()) => {
@@ -652,7 +663,7 @@ describe("crafting zone: fonts and the clipboard", () => {
   });
 });
 
-describe("crafting zone: keeping the work", () => {
+describe("design page: keeping the work", () => {
   it("brings text back with its words, size, turn and place after a reload", async () => {
     const user = userEvent.setup();
     const first = renderOnLid();
@@ -666,7 +677,7 @@ describe("crafting zone: keeping the work", () => {
     drag(within(surface()).getByRole("button", { name: "Text: hi there" }), [0, 0], [3, 4]);
     first.unmount();
 
-    render(<CraftingZone slug="cube" />);
+    render(<DesignZone at={{ id: loadDesigns()[0].id }} />);
     fireEvent.click(page("Lid"));
     const text = drawnText("hi there");
     expect(Number(text.getAttribute("font-size"))).toBeCloseTo(12.75);
@@ -676,15 +687,57 @@ describe("crafting zone: keeping the work", () => {
 
   it("keeps a design saved before pages could hold several texts", async () => {
     const user = userEvent.setup();
-    localStorage.setItem("foldie:design:cube", JSON.stringify({ front: { fill: "#FFFFFF", pattern: "none", text: "old note" } }));
-    renderOnLid();
+    renderOnLid(kept({ front: { fill: "#FFFFFF", pattern: "none", text: "old note" } }));
 
     await pickAnother(user, "Front");
     expect(within(surface()).getByRole("button", { name: "Text: old note" })).toBeInTheDocument();
   });
 });
 
-describe("crafting zone: layout", () => {
+describe("design page: designs of their own", () => {
+  it("keeps a new design only from its first change, at an address of its own", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, "", "/design/new/cube");
+    renderOnLid();
+    expect(loadDesigns()).toEqual([]);
+
+    await addText(user);
+    await addText(user);
+    const [made] = loadDesigns();
+    expect(loadDesigns()).toHaveLength(1);
+    expect(made).toMatchObject({ name: "My Cube Design", template: "cube" });
+    expect(window.location.pathname).toBe(`/design/${made.id}`);
+  });
+
+  it("is called My Cube Design and renamed in place, the name kept as written", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    const field = screen.getByRole("textbox", { name: "Name" });
+    expect(field).toHaveValue("My Cube Design");
+
+    await user.clear(field);
+    await user.type(field, "For Mia");
+    expect(loadDesigns().map((d) => d.name)).toEqual(["For Mia"]);
+
+    await user.clear(field);
+    await user.tab();
+    expect(field).toHaveValue("My Cube Design");
+    expect(loadDesigns().map((d) => d.name)).toEqual(["My Cube Design"]);
+  });
+
+  it("starts another design on the same template beside the first, leaving it as it was", async () => {
+    const user = userEvent.setup();
+    const first = renderOnLid(kept({ front: { fill: "#FFFFFF", pattern: "none", text: "mine" } }));
+    first.unmount();
+
+    renderOnLid();
+    await addText(user);
+    expect(loadDesigns().map((d) => d.name).sort()).toEqual(["My Cube Design", "My Cube Design"]);
+    expect(localStorage.getItem("foldie:my-design:kept")).toContain("mine");
+  });
+});
+
+describe("design page: layout", () => {
   it("keeps the top bar to logo and steps, with Save & export on the stage", async () => {
     const user = userEvent.setup();
     renderOnLid();
@@ -695,7 +748,7 @@ describe("crafting zone: layout", () => {
     expect(screen.queryByRole("button", { name: "Print" })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Save & export" }));
-    expect(router.push).toHaveBeenCalledWith("/craft/cube/print");
+    expect(router.push).toHaveBeenCalledWith(`/design/${loadDesigns()[0].id}/print`);
   });
 
   it("opens on the folded shape, with the zoom and turn buttons for it, and a hint to drag it", () => {
@@ -728,7 +781,7 @@ describe("crafting zone: layout", () => {
 
   it("picks a side clicked on the shape, leaving it folded as far as it was", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    render(<DesignZone at={NEW_CUBE} />);
     fireEvent.change(foldSlider(), { target: { value: "0.5" } });
     const side = shapeSide("front");
     await user.click(side);
@@ -740,7 +793,7 @@ describe("crafting zone: layout", () => {
 
   it("lets the page go when the paper beside the folded shape is clicked", async () => {
     const user = userEvent.setup();
-    render(<CraftingZone slug="cube" />);
+    render(<DesignZone at={NEW_CUBE} />);
     await user.click(shapeSide("front"));
     expect(screen.queryByText("Select a page")).not.toBeInTheDocument();
 
@@ -750,7 +803,7 @@ describe("crafting zone: layout", () => {
   });
 
   it("moves the folded shape up, down and sideways: two fingers on a trackpad, or a drag with Shift held", () => {
-    render(<CraftingZone slug="cube" />);
+    render(<DesignZone at={NEW_CUBE} />);
     const shape = shapeStage();
     const moved = () => shape.style.transform;
     expect(moved()).toBe("translate(0px, 0px)");
@@ -773,7 +826,7 @@ describe("crafting zone: layout", () => {
   });
 });
 
-describe("crafting zone: tool rows", () => {
+describe("design page: tool rows", () => {
   it("names the tool open, not the page: pages are picked on the net", () => {
     renderOnLid();
     expect(heading()).toHaveTextContent("Background");
@@ -886,11 +939,7 @@ describe("crafting zone: tool rows", () => {
 
   it("starts the photo row with the Add photo card, then shows photos as cards to put on a page", async () => {
     const user = userEvent.setup();
-    localStorage.setItem(
-      "foldie:design:cube",
-      JSON.stringify({ front: { fill: "#FFFFFF", pattern: "none", image: "data:image/png;base64,AAAA", elements: [] } }),
-    );
-    renderOnLid();
+    renderOnLid(kept({ front: { fill: "#FFFFFF", pattern: "none", image: "data:image/png;base64,AAAA", elements: [] } }));
     await openTool(user, "Photo");
     const photos = within(tools()).getByRole("group", { name: "Photos" });
     const cards = within(photos).getAllByRole("button");
@@ -906,11 +955,7 @@ describe("crafting zone: tool rows", () => {
 
   it("copies the picked photo from the bar, pastes it onto another page, and bins it there", async () => {
     const user = userEvent.setup();
-    localStorage.setItem(
-      "foldie:design:cube",
-      JSON.stringify({ front: { fill: "#FFFFFF", pattern: "none", image: "data:image/png;base64,AAAA", elements: [] } }),
-    );
-    renderOnLid();
+    renderOnLid(kept({ front: { fill: "#FFFFFF", pattern: "none", image: "data:image/png;base64,AAAA", elements: [] } }));
     await openTool(user, "Photo");
     const card = () => within(within(tools()).getByRole("group", { name: "Photos" })).getByRole("button", { name: "Photo 1" });
     await user.click(card());
@@ -929,7 +974,7 @@ describe("crafting zone: tool rows", () => {
   });
 });
 
-describe("crafting zone: the text bar", () => {
+describe("design page: the text bar", () => {
   it("floats over the stage only while a text is picked, and goes on Escape", async () => {
     const user = userEvent.setup();
     renderOnLid();
@@ -1064,7 +1109,7 @@ describe("crafting zone: the text bar", () => {
   });
 });
 
-describe("crafting zone: starting over", () => {
+describe("design page: starting over", () => {
   const startOver = () => screen.getByRole("button", { name: "Start over" });
   const dialog = () => screen.getByRole("alertdialog", { name: "Start over?" });
 
@@ -1111,7 +1156,7 @@ describe("crafting zone: starting over", () => {
   });
 });
 
-describe("crafting zone: undo", () => {
+describe("design page: undo", () => {
   const texts = () => within(surface()).queryAllByRole("button", { name: /^Text:/ });
   const startOver = () => screen.getByRole("button", { name: "Start over" });
   const dialog = () => screen.getByRole("alertdialog", { name: "Start over?" });
@@ -1180,7 +1225,7 @@ describe("crafting zone: undo", () => {
   });
 });
 
-describe("crafting zone: dropping photos", () => {
+describe("design page: dropping photos", () => {
   const files = (...names: string[]) => ({ dataTransfer: { types: ["Files"], files: names.map((n) => new File(["x"], n, { type: "image/png" })) } });
   const photoCards = () => within(within(tools()).getByRole("group", { name: "Photos" })).getAllByRole("button").slice(1);
 
@@ -1194,7 +1239,7 @@ describe("crafting zone: dropping photos", () => {
   });
 
   it("puts a photo dropped on a page onto that page, picked", async () => {
-    render(<CraftingZone slug="cube" />);
+    render(<DesignZone at={NEW_CUBE} />);
     fireEvent.drop(page("Front"), files("a"));
     const bar = await screen.findByRole("toolbar", { name: "Photo" });
     expect(bar).toBeInTheDocument();

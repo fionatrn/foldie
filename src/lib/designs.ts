@@ -1,0 +1,199 @@
+import { normalizeDesign, type Design } from "./design";
+import { getSaved } from "./finish";
+import type { Face } from "./net";
+import { getTemplate, NAME_MAX, newId } from "./templates";
+
+// ---------------------------------------------------------------------------
+// Designs, kept in this browser apart from the templates they are drawn on.
+// The list holds only names and dates; each design's pages, photos and all, sit under a
+// key of their own, so a full storage turns away one design, never the whole list.
+
+/** A design as the list knows it: what it is called, the template it is on, when it was made and last changed. */
+export type DesignInfo = { id: string; name: string; template: string; created: number; updated: number };
+
+export const DESIGNS_KEY = "foldie:my-designs";
+export const designKey = (id: string) => `foldie:my-design:${id}`;
+export const DESIGNS_EVENT = "foldie:designs";
+/** Where a design was kept before designs had places of their own: one per template. */
+const OLD_PREFIX = "foldie:design:";
+
+export const newDesignId = () => newId("d");
+
+/** The name of template `slug`, built in or the user's own; null where it is gone. */
+export function templateName(slug: string): string | null {
+  const own = slug.startsWith("my-") ? getSaved(slug.slice(3)) : null;
+  return own?.net.name ?? getTemplate(slug)?.name ?? null;
+}
+
+function readList(raw: string | null): DesignInfo[] {
+  try {
+    const list = JSON.parse(raw ?? "[]");
+    if (!Array.isArray(list)) return [];
+    return list.flatMap((d) =>
+      typeof d?.id === "string" && typeof d.template === "string"
+        ? [{ id: d.id, name: String(d.name ?? "").slice(0, NAME_MAX) || "Design", template: d.template, created: Number(d.created) || 0, updated: Number(d.updated) || 0 }]
+        : [],
+    );
+  } catch {
+    return [];
+  }
+}
+
+function writeList(list: DesignInfo[]): boolean {
+  try {
+    localStorage.setItem(DESIGNS_KEY, JSON.stringify(list));
+    window.dispatchEvent(new Event(DESIGNS_EVENT));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Moves designs kept the old way, one per template, into the list, each named after its template.
+ * A design whose template is gone goes with it. Quiet: it runs while React reads the list.
+ */
+export function moveOldDesigns() {
+  let keys: string[];
+  try {
+    keys = Object.keys(localStorage).filter((k) => k.startsWith(OLD_PREFIX));
+  } catch {
+    return;
+  }
+  if (!keys.length) return;
+  const list = readList(localStorage.getItem(DESIGNS_KEY));
+  const now = Date.now();
+  // One at a time, the old key let go only once the new place and the list both hold it.
+  for (const key of keys) {
+    const template = key.slice(OLD_PREFIX.length);
+    const name = templateName(template);
+    const raw = localStorage.getItem(key);
+    if (name && raw) {
+      const id = newDesignId();
+      const info = { id, name: defaultName(template), template, created: now, updated: now };
+      try {
+        localStorage.setItem(designKey(id), raw);
+        localStorage.setItem(DESIGNS_KEY, JSON.stringify([info, ...list]));
+        list.unshift(info);
+      } catch {
+        localStorage.removeItem(designKey(id));
+        return; // storage full: the rest stay where they were, and are tried again next time
+      }
+    }
+    localStorage.removeItem(key);
+  }
+}
+
+/** Every design, last changed first. */
+export function loadDesigns(): DesignInfo[] {
+  moveOldDesigns();
+  try {
+    return readList(localStorage.getItem(DESIGNS_KEY)).sort((a, b) => b.updated - a.updated);
+  } catch {
+    return [];
+  }
+}
+
+export function getDesignInfo(id: string): DesignInfo | null {
+  return loadDesigns().find((d) => d.id === id) ?? null;
+}
+
+/** Design `id`'s pages, shaped to `faces`; null where there is none. */
+export function loadDesignPages(id: string, faces: Face[]): Design | null {
+  try {
+    const raw = localStorage.getItem(designKey(id));
+    return raw ? normalizeDesign(JSON.parse(raw), faces) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The name a new design on `template` starts with: "My Cube Design". */
+export function defaultName(template: string): string {
+  const base = (templateName(template) ?? "").slice(0, NAME_MAX - "My  Design".length).trim();
+  return base ? `My ${base} Design` : "My Design";
+}
+
+/**
+ * Keeps `design` as design `id` on `template`, made new if there is none by that id,
+ * called `name` where one is given. False where storage is full.
+ */
+export function storeDesign(id: string, template: string, design: Design, name?: string): boolean {
+  try {
+    localStorage.setItem(designKey(id), JSON.stringify(design));
+  } catch {
+    return false;
+  }
+  const list = loadDesigns();
+  const now = Date.now();
+  const at = list.find((d) => d.id === id);
+  const called = name?.trim().slice(0, NAME_MAX) || at?.name || defaultName(template);
+  const info: DesignInfo = at ? { ...at, name: called, updated: now } : { id, name: called, template, created: now, updated: now };
+  return writeList([info, ...list.filter((d) => d.id !== id)]);
+}
+
+/** Renames design `id`. False where nothing changed. */
+export function renameDesign(id: string, name: string): boolean {
+  const to = name.trim().slice(0, NAME_MAX);
+  const list = loadDesigns();
+  const at = list.find((d) => d.id === id);
+  if (!at || !to || to === at.name) return false;
+  return writeList(list.map((d) => (d.id === id ? { ...d, name: to } : d)));
+}
+
+/** A copy of design `id`, next to it, named as a copy; its id, or null where storage is full. */
+export function duplicateDesign(id: string): string | null {
+  const list = loadDesigns();
+  const at = list.find((d) => d.id === id);
+  const raw = at && localStorage.getItem(designKey(id));
+  if (!at || !raw) return null;
+  const copy = newDesignId();
+  try {
+    localStorage.setItem(designKey(copy), raw);
+  } catch {
+    return null;
+  }
+  const now = Date.now();
+  const name = `${at.name.slice(0, NAME_MAX - 5)} copy`;
+  return writeList([{ id: copy, name, template: at.template, created: now, updated: now }, ...list]) ? copy : null;
+}
+
+export function deleteDesign(id: string) {
+  localStorage.removeItem(designKey(id));
+  writeList(loadDesigns().filter((d) => d.id !== id));
+}
+
+/** The designs drawn on `template`. */
+export const designsOn = (template: string, list = loadDesigns()) => list.filter((d) => d.template === template);
+
+/** Takes away every design on `template`, as its template goes. */
+export function deleteDesignsOn(template: string) {
+  const list = loadDesigns();
+  for (const d of list) if (d.template === template) localStorage.removeItem(designKey(d.id));
+  writeList(list.filter((d) => d.template !== template));
+}
+
+// The list as a store React can watch: the same array for as long as storage holds the same text.
+let cache: { raw: string | null; list: DesignInfo[] } = { raw: null, list: [] };
+const EMPTY: DesignInfo[] = [];
+export function designsSnapshot(): DesignInfo[] {
+  moveOldDesigns();
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(DESIGNS_KEY);
+  } catch {
+    return EMPTY;
+  }
+  if (raw !== cache.raw) cache = { raw, list: readList(raw).sort((a, b) => b.updated - a.updated) };
+  return cache.list;
+}
+export const designsServerSnapshot = () => EMPTY;
+export function subscribeDesigns(on: () => void) {
+  window.addEventListener("storage", on);
+  window.addEventListener(DESIGNS_EVENT, on);
+  return () => {
+    window.removeEventListener("storage", on);
+    window.removeEventListener(DESIGNS_EVENT, on);
+  };
+}
+

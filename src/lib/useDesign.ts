@@ -1,0 +1,115 @@
+"use client";
+
+import { useRef, useState } from "react";
+import type { Design } from "./design";
+import { defaultName, getDesignInfo, loadDesignPages, newDesignId, storeDesign, type DesignInfo } from "./designs";
+import { getSaved, savedId, savedToTemplate } from "./finish";
+import type { NetTemplate } from "./net";
+import { exampleDesign, getTemplate } from "./templates";
+
+/** Steps kept to undo; the oldest go first. */
+const MAX_UNDO = 100;
+
+/** The net of template `slug`, built in or the user's own; null where it is gone. */
+export function loadNet(slug: string): NetTemplate | null {
+  const id = savedId(slug);
+  if (id) {
+    const saved = getSaved(id);
+    return saved ? savedToTemplate(saved) : null;
+  }
+  return getTemplate(slug) ?? null;
+}
+
+/** Where a design is opened: one kept already, by its id, or a new one on a template. */
+export type DesignAt = { id: string } | { template: string };
+
+function open(at: DesignAt): { info: DesignInfo | null; template: string | null; net: NetTemplate | null } {
+  if ("template" in at) return { info: null, template: at.template, net: loadNet(at.template) };
+  const info = getDesignInfo(at.id);
+  return { info, template: info?.template ?? null, net: info ? loadNet(info.template) : null };
+}
+
+/**
+ * The net and the design the user is working on. Browser only (wrap in ClientOnly).
+ * Every change is kept in localStorage straight away. A new design is kept from its first
+ * change on, under an id of its own, and the address moves to it without leaving the page.
+ */
+export function useDesign(at: DesignAt) {
+  const [{ info, template, net }] = useState(() => open(at));
+  const [id, setId] = useState<string | null>(info?.id ?? null);
+  /** The id as kept, ahead of the next render: two quick changes to a new design make one design. */
+  const kept = useRef(id);
+  const [design, setDesignState] = useState<Design>(
+    () => (info && net && loadDesignPages(info.id, net.faces)) || (template ? exampleDesign(template) : {}),
+  );
+  /** The name as written, blank while the field is cleared; kept as soon as it holds something. */
+  const [name, setNameState] = useState(() => info?.name ?? (template ? defaultName(template) : ""));
+  const [storageOk, setStorageOk] = useState(true);
+  /** Designs to go back to, oldest first, and ones undone that can come back, next first. */
+  const past = useRef<Design[]>([]);
+  const future = useRef<Design[]>([]);
+  /** The run of changes the last one belonged to, if any (a text being written letter by letter). */
+  const run = useRef<string | null>(null);
+
+  /** Keeps `next` and hands back the design's id; null where there is nothing to keep it on or storage is full. */
+  const store = (next: Design, called = name): string | null => {
+    if (!template) return null;
+    const keepAs = kept.current ?? newDesignId();
+    const ok = storeDesign(keepAs, template, next, called);
+    setStorageOk(ok);
+    if (!ok) return null;
+    if (!kept.current) {
+      kept.current = keepAs;
+      setId(keepAs);
+      window.history.replaceState(null, "", `/design/${keepAs}`);
+    }
+    return keepAs;
+  };
+  const keep = (next: Design) => {
+    setDesignState(next);
+    store(next);
+  };
+  /**
+   * Changes the design, as one step to undo. Changes in the same `group` one after another
+   * (a text being written) make a single step together.
+   */
+  const setDesign = (next: Design, group?: string) => {
+    if (!group || group !== run.current) past.current = [...past.current.slice(1 - MAX_UNDO), design];
+    run.current = group ?? null;
+    future.current = [];
+    keep(next);
+  };
+  /** Goes one step back; hands back the design it went to, or null with nothing to undo. */
+  const undo = () => {
+    const prev = past.current.at(-1);
+    if (!prev) return null;
+    past.current = past.current.slice(0, -1);
+    future.current = [design, ...future.current];
+    run.current = null;
+    keep(prev);
+    return prev;
+  };
+  /** Brings back the step undone last; hands back the design it went to, or null with nothing to redo. */
+  const redo = () => {
+    const [next, ...rest] = future.current;
+    if (!next) return null;
+    future.current = rest;
+    past.current = [...past.current, design];
+    run.current = null;
+    keep(next);
+    return next;
+  };
+  /** Keeps the design as it is, new ones too; hands back its id, or null where storage is full. */
+  const save = () => store(design);
+  /** Renames the design as it is written; a blank name waits, and goes back to the default when left blank. */
+  const setName = (to: string) => {
+    setNameState(to);
+    if (to.trim()) store(design, to);
+  };
+  const settleName = () => {
+    if (name.trim() || !template) return;
+    setName(defaultName(template));
+  };
+
+  return { id, template, net, design, setDesign, undo, redo, save, name, setName, settleName, storageOk };
+}

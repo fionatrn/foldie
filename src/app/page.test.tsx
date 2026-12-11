@@ -16,13 +16,14 @@ describe("home page", () => {
     for (const b of buttons) expect(b).toHaveAttribute("href", "/templates");
   });
 
-  it("has the logo linking home and two text links", () => {
+  it("has the logo linking home and three text links", () => {
     render(<Home />);
     expect(screen.getByRole("link", { name: "foldie home" })).toHaveAttribute("href", "/");
     const nav = screen.getByRole("navigation");
     const links = Array.from(nav.querySelectorAll("a")).map((a) => [a.textContent, a.getAttribute("href")]);
     expect(links).toEqual([
       ["Templates", "/templates"],
+      ["Designs", "/designs"],
       ["About", "/about"],
     ]);
   });

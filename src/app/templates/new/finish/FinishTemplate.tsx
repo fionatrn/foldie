@@ -11,11 +11,10 @@ import { SiteHeader } from "@/components/SiteNav";
 import { Steps } from "@/components/Steps";
 import { TurnHint } from "@/components/TurnHint";
 import { CUSTOM_NET_KEY, textOn, type Design } from "@/lib/design";
-import { getSaved, innerCuts, newSavedId, savedSlug, slotsOf, storeSaved, type CutSides } from "@/lib/finish";
+import { getSaved, innerCuts, loadCustomNet, newSavedId, savedSlug, slotsOf, storeSaved, type CutSides } from "@/lib/finish";
 import { ICON_LINE, LINE } from "@/lib/line";
 import { autoTabs, centroid, classifyEdges, netBounds, tabPolygon, tabSides, type NetTemplate, type Tab, type Vec2 } from "@/lib/net";
 import { customToTemplate, type CustomNet } from "@/lib/templates";
-import { loadCustomNet } from "@/lib/useProject";
 import { NUMBER } from "../NetStage";
 
 const INK = "#3A3836";
@@ -30,7 +29,7 @@ const DEL_FILL = "#FBE9EC";
 const BIN = <path d="M4.5 6.5h13M9 6.5V4.5h4v2M6.5 6.5l.8 11h7.4l.8-11" />;
 const SWAP = <path d="M4.5 8.5h12l-3-3M17.5 13.5h-12l3 3" />;
 const PLUS = <path d="M11 5.5v11M5.5 11h11" />;
-/** How large (px) the round buttons on the net show, and their icons: as the buttons and icons of the craft page's bars. */
+/** How large (px) the round buttons on the net show, and their icons: as the buttons and icons of the design page's bars. */
 const KNOB = 42;
 const KNOB_ICON = 27;
 /** The icon's line on a filled button: the paper's colour. */
@@ -95,12 +94,8 @@ function Finish({ net }: { net: CustomNet }) {
     }
     try {
       localStorage.setItem(CUSTOM_NET_KEY, JSON.stringify(kept));
-      // What was already crafted on the net comes along, the first time.
-      const from = localStorage.getItem("foldie:design:custom");
-      const to = `foldie:design:${savedSlug(id)}`;
-      if (from && !localStorage.getItem(to)) localStorage.setItem(to, from);
     } catch {
-      /* the template is saved; the rest can wait */
+      /* the template is saved; the editor keeps what it had */
     }
     return savedSlug(id);
   };
@@ -350,10 +345,10 @@ function Finish({ net }: { net: CustomNet }) {
               className={`${nextPill} whitespace-nowrap`}
               onClick={() => {
                 const slug = save();
-                if (slug) router.push(`/craft/${slug}`);
+                if (slug) router.push(`/design/new/${slug}`);
               }}
             >
-              Craft it
+              Design it
               <DrawnArrow />
             </button>
           </div>
