@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { FoldedSvg } from "@/components/net/FoldedSvg";
 import { FoldViewer } from "@/components/net/FoldViewer";
 import { NetSvg } from "@/components/net/NetSvg";
-import { appGrid, appPage, foldViewer, nextPill, outlinePill, scrollBody, scrollPanel, text, title } from "@/components/appStyles";
+import { appGrid, appPage, foldViewer, nextPill, scrollBody, scrollPanel, text, title } from "@/components/appStyles";
 import { DrawnArrow } from "@/components/DrawnArrow";
 import { Fact, TILE_BG, TileName } from "@/components/Shelf";
 import { SiteHeader } from "@/components/SiteNav";
@@ -23,6 +23,10 @@ import { EXAMPLE_DESIGNS, TEMPLATES } from "@/lib/templates";
 /* eslint-disable @next/next/no-img-element -- static SVG icon */
 
 type Shelf = "ours" | "mine";
+/** "Your designs": a white pill with no border that turns ink on hover. */
+const designsPill =
+  "inline-flex items-center rounded-full bg-white px-5 py-2 text-[20px] text-ink shadow-[0_18px_40px_-24px_rgba(58,56,54,0.35)] transition-[background-color,color,transform] hover:bg-ink hover:text-white active:translate-y-px";
+
 const SHELVES: { id: Shelf; label: string }[] = [
   { id: "ours", label: "Templates" },
   { id: "mine", label: "Your templates" },
@@ -248,13 +252,13 @@ export function TemplatePicker() {
               )}
             </div>
           </aside>
-          <div className="flex items-center justify-end gap-3">
+          <div className="flex items-center gap-3">
             {designs.length > 0 && (
-              <Link href="/designs" className={outlinePill}>
+              <Link href="/designs" className={designsPill}>
                 Your designs
               </Link>
             )}
-            <Link href={`/design/new/${selected.slug}`} className={nextPill}>
+            <Link href={`/design/new/${selected.slug}`} className={`${nextPill} ml-auto`}>
               {onSelected.length ? "New design" : "Design it"}
               <DrawnArrow />
             </Link>
