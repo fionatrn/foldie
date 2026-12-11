@@ -383,6 +383,24 @@ export function NetEditor() {
             }}
           />
           </div>
+          {/* Back to the templates, leaving them as they were: the net worked on here is let go. */}
+          <div className="flex justify-start">
+            <button
+              type="button"
+              className={`${nextPill} whitespace-nowrap pl-[18px]! pr-5!`}
+              onClick={() => {
+                try {
+                  localStorage.removeItem(CUSTOM_NET_KEY);
+                } catch {
+                  /* nothing kept to let go of */
+                }
+                router.push("/templates");
+              }}
+            >
+              <DrawnArrow back />
+              Templates
+            </button>
+          </div>
         </section>
 
         <div className="flex flex-col justify-between gap-5 lg:min-h-0">
