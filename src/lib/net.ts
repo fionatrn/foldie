@@ -205,7 +205,7 @@ export function foldTree(net: Pick<NetTemplate, "faces" | "tabs" | "root">): Fol
  * Printed side faces +z when flat; faces fold away from the viewer (−z), so the
  * print ends up outside.
  */
-export function foldTransforms(net: NetTemplate, progress: number): Map<string, Mat> {
+export function foldTransforms(net: Pick<NetTemplate, "faces" | "tabs" | "root">, progress: number): Map<string, Mat> {
   const tree = foldTree(net);
   const faces = new Map(net.faces.map((f) => [f.id, f]));
   const out = new Map<string, Mat>();
@@ -243,4 +243,152 @@ export function camera(yawDeg: number, pitchDeg: number): Mat {
   const sp = Math.sin(p);
   // rows: screen x, screen up, towards viewer
   return [cf, sf, 0, 0, -sp * sf, sp * cf, -cp, 0, cp * sf, -cp * cf, -sp, 0];
+}
+
+/** Outer size of the folded shape in mm (net units are mm), times `scale`: width, depth, height. */
+export function foldedSize(net: NetTemplate, scale = 1): [number, number, number] {
+  const transforms = foldTransforms(net, 1);
+  const lo = [Infinity, Infinity, Infinity];
+  const hi = [-Infinity, -Infinity, -Infinity];
+  for (const f of net.faces)
+    for (const [x, y] of f.points) {
+      const p = apply(transforms.get(f.id)!, [x, y, 0]);
+      for (let i = 0; i < 3; i++) {
+        lo[i] = Math.min(lo[i], p[i]);
+        hi[i] = Math.max(hi[i], p[i]);
+      }
+    }
+  return hi.map((h, i) => Math.round((h - lo[i]) * scale)) as [number, number, number];
+}
+
+/** Every two cut edges that meet once the net is folded: the seams glued shut. */
+function seams(net: Pick<NetTemplate, "faces" | "root">): [EdgeInfo, EdgeInfo][] {
+  const plain = { ...net, tabs: [] };
+  const tree = foldTree(plain);
+  const transforms = foldTransforms(plain, 1);
+  const at = (face: string, p: Vec2) => {
+    const q = apply(transforms.get(face)!, [p[0], p[1], 0]);
+    return q.map((v) => Math.round(v * 10)).join(",");
+  };
+  const open = new Map<string, EdgeInfo>();
+  const pairs: [EdgeInfo, EdgeInfo][] = [];
+  for (const e of classifyEdges(plain)) {
+    if (e.kind !== "cut" || !tree.has(e.face)) continue;
+    const k = [at(e.face, e.a), at(e.face, e.b)].sort().join("|");
+    const mate = open.get(k);
+    if (mate) {
+      open.delete(k);
+      pairs.push([mate, e]);
+    } else open.set(k, e);
+  }
+  return pairs;
+}
+
+/** The cut edges, as "face:edge", that meet another once folded: no page can grow there. */
+export function seamEdges(net: Pick<NetTemplate, "faces" | "root">): Set<string> {
+  return new Set(seams(net).flatMap((pair) => pair.map((e) => `${e.face}:${e.edge}`)));
+}
+
+/**
+ * Glue tabs for a net, worked out from its folded shape: every two cut edges that meet once folded
+ * are glued, the tab going on the page farther from the base (the later one when as far).
+ * A cut edge that meets none stays open, as the top of a box without a lid.
+ */
+export function autoTabs(net: Pick<NetTemplate, "faces" | "root">): Tab[] {
+  const tree = foldTree({ ...net, tabs: [] });
+  const depth = (id: string): number => {
+    const link = tree.get(id);
+    return link ? 1 + depth(link.parent) : 0;
+  };
+  const order = new Map(net.faces.map((f, i) => [f.id, i]));
+  const later = (x: EdgeInfo) => [depth(x.face), order.get(x.face)!] as const;
+  return seams(net).map(([mate, e]) => {
+    const [dm, om] = later(mate);
+    const [de, oe] = later(e);
+    const carrier = de > dm || (de === dm && oe > om) ? e : mate;
+    return { face: carrier.face, edge: carrier.edge };
+  });
+}
+
+/** The pages lying in the same plane as page `id` once folded, `id` among them: with the base, what the shape stands on. */
+export function samePlane(net: NetTemplate, id: string): Set<string> {
+  const t = foldTransforms(net, 1);
+  const m = t.get(id);
+  if (!m) return new Set();
+  const n = [m[2], m[6], m[10]];
+  const o = [m[3], m[7], m[11]];
+  return new Set(
+    net.faces
+      .filter((f) => {
+        const k = t.get(f.id);
+        if (!k) return false;
+        const facing = Math.abs(k[2] * n[0] + k[6] * n[1] + k[10] * n[2]) > 0.9999;
+        return facing && f.points.every((p) => {
+          const w = apply(k, [p[0], p[1], 0]);
+          return Math.abs((w[0] - o[0]) * n[0] + (w[1] - o[1]) * n[1] + (w[2] - o[2]) * n[2]) < 0.05;
+        });
+      })
+      .map((f) => f.id),
+  );
+}
+
+/**
+ * The fold angles (0–180°) at which page `id` — with every page hanging off it — brings one of its cut
+ * edges exactly onto a cut edge of another page, so the two meet cleanly once folded. Nearest first is
+ * left to the caller; each angle is given once.
+ */
+export function meetingFolds(net: NetTemplate, id: string): number[] {
+  const tree = foldTree(net);
+  if (!tree.get(id)) return [];
+  const under = (f: string) => {
+    for (let x: string | undefined = f; x; x = tree.get(x)?.parent) if (x === id) return true;
+    return false;
+  };
+  const cuts = classifyEdges(net).filter((e) => e.kind !== "fold");
+  const mine = cuts.filter((e) => under(e.face));
+  const others = cuts.filter((e) => !under(e.face));
+  if (!mine.length || !others.length) return [];
+
+  const at = (deg: number) => foldTransforms({ ...net, faces: net.faces.map((f) => (f.id === id ? { ...f, fold: deg } : f)) }, 1);
+  const ends = (t: Map<string, Mat>, e: EdgeRef): [Vec3, Vec3] => {
+    const m = t.get(e.face)!;
+    return [apply(m, [e.a[0], e.a[1], 0]), apply(m, [e.b[0], e.b[1], 0])];
+  };
+  const dist = (p: Vec3, q: Vec3) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+  // The other pages stay put whatever this fold does.
+  const still = at(0);
+  const fixed = others.map((e) => ends(still, e));
+  const gap = (deg: number, i: number, j: number) => {
+    const [a, b] = ends(at(deg), mine[i]);
+    const [c, d] = fixed[j];
+    return Math.min(Math.max(dist(a, c), dist(b, d)), Math.max(dist(a, d), dist(b, c)));
+  };
+
+  // A coarse sweep for each pair of edges, then each low dip narrowed down to where they truly meet.
+  const STEP = 2;
+  const sweep: Vec3[][][] = [];
+  for (let deg = 0; deg <= 180; deg += STEP) {
+    const t = at(deg);
+    sweep.push(mine.map((e) => ends(t, e)));
+  }
+  const found: number[] = [];
+  for (let i = 0; i < mine.length; i++)
+    for (let j = 0; j < others.length; j++) {
+      const [c, d] = fixed[j];
+      const len = dist(c, d);
+      const g = sweep.map((row) => Math.min(Math.max(dist(row[i][0], c), dist(row[i][1], d)), Math.max(dist(row[i][0], d), dist(row[i][1], c))));
+      for (let k = 0; k < g.length; k++) {
+        if (g[k] > len * 0.35 || (k > 0 && g[k - 1] < g[k]) || (k < g.length - 1 && g[k + 1] < g[k])) continue;
+        let [lo, hi] = [Math.max(0, (k - 1) * STEP), Math.min(180, (k + 1) * STEP)];
+        for (let n = 0; n < 60; n++) {
+          const m1 = lo + (hi - lo) / 3;
+          const m2 = hi - (hi - lo) / 3;
+          if (gap(m1, i, j) < gap(m2, i, j)) hi = m2;
+          else lo = m1;
+        }
+        const deg = (lo + hi) / 2;
+        if (gap(deg, i, j) < 0.02 && !found.some((f) => Math.abs(f - deg) < 0.05)) found.push(Math.round(deg * 1000) / 1000);
+      }
+    }
+  return found.sort((a, b) => a - b);
 }

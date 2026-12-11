@@ -15,7 +15,18 @@ const startOverPill = `${pill} bg-ink text-white hover:bg-ink-soft`;
  * the heading in the display face and a cross to close it. Keeping the design is the
  * easy way out: it has the focus, and Escape or a press beside the card picks it.
  */
-export function StartOverDialog({ onKeep, onStartOver }: { onKeep: () => void; onStartOver: () => void }) {
+export function StartOverDialog({
+  onKeep,
+  onStartOver,
+  text: said = "Every page turns blank again.",
+  keepLabel = "Keep my design",
+}: {
+  onKeep: () => void;
+  onStartOver: () => void;
+  /** What starting over does. */
+  text?: string;
+  keepLabel?: string;
+}) {
   const keep = useRef<HTMLButtonElement>(null);
   const card = useRef<HTMLDivElement>(null);
   // The latest onKeep, so focus is set once, when the dialog opens, not on every render.
@@ -69,11 +80,11 @@ export function StartOverDialog({ onKeep, onStartOver }: { onKeep: () => void; o
           </button>
         </div>
         <p id="start-over-text" className="mt-3">
-          Every page turns blank again.
+          {said}
         </p>
         <div className="mt-6 flex flex-wrap justify-end gap-3">
           <button ref={keep} type="button" className={keepPill} onClick={onKeep}>
-            Keep my design
+            {keepLabel}
           </button>
           <button type="button" className={startOverPill} onClick={onStartOver}>
             Start over

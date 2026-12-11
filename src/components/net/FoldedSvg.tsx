@@ -26,6 +26,8 @@ type Props = {
   className?: string;
   /** Screen width of the lines (a CSS length), when not LINE: see `smallLine`. */
   line?: string;
+  /** The colour of a side's inside, where it is not the usual pale grey. */
+  backs?: Record<string, string>;
 };
 
 export type Framing = { centre: Vec3; half: number };
@@ -122,6 +124,7 @@ export function FoldedSvg({
   frame,
   className,
   line: width,
+  backs,
 }: Props) {
   const transforms = foldTransforms(net, progress);
   const cam = view ?? camera(yaw, pitch);
@@ -250,7 +253,7 @@ export function FoldedSvg({
                   onClick={onSelect ? (e) => onSelect(face.id, front ? elementUnder(face, m, e) : undefined) : undefined}
                   className={onSelect ? "pointer-events-auto cursor-pointer" : undefined}
                 >
-                  {!front && <polygon points={poly} fill="#F3F1EE" />}
+                  {!front && <polygon points={poly} fill={backs?.[face.id] ?? "#F3F1EE"} />}
                   {art && (
                     <>
                       <clipPath id={`${idPrefix}-${face.id}-lines`}>

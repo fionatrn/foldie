@@ -12,16 +12,20 @@ type Props = {
   selected?: string | null;
   onSelect?: (faceId: string) => void;
   spin?: boolean;
+  /** Start laid out flat rather than folded. */
+  startFlat?: boolean;
   /** Accessible name for the turnable picture, e.g. "Cube, folded". */
   label?: string;
   className?: string;
+  /** The colour of a side's inside, where it is not the usual pale grey. */
+  backs?: Record<string, string>;
 };
 
 /** Folded preview you can drag to turn, with a slider that folds and unfolds the net. */
-export function FoldViewer({ net, design, idPrefix, selected, onSelect, spin, label, className }: Props) {
+export function FoldViewer({ net, design, idPrefix, selected, onSelect, spin, startFlat, label, className, backs }: Props) {
   const [yaw, setYaw] = useState(-32);
   const [pitch, setPitch] = useState(24);
-  const [progress, setProgress] = useState(1);
+  const [progress, setProgress] = useState(startFlat ? 0 : 1);
   const drag = useRef<{ x: number; y: number; yaw: number; pitch: number; moved: boolean } | null>(null);
   const [spinning, setSpinning] = useState(!!spin);
 
@@ -76,6 +80,7 @@ export function FoldViewer({ net, design, idPrefix, selected, onSelect, spin, la
           pitch={pitch}
           selected={selected}
           onSelect={onSelect}
+          backs={backs}
           className="h-full w-full"
         />
       </div>

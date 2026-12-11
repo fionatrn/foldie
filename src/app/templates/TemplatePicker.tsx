@@ -12,7 +12,7 @@ import { SiteHeader } from "@/components/SiteNav";
 import { Steps } from "@/components/Steps";
 import { TurnHint } from "@/components/TurnHint";
 import { smallLine } from "@/lib/line";
-import { apply, foldTransforms, netBounds, type NetTemplate } from "@/lib/net";
+import { netBounds } from "@/lib/net";
 import { EXAMPLE_DESIGNS, TEMPLATES } from "@/lib/templates";
 
 /* eslint-disable @next/next/no-img-element -- static SVG icon */
@@ -25,22 +25,6 @@ const TILE_BG: Record<string, string> = {
   pyramid: "#E7EDF3",
   "tent-card": "#F8F4EF",
 };
-
-/** Outer size of the folded shape in mm (net units are mm), e.g. "50 × 50 × 50 mm". */
-function foldedSize(net: NetTemplate) {
-  const transforms = foldTransforms(net, 1);
-  const lo = [Infinity, Infinity, Infinity];
-  const hi = [-Infinity, -Infinity, -Infinity];
-  for (const f of net.faces)
-    for (const [x, y] of f.points) {
-      const p = apply(transforms.get(f.id)!, [x, y, 0]);
-      for (let i = 0; i < 3; i++) {
-        lo[i] = Math.min(lo[i], p[i]);
-        hi[i] = Math.max(hi[i], p[i]);
-      }
-    }
-  return `${hi.map((h, i) => Math.round(h - lo[i])).join(" × ")} mm`;
-}
 
 function Fact({ label, value }: { label: string; value: string | number }) {
   return (
@@ -71,7 +55,6 @@ export function TemplatePicker() {
             <p className="mt-3">{selected.blurb}</p>
             <dl className="mt-6 border-b-[length:var(--line)] border-dashed border-ink-soft/40">
               <Fact label="Pages" value={selected.faces.length} />
-              <Fact label="Size" value={foldedSize(selected)} />
               <Fact label="Glue tabs" value={selected.tabs.length} />
             </dl>
           </div>

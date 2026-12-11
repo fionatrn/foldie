@@ -303,6 +303,13 @@ body {
   }
 }
 
+/* In the net editor, whatever a dragged corner or page has settled against glows pink and pulses while it stays there. */
+@keyframes snap-glow {
+  50% {
+    opacity: 0.35;
+  }
+}
+
 /* Hover tips (src/components/HoverTips.tsx) grow in from the side they point to. */
 @keyframes tip-in {
   from {

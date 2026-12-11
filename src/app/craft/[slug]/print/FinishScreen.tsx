@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { appGrid, appPage, nextPill, outlinePill, panel, scrollBody, scrollPanel, text } from "@/components/appStyles";
 import { ButtonLink } from "@/components/Button";
 import { FoldViewer } from "@/components/net/FoldViewer";
-import { PrintSheet, sheetInfo } from "@/components/PrintSheet";
+import { fitA4Scale, PrintSheet, sheetInfo } from "@/components/PrintSheet";
 import { SiteHeader } from "@/components/SiteNav";
 import { Steps } from "@/components/Steps";
+import { foldedSize } from "@/lib/net";
 import { useProject } from "@/lib/useProject";
 
 const HOW = [
@@ -16,8 +18,17 @@ const HOW = [
   ["Glue", "Tabs go inside. Close the last page gently, then hold for a minute."],
 ];
 
+const scaleKey = (slug: string) => `foldie-scale-${slug}`;
+/** The smallest the shape prints at, as a share of the template's own size. */
+const MIN_SCALE = 0.3;
+
 export function FinishScreen({ slug }: { slug: string }) {
   const { net, design } = useProject(slug);
+  /** How large the shape prints, as a share of the template's own size; kept per template in this browser. */
+  const [scale, setScaleState] = useState(() => {
+    const kept = Number(typeof localStorage === "undefined" ? NaN : localStorage.getItem(scaleKey(slug)));
+    return kept > 0 ? kept : null;
+  });
   if (!net) {
     return (
       <main className="grid flex-1 place-items-center p-10 text-center">
@@ -27,7 +38,20 @@ export function FinishScreen({ slug }: { slug: string }) {
       </main>
     );
   }
-  const info = sheetInfo(net);
+  const fit = fitA4Scale(net);
+  const largest = Math.max(fit, MIN_SCALE);
+  // The template's own size, or smaller where that would not fit on A4.
+  const shown = Math.min(scale ?? Math.min(1, fit), largest);
+  const setScale = (next: number) => {
+    setScaleState(next);
+    try {
+      localStorage.setItem(scaleKey(slug), String(next));
+    } catch {
+      /* storage full: keep it for this visit */
+    }
+  };
+  const info = sheetInfo(net, shown);
+  const size = foldedSize(net, shown);
 
   const downloadSvg = () => {
     const svg = document.querySelector("#print-sheet svg");
@@ -76,6 +100,31 @@ export function FinishScreen({ slug }: { slug: string }) {
               ))}
             </ul>
 
+            <label className="mt-6 block">
+              <span className="mb-2 flex justify-between gap-4">
+                Size <span className="tabular-nums">{size.join(" × ")} mm</span>
+              </span>
+              <input
+                type="range"
+                min={MIN_SCALE}
+                max={largest}
+                step={0.01}
+                value={shown}
+                onChange={(e) => setScale(Number(e.target.value))}
+                className="foldie-range w-full"
+              />
+            </label>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {fit >= 1 && (
+                <button type="button" aria-pressed={shown === 1} onClick={() => setScale(1)} className={`${outlinePill} ${shown === 1 ? "border-dusk! bg-[#CFD9E4]!" : ""}`}>
+                  Original
+                </button>
+              )}
+              <button type="button" aria-pressed={shown === largest} onClick={() => setScale(largest)} className={`${outlinePill} ${shown === largest ? "border-dusk! bg-[#CFD9E4]!" : ""}`}>
+                Largest on A4
+              </button>
+            </div>
+
             <div className="mt-6 flex flex-col gap-3">
               <button type="button" onClick={() => window.print()} className={`${nextPill} justify-center py-2.5`}>
                 Print or save as PDF
@@ -110,7 +159,7 @@ export function FinishScreen({ slug }: { slug: string }) {
           </div>
         </section>
       </main>
-      <PrintSheet net={net} design={design} id="print-sheet" />
+      <PrintSheet net={net} design={design} id="print-sheet" scale={shown} />
     </div>
   );
 }
