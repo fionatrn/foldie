@@ -28,6 +28,7 @@ import {
   type FaceDesign,
   type FaceElement,
   type PatternId,
+  type PhotoPlace,
   type TextLook,
 } from "@/lib/design";
 import { pasteElement } from "@/lib/elements";
@@ -126,6 +127,31 @@ type ToolId = (typeof TOOLS)[number]["id"];
 /** The tool whose card works on each kind of element. */
 const TOOL_OF: Record<FaceElement["kind"], ToolId> = { text: "text", sticker: "stickers", label: "labels" };
 
+/** What was copied: a text or sticker kept whole (font, size, turn, colour), or a page's photo with its place. */
+type Clip = { kind: "element"; el: FaceElement } | { kind: "photo"; image: string; photo?: PhotoPlace };
+
+/** What is picked on `onPage`, as it would be copied. */
+function clipOf(onPage: FaceDesign, active: string | null): Clip | null {
+  if (active === PHOTO_ID) return onPage.image ? { kind: "photo", image: onPage.image, photo: onPage.photo } : null;
+  const el = onPage.elements.find((e) => e.id === active);
+  return el ? { kind: "element", el } : null;
+}
+
+/** The words a copy puts on the system clipboard: a text's own, none for a sticker or photo. */
+const clipText = (clip: Clip) => (clip.kind === "element" && clip.el.kind !== "sticker" ? clip.el.text : "");
+
+/** `onPage` with the picked text, sticker or photo taken off. */
+function without(onPage: FaceDesign, active: string): FaceDesign {
+  return active === PHOTO_ID ? { ...onPage, image: undefined, photo: undefined } : { ...onPage, elements: onPage.elements.filter((e) => e.id !== active) };
+}
+
+/** `onPage` with `clip` pasted on, and the id of what was pasted, to pick. A photo takes the place of the page's own. */
+function withPasted(onPage: FaceDesign, face: Face, clip: Clip): [FaceDesign, string] {
+  if (clip.kind === "photo") return [{ ...onPage, image: clip.image, photo: clip.photo }, PHOTO_ID];
+  const el = pasteElement(clip.el, face, onPage.elements);
+  return [{ ...onPage, elements: [...onPage.elements, el] }, el.id];
+}
+
 /** A field has the keys: the shortcuts here leave them to it. */
 function isTyping() {
   const a = document.activeElement;
@@ -207,8 +233,8 @@ export function CraftingZone({ slug }: { slug: string }) {
   }, []);
   /** The look new text starts in: the font, ink, weight and alignment picked last. */
   const [look, setLook] = useState<TextLook>({});
-  /** The text or sticker last copied or cut here, kept whole (font, size, turn, colour). */
-  const copied = useRef<FaceElement | null>(null);
+  /** The text, sticker or photo last copied or cut here. */
+  const [clip, setClip] = useState<Clip | null>(null);
   /** The tool whose card is open. */
   const [tool, setTool] = useState<ToolId>("background");
   /** How far the shape is folded: 0 is the flat net you work on, 1 the finished shape. */
@@ -236,34 +262,33 @@ export function CraftingZone({ slug }: { slug: string }) {
     foldGlide.current = requestAnimationFrame(step);
   };
 
-  // Ctrl/⌘ + C, X and V copy, cut and paste the picked text or sticker, onto this page or another one.
+  // Ctrl/⌘ + C, X and V copy, cut and paste the picked text, sticker or photo, onto this page or another one.
   // Text copied from elsewhere pastes as a new text. While typing, the keys do what they always do.
   useEffect(() => {
     if (!net) return;
     const pageId = selected;
     const face = net.faces.find((f) => f.id === pageId);
     const onPage = (pageId && design[pageId]) || BLANK_FACE;
-    const picked = onPage.elements.find((e) => e.id === active);
+    const picked = clipOf(onPage, active);
     const onCopy = (e: ClipboardEvent) => {
-      if (!picked || !pageId || isTyping() || window.getSelection()?.toString()) return;
+      if (!picked || !pageId || !active || isTyping() || window.getSelection()?.toString()) return;
       e.preventDefault();
-      e.clipboardData?.setData("text/plain", picked.kind === "sticker" ? "" : picked.text);
-      copied.current = picked;
+      e.clipboardData?.setData("text/plain", clipText(picked));
+      setClip(picked);
       if (e.type !== "cut") return;
-      setDesign({ ...design, [pageId]: { ...onPage, elements: onPage.elements.filter((x) => x !== picked) } });
+      setDesign({ ...design, [pageId]: without(onPage, active) });
       setActive(null);
     };
     const onPaste = (e: ClipboardEvent) => {
       if (!face || isTyping()) return;
       const text = (e.clipboardData?.getData("text/plain") ?? "").trim();
-      const last = copied.current;
-      const mine = last && (!text || (last.kind !== "sticker" && text === last.text.trim())) ? last : null;
-      const from: FaceElement | null = mine ?? (text ? { ...textOn(face, text.slice(0, 200)), ...look } : null);
+      const mine = clip && (!text || text === clipText(clip).trim()) ? clip : null;
+      const from: Clip | null = mine ?? (text ? { kind: "element", el: { ...textOn(face, text.slice(0, 200)), ...look } } : null);
       if (!from) return;
       e.preventDefault();
-      const el = pasteElement(from, face, onPage.elements);
-      setDesign({ ...design, [face.id]: { ...onPage, elements: [...onPage.elements, el] } });
-      setActive(el.id);
+      const [next, id] = withPasted(onPage, face, from);
+      setDesign({ ...design, [face.id]: next });
+      setActive(id);
     };
     document.addEventListener("copy", onCopy);
     document.addEventListener("cut", onCopy);
@@ -273,7 +298,7 @@ export function CraftingZone({ slug }: { slug: string }) {
       document.removeEventListener("cut", onCopy);
       document.removeEventListener("paste", onPaste);
     };
-  }, [net, design, selected, active, look, setDesign]);
+  }, [net, design, selected, active, look, clip, setDesign]);
 
   // Ctrl/⌘ + Z undoes the last change, and again the one before; Ctrl/⌘ + Shift + Z or Ctrl + Y brings it back.
   // While a field is being written in, the keys undo the writing there instead.
@@ -356,6 +381,7 @@ export function CraftingZone({ slug }: { slug: string }) {
   const current: FaceDesign = (selected && design[selected]) || BLANK_FACE;
   /** The picked text or sticker, if any. */
   const activeEl = current.elements.find((e) => e.id === active) ?? null;
+  const photoPicked = active === PHOTO_ID && !!current.image;
 
   /** Shows `msg` for a moment. */
   const flash = (msg: string) => {
@@ -443,9 +469,25 @@ export function CraftingZone({ slug }: { slug: string }) {
     update({ elements: [...current.elements, el] });
     setActive(el.id);
   };
-  const deleteElement = () => {
-    if (!activeEl) return;
-    update({ elements: current.elements.filter((e) => e.id !== activeEl.id) });
+  /** Keeps the picked text, sticker or photo to paste, here or on another page, and puts a text's words on the system clipboard too. */
+  const copyPicked = () => {
+    const c = clipOf(current, active);
+    if (!c) return;
+    setClip(c);
+    navigator.clipboard?.writeText(clipText(c)).catch(() => {});
+  };
+  /** What was copied, onto this page, picked, with the net laid flat and the page close up. */
+  const pasteClip = () => {
+    if (!face || !clip) return;
+    const [next, id] = withPasted(current, face, clip);
+    setDesign({ ...design, [face.id]: next });
+    pickElement(id, next);
+    foldTo(0);
+    workspace.current?.zoomToPage(face.id);
+  };
+  const deletePicked = () => {
+    if (!active || !(activeEl || photoPicked)) return;
+    update(without(current, active));
     setActive(null);
   };
   const closeConfirm = () => {
@@ -536,14 +578,24 @@ export function CraftingZone({ slug }: { slug: string }) {
 
           {/* Over the piece: the way back to a custom net's editor, and the bar for the picked text.
               Centred over the same stretch as the fold bar along the bottom, so the two line up. */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center gap-2 px-2 text-center lg:left-[512px] lg:right-[344px] lg:top-[22px]">
+          <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center-safe gap-2 px-2 text-center lg:left-[512px] lg:right-[344px] lg:top-[22px]">
             {slug === "custom" && (
               <Link href="/templates/new" className={`pointer-events-auto ${text} ${quietLink}`}>
                 ← Change the net
               </Link>
             )}
-            {activeEl && (
-              <TextBar el={activeEl} swatches={swatches} onMix={saveColour} onStyle={styleElement} onDuplicate={duplicateElement} onDelete={deleteElement} />
+            {(activeEl || photoPicked || (face && clip)) && (
+              <TextBar
+                el={activeEl}
+                photo={photoPicked}
+                swatches={swatches}
+                onMix={saveColour}
+                onStyle={styleElement}
+                onCopy={activeEl || photoPicked ? copyPicked : undefined}
+                onPaste={clip ? pasteClip : undefined}
+                onDuplicate={activeEl ? duplicateElement : undefined}
+                onDelete={activeEl || photoPicked ? deletePicked : undefined}
+              />
             )}
           </div>
 

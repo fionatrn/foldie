@@ -7,17 +7,23 @@ import { iconStroke } from "@/lib/line";
 import { ColourRow } from "./ColourRow";
 import { AUTO_INK } from "./SwatchButton";
 
-/** Off: ink, tinted on hover. On: filled in dusk. The same as the tools in the rail. */
+/** Off: ink, tinted on hover. On: filled in dusk. Round and as large as the view buttons in the bar along the bottom. */
 const toggle = (on: boolean) =>
-  `grid size-9 shrink-0 place-items-center rounded-[12px] transition-colors ${
+  `grid size-[42px] shrink-0 place-items-center rounded-full transition-colors ${
     on ? "bg-dusk text-white" : "text-ink hover:bg-[#E7EDF3] hover:text-dusk"
   }`;
 
 const popover = `${panel} absolute left-0 top-full z-20 mt-2 p-3.5 ${text} motion-safe:animate-[pop_160ms_ease-out] origin-top-left`;
 
+/**
+ * How large the bar's icons show, in px. They are drawn on a 22 grid about 13 across, so at this
+ * size they come out as large as the view buttons' icons in the bar along the bottom.
+ */
+const ICON = 27;
+
 function Icon({ children }: { children: ReactNode }) {
   return (
-    <svg width="24" height="24" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth={iconStroke(24, 22)} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg width={ICON} height={ICON} viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth={iconStroke(ICON, 22)} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       {children}
     </svg>
   );
@@ -36,26 +42,36 @@ function Divider() {
 
 /**
  * What the picked text can be set in, floating over the stage while a text is
- * picked: font, ink, bold, italic, underline, alignment, and a copy or bin.
- * A picked sticker gets the same bar with its ink, a copy and a bin; a text sticker its font too.
+ * picked: font, ink, bold, italic, underline, alignment, then copy, paste, duplicate and bin.
+ * A picked sticker gets the same bar with its ink and the rest; a text sticker its font too.
+ * A picked photo gets copy, paste and bin alone; a page with nothing picked, once something
+ * is copied, paste alone. Each of those shows only when it is passed.
  * Pressing it never takes focus, so a text being written stays in its field; only the fields of a
  * colour being mixed do.
  */
 export function TextBar({
   el,
+  photo = false,
   swatches,
   onMix,
   onStyle,
+  onCopy,
+  onPaste,
   onDuplicate,
   onDelete,
 }: {
-  el: FaceElement;
+  /** The picked text or sticker; none for the photo or the page. */
+  el: FaceElement | null;
+  /** The page's photo is the picked thing. */
+  photo?: boolean;
   swatches: Swatch[];
   /** Keeps a newly mixed colour with the saved ones. */
   onMix: (hex: string) => void;
   onStyle: (patch: TextLook) => void;
-  onDuplicate: () => void;
-  onDelete: () => void;
+  onCopy?: () => void;
+  onPaste?: () => void;
+  onDuplicate?: () => void;
+  onDelete?: () => void;
 }) {
   const [open, setOpen] = useState<"font" | "ink" | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -77,8 +93,56 @@ export function TextBar({
     };
   }, [open]);
 
+  const what = !el ? (photo ? "Photo" : "Page") : el.kind === "text" ? "Text" : el.kind === "label" ? "Text sticker" : "Sticker";
+  const edit = (
+    <>
+      {onCopy && (
+        <button type="button" aria-label="Copy" data-tip="Copy" onClick={onCopy} className={toggle(false)}>
+          <Icon>
+            <rect x="7.5" y="7.5" width="10" height="10" rx="2" />
+            <path d="M14.5 4.5h-8a2 2 0 0 0-2 2v8" />
+          </Icon>
+        </button>
+      )}
+      {onPaste && (
+        <button type="button" aria-label="Paste" data-tip="Paste" onClick={onPaste} className={toggle(false)}>
+          <Icon>
+            <path d="M8 5H6.5a2 2 0 0 0-2 2v9.5a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H14" />
+            <rect x="8" y="3.5" width="6" height="3" rx="1.2" />
+          </Icon>
+        </button>
+      )}
+      {onDuplicate && (
+        <button type="button" aria-label="Duplicate" data-tip="Duplicate" onClick={onDuplicate} className={toggle(false)}>
+          <Icon>
+            <rect x="4.5" y="4.5" width="13" height="13" rx="2.5" />
+            <path d="M11 8v6M8 11h6" />
+          </Icon>
+        </button>
+      )}
+      {onDelete && (
+        <button type="button" aria-label="Delete" data-tip="Delete" onClick={onDelete} className={toggle(false)}>
+          <Icon>
+            <path d="M4.5 6.5h13M9 6.5V4.5h4v2M6.5 6.5l.8 11h7.4l.8-11" />
+          </Icon>
+        </button>
+      )}
+    </>
+  );
+  if (!el) {
+    return (
+      <div
+        role="toolbar"
+        aria-label={what}
+        onMouseDown={(e) => e.preventDefault()}
+        className={`${panel} pointer-events-auto flex w-max max-w-full items-center justify-center gap-0.5 min-h-[58px] rounded-[29px] px-3 py-1.5 lg:max-w-[calc(100vw-576px)] motion-safe:animate-[pop_160ms_ease-out]`}
+      >
+        {edit}
+      </div>
+    );
+  }
+
   const isText = el.kind === "text";
-  const what = isText ? "Text" : el.kind === "label" ? "Text sticker" : "Sticker";
   const font = fontOf(el.kind === "sticker" ? {} : el);
   const align = (isText && el.align) || "center";
   const nextAlign = TEXT_ALIGNS[(TEXT_ALIGNS.indexOf(align) + 1) % TEXT_ALIGNS.length];
@@ -93,7 +157,7 @@ export function TextBar({
       role="toolbar"
       aria-label={what}
       onMouseDown={(e) => e.target instanceof HTMLInputElement || e.preventDefault()}
-      className={`${panel} pointer-events-auto flex flex-wrap items-center justify-center gap-0.5 rounded-full px-2 py-1.5 motion-safe:animate-[pop_160ms_ease-out]`}
+      className={`${panel} pointer-events-auto flex w-max max-w-full flex-wrap items-center justify-center gap-0.5 min-h-[58px] rounded-[29px] px-3 py-1.5 lg:max-w-[calc(100vw-576px)] motion-safe:animate-[pop_160ms_ease-out]`}
     >
       {el.kind !== "sticker" && (
       <div className="relative">
@@ -104,7 +168,7 @@ export function TextBar({
           aria-haspopup="true"
           aria-expanded={open === "font"}
           onClick={() => setOpen(open === "font" ? null : "font")}
-          className={`flex h-9 items-center gap-1.5 rounded-[12px] px-3 ${text} transition-colors ${
+          className={`flex h-[42px] items-center gap-1.5 rounded-full px-4 ${text} transition-colors ${
             open === "font" ? "bg-[#E7EDF3] text-dusk" : "text-ink hover:bg-[#E7EDF3] hover:text-dusk"
           }`}
         >
@@ -151,7 +215,7 @@ export function TextBar({
           className={`${toggle(false)} ${open === "ink" ? "bg-[#E7EDF3]" : ""}`}
         >
           <span
-            className={`block size-[22px] rounded-full border-[length:var(--line)] border-ink-soft/30 ${el.color ? "" : AUTO_INK}`}
+            className={`block size-6 rounded-full border-[length:var(--line)] border-ink-soft/30 ${el.color ? "" : AUTO_INK}`}
             style={el.color ? { background: el.color } : undefined}
           />
         </button>
@@ -186,7 +250,7 @@ export function TextBar({
       <Divider />
       <button type="button" aria-label="Bold" data-tip="Bold" aria-pressed={!!el.bold} onClick={() => onStyle({ bold: !el.bold })} className={toggle(!!el.bold)}>
         <Icon>
-          <path d="M7 4.5h4.5a3 3 0 0 1 0 6H7zM7 10.5h5.5a3.5 3.5 0 0 1 0 7H7z" strokeWidth={iconStroke(24, 22) * 1.3} />
+          <path d="M7 4.5h4.5a3 3 0 0 1 0 6H7zM7 10.5h5.5a3.5 3.5 0 0 1 0 7H7z" strokeWidth={iconStroke(ICON, 22) * 1.3} />
         </Icon>
       </button>
       <button type="button" aria-label="Italic" data-tip="Italic" aria-pressed={!!el.italic} onClick={() => onStyle({ italic: !el.italic })} className={toggle(!!el.italic)}>
@@ -221,17 +285,7 @@ export function TextBar({
       )}
 
       <Divider />
-      <button type="button" aria-label="Duplicate" data-tip="Duplicate" onClick={onDuplicate} className={toggle(false)}>
-        <Icon>
-          <rect x="7.5" y="7.5" width="10" height="10" rx="2" />
-          <path d="M14.5 4.5h-8a2 2 0 0 0-2 2v8" />
-        </Icon>
-      </button>
-      <button type="button" aria-label="Delete" data-tip="Delete" onClick={onDelete} className={toggle(false)}>
-        <Icon>
-          <path d="M4.5 6.5h13M9 6.5V4.5h4v2M6.5 6.5l.8 11h7.4l.8-11" />
-        </Icon>
-      </button>
+      {edit}
     </div>
   );
 }
