@@ -892,6 +892,30 @@ describe("crafting zone: tool rows", () => {
     await user.click(cards[1]);
     expect(cards[1]).toHaveAttribute("aria-pressed", "false");
   });
+
+  it("copies the picked photo from the bar, pastes it onto another page, and bins it there", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(
+      "foldie:design:cube",
+      JSON.stringify({ front: { fill: "#FFFFFF", pattern: "none", image: "data:image/png;base64,AAAA", elements: [] } }),
+    );
+    renderOnLid();
+    await openTool(user, "Photo");
+    const card = () => within(within(tools()).getByRole("group", { name: "Photos" })).getByRole("button", { name: "Photo 1" });
+    await user.click(card());
+    const bar = () => screen.getByRole("toolbar", { name: "Photo" });
+    expect(within(bar()).queryByRole("button", { name: "Duplicate" })).not.toBeInTheDocument();
+    expect(within(bar()).queryByRole("button", { name: "Paste" })).not.toBeInTheDocument();
+    await user.click(within(bar()).getByRole("button", { name: "Copy" }));
+
+    await pickAnother(user, "Base");
+    await user.click(within(screen.getByRole("toolbar", { name: "Page" })).getByRole("button", { name: "Paste" }));
+    expect(card()).toHaveAttribute("aria-pressed", "true");
+
+    await user.click(within(bar()).getByRole("button", { name: "Delete" }));
+    expect(card()).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByRole("toolbar", { name: "Photo" })).not.toBeInTheDocument();
+  });
 });
 
 describe("crafting zone: the text bar", () => {
@@ -973,6 +997,23 @@ describe("crafting zone: the text bar", () => {
     await addText(user);
     for (const t of within(surface()).getAllByText("your text", { selector: "tspan" }))
       expect(t.closest("text")).toHaveAttribute("font-weight", "700");
+  });
+
+  it("copies the picked text from the bar and pastes it onto another page with the bar there", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addText(user);
+    expect(within(textBar()).queryByRole("button", { name: "Paste" })).not.toBeInTheDocument();
+    await user.click(within(textBar()).getByRole("button", { name: "Copy" }));
+    expect(within(textBar()).getByRole("button", { name: "Paste" })).toBeInTheDocument();
+
+    await pickAnother(user, "Front");
+    const bar = screen.getByRole("toolbar", { name: "Page" });
+    expect(within(bar).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Paste"]);
+    await user.click(within(bar).getByRole("button", { name: "Paste" }));
+
+    expect(within(surface()).getAllByText("your text", { selector: "tspan" })).toHaveLength(2);
+    expect(within(surface()).getByRole("button", { name: "Text: your text" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("duplicates the picked text beside itself, and deletes it", async () => {
