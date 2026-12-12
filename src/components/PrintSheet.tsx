@@ -17,15 +17,12 @@ export function PrintSheet({
   id,
   scale = 1,
   paper = DEFAULT_PAPER,
-  lengths,
 }: {
   net: NetTemplate;
   design: Design;
   id?: string;
   scale?: number;
   paper?: Paper;
-  /** Each edge's length in cm printed beside it. */
-  lengths?: boolean;
 }) {
   const info = sheetInfo(net, scale, paper);
   return (
@@ -36,7 +33,6 @@ export function PrintSheet({
         design={design}
         idPrefix="print"
         print
-        lengths={lengths}
         scale={scale}
         className={info.fits ? undefined : "h-auto max-h-full w-full"}
       />

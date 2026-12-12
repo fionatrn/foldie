@@ -1,7 +1,6 @@
 import { BLANK_FACE, type Design } from "@/lib/design";
-import { centroid, classifyEdges, netBounds, tabPolygon, tabSides, type EdgeInfo, type NetTemplate } from "@/lib/net";
+import { classifyEdges, netBounds, tabPolygon, tabSides, type NetTemplate } from "@/lib/net";
 import { LINE } from "@/lib/line";
-import { cm } from "@/lib/paper";
 import { FaceArt } from "./FaceArt";
 
 type Props = {
@@ -24,27 +23,10 @@ type Props = {
   nested?: boolean;
   /** Screen width of the lines (a CSS length), when not LINE: see `smallLine`. */
   line?: string;
-  /** Each cut and fold edge's printed length in cm, written just inside it. */
-  lengths?: boolean;
 };
 
-/** Where an edge's length is written: its middle, a little in towards its page, turned to read along it. */
-function lengthLabel(e: EdgeInfo, inward: [number, number], scale: number) {
-  const [dx, dy] = [e.b[0] - e.a[0], e.b[1] - e.a[1]];
-  const len = Math.hypot(dx, dy);
-  const mid = [(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2];
-  // The normal that points into the page.
-  let [nx, ny] = [-dy / len, dx / len];
-  if (nx * (inward[0] - mid[0]) + ny * (inward[1] - mid[1]) < 0) [nx, ny] = [-nx, -ny];
-  let deg = (Math.atan2(dy, dx) * 180) / Math.PI;
-  if (deg > 90) deg -= 180;
-  else if (deg <= -90) deg += 180;
-  const off = 2.6 / scale;
-  return { x: mid[0] + nx * off, y: mid[1] + ny * off, deg, mm: len * scale };
-}
-
 /** The flat dieline: artwork, glue tabs, solid cut lines and dashed fold lines. */
-export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSelect, className, margin = 6, nested, line: width, lengths }: Props) {
+export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSelect, className, margin = 6, nested, line: width }: Props) {
   const b = netBounds(net);
   const faces = new Map(net.faces.map((f) => [f.id, f]));
   const edges = classifyEdges(net);
@@ -157,34 +139,6 @@ export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSe
           {...line}
         />
       ))}
-
-      {lengths &&
-        edges
-          .filter((e) => e.kind !== "tab")
-          .map((e) => ({ e, ...lengthLabel(e, centroid(faces.get(e.face)!.points), scale) }))
-          // Too short to hold its own number.
-          .filter((l) => l.mm >= 12)
-          .map(({ e, x, y, deg, mm }) => (
-            <text
-              key={`len-${e.face}-${e.edge}`}
-              data-length
-              x={x}
-              y={y}
-              transform={`rotate(${deg} ${x} ${y})`}
-              textAnchor="middle"
-              dominantBaseline="central"
-              fontSize={2.2 / scale}
-              fill="#6E6B67"
-              // A white edge round the letters, so they read on a dark page too.
-              stroke="#FFFFFF"
-              strokeWidth={0.5 / scale}
-              strokeLinejoin="round"
-              paintOrder="stroke"
-              fontFamily="system-ui, sans-serif"
-            >
-              {cm(mm)} cm
-            </text>
-          ))}
     </svg>
   );
 }

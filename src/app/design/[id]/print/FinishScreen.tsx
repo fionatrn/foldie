@@ -23,9 +23,11 @@ const HOW = [
 
 const scaleKey = (slug: string) => `foldie-scale-${slug}`;
 const PAPER_KEY = "foldie-paper";
-const LENGTHS_KEY = "foldie-print-lengths";
 /** The smallest the shape prints at, as a share of the template's own size. */
 const MIN_SCALE = 0.3;
+/** The size slider's step: a scale within one step of a mark (the paper's largest, the original) is that mark. */
+const STEP = 0.01;
+const near = (a: number, b: number) => Math.abs(a - b) < STEP / 2;
 const AXES = ["Width", "Depth", "Height"] as const;
 
 const kept = (key: string) => (typeof localStorage === "undefined" ? null : localStorage.getItem(key));
@@ -47,7 +49,6 @@ export function FinishScreen({ id }: { id: string }) {
     return k > 0 ? k : null;
   });
   const [paper, setPaperState] = useState<Paper>(() => paperOf(kept(PAPER_KEY)));
-  const [lengths, setLengthsState] = useState(() => kept(LENGTHS_KEY) === "1");
   /** A measure being typed, before it is a number we can use: which one, and the text. */
   const [draft, setDraft] = useState<{ axis: number; text: string } | null>(null);
   if (!net) {
@@ -73,10 +74,6 @@ export function FinishScreen({ id }: { id: string }) {
   const setPaper = (next: Paper) => {
     setPaperState(next);
     keep(PAPER_KEY, next.id);
-  };
-  const setLengths = (on: boolean) => {
-    setLengthsState(on);
-    keep(LENGTHS_KEY, on ? "1" : "0");
   };
   const info = sheetInfo(net, shown, paper);
   const size = foldedSize(net, shown);
@@ -188,19 +185,23 @@ export function FinishScreen({ id }: { id: string }) {
                 aria-label="Size"
                 min={MIN_SCALE}
                 max={largest}
-                step={0.01}
+                step={STEP}
                 value={Math.min(shown, largest)}
-                onChange={(e) => setScale(Number(e.target.value))}
+                onChange={(e) => {
+                  // The slider stops on whole steps, short of the largest: its far end is the largest.
+                  const v = Number(e.target.value);
+                  setScale(v > largest - STEP ? largest : v);
+                }}
                 className="foldie-range mt-4 w-full"
               />
             </fieldset>
             <div className="mt-3 flex flex-wrap gap-2">
               {fit >= 1 && (
-                <button type="button" aria-pressed={shown === 1} onClick={() => setScale(1)} className={`${outlinePill} ${shown === 1 ? "border-dusk! bg-[#CFD9E4]!" : ""}`}>
+                <button type="button" aria-pressed={near(shown, 1)} onClick={() => setScale(1)} className={`${outlinePill} ${near(shown, 1) ? "border-dusk! bg-[#CFD9E4]!" : ""}`}>
                   Original
                 </button>
               )}
-              <button type="button" aria-pressed={shown === largest} onClick={() => setScale(largest)} className={`${outlinePill} ${shown === largest ? "border-dusk! bg-[#CFD9E4]!" : ""}`}>
+              <button type="button" aria-pressed={near(shown, largest)} onClick={() => setScale(largest)} className={`${outlinePill} ${near(shown, largest) ? "border-dusk! bg-[#CFD9E4]!" : ""}`}>
                 Largest on {paper.name}
               </button>
             </div>
@@ -221,11 +222,6 @@ export function FinishScreen({ id }: { id: string }) {
                 <span className="text-ink-soft">shrunk to fit {paper.name}</span>
               )}
             </p>
-
-            <label className="mt-4 flex cursor-pointer items-center gap-3">
-              <input type="checkbox" checked={lengths} onChange={(e) => setLengths(e.target.checked)} className="size-5 cursor-pointer accent-dusk" />
-              Edge lengths on the print
-            </label>
 
             <div className="mt-6 flex flex-col gap-3">
               <button type="button" onClick={() => window.print()} className={`${nextPill} justify-center py-2.5`}>
@@ -270,7 +266,7 @@ export function FinishScreen({ id }: { id: string }) {
           </div>
         </section>
       </main>
-      <PrintSheet net={net} design={design} id="print-sheet" scale={shown} paper={paper} lengths={lengths} />
+      <PrintSheet net={net} design={design} id="print-sheet" scale={shown} paper={paper} />
     </div>
   );
 }
