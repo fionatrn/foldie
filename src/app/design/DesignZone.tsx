@@ -915,10 +915,11 @@ export function DesignZone({ at }: { at: DesignAt }) {
             </div>
         </aside>
 
-        {/* Along the bottom, between the cards: flat to folded, and the view's zoom and turn. */}
-        <div className="pointer-events-none flex justify-center max-lg:order-1 lg:absolute lg:bottom-[38px] lg:left-[512px] lg:right-[344px]">
-            <div ref={setViewBar} className={`${floating} flex min-h-[58px] flex-wrap items-center justify-center gap-2 rounded-full px-3 py-1.5 sm:max-lg:min-h-[50px] sm:max-lg:py-1.5 max-sm:min-h-[38px] max-sm:flex-nowrap max-sm:gap-1 max-sm:px-2 max-sm:py-0`}>
-              <div className={`flex items-center gap-3 px-1 ${text} max-sm:gap-2 max-sm:text-[17px]`}>
+        {/* Along the bottom, between the cards: flat to folded, and the view's zoom and turn. Always one row: on a small
+            laptop it takes the room between the way back and the icons, and the slider gets shorter. */}
+        <div className="pointer-events-none flex justify-center max-lg:order-1 lg:absolute lg:bottom-[38px] lg:left-[236px] lg:right-[288px] xl:left-[512px] xl:right-[344px]">
+            <div ref={setViewBar} className={`${floating} flex min-h-[58px] max-w-full flex-wrap items-center justify-center gap-2 rounded-full lg:flex-nowrap px-3 py-1.5 sm:max-lg:min-h-[50px] sm:max-lg:py-1.5 max-sm:min-h-[38px] max-sm:flex-nowrap max-sm:gap-1 max-sm:px-2 max-sm:py-0`}>
+              <div className={`flex min-w-0 items-center gap-3 px-1 ${text} max-sm:gap-2 max-sm:text-[17px]`}>
                 <button type="button" onClick={() => foldTo(0)} className={`transition-colors hover:text-dusk ${flat ? "text-dusk" : "text-ink-soft"}`}>
                   flat
                 </button>
@@ -935,7 +936,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                     if (Number(e.target.value) > 0) setActive(null);
                     setProgress(Number(e.target.value));
                   }}
-                  className="foldie-range w-[clamp(96px,16vw,220px)]"
+                  className="foldie-range w-[clamp(96px,16vw,220px)] min-w-16 shrink"
                   aria-label="Fold progress"
                 />
                 <button
@@ -948,8 +949,8 @@ export function DesignZone({ at }: { at: DesignAt }) {
                   folded
                 </button>
               </div>
-              <span aria-hidden className="h-6 w-px bg-ink-soft/25" />
-              <div ref={setControls} role="toolbar" aria-label="View" className="flex items-center gap-0.5 max-sm:[&>[aria-label^=Zoom]]:hidden" />
+              <span aria-hidden className="h-6 w-px shrink-0 bg-ink-soft/25" />
+              <div ref={setControls} role="toolbar" aria-label="View" className="flex shrink-0 items-center gap-0.5 max-sm:[&>[aria-label^=Zoom]]:hidden" />
             </div>
         </div>
 
