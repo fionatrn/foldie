@@ -170,7 +170,7 @@ function Finish({ net }: { net: CustomNet }) {
 
       <main className={`${appGrid} relative max-lg:flex max-lg:min-h-0 max-lg:flex-col max-sm:gap-4 max-sm:px-5 max-sm:pb-5 lg:grid-cols-[minmax(0,1fr)_300px]! xl:grid-cols-[minmax(0,1fr)_340px]!`}>
         <section className="flex min-h-0 flex-1 flex-col" aria-label="Finished net">
-          <h1 className={`${title} truncate px-2 max-lg:pr-14 max-lg:pl-0 max-sm:text-[30px] max-sm:leading-[40px]`}>{net.name}</h1>
+          <h1 className={`${title} truncate px-2 pb-1.5 -mb-1.5 max-lg:pr-14 max-lg:pl-0 max-sm:text-[30px] max-sm:leading-[40px]`}>{net.name}</h1>
           <div className="relative flex min-h-0 flex-1 flex-col">
             <svg ref={stage} viewBox={vb.join(" ")} className="min-h-0 w-full flex-1 select-none" aria-label={`${net.name}, flat`}>
               {/* Glue tabs, and the one a bare cut edge would get under the pointer: beneath the pages, which hide them where they overlap. */}
@@ -331,7 +331,7 @@ function Finish({ net }: { net: CustomNet }) {
           <div className="flex items-center justify-end gap-3 max-lg:min-h-12">
             <button
               type="button"
-              className={`${outlinePill} max-lg:absolute max-lg:right-3 max-lg:top-0 max-lg:size-11 max-sm:right-2 max-sm:size-10 max-sm:[&_svg]:size-6 max-lg:border-0! max-lg:bg-transparent max-lg:p-0! sm:max-lg:right-8 sm:max-lg:top-[22px]`}
+              className={`${outlinePill} whitespace-nowrap max-lg:absolute max-lg:right-3 max-lg:top-0 max-lg:size-11 max-sm:right-2 max-sm:size-10 max-sm:[&_svg]:size-6 max-lg:border-0! max-lg:bg-transparent max-lg:p-0! sm:max-lg:right-8 sm:max-lg:top-[22px]`}
               onClick={() => {
                 const slug = save();
                 if (slug) router.push(`/templates#${slug}`);

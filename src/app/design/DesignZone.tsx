@@ -720,7 +720,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
             onChange={(e) => setName(e.target.value)}
             onBlur={settleName}
             onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-            className="field-sizing-content min-w-[4ch] max-w-full border-b-[length:var(--line)] border-dashed border-ink-soft/45 bg-transparent pb-1 font-display text-[36px] leading-[50px] outline-none transition-colors group-hover:border-dusk focus:border-dusk max-lg:border-transparent max-lg:pb-0 max-sm:text-[30px] max-sm:leading-[40px]"
+            className="field-sizing-content min-w-[4ch] max-w-full border-b-[length:var(--line)] border-dashed border-ink-soft/45 bg-transparent pb-1 font-display text-[36px] leading-[50px] outline-none transition-colors group-hover:border-dusk focus:border-dusk max-lg:border-transparent max-lg:pb-0 max-sm:text-[30px] max-sm:leading-[40px] max-sm:pb-1.5! max-sm:-mb-1.5"
           />
           <span aria-hidden className="text-ink-soft transition-colors group-hover:text-dusk group-focus-within:text-dusk max-lg:hidden">
             <svg width={24} height={24} viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth={iconStroke(24, 22)} strokeLinecap="round" strokeLinejoin="round">
