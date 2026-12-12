@@ -761,10 +761,10 @@ describe("design page: layout", () => {
     expect(router.push).toHaveBeenCalledWith(`/design/${loadDesigns()[0].id}/print`);
   });
 
-  it("opens on the folded shape, with the zoom and turn buttons for it, and a hint to drag it", () => {
+  it("opens on the folded shape, with the zoom and turn buttons for it, and no drag hint over it", () => {
     renderOnLid();
     expect(foldSlider()).toHaveValue("1");
-    expect(screen.getByRole("img", { name: "Drag to turn" })).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "Drag to turn" })).not.toBeInTheDocument();
     const view = screen.getByRole("toolbar", { name: "View" });
     expect(within(view).getByRole("button", { name: "Whole shape" })).toBeInTheDocument();
     expect(within(view).queryByRole("button", { name: "Whole net" })).not.toBeInTheDocument();

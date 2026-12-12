@@ -12,7 +12,6 @@ import { FaceArt, LabelArt, StickerArt } from "@/components/net/FaceArt";
 import { PrintSheet } from "@/components/PrintSheet";
 import { SiteHeader } from "@/components/SiteNav";
 import { Steps } from "@/components/Steps";
-import { TurnHint } from "@/components/TurnHint";
 import { Warning } from "@/components/Warning";
 import {
   BLANK_FACE,
@@ -236,8 +235,6 @@ export function DesignZone({ at }: { at: DesignAt }) {
   /** Asking whether to start over; focus goes back to the button that asked. */
   const [confirming, setConfirming] = useState(false);
   const startOverButton = useRef<HTMLButtonElement>(null);
-  /** The folded shape has been turned once, so the drag hint can go. */
-  const [turned, setTurned] = useState(false);
   const [busy, setBusy] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   /** Colours the user mixed, kept in this browser. */
@@ -667,13 +664,11 @@ export function DesignZone({ at }: { at: DesignAt }) {
             selected={selected}
             onSelect={pickPage}
             onPickElement={pickOnShape}
-            onTurned={() => setTurned(true)}
             controls={flat ? null : controls}
             className={`absolute inset-0 transition-opacity duration-300 lg:bottom-[104px] lg:left-[512px] lg:right-[88px] lg:top-[78px] ${
               flat ? "pointer-events-none invisible opacity-0" : ""
             }`}
           />
-          {!flat && !turned && <TurnHint className="right-[20%] top-[14%] text-dusk lg:right-[calc(88px+12%)]" />}
 
           {/* Over the piece: the bar for the picked text.
               Centred over the same stretch as the fold bar along the bottom, so the two line up. */}
