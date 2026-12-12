@@ -980,7 +980,8 @@ export function DesignZone({ at }: { at: DesignAt }) {
         <div className="flex justify-end max-lg:order-3 lg:absolute lg:bottom-[38px] lg:right-16">
           <div ref={setExportCard} className="pointer-events-auto flex items-center gap-2 max-lg:min-h-12">
             {/* On smaller screens start over and save stand in a column top right, beside the name. */}
-            <div className="flex items-center gap-2 max-lg:absolute max-lg:right-3 max-lg:top-0 max-lg:z-10 max-lg:flex-col max-lg:gap-1 sm:max-lg:right-8 max-sm:right-2 max-sm:gap-0 max-sm:[&>button]:size-10 max-sm:[&_svg]:size-6">
+            {/* Its first icon level with the name beside it */}
+            <div className="flex items-center gap-2 max-lg:absolute max-lg:right-3 max-lg:top-0 max-sm:top-2 sm:max-lg:top-3 max-lg:z-10 max-lg:flex-col max-lg:gap-1 sm:max-lg:right-8 max-sm:right-2 max-sm:gap-0 max-sm:[&>button]:size-10 max-sm:[&_svg]:size-6">
             <button
               ref={startOverButton}
               type="button"

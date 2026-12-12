@@ -331,7 +331,7 @@ function Finish({ net }: { net: CustomNet }) {
           <div className="flex items-center justify-end gap-3 max-lg:min-h-12">
             <button
               type="button"
-              className={`${outlinePill} whitespace-nowrap max-lg:absolute max-lg:right-3 max-lg:top-0 max-lg:size-11 max-sm:right-2 max-sm:size-10 max-sm:[&_svg]:size-6 max-lg:border-0! max-lg:bg-transparent max-lg:p-0! sm:max-lg:right-8 sm:max-lg:top-[22px]`}
+              className={`${outlinePill} whitespace-nowrap max-lg:absolute max-lg:right-3 max-lg:top-0 max-sm:top-2 max-lg:size-11 max-sm:right-2 max-sm:size-10 max-sm:[&_svg]:size-6 max-lg:border-0! max-lg:bg-transparent max-lg:p-0! sm:max-lg:right-8 sm:max-lg:top-[22px]`}
               onClick={() => {
                 const slug = save();
                 if (slug) router.push(`/templates#${slug}`);
