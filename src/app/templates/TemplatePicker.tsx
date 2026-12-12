@@ -158,7 +158,7 @@ export function TemplatePicker() {
         <Steps current={0} hrefs={[undefined, `/design/new/${selected.slug}`]} />
       </SiteHeader>
 
-      <main className={`${appGrid} lg:grid-cols-[minmax(0,1fr)_340px]!`}>
+      <main className={`${appGrid} lg:grid-cols-[minmax(0,1fr)_max(340px,25%)]!`}>
         <section aria-labelledby="templates-title" className={scrollPanel}>
           <h1 id="templates-title" className="sr-only">
             Pick a template to fold
@@ -214,7 +214,7 @@ export function TemplatePicker() {
                   design={designOf(selected)}
                   idPrefix={`folded-${selected.slug}`}
                   label={`${selected.name}, folded`}
-                  className={`${foldViewer} lg:[&>div:first-child]:max-w-[clamp(120px,calc(100svh-560px),300px)]!`}
+                  className={`${foldViewer} max-w-[420px]! lg:[&>div:first-child]:max-w-[clamp(120px,calc(100svh-560px),420px)]!`}
                 />
                 {!turned && <TurnHint />}
               </div>

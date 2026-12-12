@@ -103,7 +103,7 @@ export function FinishScreen({ id }: { id: string }) {
         <Steps current={2} hrefs={["/templates", `/design/${id}`]} />
       </SiteHeader>
 
-      <main className={`${appGrid} lg:grid-cols-[minmax(0,1fr)_340px]!`}>
+      <main className={`${appGrid} lg:grid-cols-[minmax(0,1fr)_max(340px,25%)]!`}>
         {/* Same frame as the net card on the design page: the shape sits in the middle, the slider on the
             card's bottom line, where the caption sits there. */}
         <div className="flex flex-col gap-5 lg:min-h-0">
