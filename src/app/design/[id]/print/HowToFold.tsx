@@ -58,13 +58,12 @@ export function HowToFold({ children }: { children: ReactNode }) {
         aria-haspopup="dialog"
         aria-expanded={!!at}
         onClick={open}
-        className="-mr-2 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-ink transition-colors hover:bg-[#E7EDF3] hover:text-dusk max-sm:size-10 lg:hidden"
+        className="-mr-2 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-ink-soft/45 transition-colors hover:text-dusk max-sm:size-10 lg:hidden"
       >
-        <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth={iconStroke(26, 26)} strokeLinecap="round" strokeLinejoin="round" aria-hidden className="max-sm:size-6">
-          {/* A drawn circle with a question mark, like the other hand-drawn icons */}
-          <path d="M13 2.6C18.9 2.5 23.5 7.2 23.4 13C23.5 18.8 18.8 23.5 13 23.4C7.1 23.5 2.5 18.9 2.6 13C2.5 7.1 7.2 2.6 13 2.6Z" />
-          <path d="M9.9 10.2C10 8.4 11.4 7.3 13.1 7.3C14.9 7.3 16.2 8.5 16.1 10.1C16.1 11.6 15 12.3 14 12.9C13.3 13.4 13 13.9 13 15" />
-          <path d="M13 18.6v.2" />
+        {/* A large drawn question mark, grey like the outline of the light buttons */}
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={iconStroke(34, 24)} strokeLinecap="round" strokeLinejoin="round" aria-hidden className="max-sm:size-8">
+          <path d="M6.6 7.4C6.8 4.4 9.2 2.6 12.1 2.6C15.2 2.6 17.5 4.6 17.4 7.3C17.3 9.8 15.5 11 13.8 12.1C12.6 12.9 12 13.7 12 15.6" />
+          <path d="M12 20.6v.2" />
         </svg>
       </button>
       {at && (
