@@ -51,8 +51,8 @@ export function Warning({
           : "motion-safe:animate-[warning-in_480ms_var(--hand-off-ease)_both]"
       } ${className}`}
     >
-      <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-white/70 max-sm:size-8">
-        <svg width="24" height="24" className="max-sm:size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={iconStroke(24, 24)} strokeLinecap="round" strokeLinejoin="round">
+      <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-white/70 max-sm:size-7">
+        <svg width="24" height="24" className="max-sm:size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={iconStroke(24, 24)} strokeLinecap="round" strokeLinejoin="round">
           {icon}
         </svg>
       </span>
