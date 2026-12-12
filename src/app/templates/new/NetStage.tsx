@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type PointerEvent, type SVGProps } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type PointerEvent, type SVGProps } from "react";
 import { panel } from "@/components/appStyles";
 import { TURN_CURSOR } from "@/components/cursors";
 import { ViewControls } from "@/app/design/ViewControls";
+import { depthOrder } from "@/lib/depthOrder";
 import { LINE } from "@/lib/line";
 import {
   apply,
@@ -283,9 +284,34 @@ export function NetStage(props: Props) {
       const front = n[0] * toEye[0] + n[1] * toEye[1] + n[2] * toEye[2] > 0;
       const light = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
       const label = project(m, centroid(face.points));
-      return { face, m, pts, depth, front, light, label };
+      const world = face.points.map((p) => apply(r, [p[0], p[1], 0]));
+      return { face, m, pts, world, depth, front, light, label };
     })
     .sort((a, b) => a.depth - b.depth);
+  // A page another goes through is drawn in parts, each in front of what it covers.
+  const { pieces, crossings } = depthOrder(
+    faces.map((f) => f.world),
+    eye.eye,
+    (q) => {
+      const s = eye.project(q);
+      return [s[0], -s[1]];
+    },
+  );
+  const clipKey = useId();
+  const layers = pieces.map((piece, k) => {
+    const f = faces[piece.side];
+    const mine = pieces.filter((p) => p.side === piece.side);
+    const part = mine.indexOf(piece);
+    return {
+      ...f,
+      piece,
+      k,
+      key: part ? `${f.face.id}-${part}` : f.face.id,
+      // Its number goes on the part it is on; its grips on the part drawn last.
+      labelled: mine.length === 1 || mine.find((p) => inside2([f.label[0], f.label[1]], p.screen)) === piece || (!mine.some((p) => inside2([f.label[0], f.label[1]], p.screen)) && part === 0),
+      top: part === mine.length - 1,
+    };
+  });
 
   const ghost = (() => {
     if (!hover) return null;
@@ -745,12 +771,21 @@ export function NetStage(props: Props) {
           onPointerCancel={() => ((press.current = null), setHeld(null), setDragging(null))}
           onContextMenu={(e) => e.preventDefault()}
         >
-          {faces.map(({ face, pts: p, front, light, label }) => {
+          {layers.map(({ face, pts: p, front, light, label, piece, k, key, labelled, top }) => {
             const on = picked.includes(face.id);
             const root = face.id === net.root;
+            const clip = piece.clip && `${clipKey}-${key}`;
             return (
-              <g key={face.id}>
+              <g key={key}>
+                {clip && (
+                  <clipPath id={clip}>
+                    {piece.clip!.map((r, i) => (
+                      <polygon key={i} points={r.map((q) => q.join(",")).join(" ")} />
+                    ))}
+                  </clipPath>
+                )}
                 <g
+                  clipPath={clip ? `url(#${clip})` : undefined}
                   data-page={face.id}
                   role="button"
                   aria-label={`Page ${labels.get(face.id)}`}
@@ -760,32 +795,45 @@ export function NetStage(props: Props) {
                   style={on && !root ? { cursor: TURN_CURSOR } : undefined}
                 >
                   <polygon points={pts(p)} fill={on ? PICKED : ground.has(face.id) ? GROUND : front ? "#FFFFFF" : "#F3F1EE"} />
-                  <polygon
-                    points={pts(p)}
-                    fill="#3A3836"
-                    fillOpacity={(1 - light) * (front ? 0.2 : 0.12)}
-                    stroke="#3A3836"
-                    strokeWidth={line}
-                    strokeLinejoin="round"
-                  />
+                  <polygon points={pts(p)} fill="#3A3836" fillOpacity={(1 - light) * (front ? 0.2 : 0.12)} />
                   {/* Numbered on both sides: inside a box is worked on as much as outside. */}
-                  <text
-                    x={label[0]}
-                    y={label[1]}
-                    textAnchor="middle"
-                    dominantBaseline="central"
-                    fontSize={14 * unit * Math.max(0.6, view.zoom)}
-                    fill={!on && ground.has(face.id) ? NUMBER_ON_GROUND : NUMBER}
-                    pointerEvents="none"
-                    style={{ fontFamily: "var(--font-swanky)" }}
-                  >
-                    {root ? `${labels.get(face.id)} · base` : labels.get(face.id)}
-                  </text>
+                  {labelled && (
+                    <text
+                      x={label[0]}
+                      y={label[1]}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fontSize={14 * unit * Math.max(0.6, view.zoom)}
+                      fill={!on && ground.has(face.id) ? NUMBER_ON_GROUND : NUMBER}
+                      pointerEvents="none"
+                      style={{ fontFamily: "var(--font-swanky)" }}
+                    >
+                      {root ? `${labels.get(face.id)} · base` : labels.get(face.id)}
+                    </text>
+                  )}
+                </g>
+                {/* Its own edges, the cuts left out, and where pages go through each other. */}
+                <g fill="none" stroke="#3A3836" strokeWidth={line} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none">
+                  {piece.edges.every(Boolean) ? (
+                    <polygon points={piece.screen.map((q) => q.join(",")).join(" ")} />
+                  ) : (
+                    <path
+                      d={piece.screen
+                        .map((q, i) => (piece.edges[i] ? `M${q.join(",")}L${piece.screen[(i + 1) % piece.screen.length].join(",")}` : ""))
+                        .join("")}
+                    />
+                  )}
+                  {crossings
+                    .filter((x) => x.layer === k)
+                    .map((x, i) => (
+                      <line key={i} x1={x.a[0]} y1={x.a[1]} x2={x.b[0]} y2={x.b[1]} />
+                    ))}
                 </g>
                 {/* Its edges and corners, grabbed straight away: a drag moves them (and picks the page), a click on an open edge
                     picks the edge. In the page's own layer, so a page in front covers them. A picked page has them on top instead. */}
-                {!dragging && !on && edgeGrips(face.id)}
-                {!dragging &&
+                {top && !dragging && !on && edgeGrips(face.id)}
+                {top &&
+                  !dragging &&
                   !on &&
                   corners
                     .filter((k) => k.page === face.id)
@@ -1108,4 +1156,15 @@ export function NetStage(props: Props) {
       </div>
     </div>
   );
+}
+
+/** Whether a point is inside a polygon on the drawing (even-odd). */
+function inside2([x, y]: Vec2, poly: Vec2[]) {
+  let hit = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i];
+    const [xj, yj] = poly[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
+  }
+  return hit;
 }
