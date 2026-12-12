@@ -27,11 +27,11 @@ export function HowToFold({ children }: { children: ReactNode }) {
     const left = (room - width) / 2;
     setAt({ top: r.top, left, width, from: r.right - left, fromY: 0 });
   };
-  // Where it would run off the bottom of the screen, it moves up, still growing from the button.
+  // In the middle of the screen up and down too, still growing from the button.
   useLayoutEffect(() => {
     const el = card.current;
     if (!at || !el) return;
-    const top = Math.max(20, Math.min(at.top, window.innerHeight - 20 - el.offsetHeight));
+    const top = Math.round(Math.max(20, (window.innerHeight - el.offsetHeight) / 2));
     if (top !== at.top) setAt({ ...at, top, fromY: at.top - top + at.fromY });
   }, [at]);
   const close = () => {
