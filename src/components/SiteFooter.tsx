@@ -33,13 +33,13 @@ export function SiteFooter() {
           <ul className="space-y-3">
             {SITE.map((l) => (
               <li key={l.href}>
-                <Link href={l.href} className="nav-link whitespace-nowrap">
+                <Link href={l.href} className="nav-link nav-link-sm whitespace-nowrap">
                   {l.label}
                 </Link>
               </li>
             ))}
             <li>
-              <a href={PORTFOLIO} target="_blank" rel="noopener noreferrer" className="nav-link whitespace-nowrap">
+              <a href={PORTFOLIO} target="_blank" rel="noopener noreferrer" className="nav-link nav-link-sm whitespace-nowrap">
                 More about me<span className="sr-only"> (opens in a new tab)</span>
               </a>
             </li>
@@ -47,7 +47,7 @@ export function SiteFooter() {
           <ul className="space-y-3">
             {LEGAL.map((l) => (
               <li key={l.href}>
-                <Link href={l.href} className="nav-link whitespace-nowrap">
+                <Link href={l.href} className="nav-link nav-link-sm whitespace-nowrap">
                   {l.label}
                 </Link>
               </li>
