@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { nextPill, panel } from "@/components/appStyles";
 import { DrawnArrow } from "@/components/DrawnArrow";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SiteNav } from "@/components/SiteNav";
 import fiona from "../../../public/about/fiona.webp";
 import monet from "../../../public/home/monet.jpg";
@@ -26,6 +27,7 @@ const lightPill =
 // The Monet ground of the home page: foldie in a white card on the left, me on the right, a polaroid and a few words.
 export default function About() {
   return (
+    <>
     <div className="relative isolate flex min-h-svh flex-col overflow-hidden bg-[#9a9590]">
       <Image src={monet} alt="" fill priority placeholder="blur" sizes="100vw" className="-z-20 object-cover" />
       <div className="absolute inset-0 -z-10 bg-[rgba(46,44,42,0.28)]" aria-hidden />
@@ -81,5 +83,7 @@ export default function About() {
         </section>
       </main>
     </div>
+    <SiteFooter />
+    </>
   );
 }

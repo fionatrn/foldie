@@ -2,6 +2,7 @@ import Image from "next/image";
 import { ViewTransition } from "react";
 import { PrimaryButton, TemplateAndCube } from "@/components/home/HomeArt";
 import { Stage } from "@/components/home/Stage";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SiteNav } from "@/components/SiteNav";
 import { TO_HOME, TO_TEMPLATES } from "@/lib/pageTransitions";
 import monet from "../../public/home/monet.jpg";
@@ -11,6 +12,7 @@ import monet from "../../public/home/monet.jpg";
 // Start A · Monet-Nebel (Figma 03 Startseite): artboard 1440 × 900.
 export default function Home() {
   return (
+    <>
     <ViewTransition
       exit={{ [TO_TEMPLATES]: "photo-out", default: "none" }}
       enter={{ [TO_HOME]: "photo-in", default: "none" }}
@@ -58,5 +60,7 @@ export default function Home() {
       </main>
     </div>
     </ViewTransition>
+    <SiteFooter />
+    </>
   );
 }
