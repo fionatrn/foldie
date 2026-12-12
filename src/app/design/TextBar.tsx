@@ -9,7 +9,7 @@ import { AUTO_INK } from "./SwatchButton";
 
 /** Off: ink, tinted on hover. On: filled in dusk. Round and as large as the view buttons in the bar along the bottom. */
 export const toggle = (on: boolean) =>
-  `grid size-[42px] shrink-0 place-items-center rounded-full transition-colors max-sm:size-9 ${
+  `grid size-[42px] shrink-0 place-items-center rounded-full transition-colors max-sm:h-9 max-sm:w-7 ${
     on ? "bg-dusk text-white" : "text-ink hover:bg-[#E7EDF3] hover:text-dusk"
   }`;
 
@@ -37,11 +37,11 @@ const ALIGN_ICON = {
 const ALIGN_NAME = { left: "Left", center: "Centre", right: "Right" };
 
 export function Divider() {
-  return <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-ink-soft/25" />;
+  return <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-ink-soft/25 max-sm:mx-px max-sm:h-5" />;
 }
 
 /** The bar's own look, floating over the stage: a white pill as tall as the view bar along the bottom. */
-export const barShell = `${panel} pointer-events-auto flex w-max max-w-full items-center justify-center gap-0.5 min-h-[58px] rounded-[29px] px-3 py-1.5 max-sm:min-h-11 max-sm:px-1 max-sm:py-1 motion-safe:animate-[pop_160ms_ease-out]`;
+export const barShell = `${panel} pointer-events-auto flex w-max max-w-full items-center justify-center gap-0.5 min-h-[58px] rounded-[29px] px-3 py-1.5 max-sm:min-h-11 max-sm:gap-0 max-sm:px-1.5 max-sm:py-1 motion-safe:animate-[pop_160ms_ease-out]`;
 
 /**
  * What the picked text can be set in, floating over the stage while a text is
@@ -138,7 +138,7 @@ export function TextBar({
         role="toolbar"
         aria-label={what}
         onMouseDown={(e) => e.preventDefault()}
-        className={`${panel} pointer-events-auto flex w-max max-w-full items-center justify-center gap-0.5 min-h-[58px] rounded-[29px] px-3 py-1.5 lg:max-w-[calc(100vw-576px)] motion-safe:animate-[pop_160ms_ease-out]`}
+        className={`${panel} pointer-events-auto flex w-max max-w-full items-center justify-center gap-0.5 min-h-[58px] rounded-[29px] px-3 py-1.5 max-sm:min-h-11 max-sm:gap-0 max-sm:px-1.5 max-sm:py-1 lg:max-w-[calc(100vw-576px)] motion-safe:animate-[pop_160ms_ease-out]`}
       >
         {edit}
       </div>
@@ -160,7 +160,7 @@ export function TextBar({
       role="toolbar"
       aria-label={what}
       onMouseDown={(e) => e.target instanceof HTMLInputElement || e.preventDefault()}
-      className={`${panel} pointer-events-auto flex w-max max-w-full flex-wrap items-center justify-center gap-0.5 min-h-[58px] rounded-[29px] px-3 py-1.5 lg:max-w-[calc(100vw-576px)] motion-safe:animate-[pop_160ms_ease-out]`}
+      className={`${panel} pointer-events-auto flex w-max max-w-full flex-wrap items-center justify-center gap-0.5 min-h-[58px] rounded-[29px] px-3 py-1.5 max-sm:min-h-11 max-sm:gap-0 max-sm:px-1.5 max-sm:py-1 lg:max-w-[calc(100vw-576px)] motion-safe:animate-[pop_160ms_ease-out]`}
     >
       {el.kind !== "sticker" && (
       <div className="relative">
@@ -171,7 +171,7 @@ export function TextBar({
           aria-haspopup="true"
           aria-expanded={open === "font"}
           onClick={() => setOpen(open === "font" ? null : "font")}
-          className={`flex h-[42px] items-center gap-1.5 rounded-full px-4 ${text} transition-colors ${
+          className={`flex h-[42px] items-center gap-1.5 rounded-full px-4 max-sm:h-9 max-sm:gap-0.5 max-sm:px-2 ${text} transition-colors ${
             open === "font" ? "bg-[#E7EDF3] text-dusk" : "text-ink hover:bg-[#E7EDF3] hover:text-dusk"
           }`}
         >
