@@ -140,7 +140,7 @@ export function FinishScreen({ id }: { id: string }) {
             </h1>
             <p className="mt-2">{net.name}</p>
 
-            <label className="mt-6 flex flex-col gap-2">
+            <label className="mt-6 flex items-center justify-between gap-4">
               Paper
               <select
                 value={paper.id}
@@ -150,11 +150,11 @@ export function FinishScreen({ id }: { id: string }) {
                   setPaper(next);
                   setScale(Math.max(fitScale(net, next), MIN_SCALE));
                 }}
-                className={`${outlinePill} w-full cursor-pointer appearance-none justify-start! text-left bg-[url('data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2024%2024%22%20fill=%22none%22%20stroke=%22%233A3836%22%20stroke-width=%222%22%20stroke-linecap=%22round%22%3E%3Cpath%20d=%22M6%209l6%206%206-6%22/%3E%3C/svg%3E')]! bg-[length:18px]! bg-[right_14px_center]! bg-no-repeat! pr-10!`}
+                className={`${outlinePill} cursor-pointer appearance-none bg-[url('data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2024%2024%22%20fill=%22none%22%20stroke=%22%233A3836%22%20stroke-width=%222%22%20stroke-linecap=%22round%22%3E%3Cpath%20d=%22M6%209l6%206%206-6%22/%3E%3C/svg%3E')]! bg-[length:18px]! bg-[right_14px_center]! bg-no-repeat! pr-10!`}
               >
                 {PAPERS.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name} · {cm(p.w)} × {cm(p.h)} cm
+                    {p.name}
                   </option>
                 ))}
               </select>
@@ -209,24 +209,12 @@ export function FinishScreen({ id }: { id: string }) {
               <button type="button" aria-pressed={near(shown, largest)} onClick={() => setScale(largest)} className={`${outlinePill} ${near(shown, largest) ? "border-dusk! bg-[#CFD9E4]!" : ""}`}>
                 Largest on {paper.name}
               </button>
-            </div>
-
-            <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 tabular-nums" data-sheet>
-              <span>
-                Net {cm(info.w)} × {cm(info.h)} cm
-              </span>
-              {info.fits ? (
-                <span className="text-ink-soft">
-                  {paper.name} {info.landscape ? "landscape" : "portrait"}
-                </span>
-              ) : bigger ? (
+              {bigger && (
                 <button type="button" onClick={() => setPaper(bigger)} className={`${outlinePill} border-dusk! text-dusk!`}>
                   Use {bigger.name}
                 </button>
-              ) : (
-                <span className="text-ink-soft">shrunk to fit {paper.name}</span>
               )}
-            </p>
+            </div>
 
             <div className="mt-6 flex flex-col gap-3">
               <button type="button" onClick={() => window.print()} className={`${nextPill} justify-center py-2.5`}>
