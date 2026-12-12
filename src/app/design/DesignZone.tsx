@@ -698,7 +698,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
             open={!face && !noticeClosed}
             icon={<path d="M5 4.5l14 7-6 2-2 6z" />}
             onClose={() => setNoticeClosed(true)}
-            className="pointer-events-auto absolute inset-x-2 top-0 max-sm:-inset-x-2 lg:left-[512px] lg:right-16 lg:top-[100px]"
+            className="pointer-events-auto absolute inset-x-2 top-0 max-sm:-inset-x-2 sm:max-lg:inset-x-0 lg:left-[512px] lg:right-16 lg:top-[100px]"
           >
             Select a page
           </Warning>
