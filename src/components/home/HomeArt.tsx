@@ -38,7 +38,7 @@ export function PrimaryButton({
 }
 
 /** Hand-drawn oval label, as in the Figma start page. */
-function OvalLabel({
+export function OvalLabel({
   oval,
   text,
   style,

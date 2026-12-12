@@ -18,19 +18,20 @@ const PORTFOLIO = "https://fiona-tran.com";
  */
 export function SiteFooter() {
   return (
-    <footer className="relative isolate overflow-hidden [--fs:clamp(200px,25vw,380px)] border-t-[length:var(--line)] border-dashed border-dusk/50 bg-[#F8F4EF] text-ink">
+    <footer className="relative isolate overflow-hidden [--fs:clamp(200px,25vw,380px)] max-sm:[--fs:220px] sm:max-lg:[--fs:260px] border-t-[length:var(--line)] border-dashed border-dusk/50 bg-[#F8F4EF] text-ink">
       {/* Sunshiney's letters run from 0.224 em to 0.911 em below the top of a line-height-1 box: their tops
           line up with "Designs" (56 px padding + one 38 px link row), their feet sit just under the © line. */}
       <span
         aria-hidden
-        className="pointer-events-none absolute -left-[0.03em] top-[calc(94px-0.224*var(--fs))] -z-10 select-none font-display text-[length:var(--fs)] leading-none text-white"
+        className="pointer-events-none absolute -left-[0.03em] top-[calc(94px-0.224*var(--fs))] -z-10 max-sm:left-1 max-sm:top-[105px] sm:max-lg:left-[9px] sm:max-lg:top-[58px] select-none font-display text-[length:var(--fs)] leading-none text-white"
       >
         foldie
       </span>
 
-      <div className="flex min-h-[calc(94px+0.687*var(--fs)+28px)] flex-col items-start px-6 pb-10 pt-14 sm:px-16">
-        <div className="flex gap-12 text-[20px] leading-[26px] sm:gap-24">
-          <ul className="space-y-3">
+      {/* Phone and tablet as drawn in Figma ("Footer · Phone", "Footer · iPad") */}
+      <div className="flex min-h-[calc(94px+0.687*var(--fs)+28px)] flex-col items-start px-6 pb-10 pt-14 max-lg:pb-6 max-sm:min-h-[299px] max-sm:pt-[26px] sm:px-16 sm:max-lg:min-h-[303px] sm:max-lg:px-10 sm:max-lg:pt-[30px]">
+        <div className="flex text-[20px] leading-[26px] lg:gap-24">
+          <ul className="space-y-3 max-sm:w-[178px] sm:max-lg:w-[226px]">
             {SITE.map((l) => (
               <li key={l.href}>
                 <Link href={l.href} className="nav-link nav-link-sm whitespace-nowrap">
