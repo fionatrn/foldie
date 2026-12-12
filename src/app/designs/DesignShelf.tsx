@@ -66,6 +66,7 @@ export function DesignShelf() {
         <button
           type="button"
           aria-pressed={on}
+          data-sheet-opener=""
           aria-label={info.name}
           onClick={() => setPicked(info.id)}
           onDoubleClick={() => router.push(`/design/${info.id}`)}

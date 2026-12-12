@@ -91,6 +91,7 @@ export function TemplatePicker() {
         <button
           type="button"
           aria-pressed={on}
+          data-sheet-opener=""
           aria-label={t.name}
           onClick={() => setSlug(t.slug)}
           onDoubleClick={() => router.push(`/design/new/${t.slug}`)}
