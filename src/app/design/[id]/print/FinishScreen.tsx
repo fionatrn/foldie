@@ -10,8 +10,9 @@ import { FoldViewer } from "@/components/net/FoldViewer";
 import { PrintSheet, sheetInfo } from "@/components/PrintSheet";
 import { SiteHeader } from "@/components/SiteNav";
 import { Steps } from "@/components/Steps";
+import { loadPrint, storePrint } from "@/lib/designs";
 import { foldedSize } from "@/lib/net";
-import { cm, fitScale, PAPERS, paperOf, smallestPaper, type Paper } from "@/lib/paper";
+import { cm, DEFAULT_PAPER, fitScale, PAPERS, paperOf, smallestPaper, type Paper } from "@/lib/paper";
 import { useDesign } from "@/lib/useDesign";
 
 const HOW = [
@@ -21,8 +22,6 @@ const HOW = [
   ["Glue", "Tabs go inside. Close the last page gently, then hold for a minute."],
 ];
 
-const scaleKey = (slug: string) => `foldie-scale-${slug}`;
-const PAPER_KEY = "foldie-paper";
 /** The smallest the shape prints at, as a share of the template's own size. */
 const MIN_SCALE = 0.3;
 /** The size slider's step: a scale within one step of a mark (the paper's largest, the original) is that mark. */
@@ -30,25 +29,19 @@ const STEP = 0.01;
 const near = (a: number, b: number) => Math.abs(a - b) < STEP / 2;
 const AXES = ["Width", "Depth", "Height"] as const;
 
-const kept = (key: string) => (typeof localStorage === "undefined" ? null : localStorage.getItem(key));
-const keep = (key: string, value: string) => {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    /* storage full: keep it for this visit */
-  }
-};
-
 export function FinishScreen({ id }: { id: string }) {
   const router = useRouter();
   const { net, design, template, save } = useDesign({ id });
   const slug = template ?? id;
-  /** How large the shape prints, as a share of the template's own size; kept per template in this browser. */
-  const [scale, setScaleState] = useState(() => {
-    const k = Number(kept(scaleKey(slug)) ?? NaN);
-    return k > 0 ? k : null;
+  /**
+   * The paper and how large the shape prints on it (a share of the template's own size), kept
+   * with the design. A design not set up yet prints as large as it goes on A4.
+   */
+  const [print, setPrint] = useState<{ paper: Paper; scale: number | null }>(() => {
+    const k = loadPrint(id);
+    return k ? { paper: paperOf(k.paper), scale: k.scale } : { paper: DEFAULT_PAPER, scale: null };
   });
-  const [paper, setPaperState] = useState<Paper>(() => paperOf(kept(PAPER_KEY)));
+  const { paper, scale } = print;
   /** A measure being typed, before it is a number we can use: which one, and the text. */
   const [draft, setDraft] = useState<{ axis: number; text: string } | null>(null);
   if (!net) {
@@ -65,16 +58,15 @@ export function FinishScreen({ id }: { id: string }) {
   /** Past the biggest paper there is, it would only be scaled down again. */
   const ceiling = Math.max(...PAPERS.map((p) => fitScale(net, p)), MIN_SCALE);
   const clamp = (v: number) => Math.min(Math.max(v, MIN_SCALE), ceiling);
-  // The template's own size, or smaller where that would not fit on the paper.
-  const shown = clamp(scale ?? Math.min(1, fit));
-  const setScale = (next: number) => {
-    setScaleState(next);
-    keep(scaleKey(slug), String(next));
+  const shown = clamp(scale ?? largest);
+  const update = (next: { paper: Paper; scale: number }) => {
+    setPrint(next);
+    storePrint(id, { paper: next.paper.id, scale: next.scale });
   };
-  const setPaper = (next: Paper) => {
-    setPaperState(next);
-    keep(PAPER_KEY, next.id);
-  };
+  const setScale = (next: number) => update({ paper, scale: next });
+  /** Another paper: the shape keeps its size, or (`largest`) grows or shrinks to the largest on it. */
+  const setPaper = (next: Paper, toLargest = false) =>
+    update({ paper: next, scale: toLargest ? Math.max(fitScale(net, next), MIN_SCALE) : shown });
   const info = sheetInfo(net, shown, paper);
   const size = foldedSize(net, shown);
   const base = foldedSize(net, 1);
@@ -146,9 +138,7 @@ export function FinishScreen({ id }: { id: string }) {
                 value={paper.id}
                 onChange={(e) => {
                   // A new paper: the shape as large as it goes on it.
-                  const next = paperOf(e.target.value);
-                  setPaper(next);
-                  setScale(Math.max(fitScale(net, next), MIN_SCALE));
+                  setPaper(paperOf(e.target.value), true);
                 }}
                 className={`${outlinePill} cursor-pointer appearance-none bg-[url('data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2024%2024%22%20fill=%22none%22%20stroke=%22%233A3836%22%20stroke-width=%222%22%20stroke-linecap=%22round%22%3E%3Cpath%20d=%22M6%209l6%206%206-6%22/%3E%3C/svg%3E')]! bg-[length:18px]! bg-[right_14px_center]! bg-no-repeat! pr-10!`}
               >

@@ -14,6 +14,8 @@ export type DesignInfo = { id: string; name: string; template: string; created: 
 export const DESIGNS_KEY = "foldie:my-designs";
 export const designKey = (id: string) => `foldie:my-design:${id}`;
 export const DESIGNS_EVENT = "foldie:designs";
+/** How a design was last set up to print: kept apart from its pages, so it never costs a design its place. */
+export const printKey = (id: string) => `foldie:print:${id}`;
 /** Where a design was kept before designs had places of their own: one per template. */
 const OLD_PREFIX = "foldie:design:";
 
@@ -166,13 +168,36 @@ export function duplicateDesign(id: string): string | null {
   } catch {
     return null;
   }
+  const print = loadPrint(id);
+  if (print) storePrint(copy, print);
   const now = Date.now();
   const name = fitName(at.name, " copy");
   return writeList([{ id: copy, name, template: at.template, created: now, updated: now }, ...list]) ? copy : null;
 }
 
+/** The paper and size design `id` was last set to print at: the paper's id and the scale. */
+export type PrintSettings = { paper: string; scale: number };
+
+export function loadPrint(id: string): PrintSettings | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(printKey(id)) ?? "null");
+    return v && typeof v.paper === "string" && typeof v.scale === "number" && v.scale > 0 ? { paper: v.paper, scale: v.scale } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function storePrint(id: string, settings: PrintSettings) {
+  try {
+    localStorage.setItem(printKey(id), JSON.stringify(settings));
+  } catch {
+    /* storage full: kept for this visit only */
+  }
+}
+
 export function deleteDesign(id: string) {
   localStorage.removeItem(designKey(id));
+  localStorage.removeItem(printKey(id));
   writeList(loadDesigns().filter((d) => d.id !== id));
 }
 
@@ -182,7 +207,11 @@ export const designsOn = (template: string, list = loadDesigns()) => list.filter
 /** Takes away every design on `template`, as its template goes. */
 export function deleteDesignsOn(template: string) {
   const list = loadDesigns();
-  for (const d of list) if (d.template === template) localStorage.removeItem(designKey(d.id));
+  for (const d of list)
+    if (d.template === template) {
+      localStorage.removeItem(designKey(d.id));
+      localStorage.removeItem(printKey(d.id));
+    }
   writeList(list.filter((d) => d.template !== template));
 }
 
