@@ -165,7 +165,17 @@ function Finish({ net }: { net: CustomNet }) {
   return (
     <div className={`${appPage} max-lg:h-svh max-lg:max-h-svh max-lg:overflow-hidden`}>
       <SiteHeader tone="fold-blue">
-        <Steps current={0} hrefs={["/templates"]} />
+        {/* Step 2 does what "Design it" does: keep the template, then design on it. */}
+        <Steps
+          current={0}
+          hrefs={["/templates", "/design"]}
+          onStep={(i, e) => {
+            if (i !== 1) return;
+            e.preventDefault();
+            const slug = save();
+            if (slug) router.push(`/design/new/${slug}`);
+          }}
+        />
       </SiteHeader>
 
       <main className={`${appGrid} relative max-lg:flex max-lg:min-h-0 max-lg:flex-col max-sm:gap-4 max-sm:px-5 max-sm:pb-5 lg:grid-cols-[minmax(0,1fr)_300px]! xl:grid-cols-[minmax(0,1fr)_340px]!`}>
