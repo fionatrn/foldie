@@ -202,12 +202,12 @@ export function TemplatePicker() {
           label={selected.name}
           peek={
             <>
-              <span aria-hidden className="relative size-14 shrink-0 overflow-hidden rounded-[10px] [container-type:inline-size]" style={{ backgroundColor: TILE_BG[selected.slug] ?? "#E7EDF3" }}>
+              <span aria-hidden className="relative size-12 shrink-0 overflow-hidden rounded-[9px] [container-type:inline-size]" style={{ backgroundColor: TILE_BG[selected.slug] ?? "#E7EDF3" }}>
                 <FoldedSvg net={selected} design={designOf(selected)} idPrefix={`peek-${selected.slug}`} line={smallLine(Math.max(netBounds(selected).w, netBounds(selected).h))} className="absolute inset-[11%] h-[78%] w-[78%]" />
               </span>
               <span className="min-w-0">
-                <span className="block truncate font-display text-[26px] leading-[32px]">{selected.name}</span>
-                <span className="block text-[17px] leading-[22px] text-ink-soft">
+                <span className="block truncate font-display text-[22px] leading-[28px]">{selected.name}</span>
+                <span className="block text-[15px] leading-[20px] text-ink-soft">
                   {selected.faces.length} pages · {selected.tabs.length} glue tabs
                 </span>
               </span>

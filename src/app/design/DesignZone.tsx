@@ -707,7 +707,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
         {/* The design's name, above the work as in the template editor: a dashed line to write on and a pencil beside it. */}
         <label
           ref={setNameField}
-          className="group pointer-events-auto flex max-w-full cursor-text items-center gap-2 self-start rounded-[12px] px-2 py-1 transition-colors hover:bg-white/70 focus-within:bg-white max-lg:order-0 max-lg:-ml-2 max-lg:min-h-[86px] max-lg:max-w-[calc(100%-56px)] max-lg:items-start lg:absolute lg:left-[504px] lg:top-[22px] lg:max-w-[calc(100vw-504px-64px)]"
+          className="group pointer-events-auto flex max-w-full cursor-text items-center gap-2 self-start rounded-[12px] px-2 py-1 transition-colors hover:bg-white/70 focus-within:bg-white max-lg:order-0 max-lg:-ml-2 max-sm:min-h-[80px] sm:max-lg:min-h-[86px] max-lg:max-w-[calc(100%-56px)] max-lg:items-start lg:absolute lg:left-[504px] lg:top-[22px] lg:max-w-[calc(100vw-504px-64px)]"
         >
           <input
             aria-label="Name"
@@ -761,7 +761,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                     aria-pressed={on}
                     disabled={!face}
                     onClick={() => setTool(t.id)}
-                    className={`grid size-[58px] place-items-center rounded-[12px] transition-colors max-sm:size-[52px] ${
+                    className={`grid size-[58px] place-items-center rounded-[12px] transition-colors max-sm:size-10 max-sm:[&>svg]:size-[26px] ${
                       on ? "bg-dusk text-white" : "text-ink hover:bg-[#E7EDF3] hover:text-dusk"
                     }`}
                   >
@@ -788,7 +788,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                   <div className="space-y-5">
                     <ColourRow label="Colours" swatches={swatches} value={current.fill} onPick={(fill) => update({ fill })} onMix={saveColour} />
                     <span aria-hidden className="block border-t-[length:var(--line)] border-dashed border-ink-soft/40" />
-                      <div role="group" aria-label="Patterns" className="grid grid-cols-4 gap-3 max-sm:-mx-5 max-sm:flex max-sm:overflow-x-auto max-sm:px-5 max-sm:pb-1 max-sm:[scrollbar-width:none] max-sm:[&>button]:w-16 max-sm:[&>button]:shrink-0 sm:max-lg:grid-cols-7">
+                      <div role="group" aria-label="Patterns" className="grid grid-cols-4 gap-3 max-sm:-mx-5 max-sm:flex max-sm:overflow-x-auto max-sm:px-5 max-sm:pb-1 max-sm:[scrollbar-width:none] max-sm:gap-2 max-sm:[&>button]:w-[52px] max-sm:[&>button]:shrink-0 max-sm:[&>button>span]:text-[14px] max-sm:[&>button>span]:leading-[18px] max-sm:[&_svg]:rounded-[9px] sm:max-lg:grid-cols-7">
                         {PATTERNS.map((p) => (
                           <button
                             key={p}
@@ -924,8 +924,8 @@ export function DesignZone({ at }: { at: DesignAt }) {
 
         {/* Along the bottom, between the cards: flat to folded, and the view's zoom and turn. */}
         <div className="pointer-events-none flex justify-center max-lg:order-1 lg:absolute lg:bottom-[38px] lg:left-[512px] lg:right-[344px]">
-            <div ref={setViewBar} className={`${floating} flex min-h-[58px] flex-wrap items-center justify-center gap-2 rounded-full px-3 py-1.5 max-sm:flex-nowrap`}>
-              <div className={`flex items-center gap-3 px-1 ${text}`}>
+            <div ref={setViewBar} className={`${floating} flex min-h-[58px] flex-wrap items-center justify-center gap-2 rounded-full px-3 py-1.5 max-sm:min-h-11 max-sm:flex-nowrap max-sm:gap-1 max-sm:px-2 max-sm:py-0.5`}>
+              <div className={`flex items-center gap-3 px-1 ${text} max-sm:gap-2 max-sm:text-[17px]`}>
                 <button type="button" onClick={() => foldTo(0)} className={`transition-colors hover:text-dusk ${flat ? "text-dusk" : "text-ink-soft"}`}>
                   flat
                 </button>
@@ -982,7 +982,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
         <div className="flex justify-end max-lg:order-3 lg:absolute lg:bottom-[38px] lg:right-16">
           <div ref={setExportCard} className="pointer-events-auto flex items-center gap-2 max-lg:min-h-12">
             {/* On smaller screens start over and save stand in a column top right, beside the name. */}
-            <div className="flex items-center gap-2 max-lg:absolute max-lg:right-3 max-lg:top-0 max-lg:z-10 max-lg:flex-col max-lg:gap-1 sm:max-lg:right-8">
+            <div className="flex items-center gap-2 max-lg:absolute max-lg:right-3 max-lg:top-0 max-lg:z-10 max-lg:flex-col max-lg:gap-1 sm:max-lg:right-8 max-sm:right-2 max-sm:gap-0 max-sm:[&>button]:size-10 max-sm:[&_svg]:size-6">
             <button
               ref={startOverButton}
               type="button"
@@ -1006,7 +1006,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
             </div>
             <button
               type="button"
-              className={`${nextPill} ml-2 whitespace-nowrap max-lg:h-12`}
+              className={`${nextPill} ml-2 whitespace-nowrap max-lg:h-12 max-sm:h-11`}
               onClick={toPrint}
             >
               Print

@@ -9,7 +9,7 @@ import { AUTO_INK } from "./SwatchButton";
 
 /** Off: ink, tinted on hover. On: filled in dusk. Round and as large as the view buttons in the bar along the bottom. */
 export const toggle = (on: boolean) =>
-  `grid size-[42px] shrink-0 place-items-center rounded-full transition-colors ${
+  `grid size-[42px] shrink-0 place-items-center rounded-full transition-colors max-sm:size-9 ${
     on ? "bg-dusk text-white" : "text-ink hover:bg-[#E7EDF3] hover:text-dusk"
   }`;
 
@@ -23,7 +23,7 @@ const ICON = 27;
 
 export function Icon({ children }: { children: ReactNode }) {
   return (
-    <svg width={ICON} height={ICON} viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth={iconStroke(ICON, 22)} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg width={ICON} height={ICON} className="max-sm:size-5" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth={iconStroke(ICON, 22)} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       {children}
     </svg>
   );
@@ -41,7 +41,7 @@ export function Divider() {
 }
 
 /** The bar's own look, floating over the stage: a white pill as tall as the view bar along the bottom. */
-export const barShell = `${panel} pointer-events-auto flex w-max max-w-full items-center justify-center gap-0.5 min-h-[58px] rounded-[29px] px-3 py-1.5 motion-safe:animate-[pop_160ms_ease-out]`;
+export const barShell = `${panel} pointer-events-auto flex w-max max-w-full items-center justify-center gap-0.5 min-h-[58px] rounded-[29px] px-3 py-1.5 max-sm:min-h-11 max-sm:px-1 max-sm:py-1 motion-safe:animate-[pop_160ms_ease-out]`;
 
 /**
  * What the picked text can be set in, floating over the stage while a text is

@@ -209,7 +209,7 @@ export function FinishScreen({ id }: { id: string }) {
             </div>
 
             <div className="mt-6 flex flex-col gap-3 sm:max-lg:col-start-2 sm:max-lg:border-l-[length:var(--line)] sm:max-lg:border-dashed sm:max-lg:border-ink-soft/40 sm:max-lg:pl-8 sm:max-lg:row-span-4 sm:max-lg:row-start-1 sm:max-lg:mt-0">
-              <button type="button" onClick={() => window.print()} className={`${nextPill} justify-center py-2.5 max-sm:fixed max-sm:bottom-4 max-sm:left-[84px] max-sm:right-5 max-sm:z-30 max-sm:h-12`}>
+              <button type="button" onClick={() => window.print()} className={`${nextPill} justify-center py-2.5 max-sm:fixed max-sm:bottom-4 max-sm:left-[76px] max-sm:right-5 max-sm:z-30 max-sm:h-11`}>
                 Print or save as PDF
               </button>
               <button type="button" onClick={downloadSvg} className={`${outlinePill} py-2.5`}>

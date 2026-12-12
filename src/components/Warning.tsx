@@ -45,23 +45,23 @@ export function Warning({
           setLeaving(false);
         }
       }}
-      className={`flex items-center gap-4 rounded-[16px] bg-butter py-2.5 pl-3 pr-2.5 text-ink ${
+      className={`flex items-center gap-4 rounded-[16px] bg-butter py-2.5 pl-3 pr-2.5 text-ink max-sm:gap-2.5 max-sm:rounded-[12px] max-sm:py-1 max-sm:pl-1.5 max-sm:pr-1 ${
         leaving
           ? "pointer-events-none motion-safe:animate-[warning-out_220ms_ease-in_both]"
           : "motion-safe:animate-[warning-in_480ms_var(--hand-off-ease)_both]"
       } ${className}`}
     >
-      <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-white/70">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={iconStroke(24, 24)} strokeLinecap="round" strokeLinejoin="round">
+      <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-white/70 max-sm:size-8">
+        <svg width="24" height="24" className="max-sm:size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={iconStroke(24, 24)} strokeLinecap="round" strokeLinejoin="round">
           {icon}
         </svg>
       </span>
-      <p className="flex-1 font-display text-[30px] leading-[36px]">{children}</p>
+      <p className="flex-1 font-display text-[30px] leading-[36px] max-sm:text-[22px] max-sm:leading-[28px]">{children}</p>
       <button
         type="button"
         aria-label="Close"
         onClick={onClose}
-        className="grid size-10 shrink-0 place-items-center rounded-full transition-colors hover:bg-white/60 active:scale-95"
+        className="grid size-10 shrink-0 place-items-center rounded-full transition-colors hover:bg-white/60 active:scale-95 max-sm:size-8"
       >
         <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={iconStroke(20, 20)} strokeLinecap="round" aria-hidden>
           <path d="M5 5l10 10M15 5L5 15" />

@@ -133,12 +133,12 @@ export function DesignShelf() {
             label={selected.info.name}
             peek={
               <>
-                <span aria-hidden className="relative size-14 shrink-0 overflow-hidden rounded-[10px] [container-type:inline-size]" style={{ backgroundColor: TILE_BG[selected.info.template] ?? "#E7EDF3" }}>
+                <span aria-hidden className="relative size-12 shrink-0 overflow-hidden rounded-[9px] [container-type:inline-size]" style={{ backgroundColor: TILE_BG[selected.info.template] ?? "#E7EDF3" }}>
                   <FoldedSvg net={selected.net} design={selected.pages} idPrefix={`peek-${selected.info.id}`} line={smallLine(Math.max(netBounds(selected.net).w, netBounds(selected.net).h))} className="absolute inset-[11%] h-[78%] w-[78%]" />
                 </span>
                 <span className="min-w-0">
-                  <span className="block truncate font-display text-[26px] leading-[32px]">{selected.info.name}</span>
-                  <span className="block truncate text-[17px] leading-[22px] text-ink-soft">
+                  <span className="block truncate font-display text-[22px] leading-[28px]">{selected.info.name}</span>
+                  <span className="block truncate text-[15px] leading-[20px] text-ink-soft">
                     {templateName(selected.info.template) ?? selected.net.name} · {day.format(selected.info.updated)}
                   </span>
                 </span>
