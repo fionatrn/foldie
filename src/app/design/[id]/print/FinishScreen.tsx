@@ -7,10 +7,12 @@ import { DrawnArrow } from "@/components/DrawnArrow";
 import { appGrid, appPage, nextPill, outlinePill, panel, scrollBody, scrollPanel, text } from "@/components/appStyles";
 import { ButtonLink } from "@/components/Button";
 import { FoldViewer } from "@/components/net/FoldViewer";
-import { fitA4Scale, PrintSheet, sheetInfo } from "@/components/PrintSheet";
+import { PrintSheet, sheetInfo } from "@/components/PrintSheet";
 import { SiteHeader } from "@/components/SiteNav";
 import { Steps } from "@/components/Steps";
+import { loadPrint, storePrint } from "@/lib/designs";
 import { foldedSize } from "@/lib/net";
+import { cm, DEFAULT_PAPER, fitScale, PAPERS, paperOf, smallestPaper, type Paper } from "@/lib/paper";
 import { useDesign } from "@/lib/useDesign";
 
 const HOW = [
@@ -20,19 +22,28 @@ const HOW = [
   ["Glue", "Tabs go inside. Close the last page gently, then hold for a minute."],
 ];
 
-const scaleKey = (slug: string) => `foldie-scale-${slug}`;
 /** The smallest the shape prints at, as a share of the template's own size. */
 const MIN_SCALE = 0.3;
+/** The size slider's step: a scale within one step of a mark (the paper's largest, the original) is that mark. */
+const STEP = 0.01;
+const near = (a: number, b: number) => Math.abs(a - b) < STEP / 2;
+const AXES = ["Width", "Depth", "Height"] as const;
 
 export function FinishScreen({ id }: { id: string }) {
   const router = useRouter();
   const { net, design, template, save } = useDesign({ id });
   const slug = template ?? id;
-  /** How large the shape prints, as a share of the template's own size; kept per template in this browser. */
-  const [scale, setScaleState] = useState(() => {
-    const kept = Number(typeof localStorage === "undefined" ? NaN : localStorage.getItem(scaleKey(slug)));
-    return kept > 0 ? kept : null;
+  /**
+   * The paper and how large the shape prints on it (a share of the template's own size), kept
+   * with the design. A design not set up yet prints as large as it goes on A4.
+   */
+  const [print, setPrint] = useState<{ paper: Paper; scale: number | null }>(() => {
+    const k = loadPrint(id);
+    return k ? { paper: paperOf(k.paper), scale: k.scale } : { paper: DEFAULT_PAPER, scale: null };
   });
+  const { paper, scale } = print;
+  /** A measure being typed, before it is a number we can use: which one, and the text. */
+  const [draft, setDraft] = useState<{ axis: number; text: string } | null>(null);
   if (!net) {
     return (
       <main className="grid flex-1 place-items-center p-10 text-center">
@@ -42,20 +53,37 @@ export function FinishScreen({ id }: { id: string }) {
       </main>
     );
   }
-  const fit = fitA4Scale(net);
+  const fit = fitScale(net, paper);
   const largest = Math.max(fit, MIN_SCALE);
-  // The template's own size, or smaller where that would not fit on A4.
-  const shown = Math.min(scale ?? Math.min(1, fit), largest);
-  const setScale = (next: number) => {
-    setScaleState(next);
-    try {
-      localStorage.setItem(scaleKey(slug), String(next));
-    } catch {
-      /* storage full: keep it for this visit */
-    }
+  /** Past the biggest paper there is, it would only be scaled down again. */
+  const ceiling = Math.max(...PAPERS.map((p) => fitScale(net, p)), MIN_SCALE);
+  const clamp = (v: number) => Math.min(Math.max(v, MIN_SCALE), ceiling);
+  const shown = clamp(scale ?? largest);
+  const update = (next: { paper: Paper; scale: number }) => {
+    setPrint(next);
+    storePrint(id, { paper: next.paper.id, scale: next.scale });
   };
-  const info = sheetInfo(net, shown);
+  const setScale = (next: number) => update({ paper, scale: next });
+  /** Another paper: the shape keeps its size, or (`largest`) grows or shrinks to the largest on it. */
+  const setPaper = (next: Paper, toLargest = false) =>
+    update({ paper: next, scale: toLargest ? Math.max(fitScale(net, next), MIN_SCALE) : shown });
+  const info = sheetInfo(net, shown, paper);
   const size = foldedSize(net, shown);
+  const base = foldedSize(net, 1);
+  /** The paper it would fit on, where it is too big for the one chosen. */
+  const bigger = info.fits ? null : smallestPaper(net, shown, paper);
+  /** A measure typed in cm: the whole shape grows or shrinks to match. */
+  const typeMeasure = (axis: number, text: string, done = false) => {
+    const mm = Number(text.replace(",", ".")) * 10;
+    const next = mm > 0 && base[axis] > 0 ? mm / base[axis] : NaN;
+    if (done) {
+      setDraft(null);
+      if (Number.isFinite(next)) setScale(clamp(next));
+      return;
+    }
+    setDraft({ axis, text });
+    if (Number.isFinite(next) && next >= MIN_SCALE && next <= ceiling) setScale(next);
+  };
 
   const downloadSvg = () => {
     const svg = document.querySelector("#print-sheet svg");
@@ -68,11 +96,6 @@ export function FinishScreen({ id }: { id: string }) {
     URL.revokeObjectURL(a.href);
   };
 
-  const facts = [
-    net.name,
-    `sheet ${info.w} × ${info.h} mm`,
-    info.fits ? `fits A4 ${info.landscape ? "landscape" : "portrait"}` : "larger than A4, it will be scaled down",
-  ];
 
   return (
     <div className={appPage}>
@@ -89,7 +112,7 @@ export function FinishScreen({ id }: { id: string }) {
             net={net}
             design={design}
             idPrefix="finish-3d"
-            spin
+            measure={shown}
             className="flex w-full flex-1 flex-col [&>div:first-child]:mx-auto [&>div:first-child]:my-auto [&>div:first-child]:max-w-[520px] lg:[&>div:first-child]:max-w-[clamp(160px,calc(100svh-320px),520px)] [&_label]:mx-auto [&_label]:mt-6 [&_label]:w-full [&_label]:max-w-[440px] [&_label]:text-[20px] [&_label]:leading-[26px] [&_label]:text-ink [&_label_span]:w-auto"
           />
         </section>
@@ -107,35 +130,80 @@ export function FinishScreen({ id }: { id: string }) {
             <h1 id="finish-title" className="font-display text-[44px] leading-[52px]">
               Ready to fold!
             </h1>
-            <ul className="mt-2 space-y-1">
-              {facts.map((f) => (
-                <li key={f}>{f}</li>
-              ))}
-            </ul>
+            <p className="mt-2">{net.name}</p>
 
-            <label className="mt-6 block">
-              <span className="mb-2 flex justify-between gap-4">
-                Size <span className="tabular-nums">{size.join(" × ")} mm</span>
-              </span>
+            <label className="mt-6 flex items-center justify-between gap-4">
+              Paper
+              <select
+                value={paper.id}
+                onChange={(e) => {
+                  // A new paper: the shape as large as it goes on it.
+                  setPaper(paperOf(e.target.value), true);
+                }}
+                className={`${outlinePill} cursor-pointer appearance-none bg-[url('data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2024%2024%22%20fill=%22none%22%20stroke=%22%233A3836%22%20stroke-width=%222%22%20stroke-linecap=%22round%22%3E%3Cpath%20d=%22M6%209l6%206%206-6%22/%3E%3C/svg%3E')]! bg-[length:18px]! bg-[right_14px_center]! bg-no-repeat! pr-10!`}
+              >
+                {PAPERS.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <fieldset className="mt-6">
+              <legend className="mb-2">Size</legend>
+              <div className="grid grid-cols-3 gap-2">
+                {AXES.map((name, i) => (
+                  <label key={name} className="flex flex-col gap-1 text-[16px] leading-[20px] text-ink-soft">
+                    {name}
+                    <span className="flex items-center gap-1.5 rounded-[10px] border-[length:var(--line)] border-ink-soft/45 px-2.5 py-1 text-[20px] leading-[26px] text-ink transition-colors focus-within:border-dusk">
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        aria-label={`${name} in cm`}
+                        value={draft?.axis === i ? draft.text : cm(size[i])}
+                        onChange={(e) => typeMeasure(i, e.target.value)}
+                        onBlur={(e) => typeMeasure(i, e.target.value, true)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") typeMeasure(i, e.currentTarget.value, true);
+                          if (e.key === "Escape") setDraft(null);
+                        }}
+                        className="w-full min-w-0 bg-transparent tabular-nums outline-none"
+                      />
+                      <span className="text-ink-soft">cm</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
               <input
                 type="range"
+                aria-label="Size"
                 min={MIN_SCALE}
                 max={largest}
-                step={0.01}
-                value={shown}
-                onChange={(e) => setScale(Number(e.target.value))}
-                className="foldie-range w-full"
+                step={STEP}
+                value={Math.min(shown, largest)}
+                onChange={(e) => {
+                  // The slider stops on whole steps, short of the largest: its far end is the largest.
+                  const v = Number(e.target.value);
+                  setScale(v > largest - STEP ? largest : v);
+                }}
+                className="foldie-range mt-4 w-full"
               />
-            </label>
+            </fieldset>
             <div className="mt-3 flex flex-wrap gap-2">
               {fit >= 1 && (
-                <button type="button" aria-pressed={shown === 1} onClick={() => setScale(1)} className={`${outlinePill} ${shown === 1 ? "border-dusk! bg-[#CFD9E4]!" : ""}`}>
+                <button type="button" aria-pressed={near(shown, 1)} onClick={() => setScale(1)} className={`${outlinePill} ${near(shown, 1) ? "border-dusk! bg-[#CFD9E4]!" : ""}`}>
                   Original
                 </button>
               )}
-              <button type="button" aria-pressed={shown === largest} onClick={() => setScale(largest)} className={`${outlinePill} ${shown === largest ? "border-dusk! bg-[#CFD9E4]!" : ""}`}>
-                Largest on A4
+              <button type="button" aria-pressed={near(shown, largest)} onClick={() => setScale(largest)} className={`${outlinePill} ${near(shown, largest) ? "border-dusk! bg-[#CFD9E4]!" : ""}`}>
+                Largest on {paper.name}
               </button>
+              {bigger && (
+                <button type="button" onClick={() => setPaper(bigger)} className={`${outlinePill} border-dusk! text-dusk!`}>
+                  Use {bigger.name}
+                </button>
+              )}
             </div>
 
             <div className="mt-6 flex flex-col gap-3">
@@ -181,7 +249,7 @@ export function FinishScreen({ id }: { id: string }) {
           </div>
         </section>
       </main>
-      <PrintSheet net={net} design={design} id="print-sheet" scale={shown} />
+      <PrintSheet net={net} design={design} id="print-sheet" scale={shown} paper={paper} />
     </div>
   );
 }

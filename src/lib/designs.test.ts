@@ -10,8 +10,10 @@ import {
   getDesignInfo,
   loadDesignPages,
   loadDesigns,
+  loadPrint,
   renameDesign,
   storeDesign,
+  storePrint,
 } from "./designs";
 import { SAVED_KEY } from "./finish";
 import { cubeCustomNet, getTemplate } from "./templates";
@@ -21,6 +23,24 @@ const page = (text: string) => ({ front: { fill: "#FFFFFF", pattern: "none" as c
 
 describe("designs", () => {
   beforeEach(() => localStorage.clear());
+
+  it("keeps each design's paper and size to print at, and drops or copies them with it", () => {
+    storeDesign("a", "cube", page("one"));
+    storeDesign("b", "cube", page("two"));
+    expect(loadPrint("a")).toBeNull();
+    storePrint("a", { paper: "a5", scale: 0.7 });
+    expect(loadPrint("a")).toEqual({ paper: "a5", scale: 0.7 });
+    expect(loadPrint("b")).toBeNull();
+
+    const copy = duplicateDesign("a")!;
+    expect(loadPrint(copy)).toEqual({ paper: "a5", scale: 0.7 });
+    deleteDesign("a");
+    expect(loadPrint("a")).toBeNull();
+    storePrint("b", { paper: "a4", scale: 1 });
+    deleteDesignsOn("cube");
+    expect(loadPrint("b")).toBeNull();
+    expect(loadPrint(copy)).toBeNull();
+  });
 
   it("keeps many designs on one template, each called My [template] Design", () => {
     expect(storeDesign("a", "cube", page("one"))).toBe(true);

@@ -19,10 +19,12 @@ type Props = {
   className?: string;
   /** The colour of a side's inside, where it is not the usual pale grey. */
   backs?: Record<string, string>;
+  /** Draw the folded shape's measures, in cm at this print scale. */
+  measure?: number;
 };
 
 /** Folded preview you can drag to turn, with a slider that folds and unfolds the net. */
-export function FoldViewer({ net, design, idPrefix, selected, onSelect, spin, startFlat, label, className, backs }: Props) {
+export function FoldViewer({ net, design, idPrefix, selected, onSelect, spin, startFlat, label, className, backs, measure }: Props) {
   const [yaw, setYaw] = useState(-32);
   const [pitch, setPitch] = useState(24);
   const [progress, setProgress] = useState(startFlat ? 0 : 1);
@@ -81,6 +83,7 @@ export function FoldViewer({ net, design, idPrefix, selected, onSelect, spin, st
           selected={selected}
           onSelect={onSelect}
           backs={backs}
+          measure={measure}
           className="h-full w-full"
         />
       </div>
