@@ -23,7 +23,7 @@ import { EXAMPLE_DESIGNS, TEMPLATES } from "@/lib/templates";
 /* eslint-disable @next/next/no-img-element -- static SVG icon */
 
 type Shelf = "ours" | "mine";
-/** "Your designs": a white pill with no border that turns ink on hover. */
+/** "All designs": a white pill with no border that turns ink on hover. */
 const designsPill =
   "inline-flex items-center rounded-full bg-white px-5 py-2 text-[20px] text-ink shadow-[0_18px_40px_-24px_rgba(58,56,54,0.35)] transition-[background-color,color,transform] hover:bg-ink hover:text-white active:translate-y-px";
 
@@ -255,7 +255,7 @@ export function TemplatePicker() {
           <div className="flex items-center gap-3">
             {designs.length > 0 && (
               <Link href="/designs" className={designsPill}>
-                Your designs
+                All designs
               </Link>
             )}
             <Link href={`/design/new/${selected.slug}`} className={`${nextPill} ml-auto`}>
