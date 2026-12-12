@@ -44,6 +44,16 @@ describe("templates page", () => {
     expect(tiles.map((b) => b.getAttribute("aria-label"))).toEqual(["Mine 0", "Mine 1"]);
   });
 
+  it("starts Create your own from a new cube, not the template last open in the editor", async () => {
+    const user = userEvent.setup();
+    saveMine(1);
+    localStorage.setItem("foldie:custom-net", JSON.stringify({ ...cubeCustomNet(), id: "t0", name: "Mine 0" }));
+    render(<TemplatesPage />);
+    await user.click(screen.getByRole("tab", { name: "Your templates" }));
+    await user.click(screen.getByRole("link", { name: /create your own/i }));
+    expect(JSON.parse(localStorage.getItem("foldie:custom-net")!)).toEqual(cubeCustomNet());
+  });
+
   it("renames one of the user's templates on a double-click on its name", async () => {
     const user = userEvent.setup();
     saveMine(1);

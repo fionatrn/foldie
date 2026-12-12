@@ -3,7 +3,7 @@
 
 import { apply, autoTabs, foldTransforms, foldTree, type Mat, type NetTemplate, type Slot, type Tab, type Vec2, type Vec3 } from "./net";
 import { CUSTOM_NET_KEY } from "./design";
-import { customToTemplate, NAME_MAX, newId, readCustomNet, type CustomNet } from "./templates";
+import { cubeCustomNet, customToTemplate, NAME_MAX, newId, readCustomNet, type CustomNet } from "./templates";
 
 /**
  * Where two pages pass through each other once folded: the line they share there, on each page's flat outline.
@@ -255,6 +255,15 @@ export function savedToTemplate(s: SavedTemplate): NetTemplate {
 export function finishedTemplate(net: CustomNet, tabs: Tab[], sides: CutSides, slug = "custom"): NetTemplate {
   const t = customToTemplate(net);
   return { ...t, slug, tabs, slots: slotsOf(innerCuts(t), sides) };
+}
+
+/** Opens a new template in the editor, starting from a cube: nothing saved or worked on before carries over. */
+export function startNewNet() {
+  try {
+    localStorage.setItem(CUSTOM_NET_KEY, JSON.stringify(cubeCustomNet()));
+  } catch {
+    /* storage full: the editor starts from a cube anyway */
+  }
 }
 
 /** Opens saved template `slug` in the editor, so finishing it again keeps it in its own place. */
