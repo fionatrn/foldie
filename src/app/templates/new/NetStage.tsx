@@ -1130,8 +1130,8 @@ export function NetStage(props: Props) {
         </svg>
       </div>
 
-      {/* Along the bottom, as on the design page: zoom, see the whole shape, and the turn dial. */}
-      <div className="flex justify-center pt-3 max-sm:mb-3 lg:pointer-events-none lg:absolute lg:inset-x-0 lg:bottom-[38px] lg:pt-0">
+      {/* Along the bottom, as on the design page: zoom, see the whole shape, and the turn dial. On a tablet it sits in the row below, between the way back and the way on. */}
+      <div className="flex justify-center pt-3 max-sm:mb-3 sm:max-lg:pointer-events-none sm:max-lg:absolute sm:max-lg:inset-x-0 sm:max-lg:-bottom-[52px] sm:max-lg:z-10 sm:max-lg:pt-0 lg:pointer-events-none lg:absolute lg:inset-x-0 lg:bottom-[38px] lg:pt-0">
         <div
           role="toolbar"
           aria-label="View"

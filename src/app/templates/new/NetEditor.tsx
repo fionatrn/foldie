@@ -74,6 +74,28 @@ export function NetEditor() {
   const startOverButton = useRef<HTMLButtonElement>(null);
   /** The preview on the right has been turned once, so the drag hint can go. */
   const [turned, setTurned] = useState(false);
+  /** Phone and tablet: the net card opened large, and whether it is on its way shut. */
+  const [netOpen, setNetOpen] = useState(false);
+  const [netClosing, setNetClosing] = useState(false);
+  const closeNet = () => {
+    if (!netOpen) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) setNetOpen(false);
+    else {
+      setNetClosing(true);
+      // Gone once it has shrunk back (the close runs 200 ms), even if the animation never reports its end.
+      window.setTimeout(() => (setNetOpen(false), setNetClosing(false)), 200);
+    }
+  };
+  useEffect(() => {
+    if (!netOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      closeNet();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  });
 
   /** Earlier and undone nets, and the kind of the last change, so a drag or typing undoes as one. */
   const history = useRef<{ past: CustomNet[]; future: CustomNet[]; group: string | null }>({ past: [], future: [], group: null });
@@ -266,7 +288,7 @@ export function NetEditor() {
       </SiteHeader>
 
       {/* The shape is what is worked on: it gets the page, with the flat net beside it. What can be done to the picked part floats above it, as on the design page. */}
-      <main className={`${appGrid} relative max-lg:flex max-lg:min-h-0 max-lg:flex-col max-sm:px-5 max-sm:pb-5 lg:grid-cols-[minmax(0,1fr)_300px]! xl:grid-cols-[minmax(0,1fr)_340px]!`}>
+      <main className={`${appGrid} relative max-lg:flex max-lg:min-h-0 max-lg:flex-col max-sm:px-5 max-sm:pb-5 sm:max-lg:px-10 lg:grid-cols-[minmax(0,1fr)_300px]! xl:grid-cols-[minmax(0,1fr)_340px]!`}>
         {/* The shape being built, folded, standing free on the paper as on the design page; its name above it, written in place. */}
         <section className="flex min-h-0 flex-1 flex-col" aria-label="Net editor">
           {/* A field from the start: a dashed line to write on and a pencil beside it; the whole of it puts the caret in. */}
@@ -292,7 +314,7 @@ export function NetEditor() {
           {/* On a wide screen the bars float over the whole page, centred in the window, the top one level with the name and the card. */}
           <div className="relative flex min-h-0 flex-1 flex-col lg:static">
           {bar && (
-            <div className="pointer-events-none absolute inset-x-0 top-[138px] z-20 flex justify-start sm:top-[320px] lg:top-[22px] lg:justify-center lg:px-2">
+            <div className="pointer-events-none absolute inset-x-0 top-[138px] z-20 flex justify-start sm:top-[226px] lg:top-[22px] lg:justify-center lg:px-2">
               <div role="toolbar" aria-label={bar} onMouseDown={(e) => e.preventDefault()} className={barShell}>
                 {bar === "Corner" && (
                   <button type="button" aria-label="Delete corner" data-tip="Delete corner · Del" onClick={removePickedCorner} className={toggle(false)}>
@@ -426,21 +448,12 @@ export function NetEditor() {
         </section>
 
         <div className="flex flex-col justify-between gap-5 max-lg:contents lg:min-h-0">
-          <aside aria-labelledby="editor-flat-title" className={`${panel} px-5 pb-6 pt-4 max-lg:absolute max-lg:left-5 max-lg:top-[58px] sm:max-lg:top-[84px] max-lg:z-10 max-sm:top-[64px] max-sm:flex max-sm:size-[120px] max-sm:flex-col max-sm:px-3 max-sm:pb-3 max-sm:pt-2 sm:max-lg:left-10 sm:max-lg:w-[260px] max-sm:[&_[role=slider]]:hidden max-sm:[&_label]:hidden`}>
-            <h2 id="editor-flat-title" className={`${title} max-sm:text-[22px] max-sm:leading-[26px]`}>
+          <aside aria-labelledby="editor-flat-title" className={`${panel} px-5 pb-6 pt-4 max-lg:hidden`}>
+            <h2 id="editor-flat-title" className={title}>
               Net
             </h2>
-            {/* On a phone the card is a small square with the net lying flat, seen from above; a tap on a page picks it. */}
-            <NetSvg
-              net={template}
-              design={previewDesign}
-              idPrefix="editor-flat"
-              line="1px"
-              onSelect={(id) => pick(id, false)}
-              className="mt-1 block min-h-0 w-full flex-1 sm:hidden"
-            />
             <div
-              className="relative max-sm:hidden"
+              className="relative"
               onPointerDownCapture={(e) => {
                 if ((e.target as Element).closest("svg")) setTurned(true);
               }}
@@ -452,11 +465,57 @@ export function NetEditor() {
                 idPrefix="editor-3d"
                 startFlat
                 onSelect={(id) => pick(id, false)}
-                className={`${foldViewer} sm:max-lg:[&>div:first-child]:max-w-[170px]`}
+                className={foldViewer}
               />
-              {!turned && <TurnHint className="right-1 top-3 text-dusk max-sm:hidden" />}
+              {!turned && <TurnHint className="right-1 top-3 text-dusk" />}
             </div>
           </aside>
+
+          {/* Phone and tablet: a small square card with the net lying flat; a tap opens it large, with the fold slider. */}
+          <button
+            type="button"
+            aria-label="Open the net"
+            aria-haspopup="dialog"
+            aria-expanded={netOpen}
+            onClick={() => setNetOpen(true)}
+            className={`${panel} absolute left-5 top-[64px] z-10 flex size-[120px] cursor-pointer flex-col px-3 pb-3 pt-2 text-left sm:left-10 sm:top-[92px] sm:size-[200px] sm:px-5 sm:pb-5 sm:pt-4 lg:hidden ${netOpen ? "invisible" : ""}`}
+          >
+            <span className={`${title} max-sm:text-[22px] max-sm:leading-[26px]`}>Net</span>
+            <NetSvg net={template} design={previewDesign} idPrefix="editor-flat" line="1px" className="pointer-events-none mt-1 block min-h-0 w-full flex-1" />
+          </button>
+          {netOpen && (
+            <>
+              {/* A tap anywhere outside the open card closes it. */}
+              <div aria-hidden className="fixed inset-0 z-30 lg:hidden" onPointerDown={closeNet} />
+              <section
+                role="dialog"
+                aria-labelledby="editor-net-big"
+                className={`${panel} absolute left-5 top-[64px] z-40 w-[calc(100%-40px)] origin-top-left px-5 pb-5 pt-3 [--net-from:0.34] sm:left-10 sm:top-[92px] sm:w-[min(520px,calc(100%-80px))] sm:pt-4 sm:[--net-from:0.38] lg:hidden ${
+                  netClosing ? "pointer-events-none motion-safe:animate-[net-card-out_200ms_ease-in_both]" : "motion-safe:animate-[net-card-in_300ms_var(--hand-off-ease)_both]"
+                }`}
+              >
+                <div className="flex items-start justify-between">
+                  <h2 id="editor-net-big" className={`${title} max-sm:text-[22px] max-sm:leading-[26px]`}>
+                    Net
+                  </h2>
+                  <button type="button" aria-label="Close" onClick={closeNet} className="-mr-2 -mt-1 grid size-10 cursor-pointer place-items-center rounded-full transition-colors hover:bg-[#E7EDF3] hover:text-dusk">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={iconStroke(20, 20)} strokeLinecap="round" aria-hidden>
+                      <path d="M5 5l10 10M15 5L5 15" />
+                    </svg>
+                  </button>
+                </div>
+                <FoldViewer
+                  net={template}
+                  design={previewDesign}
+                  backs={backs}
+                  idPrefix="editor-3d-open"
+                  startFlat
+                  onSelect={(id) => pick(id, false)}
+                  className={`${foldViewer} max-w-none!`}
+                />
+              </section>
+            </>
+          )}
 
           {/* The whole net, as on the design page: start again, quietly, and the way on. */}
           <div className="flex items-center justify-end gap-2 max-lg:contents">
