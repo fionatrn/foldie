@@ -292,7 +292,7 @@ export function NetEditor() {
           {/* On a wide screen the bars float over the whole page, centred in the window, the top one level with the name and the card. */}
           <div className="relative flex min-h-0 flex-1 flex-col lg:static">
           {bar && (
-            <div className="pointer-events-none absolute inset-x-0 top-[138px] z-10 flex justify-start sm:top-[320px] lg:top-[22px] lg:justify-center lg:px-2">
+            <div className="pointer-events-none absolute inset-x-0 top-[138px] z-20 flex justify-start sm:top-[320px] lg:top-[22px] lg:justify-center lg:px-2">
               <div role="toolbar" aria-label={bar} onMouseDown={(e) => e.preventDefault()} className={barShell}>
                 {bar === "Corner" && (
                   <button type="button" aria-label="Delete corner" data-tip="Delete corner · Del" onClick={removePickedCorner} className={toggle(false)}>
@@ -435,6 +435,7 @@ export function NetEditor() {
               net={template}
               design={previewDesign}
               idPrefix="editor-flat"
+              line="1px"
               onSelect={(id) => pick(id, false)}
               className="mt-1 block min-h-0 w-full flex-1 sm:hidden"
             />
@@ -459,7 +460,8 @@ export function NetEditor() {
 
           {/* The whole net, as on the design page: start again, quietly, and the way on. */}
           <div className="flex items-center justify-end gap-2 max-lg:contents">
-            <div className="flex items-center gap-2 max-lg:absolute max-lg:right-3 max-lg:top-0 max-lg:z-10 max-lg:flex-col max-lg:gap-1 sm:max-lg:right-8 max-sm:right-2 max-sm:gap-0 max-sm:[&>button]:size-10 max-sm:[&_svg]:size-6">
+            {/* Its first icon level with the name beside it */}
+            <div className="flex items-center gap-2 max-lg:absolute max-lg:right-3 max-lg:top-0 max-sm:top-3 sm:max-lg:top-[30px] max-lg:z-10 max-lg:flex-col max-lg:gap-1 sm:max-lg:right-8 max-sm:right-2 max-sm:gap-0 max-sm:[&>button]:size-10 max-sm:[&_svg]:size-6">
             <button type="button" aria-label="Start from a cube" data-tip="Start from a cube" onClick={() => (setNet(cubeCustomNet()), setPicked([]), setCorner(null))} className={round}>
               <Icon size={30} grid={32}>
                 {/* A cube, drawn by hand like the rubber beside it */}
