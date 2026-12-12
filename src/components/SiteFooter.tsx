@@ -13,20 +13,20 @@ const PORTFOLIO = "https://fiona-tran.com";
 
 /**
  * The footer under the site and browse pages (home, about, imprint, templates, designs): a block of the
- * buttons' fold blue, a huge lighter-blue "foldie" in the background bottom left, links top left.
+ * templates page's cream paper behind a fold line, links on the left and a huge white "foldie" right behind them.
  * The editors and the print page are workspaces and carry none; their logo is two clicks from here.
  */
 export function SiteFooter() {
   return (
-    <footer className="relative isolate overflow-hidden bg-dusk text-[#FFFCFA]">
+    <footer className="relative isolate overflow-hidden border-t-[length:var(--line)] border-dashed border-dusk/50 bg-[#F8F4EF] text-ink">
       <span
         aria-hidden
-        className="pointer-events-none absolute -bottom-[0.06em] -left-[0.03em] -z-10 select-none font-display text-[clamp(150px,28vw,420px)] leading-none text-[#8A9EBA]"
+        className="pointer-events-none absolute -left-[0.03em] top-1/2 -z-10 -translate-y-[60%] select-none font-display text-[clamp(140px,24vw,360px)] leading-none text-white"
       >
         foldie
       </span>
 
-      <div className="flex flex-col items-start gap-8 px-6 pb-[clamp(110px,20vw,300px)] pt-12 sm:px-16 sm:pt-14">
+      <div className="flex min-h-[clamp(260px,24vw,360px)] flex-col items-start justify-center gap-8 px-6 py-12 sm:px-16 sm:py-14">
         <div className="flex gap-12 text-[20px] leading-[26px] sm:gap-24">
           <ul className="space-y-3">
             {SITE.map((l) => (
@@ -52,7 +52,7 @@ export function SiteFooter() {
             ))}
           </ul>
         </div>
-        <p className="text-[18px] text-[#FFFCFA]/80">© 2026 Fiona Tran</p>
+        <p className="text-[18px] text-ink-soft">© 2026 Fiona Tran</p>
       </div>
     </footer>
   );
