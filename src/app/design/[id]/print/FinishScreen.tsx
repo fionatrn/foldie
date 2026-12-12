@@ -7,6 +7,7 @@ import { DrawnArrow } from "@/components/DrawnArrow";
 import { appGrid, appPage, backPill, nextPill, outlinePill, panel, scrollBody, scrollPanel, text } from "@/components/appStyles";
 import { ButtonLink } from "@/components/Button";
 import { FoldViewer } from "@/components/net/FoldViewer";
+import { HowToFold } from "./HowToFold";
 import { PrintSheet, sheetInfo } from "@/components/PrintSheet";
 import { SiteHeader } from "@/components/SiteNav";
 import { Steps } from "@/components/Steps";
@@ -97,6 +98,23 @@ export function FinishScreen({ id }: { id: string }) {
   };
 
 
+  /** Print, cut, fold, glue. */
+  const steps = (
+    <ol className="space-y-5">
+      {HOW.map(([step, how]) => [step, step === "Cut" && net.slots?.length ? `${how} The long dashes inside pages too.` : how]).map(([step, how], i) => (
+        <li key={step} className="flex gap-4">
+          <span className="grid size-8 shrink-0 place-items-center rounded-full border-[length:var(--line)] border-dusk text-[16px] leading-none text-dusk">
+            {i + 1}
+          </span>
+          <div>
+            <p>{step}</p>
+            <p className="text-[18px] leading-[24px] text-ink-soft">{how}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+
   return (
     <div className={appPage}>
       <SiteHeader tone="fold-blue">
@@ -129,9 +147,12 @@ export function FinishScreen({ id }: { id: string }) {
 
         <section aria-labelledby="finish-title" className={scrollPanel}>
           <div className={`flex flex-col p-5 ${text} lg:min-h-full lg:pb-5 lg:pr-4 lg:pt-2 ${scrollBody} sm:max-lg:grid sm:max-lg:grid-cols-2 sm:max-lg:content-start sm:max-lg:items-start sm:max-lg:gap-x-8 sm:max-lg:p-7`}>
-            <h1 id="finish-title" className="font-display text-[44px] leading-[52px]">
-              Ready to fold!
-            </h1>
+            <div className="flex items-center justify-between gap-3">
+              <h1 id="finish-title" className="font-display text-[44px] leading-[52px]">
+                Ready to fold!
+              </h1>
+              <HowToFold>{steps}</HowToFold>
+            </div>
             <p className="mt-2">{net.name}</p>
 
             <label className="mt-6 flex items-center justify-between gap-4">
@@ -226,21 +247,11 @@ export function FinishScreen({ id }: { id: string }) {
               </button>
             </div>
 
-            <ol className="mt-8 space-y-5 sm:max-lg:col-start-2 sm:max-lg:border-l-[length:var(--line)] sm:max-lg:border-dashed sm:max-lg:border-ink-soft/40 sm:max-lg:pl-8 sm:max-lg:row-span-3 sm:max-lg:mt-0 sm:max-lg:pt-8">
-              {HOW.map(([step, how]) => [step, step === "Cut" && net.slots?.length ? `${how} The long dashes inside pages too.` : how]).map(([step, how], i) => (
-                <li key={step} className="flex gap-4">
-                  <span className="grid size-8 shrink-0 place-items-center rounded-full border-[length:var(--line)] border-dusk text-[16px] leading-none text-dusk">
-                    {i + 1}
-                  </span>
-                  <div>
-                    <p>{step}</p>
-                    <p className="text-[18px] leading-[24px] text-ink-soft">{how}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
+            {/* On a wide screen the steps stay in view; on phones and tablets the "?" beside the heading opens them. */}
+            <div className="mt-8 max-lg:hidden">{steps}</div>
 
-            <div className="mt-auto flex flex-wrap justify-end gap-x-6 gap-y-2 border-t-[length:var(--line)] border-dashed border-ink-soft/40 pt-4 sm:max-lg:col-span-2 sm:max-lg:mt-8 lg:mt-8">
+            {/* On a phone the menu and "Save & print later" lead there already. */}
+            <div className="mt-auto flex flex-wrap justify-end gap-x-6 max-sm:hidden gap-y-2 border-t-[length:var(--line)] border-dashed border-ink-soft/40 pt-4 sm:max-lg:col-span-2 sm:max-lg:mt-8 lg:mt-8">
               <Link href="/designs" className="transition-colors hover:text-dusk">
                 Your designs
               </Link>

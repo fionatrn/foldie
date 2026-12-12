@@ -360,6 +360,19 @@ body {
    they slide down from above and open from their top edge to their bottom one. Closing rolls
    them back up. */
 /* The net card on phones and tablets grows out of its small square, from its top-left corner, and shrinks back into it. */
+/* The folding steps on phones and tablets grow out of the "?" and shrink back into it. */
+@keyframes how-in {
+  from {
+    scale: 0.12;
+    opacity: 0;
+  }
+}
+@keyframes how-out {
+  to {
+    scale: 0.12;
+    opacity: 0;
+  }
+}
 @keyframes net-card-in {
   from {
     scale: var(--net-from);
