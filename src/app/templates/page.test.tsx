@@ -78,7 +78,7 @@ describe("templates page", () => {
     const mine = within(within(info).getByRole("region", { name: "Your designs" })).getAllByRole("link");
     expect(mine.map((l) => l.getAttribute("href"))).toEqual(["/design/b", "/design/a"]);
     expect(screen.getByRole("link", { name: /new design/i })).toHaveAttribute("href", "/design/new/cube");
-    expect(screen.getByRole("link", { name: "Your designs" })).toHaveAttribute("href", "/designs");
+    expect(screen.getByRole("link", { name: "All designs" })).toHaveAttribute("href", "/designs");
   });
 
   it("deletes one of the user's templates, its designs with it, once asked", async () => {
