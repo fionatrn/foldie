@@ -7,6 +7,7 @@ import { appPage, nextPill, outlinePill, panel, scrollBody, text, title } from "
 import { ButtonLink } from "@/components/Button";
 import { DrawnArrow } from "@/components/DrawnArrow";
 import { EraserIcon } from "@/components/EraserIcon";
+import { SaveIcon } from "@/components/SaveIcon";
 import { FaceArt, LabelArt, StickerArt } from "@/components/net/FaceArt";
 import { PrintSheet } from "@/components/PrintSheet";
 import { SiteHeader } from "@/components/SiteNav";
@@ -183,8 +184,18 @@ function Pages() {
 export function DesignZone({ at }: { at: DesignAt }) {
   const router = useRouter();
   const { id, template, net, design, setDesign, undo, redo, save, name, setName, settleName, storageOk } = useDesign(at);
+  /** Just saved: the save button shows a tick for a moment. */
+  const [saved, setSaved] = useState(false);
+  const savedTimer = useRef<number | null>(null);
+  /** Keeps the design, a new one too, and stays. */
+  const saveHere = () => {
+    if (!save()) return; // storage full: the note below says so
+    if (savedTimer.current !== null) window.clearTimeout(savedTimer.current);
+    setSaved(true);
+    savedTimer.current = window.setTimeout(() => setSaved(false), 1600);
+  };
   /** Keeps the design, a new one too, and goes on to print it. */
-  const toExport = () => {
+  const toPrint = () => {
     const to = save() ?? id;
     if (to) router.push(`/design/${to}/print`);
   };
@@ -617,7 +628,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
           onStep={(i, e) => {
             if (i !== 2) return;
             e.preventDefault();
-            toExport();
+            toPrint();
           }}
         />
       </SiteHeader>
@@ -964,8 +975,8 @@ export function DesignZone({ at }: { at: DesignAt }) {
           </div>
         </div>
 
-        {/* The whole design, bottom right, as in the editor: start over, quietly, and the way on.
-            Every change is kept as it is made, so there is no Save of its own. */}
+        {/* The whole design, bottom right, as in the editor: start over and save, quietly, and the way on.
+            Every change is kept as it is made; Save keeps a new design untouched so far too, and says so. */}
         <div className="flex justify-end max-lg:order-3 lg:absolute lg:bottom-[38px] lg:right-16">
           <div ref={setExportCard} className="pointer-events-auto flex items-center gap-2">
             <button
@@ -981,10 +992,19 @@ export function DesignZone({ at }: { at: DesignAt }) {
             </button>
             <button
               type="button"
-              className={`${nextPill} ml-2 whitespace-nowrap`}
-              onClick={toExport}
+              aria-label={saved ? "Saved" : "Save"}
+              data-tip={saved ? "Saved" : "Save"}
+              onClick={saveHere}
+              className={`grid size-[42px] place-items-center rounded-full transition-colors hover:bg-[#E7EDF3] hover:text-dusk ${saved ? "text-dusk" : "text-ink"}`}
             >
-              Save &amp; export
+              <SaveIcon done={saved} />
+            </button>
+            <button
+              type="button"
+              className={`${nextPill} ml-2 whitespace-nowrap`}
+              onClick={toPrint}
+            >
+              Print
               <DrawnArrow />
             </button>
           </div>

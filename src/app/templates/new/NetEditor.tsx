@@ -7,6 +7,7 @@ import { barShell, Divider, Icon as BarIcon, toggle } from "@/app/design/TextBar
 import { appGrid, appPage, foldViewer, nextPill, panel, text, title } from "@/components/appStyles";
 import { DrawnArrow } from "@/components/DrawnArrow";
 import { EraserIcon } from "@/components/EraserIcon";
+import { SaveIcon } from "@/components/SaveIcon";
 import { FoldViewer } from "@/components/net/FoldViewer";
 import { SiteHeader } from "@/components/SiteNav";
 import { Steps } from "@/components/Steps";
@@ -28,7 +29,7 @@ import {
   type CustomNet,
   type Page,
 } from "@/lib/templates";
-import { loadCustomNet } from "@/lib/finish";
+import { keepCustomNet, loadCustomNet } from "@/lib/finish";
 import { GROUND, NetStage, NUMBER, NUMBER_ON_GROUND, PICKED, type Corner, type Spot } from "./NetStage";
 
 /** A field has the keys: the shortcuts here leave them to it. */
@@ -76,7 +77,10 @@ export function NetEditor() {
   /** Earlier and undone nets, and the kind of the last change, so a drag or typing undoes as one. */
   const history = useRef<{ past: CustomNet[]; future: CustomNet[]; group: string | null }>({ past: [], future: [], group: null });
 
-  const keep = (next: CustomNet) => {
+  /** The template the net was saved as from here: undone back to before the save, it stays that one. */
+  const savedAs = useRef<string | null>(null);
+  const keep = (change: CustomNet) => {
+    const next = savedAs.current && !change.id ? { ...change, id: savedAs.current } : change;
     netRef.current = next;
     setNetState(next);
     try {
@@ -100,6 +104,20 @@ export function NetEditor() {
     if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
     setToast(msg);
     toastTimer.current = window.setTimeout(() => setToast(null), 2200);
+  };
+
+  /** Just kept among the user's templates: the save button shows a tick for a moment. */
+  const [saved, setSaved] = useState(false);
+  const savedTimer = useRef<number | null>(null);
+  const saveNet = () => {
+    const kept = keepCustomNet(netRef.current);
+    if (!kept) return flash("No room left to save it in this browser");
+    savedAs.current = kept.id!;
+    netRef.current = kept;
+    setNetState(kept);
+    if (savedTimer.current !== null) window.clearTimeout(savedTimer.current);
+    setSaved(true);
+    savedTimer.current = window.setTimeout(() => setSaved(false), 1600);
   };
 
   const template = customToTemplate(net);
@@ -219,6 +237,7 @@ export function NetEditor() {
   };
   const startOver = () => {
     const next = emptyCustomNet();
+    savedAs.current = null;
     setNet({ ...next, name: net.name });
     setPicked([next.root]);
     setCorner(null);
@@ -447,6 +466,9 @@ export function NetEditor() {
               className={round}
             >
               <EraserIcon />
+            </button>
+            <button type="button" aria-label={saved ? "Saved" : "Save"} data-tip={saved ? "Saved" : "Save"} onClick={saveNet} className={`${round} ${saved ? "text-dusk" : ""}`}>
+              <SaveIcon done={saved} />
             </button>
             <button type="button" className={`${nextPill} ml-2 whitespace-nowrap`} onClick={() => router.push("/templates/new/finish")}>
               Finish template

@@ -1,7 +1,7 @@
 // Finishing a custom net: its glue tabs and the cuts inside pages where pages pass through each other,
 // and keeping the finished templates in this browser.
 
-import { apply, foldTransforms, foldTree, type Mat, type NetTemplate, type Slot, type Tab, type Vec2, type Vec3 } from "./net";
+import { apply, autoTabs, foldTransforms, foldTree, type Mat, type NetTemplate, type Slot, type Tab, type Vec2, type Vec3 } from "./net";
 import { CUSTOM_NET_KEY } from "./design";
 import { customToTemplate, NAME_MAX, newId, readCustomNet, type CustomNet } from "./templates";
 
@@ -220,6 +220,32 @@ export function loadCustomNet(): CustomNet | null {
   }
 }
 export const newSavedId = () => newId("t");
+
+/** The net's shape alone, its name left out: a saved template keeps its tabs and cuts while this stays the same. */
+const shapeOf = (n: CustomNet) => JSON.stringify([n.root, n.points, Object.entries(n.pages).map(([id, p]) => [id, p.corners, p.fold])]);
+
+/** The tabs and cut sides to start from: those saved with this net if its shape has not changed since, else worked out afresh. */
+export function finishFrom(net: CustomNet): { tabs: Tab[]; sides: CutSides } {
+  const saved = net.id ? getSaved(net.id) : null;
+  if (saved && shapeOf(saved.net) === shapeOf(net)) return { tabs: saved.tabs, sides: saved.sides };
+  return { tabs: autoTabs(customToTemplate(net)), sides: {} };
+}
+
+/**
+ * Keeps the net among the user's own templates, in its own place if it has one, and opens it in the editor as kept.
+ * Without tabs and sides, those it was saved with stay, or are worked out afresh. Hands back the kept net, or null where storage is full.
+ */
+export function keepCustomNet(net: CustomNet, finish: { tabs: Tab[]; sides: CutSides } = finishFrom(net)): CustomNet | null {
+  const id = net.id ?? newSavedId();
+  const kept = { ...net, id };
+  if (!storeSaved({ id, net: kept, tabs: finish.tabs, sides: finish.sides, saved: Date.now() })) return null;
+  try {
+    localStorage.setItem(CUSTOM_NET_KEY, JSON.stringify(kept));
+  } catch {
+    /* the template is saved; the editor keeps what it had */
+  }
+  return kept;
+}
 
 /** A saved template as a net to design on and print: its own tabs, its inner cuts on the pages chosen. */
 export function savedToTemplate(s: SavedTemplate): NetTemplate {

@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { LINE } from "@/lib/line";
 
-const STEPS = ["Templates", "Design", "Save & export"];
+const STEPS = ["Templates", "Design", "Print"];
 
 /**
- * Figma "Steps" (67:165): where the user is in the flow, Templates → Design → Save & export.
+ * Figma "Steps" (67:165): where the user is in the flow, Templates → Design → Print.
  * A step with an href is a link when it is done or the very next one; `onStep` runs before that link navigates,
  * and may take the navigation over by preventing the click's default.
  */
