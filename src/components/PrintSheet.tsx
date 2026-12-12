@@ -1,36 +1,42 @@
 import type { Design } from "@/lib/design";
-import { netBounds, type NetTemplate } from "@/lib/net";
+import type { NetTemplate } from "@/lib/net";
+import { DEFAULT_PAPER, placeOn, sheetSize, type Paper } from "@/lib/paper";
 import { NetSvg } from "./net/NetSvg";
 
-const A4 = { short: 210 - 16, long: 297 - 16 };
-
-export function sheetInfo(net: NetTemplate, scale = 1) {
-  const b = netBounds(net);
-  const w = Math.round((b.w + 12) * scale);
-  const h = Math.round((b.h + 12) * scale);
-  const landscape = w > h;
-  const fits = landscape ? w <= A4.long && h <= A4.short : w <= A4.short && h <= A4.long;
-  return { w, h, landscape, fits };
-}
-
-/** The largest scale at which the sheet still fits on A4, either way round. */
-export function fitA4Scale(net: NetTemplate) {
-  const b = netBounds(net);
-  const [long, short] = [b.w + 12, b.h + 12].sort((x, y) => y - x);
-  return Math.min(A4.long / long, A4.short / short);
+/** The printed sheet on `paper` at `scale`: its size in whole mm and how it goes on the paper. */
+export function sheetInfo(net: NetTemplate, scale = 1, paper: Paper = DEFAULT_PAPER) {
+  const [w, h] = sheetSize(net, scale);
+  const place = placeOn([w, h], paper);
+  return { w: Math.round(w), h: Math.round(h), landscape: place ? place === "landscape" : w > h, fits: !!place };
 }
 
 /** Hidden on screen; the only thing on the page when printing. True scale in mm. */
-export function PrintSheet({ net, design, id, scale = 1 }: { net: NetTemplate; design: Design; id?: string; scale?: number }) {
-  const info = sheetInfo(net, scale);
+export function PrintSheet({
+  net,
+  design,
+  id,
+  scale = 1,
+  paper = DEFAULT_PAPER,
+  lengths,
+}: {
+  net: NetTemplate;
+  design: Design;
+  id?: string;
+  scale?: number;
+  paper?: Paper;
+  /** Each edge's length in cm printed beside it. */
+  lengths?: boolean;
+}) {
+  const info = sheetInfo(net, scale, paper);
   return (
     <div className="print-only" id={id}>
-      <style>{`@media print { @page { size: A4 ${info.landscape ? "landscape" : "portrait"}; } }`}</style>
+      <style>{`@media print { @page { size: ${paper.css} ${info.landscape ? "landscape" : "portrait"}; } }`}</style>
       <NetSvg
         net={net}
         design={design}
         idPrefix="print"
         print
+        lengths={lengths}
         scale={scale}
         className={info.fits ? undefined : "h-auto max-h-full w-full"}
       />

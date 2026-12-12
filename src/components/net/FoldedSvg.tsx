@@ -6,6 +6,7 @@ import { elementAt } from "@/lib/elements";
 import { flattenPath } from "@/lib/flatten";
 import { apply, artFrame, camera, foldTransforms, mul, type Mat, type NetTemplate, type Vec2, type Vec3 } from "@/lib/net";
 import { LINE } from "@/lib/line";
+import { cm } from "@/lib/paper";
 import { EYE_DISTANCE, perspective, type Mat3 } from "@/lib/perspective";
 import { FaceArt, inkLines } from "./FaceArt";
 
@@ -28,6 +29,8 @@ type Props = {
   line?: string;
   /** The colour of a side's inside, where it is not the usual pale grey. */
   backs?: Record<string, string>;
+  /** Width, depth and height drawn along the folded shape, in cm at this print scale. */
+  measure?: number;
 };
 
 export type Framing = { centre: Vec3; half: number };
@@ -125,6 +128,7 @@ export function FoldedSvg({
   className,
   line: width,
   backs,
+  measure,
 }: Props) {
   const transforms = foldTransforms(net, progress);
   const cam = view ?? camera(yaw, pitch);
@@ -221,6 +225,12 @@ export function FoldedSvg({
     return elementAt(elements, place([x - cx, y - cy], 0, 0, -rot))?.id;
   };
 
+  /** Drawing units per px, so the measures keep one size on screen. */
+  const u = 1 / k;
+  const dims = (measure != null && progress >= 0.98 ? measureLines(net, transforms, cam, toScreen, measure) : [])
+    // An edge seen end on has no length to show.
+    .filter((d) => Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]) > 48 * u);
+
   return (
     <div className={className}>
       <div ref={stage} className="relative isolate size-full">
@@ -288,7 +298,80 @@ export function FoldedSvg({
             </div>
           );
         })}
+        {dims.length > 0 && (
+          <svg
+            aria-hidden
+            data-measures
+            viewBox={`${c[0] - pad} ${c[1] - pad} ${box} ${box}`}
+            overflow="visible"
+            className="pointer-events-none absolute inset-0 size-full"
+            style={{ zIndex: drawn.length + 1 }}
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            {dims.map((d) => {
+              const [ox, oy] = [d.out[0] * 14 * u, d.out[1] * 14 * u];
+              const [a, b] = [d.a, d.b].map((p) => [p[0] + ox, p[1] + oy]);
+              const [lx, ly] = [(a[0] + b[0]) / 2 + d.out[0] * 16 * u, (a[1] + b[1]) / 2 + d.out[1] * 16 * u];
+              const label = `${d.text} cm`;
+              const lw = (label.length * 9 + 14) * u;
+              return (
+                <g key={d.axis} data-axis={d.axis}>
+                  <line x1={d.a[0]} y1={d.a[1]} x2={a[0]} y2={a[1]} stroke="#6A83A3" strokeWidth={1.2} vectorEffect="non-scaling-stroke" />
+                  <line x1={d.b[0]} y1={d.b[1]} x2={b[0]} y2={b[1]} stroke="#6A83A3" strokeWidth={1.2} vectorEffect="non-scaling-stroke" />
+                  <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke="#6A83A3" strokeWidth={1.6} strokeDasharray="5 4" vectorEffect="non-scaling-stroke" />
+                  <rect x={lx - lw / 2} y={ly - 12 * u} width={lw} height={24 * u} rx={12 * u} fill="#FFFFFF" stroke="#6A83A3" strokeWidth={1.2} vectorEffect="non-scaling-stroke" />
+                  <text x={lx} y={ly} textAnchor="middle" dominantBaseline="central" fontSize={15 * u} fill="#3A3836" className="tabular-nums">
+                    {label}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+        )}
       </div>
     </div>
   );
+}
+
+/**
+ * The three outer measures of the folded shape (its box's width, depth and height), each drawn
+ * along the box edge that shows most on the outside of the picture, lowest first, so the lines
+ * stand clear of the shape. `out` is the screen direction (unit) to push the line and label off it.
+ */
+function measureLines(net: NetTemplate, transforms: Map<string, Mat>, cam: Mat, toScreen: (p: Vec3) => Vec2, scale: number) {
+  const lo = [Infinity, Infinity, Infinity];
+  const hi = [-Infinity, -Infinity, -Infinity];
+  for (const f of net.faces)
+    for (const [x, y] of f.points) {
+      const p = apply(transforms.get(f.id)!, [x, y, 0]);
+      for (let i = 0; i < 3; i++) {
+        lo[i] = Math.min(lo[i], p[i]);
+        hi[i] = Math.max(hi[i], p[i]);
+      }
+    }
+  const corner = (bits: number[]): Vec2 => toScreen(apply(cam, bits.map((b, i) => (b ? hi[i] : lo[i])) as Vec3));
+  const corners = [0, 1].flatMap((x) => [0, 1].flatMap((y) => [0, 1].map((z) => corner([x, y, z]))));
+  const mid: Vec2 = [corners.reduce((s, p) => s + p[0], 0) / 8, corners.reduce((s, p) => s + p[1], 0) / 8];
+  return (["width", "depth", "height"] as const).flatMap((axis, i) => {
+    const size = hi[i] - lo[i];
+    if (size < 1e-6) return [];
+    const j = (i + 1) % 3;
+    const options = [0, 1].flatMap((bj) =>
+      [0, 1].map((bk) => {
+        const bits = (end: number) => [0, 1, 2].map((n) => (n === i ? end : n === j ? bj : bk));
+        const [a, b] = [corner(bits(0)), corner(bits(1))];
+        const m: Vec2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        // Off the middle of the picture, and a little more for an edge lower down (screen y grows downwards).
+        const score = Math.hypot(m[0] - mid[0], m[1] - mid[1]) + (m[1] - mid[1]) * 0.35;
+        return { a, b, m, score };
+      }),
+    );
+    const best = options.reduce((x, y) => (y.score > x.score ? y : x));
+    // Push it off at right angles to the edge, away from the middle; along the edge it would not move.
+    const [dx, dy] = [best.b[0] - best.a[0], best.b[1] - best.a[1]];
+    const len = Math.hypot(dx, dy) || 1;
+    let out: Vec2 = [-dy / len, dx / len];
+    if (out[0] * (best.m[0] - mid[0]) + out[1] * (best.m[1] - mid[1]) < 0) out = [-out[0], -out[1]];
+    return [{ axis, a: best.a, b: best.b, out, text: cm(size * scale) }];
+  });
 }
