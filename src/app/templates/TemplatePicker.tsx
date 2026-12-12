@@ -25,7 +25,7 @@ import { EXAMPLE_DESIGNS, TEMPLATES } from "@/lib/templates";
 type Shelf = "ours" | "mine";
 /** "All designs": a white pill with no border that turns ink on hover. */
 const designsPill =
-  "inline-flex items-center rounded-full bg-white px-5 py-2 text-[20px] text-ink shadow-[0_18px_40px_-24px_rgba(58,56,54,0.35)] transition-[background-color,color,transform] hover:bg-ink hover:text-white active:translate-y-px";
+  "inline-flex items-center rounded-full bg-white px-5 py-2 text-[20px] text-ink max-sm:h-10 max-sm:px-4 max-sm:py-0 max-sm:text-[18px] shadow-[0_18px_40px_-24px_rgba(58,56,54,0.35)] transition-[background-color,color,transform] hover:bg-ink hover:text-white active:translate-y-px";
 
 const SHELVES: { id: Shelf; label: string }[] = [
   { id: "ours", label: "Templates" },

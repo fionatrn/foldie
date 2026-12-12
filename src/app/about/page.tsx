@@ -17,7 +17,7 @@ const PORTFOLIO = "https://fiona-tran.com";
 /** Running text on this page: as large as the home page's, a little smaller on short laptop screens so it all fits. */
 const body = "text-[22px] leading-[32px] sm:text-[26px] sm:leading-[38px] xl:text-[28px] xl:leading-[40px] short:text-[24px] short:leading-[35px]";
 /** The pills here, a size up from the app pages to match. */
-const bigPill = "!py-3 !pl-7 !pr-6 !text-[24px] xl:!text-[26px] short:!py-2.5 short:!text-[22px]";
+const bigPill = "!py-3 !pl-7 !pr-6 !text-[24px] xl:!text-[26px] short:!py-2.5 short:!text-[22px] max-sm:!h-10 max-sm:!py-0 max-sm:!pl-4 max-sm:!pr-3.5 max-sm:!text-[18px]";
 /** Cream lettering straight on the painting, lifted off it like the nav links. */
 const onPainting = "text-[#FFFCFA] [text-shadow:0_1px_10px_rgba(31,28,28,0.55)]";
 /** A light pill on the painting, no border: it turns dark grey under the pointer. */

@@ -344,7 +344,7 @@ function Finish({ net }: { net: CustomNet }) {
             </button>
             <button
               type="button"
-              className={`${nextPill} whitespace-nowrap max-lg:h-12 max-sm:h-11 max-sm:shadow-[0_10px_24px_-8px_rgba(58,56,54,0.32)]`}
+              className={`${nextPill} whitespace-nowrap max-lg:h-12 max-sm:h-10 max-sm:shadow-[0_10px_24px_-8px_rgba(58,56,54,0.32)]`}
               onClick={() => {
                 const slug = save();
                 if (slug) router.push(`/design/new/${slug}`);
