@@ -741,13 +741,13 @@ export function DesignZone({ at }: { at: DesignAt }) {
           }}
           onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setDropping(false)}
           onDrop={dropOnTools}
-          className={`${floating} ${dropping ? "outline-dashed outline-[length:var(--line)] -outline-offset-8 outline-dusk" : ""} flex shrink-0 flex-col overflow-hidden max-lg:order-2 max-sm:-mx-5 max-sm:max-h-[30svh] max-sm:rounded-b-none sm:flex-row sm:max-lg:max-h-[min(300px,32svh)] lg:absolute lg:bottom-[102px] lg:left-16 lg:top-[22px] lg:w-[420px]`}
+          className={`${floating} ${dropping ? "outline-dashed outline-[length:var(--line)] -outline-offset-8 outline-dusk" : ""} relative flex shrink-0 flex-row overflow-hidden max-lg:order-2 max-sm:-mx-5 max-sm:h-[248px] max-sm:rounded-b-none sm:max-lg:max-h-[min(300px,32svh)] lg:absolute lg:bottom-[102px] lg:left-16 lg:top-[22px] lg:w-[420px]`}
         >
-            {/* On a phone the card is a sheet along the bottom: a handle on top, the tools in a row. */}
-            <span aria-hidden className="mx-auto mt-2 h-[5px] w-11 shrink-0 rounded-full bg-ink-soft/30 sm:hidden" />
+            {/* On a phone the card is a sheet along the bottom, always as tall as its rail of tools; a handle over its content side. */}
+            <span aria-hidden className="absolute left-[calc(32px+50%)] top-2 h-[5px] w-11 -translate-x-1/2 rounded-full bg-ink-soft/30 sm:hidden" />
             <nav
               aria-label="Tools"
-              className={`flex shrink-0 gap-1 p-1.5 max-sm:justify-center sm:flex-col ${resting}`}
+              className={`flex shrink-0 flex-col gap-1 p-1.5 max-sm:justify-center max-sm:gap-[3px] max-sm:px-3 ${resting}`}
             >
               {TOOLS.map((t) => {
                 const on = tool === t.id;
@@ -775,20 +775,20 @@ export function DesignZone({ at }: { at: DesignAt }) {
             {/* The dashed line the app draws its other divisions with: across on small screens, down the card on large ones. */}
             <span
               aria-hidden
-              className="mx-3 shrink-0 border-t-[length:var(--line)] border-dashed border-ink-soft/40 sm:mx-0 sm:my-4 sm:border-l-[length:var(--line)] sm:border-t-0"
+              className="my-4 shrink-0 border-l-[length:var(--line)] border-dashed border-ink-soft/40"
             />
 
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden py-3 pr-1">
-              <div className={`px-5 pb-2 pt-1 ${text} ${scrollBody} max-lg:min-h-0 max-lg:flex-1 max-lg:overflow-y-auto max-lg:[scrollbar-width:thin]`}>
-                <h1 className={`${title} ${resting} max-sm:sr-only sm:max-lg:text-[28px] sm:max-lg:leading-[34px]`}>{TOOLS.find((t) => t.id === tool)!.name}</h1>
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden py-3 pr-1 max-sm:pt-5">
+              <div className={`px-5 pb-2 pt-1 ${text} ${scrollBody} max-sm:px-4 max-lg:min-h-0 max-lg:flex-1 max-lg:overflow-y-auto max-lg:[scrollbar-width:thin]`}>
+                <h1 className={`${title} ${resting} max-sm:text-[24px] max-sm:leading-[30px] sm:max-lg:text-[28px] sm:max-lg:leading-[34px]`}>{TOOLS.find((t) => t.id === tool)!.name}</h1>
 
-                <fieldset disabled={!face} className={`mt-4 min-w-0 max-sm:mt-1 ${resting}`}>
+                <fieldset disabled={!face} className={`mt-4 min-w-0 max-sm:mt-2 ${resting}`}>
                 {/* The page's ground: a colour, and a pattern drawn over it in a darker tone of that colour. */}
                 {tool === "background" && (
                   <div className="space-y-5">
                     <ColourRow label="Colours" swatches={swatches} value={current.fill} onPick={(fill) => update({ fill })} onMix={saveColour} />
                     <span aria-hidden className="block border-t-[length:var(--line)] border-dashed border-ink-soft/40" />
-                      <div role="group" aria-label="Patterns" className="grid grid-cols-4 gap-3 max-sm:-mx-5 max-sm:flex max-sm:overflow-x-auto max-sm:px-5 max-sm:pb-1 max-sm:[scrollbar-width:none] max-sm:gap-2 max-sm:[&>button]:w-[52px] max-sm:[&>button]:shrink-0 max-sm:[&>button>span]:text-[14px] max-sm:[&>button>span]:leading-[18px] max-sm:[&_svg]:rounded-[9px] sm:max-lg:grid-cols-7">
+                      <div role="group" aria-label="Patterns" className="grid grid-cols-4 gap-3 max-sm:-mx-4 max-sm:flex max-sm:overflow-x-auto max-sm:px-4 max-sm:pb-1 max-sm:[scrollbar-width:none] max-sm:gap-2 max-sm:[&>button]:w-[52px] max-sm:[&>button]:shrink-0 max-sm:[&>button>span]:text-[14px] max-sm:[&>button>span]:leading-[18px] max-sm:[&_svg]:rounded-[9px] sm:max-lg:grid-cols-7">
                         {PATTERNS.map((p) => (
                           <button
                             key={p}
