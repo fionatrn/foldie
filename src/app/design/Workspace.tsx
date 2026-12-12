@@ -80,6 +80,8 @@ const FALLBACK = 600;
 const HANDLE_PX = 11;
 /** Movement (px) before a press becomes a pan rather than a click. */
 const SLOP = 4;
+/** Most time (ms) between two taps that count as one double tap. */
+const DOUBLE_TAP = 400;
 /** How far in and out you can go, relative to the whole net filling the view. */
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 14;
@@ -307,6 +309,8 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
   // The element last pressed. A double-click is read from here rather than from
   // its target: once the SVG holds pointer capture, browsers send clicks to it.
   const pressed = useRef<string | null>(null);
+  /** The last tap on a text with a finger or pen: a second one on it soon after writes in it, as a double-click does. */
+  const lastTap = useRef<{ id: string; at: number } | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [panning, setPanning] = useState(false);
   // While dragging, the element changes here and is saved once on letting go.
@@ -416,6 +420,15 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
   const onPointerUp = (e: React.PointerEvent) => {
     pointers.current.delete(e.pointerId);
     if (!pointers.current.size) setPanning(false);
+    // Touch screens send no double-click: two taps on the same text, close together, write in it.
+    const tapped = pressed.current;
+    if (e.pointerType !== "mouse" && tapped && !draft && elements.some((x) => x.id === tapped && x.kind !== "sticker")) {
+      const last = lastTap.current;
+      if (last && last.id === tapped && e.timeStamp - last.at < DOUBLE_TAP) {
+        lastTap.current = null;
+        setEditing(tapped);
+      } else lastTap.current = { id: tapped, at: e.timeStamp };
+    }
     drag.current = null;
     setDragging(null);
     if (photoDraft) {
