@@ -117,14 +117,14 @@ export function FinishScreen({ id }: { id: string }) {
           />
         </section>
           {/* The way back to the design, bottom left, as on the design page. */}
-          {/* On a phone it stays at the bottom of the screen, a round arrow beside the print button, on a strip of the page's paper. */}
+          {/* On a phone it floats at the bottom of the screen, a round arrow beside the print button, the page fading to paper behind them. */}
           <div className="flex justify-start max-lg:order-last max-sm:fixed max-sm:bottom-4 max-sm:left-5 max-sm:z-30">
             <Link href={`/design/${id}`} aria-label="Keep designing" className={backPill}>
               <DrawnArrow back />
               <span aria-hidden className="max-sm:hidden">Keep designing</span>
             </Link>
           </div>
-          <div aria-hidden className="fixed inset-x-0 bottom-0 z-20 h-20 border-t-[length:var(--line)] border-dashed border-dusk/40 bg-[#F8F4EF] sm:hidden" />
+          <div aria-hidden className="pointer-events-none fixed inset-x-0 bottom-0 z-20 h-[120px] bg-linear-to-b from-[#F8F4EF]/0 via-[#F8F4EF] via-50% to-[#F8F4EF] sm:hidden" />
         </div>
 
         <section aria-labelledby="finish-title" className={scrollPanel}>
@@ -209,7 +209,7 @@ export function FinishScreen({ id }: { id: string }) {
             </div>
 
             <div className="mt-6 flex flex-col gap-3 sm:max-lg:col-start-2 sm:max-lg:border-l-[length:var(--line)] sm:max-lg:border-dashed sm:max-lg:border-ink-soft/40 sm:max-lg:pl-8 sm:max-lg:row-span-4 sm:max-lg:row-start-1 sm:max-lg:mt-0">
-              <button type="button" onClick={() => window.print()} className={`${nextPill} justify-center py-2.5 max-sm:fixed max-sm:bottom-4 max-sm:left-[76px] max-sm:right-5 max-sm:z-30 max-sm:h-11`}>
+              <button type="button" onClick={() => window.print()} className={`${nextPill} justify-center py-2.5 max-sm:fixed max-sm:bottom-4 max-sm:left-[76px] max-sm:right-5 max-sm:z-30 max-sm:h-11 max-sm:shadow-[0_10px_24px_-8px_rgba(58,56,54,0.32)]`}>
                 Print or save as PDF
               </button>
               <button type="button" onClick={downloadSvg} className={`${outlinePill} py-2.5`}>

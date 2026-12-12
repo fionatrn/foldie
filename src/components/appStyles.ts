@@ -39,4 +39,4 @@ export const outlinePill =
   "inline-flex items-center justify-center gap-2 rounded-full border-[length:var(--line)] border-ink-soft/45 bg-white px-5 py-1.5 text-[20px] leading-[26px] text-ink max-sm:px-4 max-sm:py-1 max-sm:text-[18px] transition-[border-color,color,transform] hover:border-dusk hover:text-dusk active:translate-y-px disabled:pointer-events-none disabled:opacity-40";
 
 /** The way back, bottom left in the editors: a fold-blue pill with a back arrow; on a phone only the round arrow (48 px). */
-export const backPill = `${nextPill} whitespace-nowrap pl-[18px]! pr-5! max-sm:size-11 max-sm:justify-center max-sm:p-0!`;
+export const backPill = `${nextPill} whitespace-nowrap pl-[18px]! pr-5! max-sm:size-11 max-sm:justify-center max-sm:p-0! max-sm:shadow-[0_10px_24px_-8px_rgba(58,56,54,0.32)]`;
