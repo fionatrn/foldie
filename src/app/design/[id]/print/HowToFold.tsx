@@ -23,8 +23,8 @@ export function HowToFold({ children }: { children: ReactNode }) {
     if (!r) return;
     const room = document.documentElement.clientWidth;
     const width = Math.min(420, room - 40);
-    // Its right edge on the button's, unless that would push it off the left of the screen.
-    const left = Math.max(20, Math.min(r.right - width, room - 20 - width));
+    // In the middle of the screen, growing out of the button wherever that is.
+    const left = (room - width) / 2;
     setAt({ top: r.top, left, width, from: r.right - left, fromY: 0 });
   };
   // Where it would run off the bottom of the screen, it moves up, still growing from the button.
@@ -61,9 +61,9 @@ export function HowToFold({ children }: { children: ReactNode }) {
         className="-mr-2 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-ink-soft/45 transition-colors hover:text-dusk max-sm:size-10 lg:hidden"
       >
         {/* A large drawn question mark, grey like the outline of the light buttons */}
-        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={iconStroke(34, 24)} strokeLinecap="round" strokeLinejoin="round" aria-hidden className="max-sm:size-8">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={iconStroke(30, 24)} strokeLinecap="round" strokeLinejoin="round" aria-hidden className="max-sm:size-7">
           <path d="M6.6 7.4C6.8 4.4 9.2 2.6 12.1 2.6C15.2 2.6 17.5 4.6 17.4 7.3C17.3 9.8 15.5 11 13.8 12.1C12.6 12.9 12 13.7 12 15.6" />
-          <path d="M12 20.6v.2" />
+          <circle cx="12" cy="20.4" r="1.6" fill="currentColor" stroke="none" />
         </svg>
       </button>
       {at && (
