@@ -27,13 +27,14 @@ const lightPill =
 // The Monet ground of the home page: foldie in a white card on the left, me on the right, a polaroid and a few words.
 export default function About() {
   return (
+    <>
     <div className="relative isolate flex min-h-svh flex-col overflow-hidden bg-[#9a9590]">
       <Image src={monet} alt="" fill priority placeholder="blur" sizes="100vw" className="-z-20 object-cover" />
       <div className="absolute inset-0 -z-10 bg-[rgba(46,44,42,0.28)]" aria-hidden />
 
       <SiteNav tone="cream" />
 
-      <main className="grid w-full flex-1 items-center gap-14 px-6 pb-12 pt-6 sm:px-16 sm:pb-6 lg:grid-cols-2 lg:gap-20 lg:pb-6 lg:pt-2 short:pt-0">
+      <main className="grid w-full flex-1 items-center gap-14 px-6 pb-12 pt-6 sm:px-16 sm:pb-[38px] lg:grid-cols-2 lg:gap-20 lg:pb-6 lg:pt-2 short:pt-0">
         <section className={`${panel} flex flex-col p-8 text-ink sm:p-12 xl:p-14`}>
           <h1 className="font-display text-[52px] leading-[60px] sm:text-[72px] sm:leading-[80px] xl:text-[84px] xl:leading-[88px] short:text-[68px] short:leading-[72px]">
             About foldie
@@ -81,8 +82,8 @@ export default function About() {
           </a>
         </section>
       </main>
-
-      <SiteFooter tone="cream" />
     </div>
+    <SiteFooter />
+    </>
   );
 }

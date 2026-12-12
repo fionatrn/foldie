@@ -12,6 +12,7 @@ import monet from "../../public/home/monet.jpg";
 // Start A · Monet-Nebel (Figma 03 Startseite): artboard 1440 × 900.
 export default function Home() {
   return (
+    <>
     <ViewTransition
       exit={{ [TO_TEMPLATES]: "photo-out", default: "none" }}
       enter={{ [TO_HOME]: "photo-in", default: "none" }}
@@ -57,9 +58,9 @@ export default function Home() {
           </div>
         </div>
       </main>
-
-      <SiteFooter tone="cream" />
     </div>
     </ViewTransition>
+    <SiteFooter />
+    </>
   );
 }

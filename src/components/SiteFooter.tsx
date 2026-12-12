@@ -1,25 +1,53 @@
 import Link from "next/link";
-import type { LogoTone } from "./Logo";
+
+const SITE = [
+  { href: "/templates", label: "Templates" },
+  { href: "/designs", label: "Designs" },
+  { href: "/about", label: "About" },
+];
+const LEGAL = [
+  { href: "/imprint", label: "Imprint" },
+  { href: "/imprint#privacy", label: "Privacy" },
+];
 
 /**
- * The legal line under the site pages (home, about, imprint): two small links at the bottom right, on the
- * nav's right edge. The app pages (templates, designs, the editors, print) are workspaces and carry none;
- * the logo takes you home, one click from here.
+ * The footer under the site and browse pages (home, about, imprint, templates, designs): a block of the
+ * templates page's cream paper behind a fold line, links on the left and a huge white "foldie" bottom right.
+ * The editors and the print page are workspaces and carry none; their logo is two clicks from here.
  */
-export function SiteFooter({ tone = "graphite" }: { tone?: LogoTone }) {
-  const cream = tone === "cream";
+export function SiteFooter() {
   return (
-    <footer
-      className={`relative z-10 mt-auto flex justify-end gap-6 px-6 pb-5 pt-2 text-[18px] tracking-[0.02em] sm:gap-10 sm:px-16 sm:pb-6 ${
-        cream ? "text-[#FFFCFA] [text-shadow:0_1px_6px_rgba(31,28,28,0.35)]" : "text-ink-soft"
-      }`}
-    >
-      <Link href="/imprint" className="nav-link whitespace-nowrap">
-        Imprint
-      </Link>
-      <Link href="/imprint#privacy" className="nav-link whitespace-nowrap">
-        Privacy
-      </Link>
+    <footer className="relative isolate overflow-hidden border-t-[length:var(--line)] border-dashed border-dusk/50 bg-[#F8F4EF] text-ink">
+      <span
+        aria-hidden
+        className="pointer-events-none absolute -bottom-[0.06em] -right-[0.03em] -z-10 select-none font-display text-[clamp(150px,28vw,420px)] leading-none text-white"
+      >
+        foldie
+      </span>
+
+      <div className="flex min-h-[300px] flex-col justify-between gap-12 px-6 pb-8 pt-12 sm:min-h-[360px] sm:px-16 sm:pb-[38px] sm:pt-14">
+        <div className="flex gap-16 text-[20px] leading-[26px] sm:gap-24">
+          <ul className="space-y-3">
+            {SITE.map((l) => (
+              <li key={l.href}>
+                <Link href={l.href} className="nav-link whitespace-nowrap">
+                  {l.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <ul className="space-y-3">
+            {LEGAL.map((l) => (
+              <li key={l.href}>
+                <Link href={l.href} className="nav-link whitespace-nowrap">
+                  {l.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p className="text-[18px] text-ink-soft">© 2026 Fiona Tran</p>
+      </div>
     </footer>
   );
 }
