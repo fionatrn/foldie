@@ -253,7 +253,17 @@ export function NetStage(props: Props) {
   };
   const c = eye.project(apply(cam, mid));
   const half = (radius * 1.25) / view.zoom;
-  const box = [c[0] - half - view.pan[0], -c[1] - half - view.pan[1], half * 2, half * 2];
+  // On a phone the net card and the page bar take the top of the stage, so the shape sits lower, where the room is.
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const q = window.matchMedia("(max-width: 639.98px)");
+    const update = () => setPhone(q.matches);
+    update();
+    q.addEventListener("change", update);
+    return () => q.removeEventListener("change", update);
+  }, []);
+  const lower = phone ? half * 0.3 : 0;
+  const box = [c[0] - half - view.pan[0], -c[1] - half - view.pan[1] - lower, half * 2, half * 2];
   /** Drawing units per px, for lines and handles that keep one size on screen. */
   const [unit, setUnit] = useState(1);
   useEffect(() => {
