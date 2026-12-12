@@ -761,10 +761,10 @@ describe("design page: layout", () => {
     expect(router.push).toHaveBeenCalledWith(`/design/${loadDesigns()[0].id}/print`);
   });
 
-  it("opens on the folded shape, with the zoom and turn buttons for it, and a hint to drag it", () => {
+  it("opens on the folded shape, with the zoom and turn buttons for it, and no drag hint over it", () => {
     renderOnLid();
     expect(foldSlider()).toHaveValue("1");
-    expect(screen.getByRole("img", { name: "Drag to turn" })).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "Drag to turn" })).not.toBeInTheDocument();
     const view = screen.getByRole("toolbar", { name: "View" });
     expect(within(view).getByRole("button", { name: "Whole shape" })).toBeInTheDocument();
     expect(within(view).queryByRole("button", { name: "Whole net" })).not.toBeInTheDocument();
@@ -1125,8 +1125,8 @@ describe("design page: starting over", () => {
 
   it("sits with Save and Print in one card, away from the tools", () => {
     renderOnLid();
-    expect(startOver().parentElement).toContainElement(screen.getByRole("button", { name: "Print" }));
-    expect(startOver().parentElement).toContainElement(screen.getByRole("button", { name: "Save" }));
+    expect(startOver().parentElement?.parentElement ?? null).toContainElement(screen.getByRole("button", { name: "Print" }));
+    expect(startOver().parentElement?.parentElement ?? null).toContainElement(screen.getByRole("button", { name: "Save" }));
     expect(tools()).not.toContainElement(startOver());
   });
 

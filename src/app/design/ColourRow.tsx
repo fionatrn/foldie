@@ -47,7 +47,7 @@ export function ColourRow({
 
   return (
     <div className="relative">
-      <div role="group" aria-label={label} className="flex flex-wrap gap-3">
+      <div role="group" aria-label={label} className="flex flex-wrap gap-3 max-sm:-mx-4 max-sm:flex-nowrap max-sm:gap-2 max-sm:overflow-x-auto max-sm:px-4 max-sm:py-1 max-sm:[scrollbar-width:none] max-sm:[&>button]:size-[30px] max-sm:[&>button]:shrink-0">
         <button
           ref={mixButton}
           type="button"

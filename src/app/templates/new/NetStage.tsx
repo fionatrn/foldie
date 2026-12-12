@@ -253,7 +253,17 @@ export function NetStage(props: Props) {
   };
   const c = eye.project(apply(cam, mid));
   const half = (radius * 1.25) / view.zoom;
-  const box = [c[0] - half - view.pan[0], -c[1] - half - view.pan[1], half * 2, half * 2];
+  // On a phone the net card and the page bar take the top of the stage, so the shape sits lower, where the room is.
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const q = window.matchMedia("(max-width: 639.98px)");
+    const update = () => setPhone(q.matches);
+    update();
+    q.addEventListener("change", update);
+    return () => q.removeEventListener("change", update);
+  }, []);
+  const lower = phone ? half * 0.3 : 0;
+  const box = [c[0] - half - view.pan[0], -c[1] - half - view.pan[1] - lower, half * 2, half * 2];
   /** Drawing units per px, for lines and handles that keep one size on screen. */
   const [unit, setUnit] = useState(1);
   useEffect(() => {
@@ -1130,12 +1140,12 @@ export function NetStage(props: Props) {
         </svg>
       </div>
 
-      {/* Along the bottom, as on the design page: zoom, see the whole shape, and the turn dial. */}
-      <div className="flex justify-center pt-3 lg:pointer-events-none lg:absolute lg:inset-x-0 lg:bottom-[38px] lg:pt-0">
+      {/* Along the bottom, as on the design page: zoom, see the whole shape, and the turn dial. On a tablet it sits in the row below, between the way back and the way on. */}
+      <div className="flex justify-center pt-3 max-sm:mb-3 sm:max-lg:pointer-events-none sm:max-lg:absolute sm:max-lg:inset-x-0 sm:max-lg:-bottom-[52px] sm:max-lg:z-10 sm:max-lg:pt-0 lg:pointer-events-none lg:absolute lg:inset-x-0 lg:bottom-[38px] lg:pt-0">
         <div
           role="toolbar"
           aria-label="View"
-          className={`${panel} pointer-events-auto flex min-h-[58px] items-center gap-0.5 rounded-full px-3 py-1.5`}
+          className={`${panel} pointer-events-auto flex min-h-[58px] items-center gap-0.5 rounded-full px-3 py-1.5 sm:max-lg:min-h-[50px] sm:max-lg:py-1.5 max-sm:min-h-[38px] max-sm:px-1.5 max-sm:py-[5px]`}
         >
           <ViewControls
             percent={view.zoom * 100}

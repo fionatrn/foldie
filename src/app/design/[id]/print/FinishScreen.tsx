@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { DrawnArrow } from "@/components/DrawnArrow";
-import { appGrid, appPage, nextPill, outlinePill, panel, scrollBody, scrollPanel, text } from "@/components/appStyles";
+import { appGrid, appPage, backPill, nextPill, outlinePill, panel, scrollBody, scrollPanel, text } from "@/components/appStyles";
 import { ButtonLink } from "@/components/Button";
 import { FoldViewer } from "@/components/net/FoldViewer";
+import { HowToFold } from "./HowToFold";
 import { PrintSheet, sheetInfo } from "@/components/PrintSheet";
 import { SiteHeader } from "@/components/SiteNav";
 import { Steps } from "@/components/Steps";
@@ -97,39 +98,61 @@ export function FinishScreen({ id }: { id: string }) {
   };
 
 
+  /** Print, cut, fold, glue. */
+  const steps = (
+    <ol className="space-y-5">
+      {HOW.map(([step, how]) => [step, step === "Cut" && net.slots?.length ? `${how} The long dashes inside pages too.` : how]).map(([step, how], i) => (
+        <li key={step} className="flex gap-4">
+          <span className="grid size-8 shrink-0 place-items-center rounded-full border-[length:var(--line)] border-dusk text-[16px] leading-none text-dusk">
+            {i + 1}
+          </span>
+          <div>
+            <p>{step}</p>
+            <p className="text-[18px] leading-[24px] text-ink-soft">{how}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+
   return (
     <div className={appPage}>
       <SiteHeader tone="fold-blue">
         <Steps current={2} hrefs={["/templates", `/design/${id}`]} />
       </SiteHeader>
 
-      <main className={`${appGrid} lg:grid-cols-[minmax(0,1fr)_max(340px,25%)]!`}>
+      <main className={`${appGrid} lg:grid-cols-[minmax(0,1fr)_max(340px,25%)]! max-sm:px-5 max-sm:pb-[96px]`}>
         {/* Same frame as the net card on the design page: the shape sits in the middle, the slider on the
             card's bottom line, where the caption sits there. */}
-        <div className="flex flex-col gap-5 lg:min-h-0">
+        <div className="flex flex-col gap-5 max-lg:contents lg:min-h-0">
         <section aria-label={`${net.name}, folded`} className={`${panel} flex flex-1 flex-col px-5 pb-5 pt-4 sm:px-6 lg:min-h-0`}>
           <FoldViewer
             net={net}
             design={design}
             idPrefix="finish-3d"
             measure={shown}
-            className="flex w-full flex-1 flex-col [&>div:first-child]:mx-auto [&>div:first-child]:my-auto [&>div:first-child]:max-w-[520px] lg:[&>div:first-child]:max-w-[clamp(160px,calc(100svh-320px),520px)] [&_label]:mx-auto [&_label]:mt-6 [&_label]:w-full [&_label]:max-w-[440px] [&_label]:text-[20px] [&_label]:leading-[26px] [&_label]:text-ink [&_label_span]:w-auto"
+            className="flex w-full flex-1 flex-col [&>div:first-child]:mx-auto [&>div:first-child]:my-auto [&>div:first-child]:max-w-[520px] max-sm:[&>div:first-child]:max-w-[250px] sm:max-lg:[&>div:first-child]:max-w-[380px] lg:[&>div:first-child]:max-w-[clamp(160px,calc(100svh-320px),520px)] [&_label]:mx-auto [&_label]:mt-6 [&_label]:w-full [&_label]:max-w-[440px] [&_label]:text-[20px] [&_label]:leading-[26px] [&_label]:text-ink [&_label_span]:w-auto"
           />
         </section>
           {/* The way back to the design, bottom left, as on the design page. */}
-          <div className="flex justify-start">
-            <Link href={`/design/${id}`} className={`${nextPill} whitespace-nowrap pl-[18px]! pr-5!`}>
+          {/* On a phone it floats at the bottom of the screen, a round arrow beside the print button, the page fading to paper behind them. */}
+          <div className="flex justify-start max-lg:order-last max-sm:fixed max-sm:bottom-4 max-sm:left-5 max-sm:z-30">
+            <Link href={`/design/${id}`} aria-label="Keep designing" className={backPill}>
               <DrawnArrow back />
-              Keep designing
+              <span aria-hidden className="max-sm:hidden">Keep designing</span>
             </Link>
           </div>
+          <div aria-hidden className="pointer-events-none fixed inset-x-0 bottom-0 z-20 h-[120px] bg-linear-to-b from-[#F8F4EF]/0 via-[#F8F4EF] via-50% to-[#F8F4EF] sm:hidden" />
         </div>
 
         <section aria-labelledby="finish-title" className={scrollPanel}>
-          <div className={`flex flex-col p-5 ${text} lg:min-h-full lg:pb-5 lg:pr-4 lg:pt-2 ${scrollBody}`}>
-            <h1 id="finish-title" className="font-display text-[44px] leading-[52px]">
-              Ready to fold!
-            </h1>
+          <div className={`flex flex-col p-5 ${text} lg:min-h-full lg:pb-5 lg:pr-4 lg:pt-2 ${scrollBody} sm:max-lg:grid sm:max-lg:grid-cols-2 sm:max-lg:content-start sm:max-lg:items-start sm:max-lg:gap-x-8 sm:max-lg:p-7`}>
+            <div className="flex items-center justify-between gap-3">
+              <h1 id="finish-title" className="font-display text-[44px] leading-[52px]">
+                Ready to fold!
+              </h1>
+              <HowToFold>{steps}</HowToFold>
+            </div>
             <p className="mt-2">{net.name}</p>
 
             <label className="mt-6 flex items-center justify-between gap-4">
@@ -206,8 +229,8 @@ export function FinishScreen({ id }: { id: string }) {
               )}
             </div>
 
-            <div className="mt-6 flex flex-col gap-3">
-              <button type="button" onClick={() => window.print()} className={`${nextPill} justify-center py-2.5`}>
+            <div className="mt-6 flex flex-col gap-3 sm:max-lg:col-start-2 sm:max-lg:border-l-[length:var(--line)] sm:max-lg:border-dashed sm:max-lg:border-ink-soft/40 sm:max-lg:pl-8 sm:max-lg:row-span-5 sm:max-lg:row-start-1 sm:max-lg:self-stretch sm:max-lg:mt-0">
+              <button type="button" onClick={() => window.print()} className={`${nextPill} justify-center py-2.5 max-sm:fixed max-sm:bottom-4 max-sm:left-[72px] max-sm:right-5 max-sm:z-30 max-sm:h-10 max-sm:shadow-[0_10px_24px_-8px_rgba(58,56,54,0.32)]`}>
                 Print or save as PDF
               </button>
               <button type="button" onClick={downloadSvg} className={`${outlinePill} py-2.5`}>
@@ -224,21 +247,11 @@ export function FinishScreen({ id }: { id: string }) {
               </button>
             </div>
 
-            <ol className="mt-8 space-y-5">
-              {HOW.map(([step, how]) => [step, step === "Cut" && net.slots?.length ? `${how} The long dashes inside pages too.` : how]).map(([step, how], i) => (
-                <li key={step} className="flex gap-4">
-                  <span className="grid size-8 shrink-0 place-items-center rounded-full border-[length:var(--line)] border-dusk text-[16px] leading-none text-dusk">
-                    {i + 1}
-                  </span>
-                  <div>
-                    <p>{step}</p>
-                    <p className="text-[18px] leading-[24px] text-ink-soft">{how}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
+            {/* On a wide screen the steps stay in view; on phones and tablets the "?" beside the heading opens them. */}
+            <div className="mt-8 max-lg:hidden">{steps}</div>
 
-            <div className="mt-auto flex flex-wrap justify-end gap-x-6 gap-y-2 border-t-[length:var(--line)] border-dashed border-ink-soft/40 pt-4 lg:mt-8">
+            {/* On a phone the menu and "Save & print later" lead there already. */}
+            <div className="mt-auto flex flex-wrap justify-end gap-x-6 max-sm:hidden gap-y-2 border-t-[length:var(--line)] border-dashed border-ink-soft/40 pt-4 sm:max-lg:col-span-2 sm:max-lg:mt-8 lg:mt-8">
               <Link href="/designs" className="transition-colors hover:text-dusk">
                 Your designs
               </Link>

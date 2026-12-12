@@ -18,7 +18,7 @@ export function Steps({
   onStep?: (index: number, e: React.MouseEvent) => void;
 }) {
   return (
-    <ol className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[18px] text-ink" aria-label="Progress">
+    <ol className="flex items-center gap-x-2 text-[18px] text-ink sm:flex-wrap sm:gap-x-3 sm:gap-y-1" aria-label="Progress">
       {STEPS.map((label, i) => {
         const state = i < current ? "done" : i === current ? "now" : "todo";
         const inner = (
@@ -34,12 +34,13 @@ export function Steps({
             >
               {i + 1}
             </span>
-            <span className={state === "now" ? "text-dusk" : undefined}>{label}</span>
+            {/* On a phone only the step one is on says its name; the others are their numbers, named for screen readers. */}
+            <span className={state === "now" ? "text-dusk" : "max-sm:sr-only"}>{label}</span>
           </>
         );
         const href = hrefs[i];
         return (
-          <li key={label} className="flex items-center gap-3" aria-current={state === "now" ? "step" : undefined}>
+          <li key={label} className="flex items-center gap-2 sm:gap-3" aria-current={state === "now" ? "step" : undefined}>
             {href && (state === "done" || i === current + 1) ? (
               <Link href={href} onClick={onStep && ((e) => onStep(i, e))} className="group flex items-center gap-2">
                 {inner}
@@ -48,7 +49,7 @@ export function Steps({
               <span className="flex items-center gap-2">{inner}</span>
             )}
             {i < STEPS.length - 1 && (
-              <svg width="48" height="8" viewBox="0 0 48 8" aria-hidden className="text-ink-soft/60">
+              <svg width="48" height="8" viewBox="0 0 48 8" preserveAspectRatio="xMinYMid slice" aria-hidden className="w-6 text-ink-soft/60 sm:w-12">
                 <path d="M1 4 Q6.75 1 12.5 4 T24 4 T35.5 4 T47 4" fill="none" stroke="currentColor" strokeWidth={LINE} strokeDasharray="3 3" strokeLinecap="round" />
               </svg>
             )}

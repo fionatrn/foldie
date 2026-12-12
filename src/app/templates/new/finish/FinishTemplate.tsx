@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { appGrid, appPage, foldViewer, nextPill, outlinePill, panel, text, title } from "@/components/appStyles";
+import { appGrid, appPage, backPill, foldViewer, nextPill, outlinePill, panel, text, title } from "@/components/appStyles";
+import { SaveIcon } from "@/components/SaveIcon";
 import { ButtonLink } from "@/components/Button";
 import { DrawnArrow } from "@/components/DrawnArrow";
 import { FoldViewer } from "@/components/net/FoldViewer";
@@ -162,14 +163,24 @@ function Finish({ net }: { net: CustomNet }) {
   );
 
   return (
-    <div className={appPage}>
+    <div className={`${appPage} max-lg:h-svh max-lg:max-h-svh max-lg:overflow-hidden`}>
       <SiteHeader tone="fold-blue">
-        <Steps current={0} hrefs={["/templates"]} />
+        {/* Step 2 does what "Design it" does: keep the template, then design on it. */}
+        <Steps
+          current={0}
+          hrefs={["/templates", "/design"]}
+          onStep={(i, e) => {
+            if (i !== 1) return;
+            e.preventDefault();
+            const slug = save();
+            if (slug) router.push(`/design/new/${slug}`);
+          }}
+        />
       </SiteHeader>
 
-      <main className={`${appGrid} relative lg:grid-cols-[minmax(0,1fr)_300px]! xl:grid-cols-[minmax(0,1fr)_340px]!`}>
-        <section className="flex min-h-[440px] flex-col lg:min-h-0" aria-label="Finished net">
-          <h1 className={`${title} truncate px-2`}>{net.name}</h1>
+      <main className={`${appGrid} relative max-lg:flex max-lg:min-h-0 max-lg:flex-col max-sm:gap-4 max-sm:px-5 max-sm:pb-5 lg:grid-cols-[minmax(0,1fr)_300px]! xl:grid-cols-[minmax(0,1fr)_340px]!`}>
+        <section className="flex min-h-0 flex-1 flex-col" aria-label="Finished net">
+          <h1 className={`${title} truncate px-2 pb-1.5 -mb-1.5 max-lg:pr-14 max-lg:pl-0 max-sm:text-[30px] max-sm:leading-[40px]`}>{net.name}</h1>
           <div className="relative flex min-h-0 flex-1 flex-col">
             <svg ref={stage} viewBox={vb.join(" ")} className="min-h-0 w-full flex-1 select-none" aria-label={`${net.name}, flat`}>
               {/* Glue tabs, and the one a bare cut edge would get under the pointer: beneath the pages, which hide them where they overlap. */}
@@ -299,35 +310,51 @@ function Finish({ net }: { net: CustomNet }) {
               {top}
             </svg>
           </div>
-          <div className="flex justify-start">
-            <Link href="/templates/new" className={`${nextPill} whitespace-nowrap pl-[18px]! pr-5!`}>
+          <div className="flex justify-start max-lg:absolute max-lg:bottom-5 max-lg:left-5 sm:max-lg:bottom-[38px] sm:max-lg:left-10">
+            <Link href="/templates/new" aria-label="Change the net" className={backPill}>
               <DrawnArrow back />
-              Change the net
+              <span aria-hidden className="max-sm:hidden">Change the net</span>
             </Link>
           </div>
         </section>
 
-        <div className="flex flex-col justify-between gap-5 lg:min-h-0">
-          <aside aria-labelledby="finish-folded-title" className={`${panel} px-5 pb-6 pt-4`}>
-            <h2 id="finish-folded-title" className={title}>
+        <div className="flex flex-col justify-between gap-5 max-lg:contents lg:min-h-0">
+          <aside
+            aria-labelledby="finish-folded-title"
+            className={`${panel} px-5 pb-6 pt-4 max-sm:grid max-sm:grid-flow-row-dense max-sm:grid-cols-[110px_minmax(0,1fr)] max-sm:content-center max-sm:gap-x-5 max-sm:py-4 sm:max-lg:absolute sm:max-lg:right-10 sm:max-lg:top-[80px] sm:max-lg:z-10 sm:max-lg:w-[220px] sm:max-lg:pb-4`}
+          >
+            <h2 id="finish-folded-title" className={`${title} max-sm:col-start-2 max-sm:self-end max-sm:text-[28px] sm:max-lg:text-[28px] sm:max-lg:leading-[34px]`}>
               Folded
             </h2>
-            <div className="relative" onPointerDownCapture={(e) => (e.target as Element).closest("svg") && setTurned(true)}>
-              <FoldViewer net={template} design={previewDesign} idPrefix="finish-3d" className={foldViewer} label={`${net.name}, folded`} />
-              {!turned && <TurnHint />}
+            <div className="relative max-sm:contents" onPointerDownCapture={(e) => (e.target as Element).closest("svg") && setTurned(true)}>
+              <FoldViewer
+                net={template}
+                design={previewDesign}
+                idPrefix="finish-3d"
+                className={`${foldViewer} max-sm:contents max-sm:[&>div:first-child]:col-start-1 max-sm:[&>div:first-child]:row-span-2 max-sm:[&>div:first-child]:row-start-1 max-sm:[&>label]:col-start-2 max-sm:[&>label]:mt-2! max-sm:[&>label]:self-start sm:max-lg:[&>div:first-child]:max-w-[150px] sm:max-lg:[&_label]:text-[17px]!`}
+                label={`${net.name}, folded`}
+              />
+              {!turned && <TurnHint className="right-1 top-3 text-dusk max-lg:hidden" />}
             </div>
           </aside>
 
-          <div className="flex items-center justify-end gap-3">
-            <button type="button" className={outlinePill} onClick={() => {
+          <div className="flex items-center justify-end gap-3 max-lg:min-h-12">
+            <button
+              type="button"
+              className={`${outlinePill} whitespace-nowrap max-lg:absolute max-lg:right-3 max-lg:top-0 max-sm:top-2 max-lg:size-11 max-sm:right-2 max-sm:size-10 max-sm:[&_svg]:size-6 max-lg:border-0! max-lg:bg-transparent max-lg:p-0! sm:max-lg:right-8 sm:max-lg:top-[22px]`}
+              onClick={() => {
                 const slug = save();
                 if (slug) router.push(`/templates#${slug}`);
-              }}>
-              Save &amp; design later
+              }}
+            >
+              <span className="max-lg:sr-only">Save &amp; design later</span>
+              <span aria-hidden className="lg:hidden">
+                <SaveIcon />
+              </span>
             </button>
             <button
               type="button"
-              className={`${nextPill} whitespace-nowrap`}
+              className={`${nextPill} whitespace-nowrap max-lg:h-12 max-sm:h-10 max-sm:shadow-[0_10px_24px_-8px_rgba(58,56,54,0.32)]`}
               onClick={() => {
                 const slug = save();
                 if (slug) router.push(`/design/new/${slug}`);

@@ -18,12 +18,12 @@ export function PrimaryButton({
     <Link
       href={href}
       transitionTypes={transitionTypes}
-      className={`group inline-flex items-center gap-[18px] rounded-full bg-[#FFFCFA] py-2 pl-[30px] pr-2 text-[23px] text-ink transition-colors duration-200 hover:bg-ink hover:text-[#FFFCFA] ${className}`}
+      className={`group inline-flex items-center gap-[18px] rounded-full bg-[#FFFCFA] py-2 pl-[30px] pr-2 text-[23px] text-ink transition-colors max-sm:h-10 max-sm:gap-3 max-sm:py-0 max-sm:pl-4 max-sm:pr-1 max-sm:text-[18px] duration-200 hover:bg-ink hover:text-[#FFFCFA] ${className}`}
     >
       {children}
-      <span className="grid size-11 place-items-center overflow-clip rounded-full bg-ink text-[#FFFCFA] transition-colors duration-200 group-hover:bg-[#FFFCFA] group-hover:text-ink">
+      <span className="grid size-11 place-items-center overflow-clip rounded-full bg-ink max-sm:size-8 text-[#FFFCFA] transition-colors duration-200 group-hover:bg-[#FFFCFA] group-hover:text-ink">
         {/* Figma arrow-button.svg, stroked with currentColor so it can swap colour */}
-        <svg viewBox="0 0 24 24" fill="none" className="size-6" aria-hidden>
+        <svg viewBox="0 0 24 24" fill="none" className="size-6 max-sm:size-5" aria-hidden>
           <path
             d="M4 12.3C9 11.6 15 12.6 20.5 12M15 6.6C16.9 8.5 18.8 10.4 20.6 12C18.8 13.7 17 15.4 15.2 17.5"
             stroke="currentColor"
@@ -38,7 +38,7 @@ export function PrimaryButton({
 }
 
 /** Hand-drawn oval label, as in the Figma start page. */
-function OvalLabel({
+export function OvalLabel({
   oval,
   text,
   style,
@@ -76,9 +76,11 @@ function OvalLabel({
 export function TemplateAndCube({
   labels = true,
   dieline = true,
+  cube = true,
 }: {
   labels?: boolean;
   dieline?: boolean;
+  cube?: boolean;
 }) {
   return (
     <>
@@ -106,7 +108,7 @@ export function TemplateAndCube({
       )}
 
       {/* The folded cube (Figma "Folded cube" 36:36), centred where Figma draws it; drag it to turn */}
-      <TurnableCube style={{ left: 706.71, top: 704 }} hint hintStyle={{ left: 790, top: 540 }} />
+      {cube && <TurnableCube style={{ left: 706.71, top: 704 }} hint hintStyle={{ left: 790, top: 540 }} />}
 
       {labels && (
         <>
