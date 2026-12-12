@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { nextPill, panel } from "@/components/appStyles";
 import { DrawnArrow } from "@/components/DrawnArrow";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SiteNav } from "@/components/SiteNav";
 import fiona from "../../../public/about/fiona.webp";
 import monet from "../../../public/home/monet.jpg";
@@ -32,7 +33,7 @@ export default function About() {
 
       <SiteNav tone="cream" />
 
-      <main className="grid w-full flex-1 items-center gap-14 px-6 pb-12 pt-6 sm:px-16 sm:pb-[38px] lg:grid-cols-2 lg:gap-20 lg:pb-6 lg:pt-2 short:pt-0">
+      <main className="grid w-full flex-1 items-center gap-14 px-6 pb-12 pt-6 sm:px-16 sm:pb-6 lg:grid-cols-2 lg:gap-20 lg:pb-6 lg:pt-2 short:pt-0">
         <section className={`${panel} flex flex-col p-8 text-ink sm:p-12 xl:p-14`}>
           <h1 className="font-display text-[52px] leading-[60px] sm:text-[72px] sm:leading-[80px] xl:text-[84px] xl:leading-[88px] short:text-[68px] short:leading-[72px]">
             About foldie
@@ -80,6 +81,8 @@ export default function About() {
           </a>
         </section>
       </main>
+
+      <SiteFooter tone="cream" />
     </div>
   );
 }

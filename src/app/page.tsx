@@ -2,6 +2,7 @@ import Image from "next/image";
 import { ViewTransition } from "react";
 import { PrimaryButton, TemplateAndCube } from "@/components/home/HomeArt";
 import { Stage } from "@/components/home/Stage";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SiteNav } from "@/components/SiteNav";
 import { TO_HOME, TO_TEMPLATES } from "@/lib/pageTransitions";
 import monet from "../../public/home/monet.jpg";
@@ -56,6 +57,8 @@ export default function Home() {
           </div>
         </div>
       </main>
+
+      <SiteFooter tone="cream" />
     </div>
     </ViewTransition>
   );
