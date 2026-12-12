@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { StartOverDialog } from "@/app/design/StartOverDialog";
 import { barShell, Divider, Icon as BarIcon, toggle } from "@/app/design/TextBar";
-import { appGrid, appPage, foldViewer, nextPill, panel, text, title } from "@/components/appStyles";
+import { appGrid, appPage, backPill, foldViewer, nextPill, panel, text, title } from "@/components/appStyles";
 import { DrawnArrow } from "@/components/DrawnArrow";
 import { EraserIcon } from "@/components/EraserIcon";
 import { SaveIcon } from "@/components/SaveIcon";
@@ -259,17 +259,17 @@ export function NetEditor() {
   const bar = corner ? "Corner" : pickedSpot ? "Edge" : cells.length ? (one ? "Page" : "Pages") : null;
 
   return (
-    <div className={appPage}>
+    <div className={`${appPage} max-lg:h-svh max-lg:max-h-svh max-lg:overflow-hidden`}>
       <SiteHeader tone="fold-blue">
         <Steps current={0} hrefs={["/templates"]} />
       </SiteHeader>
 
       {/* The shape is what is worked on: it gets the page, with the flat net beside it. What can be done to the picked part floats above it, as on the design page. */}
-      <main className={`${appGrid} relative lg:grid-cols-[minmax(0,1fr)_300px]! xl:grid-cols-[minmax(0,1fr)_340px]!`}>
+      <main className={`${appGrid} relative max-lg:flex max-lg:min-h-0 max-lg:flex-col max-sm:px-5 max-sm:pb-5 lg:grid-cols-[minmax(0,1fr)_300px]! xl:grid-cols-[minmax(0,1fr)_340px]!`}>
         {/* The shape being built, folded, standing free on the paper as on the design page; its name above it, written in place. */}
-        <section className="flex min-h-[440px] flex-col lg:min-h-0" aria-label="Net editor">
+        <section className="flex min-h-0 flex-1 flex-col" aria-label="Net editor">
           {/* A field from the start: a dashed line to write on and a pencil beside it; the whole of it puts the caret in. */}
-          <label className="group flex max-w-full cursor-text lg:max-w-[calc(50vw-64px-110px)] items-center gap-2 self-start rounded-[12px] px-2 py-1 transition-colors hover:bg-white/70 focus-within:bg-white">
+          <label className="group flex max-w-[calc(100%-56px)] cursor-text lg:max-w-[calc(50vw-64px-110px)] items-center gap-2 self-start rounded-[12px] px-2 py-1 transition-colors max-lg:-ml-2 hover:bg-white/70 focus-within:bg-white">
             <input
               aria-label="Name"
               value={net.name}
@@ -280,9 +280,9 @@ export function NetEditor() {
               style={{ outline: "none" }}
               onChange={(e) => setNet({ ...net, name: e.target.value }, "name")}
               onBlur={() => !net.name.trim() && keep({ ...net, name: TEMPLATE_DEFAULT })}
-              className="field-sizing-content min-w-[4ch] max-w-full border-b-[length:var(--line)] border-dashed border-ink-soft/45 bg-transparent pb-1 font-display text-[36px] leading-[50px] outline-none transition-colors group-hover:border-dusk focus:border-dusk"
+              className="field-sizing-content min-w-[4ch] max-w-full border-b-[length:var(--line)] border-dashed border-ink-soft/45 bg-transparent pb-1 font-display text-[36px] leading-[50px] outline-none transition-colors group-hover:border-dusk focus:border-dusk max-lg:border-transparent max-lg:pb-0 max-sm:text-[30px] max-sm:leading-[40px]"
             />
-            <span aria-hidden className="text-ink-soft transition-colors group-hover:text-dusk group-focus-within:text-dusk">
+            <span aria-hidden className="text-ink-soft transition-colors group-hover:text-dusk group-focus-within:text-dusk max-lg:hidden">
               <Icon size={24}>
                 <path d="M14.5 4.5l3 3L8 17l-4 1 1-4z M12.5 6.5l3 3" />
               </Icon>
@@ -291,7 +291,7 @@ export function NetEditor() {
           {/* On a wide screen the bars float over the whole page, centred in the window, the top one level with the name and the card. */}
           <div className="relative flex min-h-0 flex-1 flex-col lg:static">
           {bar && (
-            <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center px-2 lg:top-[22px]">
+            <div className="pointer-events-none absolute inset-x-0 top-[148px] z-10 flex justify-start sm:top-[320px] lg:top-[22px] lg:justify-center lg:px-2">
               <div role="toolbar" aria-label={bar} onMouseDown={(e) => e.preventDefault()} className={barShell}>
                 {bar === "Corner" && (
                   <button type="button" aria-label="Delete corner" data-tip="Delete corner · Del" onClick={removePickedCorner} className={toggle(false)}>
@@ -407,7 +407,8 @@ export function NetEditor() {
           <div className="flex justify-start">
             <button
               type="button"
-              className={`${nextPill} whitespace-nowrap pl-[18px]! pr-5!`}
+              aria-label="Templates"
+              className={backPill}
               onClick={() => {
                 try {
                   localStorage.removeItem(CUSTOM_NET_KEY);
@@ -418,14 +419,14 @@ export function NetEditor() {
               }}
             >
               <DrawnArrow back />
-              Templates
+              <span aria-hidden className="max-sm:hidden">Templates</span>
             </button>
           </div>
         </section>
 
-        <div className="flex flex-col justify-between gap-5 lg:min-h-0">
-          <aside aria-labelledby="editor-flat-title" className={`${panel} px-5 pb-6 pt-4`}>
-            <h2 id="editor-flat-title" className={title}>
+        <div className="flex flex-col justify-between gap-5 max-lg:contents lg:min-h-0">
+          <aside aria-labelledby="editor-flat-title" className={`${panel} px-5 pb-6 pt-4 max-lg:absolute max-lg:left-5 max-lg:top-[58px] sm:max-lg:top-[84px] max-lg:z-10 max-sm:w-[120px] max-sm:px-3 max-sm:pb-2 max-sm:pt-2 sm:max-lg:left-10 sm:max-lg:w-[260px] max-sm:[&_[role=slider]]:hidden max-sm:[&_label]:hidden`}>
+            <h2 id="editor-flat-title" className={`${title} max-sm:text-[22px] max-sm:leading-[26px]`}>
               Net
             </h2>
             <div
@@ -441,14 +442,15 @@ export function NetEditor() {
                 idPrefix="editor-3d"
                 startFlat
                 onSelect={(id) => pick(id, false)}
-                className={foldViewer}
+                className={`${foldViewer} sm:max-lg:[&>div:first-child]:max-w-[170px]`}
               />
-              {!turned && <TurnHint />}
+              {!turned && <TurnHint className="right-1 top-3 text-dusk max-sm:hidden" />}
             </div>
           </aside>
 
           {/* The whole net, as on the design page: start again, quietly, and the way on. */}
-          <div className="flex items-center justify-end gap-2">
+          <div className="flex items-center justify-end gap-2 max-lg:contents">
+            <div className="flex items-center gap-2 max-lg:absolute max-lg:right-3 max-lg:top-0 max-lg:z-10 max-lg:flex-col max-lg:gap-1 sm:max-lg:right-8">
             <button type="button" aria-label="Start from a cube" data-tip="Start from a cube" onClick={() => (setNet(cubeCustomNet()), setPicked([]), setCorner(null))} className={round}>
               <Icon size={30} grid={32}>
                 {/* A cube, drawn by hand like the rubber beside it */}
@@ -470,7 +472,8 @@ export function NetEditor() {
             <button type="button" aria-label={saved ? "Saved" : "Save"} data-tip={saved ? "Saved" : "Save"} onClick={saveNet} className={`${round} ${saved ? "text-dusk" : ""}`}>
               <SaveIcon done={saved} />
             </button>
-            <button type="button" className={`${nextPill} ml-2 whitespace-nowrap`} onClick={() => router.push("/templates/new/finish")}>
+            </div>
+            <button type="button" className={`${nextPill} ml-2 whitespace-nowrap max-lg:absolute max-lg:bottom-5 max-lg:right-5 max-lg:h-12 sm:max-lg:bottom-[38px] sm:max-lg:right-10`} onClick={() => router.push("/templates/new/finish")}>
               Finish template
               <DrawnArrow />
             </button>

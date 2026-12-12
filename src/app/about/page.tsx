@@ -52,9 +52,9 @@ export default function About() {
           </div>
         </section>
 
-        <section aria-labelledby="me" className="flex flex-col items-center text-center">
+        <section aria-labelledby="me" className="flex flex-col items-center text-center sm:max-lg:grid sm:max-lg:grid-flow-row-dense sm:max-lg:grid-cols-2 sm:max-lg:content-center sm:max-lg:items-start sm:max-lg:gap-x-12 sm:max-lg:text-left sm:max-lg:[&>*]:col-start-2">
           {/* A polaroid, pinned a little crooked; it straightens up when you point at it. */}
-          <figure className="sheet relative w-full max-w-[300px] rotate-3 rounded-[6px] p-4 pb-0 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:rotate-0 sm:max-w-[380px] sm:p-5 sm:pb-0 lg:max-w-[min(400px,calc(100svh-460px))]">
+          <figure className="sheet relative w-full max-w-[300px] sm:max-lg:col-start-1! sm:max-lg:row-span-2 sm:max-lg:row-start-1 sm:max-lg:self-center rotate-3 rounded-[6px] p-4 pb-0 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:rotate-0 sm:max-w-[380px] sm:p-5 sm:pb-0 lg:max-w-[min(400px,calc(100svh-460px))]">
             <div className="relative aspect-[4/5] overflow-hidden rounded-[2px] lg:aspect-square">
               <Image
                 src={fiona}
@@ -72,11 +72,11 @@ export default function About() {
             <img alt="" src="/home/sparkle-s.svg" className="absolute -left-11 top-12 size-6" />
           </figure>
 
-          <p className={`mt-9 max-w-[560px] ${body} ${onPainting} short:mt-7`}>
+          <p className={`mt-9 max-w-[560px] ${body} ${onPainting} short:mt-7 sm:max-lg:mt-0 sm:max-lg:self-end`}>
             I study computer science in Braunschweig and build things from the database to the last detail. foldie is where
             code meets paper.
           </p>
-          <a href={PORTFOLIO} target="_blank" rel="noopener noreferrer" className={`mt-7 ${lightPill} ${bigPill} short:mt-5`}>
+          <a href={PORTFOLIO} target="_blank" rel="noopener noreferrer" className={`mt-7 ${lightPill} ${bigPill} short:mt-5 sm:max-lg:self-start`}>
             More about me
             <DrawnArrow />
           </a>

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent } from "react";
-import { appPage, nextPill, outlinePill, panel, scrollBody, text, title } from "@/components/appStyles";
+import { appPage, backPill, nextPill, outlinePill, panel, scrollBody, text, title } from "@/components/appStyles";
 import { ButtonLink } from "@/components/Button";
 import { DrawnArrow } from "@/components/DrawnArrow";
 import { EraserIcon } from "@/components/EraserIcon";
@@ -620,7 +620,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
   const resting = face ? "" : "pointer-events-none opacity-35";
 
   return (
-    <div className={appPage}>
+    <div className={`${appPage} max-lg:h-svh max-lg:max-h-svh max-lg:overflow-hidden`}>
       <SiteHeader tone="fold-blue">
         <Steps
           current={1}
@@ -633,7 +633,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
         />
       </SiteHeader>
 
-      <main className="relative flex w-full flex-1 flex-col gap-4 px-6 pb-6 pt-2 sm:px-16 sm:pb-[38px] lg:block lg:min-h-0 lg:p-0">
+      <main className="relative flex min-h-0 w-full flex-1 flex-col gap-3 px-5 pb-5 pt-1 sm:gap-4 sm:px-10 sm:pb-[38px] lg:block lg:p-0">
         {/* The stage: the piece stands free on the paper; only the tools around it are cards. */}
         <section
           ref={setStage}
@@ -645,7 +645,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
             e.dataTransfer.dropEffect = pageAt(e.target) ? "copy" : "none";
           }}
           onDrop={dropOnStage}
-          className="relative h-[68svh] min-h-[460px] max-lg:order-1 lg:absolute lg:inset-0 lg:h-auto lg:min-h-0">
+          className="relative min-h-[180px] flex-1 max-lg:order-1 lg:absolute lg:inset-0 lg:min-h-0">
           {/* The flat net to work on, and the shape folding up from it: one shows at a time. */}
           <Workspace
             ref={workspace}
@@ -707,7 +707,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
         {/* The design's name, above the work as in the template editor: a dashed line to write on and a pencil beside it. */}
         <label
           ref={setNameField}
-          className="group pointer-events-auto flex max-w-full cursor-text items-center gap-2 self-start rounded-[12px] px-2 py-1 transition-colors hover:bg-white/70 focus-within:bg-white max-lg:order-0 lg:absolute lg:left-[504px] lg:top-[22px] lg:max-w-[calc(100vw-504px-64px)]"
+          className="group pointer-events-auto flex max-w-full cursor-text items-center gap-2 self-start rounded-[12px] px-2 py-1 transition-colors hover:bg-white/70 focus-within:bg-white max-lg:order-0 max-lg:-ml-2 max-lg:min-h-[86px] max-lg:max-w-[calc(100%-56px)] max-lg:items-start lg:absolute lg:left-[504px] lg:top-[22px] lg:max-w-[calc(100vw-504px-64px)]"
         >
           <input
             aria-label="Name"
@@ -720,9 +720,9 @@ export function DesignZone({ at }: { at: DesignAt }) {
             onChange={(e) => setName(e.target.value)}
             onBlur={settleName}
             onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-            className="field-sizing-content min-w-[4ch] max-w-full border-b-[length:var(--line)] border-dashed border-ink-soft/45 bg-transparent pb-1 font-display text-[36px] leading-[50px] outline-none transition-colors group-hover:border-dusk focus:border-dusk"
+            className="field-sizing-content min-w-[4ch] max-w-full border-b-[length:var(--line)] border-dashed border-ink-soft/45 bg-transparent pb-1 font-display text-[36px] leading-[50px] outline-none transition-colors group-hover:border-dusk focus:border-dusk max-lg:border-transparent max-lg:pb-0 max-sm:text-[30px] max-sm:leading-[40px]"
           />
-          <span aria-hidden className="text-ink-soft transition-colors group-hover:text-dusk group-focus-within:text-dusk">
+          <span aria-hidden className="text-ink-soft transition-colors group-hover:text-dusk group-focus-within:text-dusk max-lg:hidden">
             <svg width={24} height={24} viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth={iconStroke(24, 22)} strokeLinecap="round" strokeLinejoin="round">
               <path d="M14.5 4.5l3 3L8 17l-4 1 1-4z M12.5 6.5l3 3" />
             </svg>
@@ -741,11 +741,13 @@ export function DesignZone({ at }: { at: DesignAt }) {
           }}
           onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setDropping(false)}
           onDrop={dropOnTools}
-          className={`${floating} ${dropping ? "outline-dashed outline-[length:var(--line)] -outline-offset-8 outline-dusk" : ""} flex flex-col overflow-hidden max-lg:order-2 lg:absolute lg:bottom-[102px] lg:left-16 lg:top-[22px] lg:w-[420px] lg:flex-row`}
+          className={`${floating} ${dropping ? "outline-dashed outline-[length:var(--line)] -outline-offset-8 outline-dusk" : ""} flex shrink-0 flex-col overflow-hidden max-lg:order-2 max-sm:-mx-5 max-sm:max-h-[30svh] max-sm:rounded-b-none sm:flex-row sm:max-lg:max-h-[min(300px,32svh)] lg:absolute lg:bottom-[102px] lg:left-16 lg:top-[22px] lg:w-[420px]`}
         >
+            {/* On a phone the card is a sheet along the bottom: a handle on top, the tools in a row. */}
+            <span aria-hidden className="mx-auto mt-2 h-[5px] w-11 shrink-0 rounded-full bg-ink-soft/30 sm:hidden" />
             <nav
               aria-label="Tools"
-              className={`flex shrink-0 gap-1 p-1.5 lg:flex-col ${resting}`}
+              className={`flex shrink-0 gap-1 p-1.5 max-sm:justify-center sm:flex-col ${resting}`}
             >
               {TOOLS.map((t) => {
                 const on = tool === t.id;
@@ -759,7 +761,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                     aria-pressed={on}
                     disabled={!face}
                     onClick={() => setTool(t.id)}
-                    className={`grid size-[58px] place-items-center rounded-[12px] transition-colors ${
+                    className={`grid size-[58px] place-items-center rounded-[12px] transition-colors max-sm:size-[52px] ${
                       on ? "bg-dusk text-white" : "text-ink hover:bg-[#E7EDF3] hover:text-dusk"
                     }`}
                   >
@@ -773,20 +775,20 @@ export function DesignZone({ at }: { at: DesignAt }) {
             {/* The dashed line the app draws its other divisions with: across on small screens, down the card on large ones. */}
             <span
               aria-hidden
-              className="mx-3 shrink-0 border-t-[length:var(--line)] border-dashed border-ink-soft/40 lg:mx-0 lg:my-4 lg:border-l-[length:var(--line)] lg:border-t-0"
+              className="mx-3 shrink-0 border-t-[length:var(--line)] border-dashed border-ink-soft/40 sm:mx-0 sm:my-4 sm:border-l-[length:var(--line)] sm:border-t-0"
             />
 
             <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden py-3 pr-1">
-              <div className={`px-5 pb-2 pt-1 ${text} ${scrollBody}`}>
-                <h1 className={`${title} ${resting}`}>{TOOLS.find((t) => t.id === tool)!.name}</h1>
+              <div className={`px-5 pb-2 pt-1 ${text} ${scrollBody} max-lg:min-h-0 max-lg:flex-1 max-lg:overflow-y-auto max-lg:[scrollbar-width:thin]`}>
+                <h1 className={`${title} ${resting} max-sm:sr-only sm:max-lg:text-[28px] sm:max-lg:leading-[34px]`}>{TOOLS.find((t) => t.id === tool)!.name}</h1>
 
-                <fieldset disabled={!face} className={`mt-4 min-w-0 ${resting}`}>
+                <fieldset disabled={!face} className={`mt-4 min-w-0 max-sm:mt-1 ${resting}`}>
                 {/* The page's ground: a colour, and a pattern drawn over it in a darker tone of that colour. */}
                 {tool === "background" && (
                   <div className="space-y-5">
                     <ColourRow label="Colours" swatches={swatches} value={current.fill} onPick={(fill) => update({ fill })} onMix={saveColour} />
                     <span aria-hidden className="block border-t-[length:var(--line)] border-dashed border-ink-soft/40" />
-                      <div role="group" aria-label="Patterns" className="grid grid-cols-4 gap-3">
+                      <div role="group" aria-label="Patterns" className="grid grid-cols-4 gap-3 max-sm:-mx-5 max-sm:flex max-sm:overflow-x-auto max-sm:px-5 max-sm:pb-1 max-sm:[scrollbar-width:none] max-sm:[&>button]:w-16 max-sm:[&>button]:shrink-0 sm:max-lg:grid-cols-7">
                         {PATTERNS.map((p) => (
                           <button
                             key={p}
@@ -922,7 +924,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
 
         {/* Along the bottom, between the cards: flat to folded, and the view's zoom and turn. */}
         <div className="pointer-events-none flex justify-center max-lg:order-1 lg:absolute lg:bottom-[38px] lg:left-[512px] lg:right-[344px]">
-            <div ref={setViewBar} className={`${floating} flex min-h-[58px] flex-wrap items-center justify-center gap-2 rounded-full px-3 py-1.5`}>
+            <div ref={setViewBar} className={`${floating} flex min-h-[58px] flex-wrap items-center justify-center gap-2 rounded-full px-3 py-1.5 max-sm:flex-nowrap`}>
               <div className={`flex items-center gap-3 px-1 ${text}`}>
                 <button type="button" onClick={() => foldTo(0)} className={`transition-colors hover:text-dusk ${flat ? "text-dusk" : "text-ink-soft"}`}>
                   flat
@@ -940,7 +942,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                     if (Number(e.target.value) > 0) setActive(null);
                     setProgress(Number(e.target.value));
                   }}
-                  className="foldie-range w-[clamp(120px,16vw,220px)]"
+                  className="foldie-range w-[clamp(96px,16vw,220px)]"
                   aria-label="Fold progress"
                 />
                 <button
@@ -954,22 +956,22 @@ export function DesignZone({ at }: { at: DesignAt }) {
                 </button>
               </div>
               <span aria-hidden className="h-6 w-px bg-ink-soft/25" />
-              <div ref={setControls} role="toolbar" aria-label="View" className="flex items-center gap-0.5" />
+              <div ref={setControls} role="toolbar" aria-label="View" className="flex items-center gap-0.5 max-sm:[&>[aria-label^=Zoom]]:hidden" />
             </div>
         </div>
 
         {/* The way back, bottom left, as in the editor: to a template of one's own in the editor, else to the templates. */}
-        <div className="flex justify-start max-lg:order-3 lg:absolute lg:bottom-[38px] lg:left-16">
+        <div className="flex justify-start max-lg:absolute max-lg:bottom-5 max-lg:left-5 max-lg:z-10 sm:max-lg:bottom-[38px] sm:max-lg:left-10 lg:absolute lg:bottom-[38px] lg:left-16">
           <div className="pointer-events-auto">
             {template && savedId(template) ? (
-              <Link href="/templates/new" onClick={() => editSaved(template)} className={`${nextPill} whitespace-nowrap pl-[18px]! pr-5!`}>
+              <Link href="/templates/new" onClick={() => editSaved(template)} aria-label="Change the net" className={backPill}>
                 <DrawnArrow back />
-                Change the net
+                <span aria-hidden className="max-sm:hidden">Change the net</span>
               </Link>
             ) : (
-              <Link href="/templates" className={`${nextPill} whitespace-nowrap pl-[18px]! pr-5!`}>
+              <Link href="/templates" aria-label="Templates" className={backPill}>
                 <DrawnArrow back />
-                Templates
+                <span aria-hidden className="max-sm:hidden">Templates</span>
               </Link>
             )}
           </div>
@@ -978,7 +980,9 @@ export function DesignZone({ at }: { at: DesignAt }) {
         {/* The whole design, bottom right, as in the editor: start over and save, quietly, and the way on.
             Every change is kept as it is made; Save keeps a new design untouched so far too, and says so. */}
         <div className="flex justify-end max-lg:order-3 lg:absolute lg:bottom-[38px] lg:right-16">
-          <div ref={setExportCard} className="pointer-events-auto flex items-center gap-2">
+          <div ref={setExportCard} className="pointer-events-auto flex items-center gap-2 max-lg:min-h-12">
+            {/* On smaller screens start over and save stand in a column top right, beside the name. */}
+            <div className="flex items-center gap-2 max-lg:absolute max-lg:right-3 max-lg:top-0 max-lg:z-10 max-lg:flex-col max-lg:gap-1 sm:max-lg:right-8">
             <button
               ref={startOverButton}
               type="button"
@@ -999,9 +1003,10 @@ export function DesignZone({ at }: { at: DesignAt }) {
             >
               <SaveIcon done={saved} />
             </button>
+            </div>
             <button
               type="button"
-              className={`${nextPill} ml-2 whitespace-nowrap`}
+              className={`${nextPill} ml-2 whitespace-nowrap max-lg:h-12`}
               onClick={toPrint}
             >
               Print

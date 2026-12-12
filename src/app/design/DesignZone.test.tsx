@@ -1125,8 +1125,8 @@ describe("design page: starting over", () => {
 
   it("sits with Save and Print in one card, away from the tools", () => {
     renderOnLid();
-    expect(startOver().parentElement).toContainElement(screen.getByRole("button", { name: "Print" }));
-    expect(startOver().parentElement).toContainElement(screen.getByRole("button", { name: "Save" }));
+    expect(startOver().parentElement?.parentElement ?? null).toContainElement(screen.getByRole("button", { name: "Print" }));
+    expect(startOver().parentElement?.parentElement ?? null).toContainElement(screen.getByRole("button", { name: "Save" }));
     expect(tools()).not.toContainElement(startOver());
   });
 

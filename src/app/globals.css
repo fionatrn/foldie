@@ -304,6 +304,30 @@ body {
   }
 }
 
+/* The phone menu slides in from the right over a soft veil; the bottom sheets rise from below. */
+.menu-veil {
+  animation: veil-in 200ms ease-out;
+}
+.menu-sheet {
+  animation: sheet-from-right 260ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@keyframes veil-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sheet-from-right {
+  from {
+    transform: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu-veil,
+  .menu-sheet {
+    animation: none;
+  }
+}
+
 /* Popups in the design tools (the colour mixer) open from their trigger. */
 @keyframes pop {
   from {

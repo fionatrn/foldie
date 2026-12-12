@@ -8,7 +8,7 @@ import { FoldViewer } from "@/components/net/FoldViewer";
 import { NetSvg } from "@/components/net/NetSvg";
 import { appGrid, appPage, foldViewer, nextPill, scrollBody, scrollPanel, text, title } from "@/components/appStyles";
 import { DrawnArrow } from "@/components/DrawnArrow";
-import { Fact, TILE_BG, TileName } from "@/components/Shelf";
+import { Fact, SheetColumn, TILE_BG, TileName } from "@/components/Shelf";
 import { SiteHeader } from "@/components/SiteNav";
 import { Steps } from "@/components/Steps";
 import { TurnHint } from "@/components/TurnHint";
@@ -158,12 +158,12 @@ export function TemplatePicker() {
         <Steps current={0} hrefs={[undefined, `/design/new/${selected.slug}`]} />
       </SiteHeader>
 
-      <main className={`${appGrid} lg:grid-cols-[minmax(0,1fr)_max(340px,25%)]!`}>
+      <main className={`${appGrid} lg:grid-cols-[minmax(0,1fr)_max(340px,25%)]! max-sm:pb-[190px]`}>
         <section aria-labelledby="templates-title" className={scrollPanel}>
           <h1 id="templates-title" className="sr-only">
             Pick a template to fold
           </h1>
-          <div role="tablist" aria-label="Shelves" className="flex flex-wrap gap-x-7 px-5 pt-4 sm:px-6 lg:pt-1">
+          <div role="tablist" aria-label="Shelves" className="flex flex-wrap gap-x-5 px-5 pt-4 sm:gap-x-7 sm:px-6 lg:pt-1">
             {SHELVES.map((s) => (
               <button
                 key={s.id}
@@ -173,14 +173,14 @@ export function TemplatePicker() {
                 aria-selected={shelf === s.id}
                 aria-controls="shelf"
                 onClick={() => setShelf(s.id)}
-                className={`${title} cursor-pointer transition-colors duration-200 ${shelf === s.id ? "text-ink" : "text-ink-soft/45 hover:text-dusk"}`}
+                className={`${title} cursor-pointer transition-colors duration-200 max-sm:text-[28px] max-sm:leading-[36px] ${shelf === s.id ? "text-ink" : "text-ink-soft/45 hover:text-dusk"}`}
               >
                 {s.label}
               </button>
             ))}
           </div>
           <div id="shelf" role="tabpanel" aria-labelledby={`shelf-${shelf}`} className={`px-5 pb-8 pt-6 sm:px-6 sm:pt-8 lg:pb-5 lg:pr-5 ${scrollBody}`}>
-            <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 sm:gap-y-11 xl:grid-cols-4">
+            <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 sm:gap-y-11 md:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4">
               {shelf === "mine" && (
                 <li>
                   <Link href="/templates/new" onClick={startNewNet} className="group block text-center">
@@ -198,12 +198,40 @@ export function TemplatePicker() {
           </div>
         </section>
 
-        <div className="flex flex-col justify-between gap-5 lg:min-h-0">
-          <aside aria-label="Selected template" className={`${scrollPanel} lg:flex-1`}>
-            <div className={`px-5 pb-6 pt-4 ${text} lg:pt-1 ${scrollBody}`}>
+        <SheetColumn
+          label={selected.name}
+          peek={
+            <>
+              <span aria-hidden className="relative size-14 shrink-0 overflow-hidden rounded-[10px] [container-type:inline-size]" style={{ backgroundColor: TILE_BG[selected.slug] ?? "#E7EDF3" }}>
+                <FoldedSvg net={selected} design={designOf(selected)} idPrefix={`peek-${selected.slug}`} line={smallLine(Math.max(netBounds(selected).w, netBounds(selected).h))} className="absolute inset-[11%] h-[78%] w-[78%]" />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate font-display text-[26px] leading-[32px]">{selected.name}</span>
+                <span className="block text-[17px] leading-[22px] text-ink-soft">
+                  {selected.faces.length} pages · {selected.tabs.length} glue tabs
+                </span>
+              </span>
+            </>
+          }
+          actions={
+            <div className="flex items-center gap-3">
+              {designs.length > 0 && (
+                <Link href="/designs" className={designsPill}>
+                  All designs
+                </Link>
+              )}
+              <Link href={`/design/new/${selected.slug}`} className={`${nextPill} ml-auto`}>
+                {onSelected.length ? "New design" : "Design it"}
+                <DrawnArrow />
+              </Link>
+            </div>
+          }
+        >
+          <aside aria-label="Selected template" className={`${scrollPanel} lg:flex-1 max-sm:rounded-none max-sm:shadow-none`}>
+            <div className={`px-5 pb-6 pt-4 ${text} max-sm:px-0 max-sm:pt-0 lg:pt-1 ${scrollBody} sm:max-lg:grid sm:max-lg:grid-flow-row-dense sm:max-lg:grid-cols-2 sm:max-lg:content-start sm:max-lg:gap-x-8 sm:max-lg:[&>*]:col-start-2`}>
               <h2 className={`${title} break-words`}>{selected.name}</h2>
               <div
-                className="relative"
+                className="relative sm:max-lg:col-start-1! sm:max-lg:row-span-5 sm:max-lg:row-start-1"
                 onPointerDownCapture={(e) => {
                   if ((e.target as Element).closest('[role="img"]')) setTurned(true);
                 }}
@@ -252,18 +280,7 @@ export function TemplatePicker() {
               )}
             </div>
           </aside>
-          <div className="flex items-center gap-3">
-            {designs.length > 0 && (
-              <Link href="/designs" className={designsPill}>
-                All designs
-              </Link>
-            )}
-            <Link href={`/design/new/${selected.slug}`} className={`${nextPill} ml-auto`}>
-              {onSelected.length ? "New design" : "Design it"}
-              <DrawnArrow />
-            </Link>
-          </div>
-        </div>
+        </SheetColumn>
       </main>
 
       {deleting && (

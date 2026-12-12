@@ -24,8 +24,8 @@ export default function Home() {
 
       <SiteNav tone="cream" />
 
-      {/* Desktop and tablet: the composition exactly as drawn */}
-      <main className="pointer-events-none absolute inset-0 hidden md:block">
+      {/* Desktop: the composition exactly as drawn */}
+      <main className="pointer-events-none absolute inset-0 hidden lg:block">
         <Stage width={1440} height={900}>
           <TemplateAndCube />
           {/* Lettering exported from Figma (31:12): Figma draws Sunshiney's swash glyphs, the web font doesn't */}
@@ -41,17 +41,25 @@ export default function Home() {
         </Stage>
       </main>
 
-      {/* Phones: same pieces, stacked */}
-      <main className="flex flex-1 flex-col items-center px-6 pb-10 pt-10 text-center md:hidden">
+      {/* Phones and tablets: same pieces, stacked and centred */}
+      <main className="flex flex-1 flex-col items-center px-6 pb-10 pt-10 text-center sm:pt-24 lg:hidden">
         <h1>
           <span className="sr-only">Print, fold, gift!</span>
-          <img alt="" src="/home/headline.svg" width={327} height={66} className="block h-auto w-full max-w-[327px]" />
+          <img alt="" src="/home/headline.svg" width={327} height={66} className="block h-auto w-full max-w-[327px] sm:max-w-[552px]" />
         </h1>
-        <PrimaryButton href="/templates" transitionTypes={[TO_TEMPLATES]} className="mt-8">
+        <PrimaryButton href="/templates" transitionTypes={[TO_TEMPLATES]} className="mt-8 sm:mt-12">
           Get started
         </PrimaryButton>
-        <div className="relative mt-10 h-[300px] w-[300px]">
-          <div className="absolute left-0 top-0 origin-top-left scale-[0.62]" style={{ width: 480, height: 480 }}>
+        {/* The flat template, then the cube folded from it */}
+        <div aria-hidden className="relative mt-10 h-[282px] w-[330px] sm:mt-16 sm:h-[478px] sm:w-[560px]">
+          <div className="absolute left-0 top-0 origin-top-left scale-[0.539] sm:scale-[0.915]" style={{ width: 612, height: 522 }}>
+            <div className="absolute" style={{ left: -63, top: -195 }}>
+              <TemplateAndCube labels={false} cube={false} />
+            </div>
+          </div>
+        </div>
+        <div className="relative mt-4 h-[300px] w-[300px] sm:mt-8 sm:h-[480px] sm:w-[480px]">
+          <div className="absolute left-0 top-0 origin-top-left scale-[0.62] sm:scale-100" style={{ width: 480, height: 480 }}>
             <div className="absolute" style={{ left: -467, top: -464 }}>
               <TemplateAndCube labels={false} dieline={false} />
             </div>

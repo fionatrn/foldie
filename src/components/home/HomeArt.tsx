@@ -76,9 +76,11 @@ function OvalLabel({
 export function TemplateAndCube({
   labels = true,
   dieline = true,
+  cube = true,
 }: {
   labels?: boolean;
   dieline?: boolean;
+  cube?: boolean;
 }) {
   return (
     <>
@@ -106,7 +108,7 @@ export function TemplateAndCube({
       )}
 
       {/* The folded cube (Figma "Folded cube" 36:36), centred where Figma draws it; drag it to turn */}
-      <TurnableCube style={{ left: 706.71, top: 704 }} hint hintStyle={{ left: 790, top: 540 }} />
+      {cube && <TurnableCube style={{ left: 706.71, top: 704 }} hint hintStyle={{ left: 790, top: 540 }} />}
 
       {labels && (
         <>

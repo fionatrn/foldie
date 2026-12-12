@@ -9,7 +9,7 @@ import { DrawnArrow } from "@/components/DrawnArrow";
 import { FoldedSvg } from "@/components/net/FoldedSvg";
 import { FoldViewer } from "@/components/net/FoldViewer";
 import { NetSvg } from "@/components/net/NetSvg";
-import { Fact, TILE_BG, TileName } from "@/components/Shelf";
+import { Fact, SheetColumn, TILE_BG, TileName } from "@/components/Shelf";
 import { SiteHeader } from "@/components/SiteNav";
 import { Steps } from "@/components/Steps";
 import { TurnHint } from "@/components/TurnHint";
@@ -106,13 +106,13 @@ export function DesignShelf() {
         <Steps current={1} hrefs={["/templates", undefined, selected ? `/design/${selected.info.id}/print` : undefined]} />
       </SiteHeader>
 
-      <main className={`${appGrid} lg:grid-cols-[minmax(0,1fr)_340px]!`}>
+      <main className={`${appGrid} lg:grid-cols-[minmax(0,1fr)_340px]! max-sm:pb-[190px]`}>
         <section aria-labelledby="designs-title" className={scrollPanel}>
           <h1 id="designs-title" className={`${title} px-5 pt-4 sm:px-6 lg:pt-1`}>
             Your designs
           </h1>
           <div className={`px-5 pb-8 pt-6 sm:px-6 sm:pt-8 lg:pb-5 lg:pr-5 ${scrollBody}`}>
-            <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 sm:gap-y-11 xl:grid-cols-4">
+            <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 sm:gap-y-11 md:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4">
               <li>
                 <Link href="/templates" className="group block text-center">
                   <span className="relative block aspect-square overflow-hidden rounded-[12px] border-[length:var(--line)] border-dashed border-ink-soft/45 bg-[#FFFCFA] transition-colors duration-200 ease-out group-hover:border-dusk">
@@ -129,9 +129,35 @@ export function DesignShelf() {
         </section>
 
         {selected && (
-          <div className="flex flex-col justify-between gap-5 lg:min-h-0">
-            <aside aria-label="Selected design" className={`${scrollPanel} lg:flex-1`}>
-              <div className={`px-5 pb-6 pt-4 ${text} lg:pt-1 ${scrollBody}`}>
+          <SheetColumn
+            label={selected.info.name}
+            peek={
+              <>
+                <span aria-hidden className="relative size-14 shrink-0 overflow-hidden rounded-[10px] [container-type:inline-size]" style={{ backgroundColor: TILE_BG[selected.info.template] ?? "#E7EDF3" }}>
+                  <FoldedSvg net={selected.net} design={selected.pages} idPrefix={`peek-${selected.info.id}`} line={smallLine(Math.max(netBounds(selected.net).w, netBounds(selected.net).h))} className="absolute inset-[11%] h-[78%] w-[78%]" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate font-display text-[26px] leading-[32px]">{selected.info.name}</span>
+                  <span className="block truncate text-[17px] leading-[22px] text-ink-soft">
+                    {templateName(selected.info.template) ?? selected.net.name} · {day.format(selected.info.updated)}
+                  </span>
+                </span>
+              </>
+            }
+            actions={
+              <div className="flex items-center justify-end gap-3">
+                <Link href={`/design/${selected.info.id}/print`} className={outlinePill}>
+                  Export
+                </Link>
+                <Link href={`/design/${selected.info.id}`} className={nextPill}>
+                  Keep designing
+                  <DrawnArrow />
+                </Link>
+              </div>
+            }
+          >
+            <aside aria-label="Selected design" className={`${scrollPanel} lg:flex-1 max-sm:rounded-none max-sm:shadow-none`}>
+              <div className={`px-5 pb-6 pt-4 ${text} max-sm:px-0 max-sm:pt-0 lg:pt-1 ${scrollBody} sm:max-lg:grid sm:max-lg:grid-flow-row-dense sm:max-lg:grid-cols-2 sm:max-lg:content-start sm:max-lg:gap-x-8 sm:max-lg:[&>*]:col-start-2`}>
                 <div className="flex items-start justify-between gap-3">
                   <h2 className={`${title} min-w-0 break-words`}>{selected.info.name}</h2>
                   <div className="-mr-1 mt-0.5 flex shrink-0 items-center">
@@ -164,7 +190,7 @@ export function DesignShelf() {
                   </div>
                 </div>
                 <div
-                  className="relative"
+                  className="relative sm:max-lg:col-start-1! sm:max-lg:row-span-3 sm:max-lg:row-start-1"
                   onPointerDownCapture={(e) => {
                     if ((e.target as Element).closest('[role="img"]')) setTurned(true);
                   }}
@@ -185,16 +211,7 @@ export function DesignShelf() {
                 </dl>
               </div>
             </aside>
-            <div className="flex items-center justify-end gap-3">
-              <Link href={`/design/${selected.info.id}/print`} className={outlinePill}>
-                Export
-              </Link>
-              <Link href={`/design/${selected.info.id}`} className={nextPill}>
-                Keep designing
-                <DrawnArrow />
-              </Link>
-            </div>
-          </div>
+          </SheetColumn>
         )}
       </main>
 
