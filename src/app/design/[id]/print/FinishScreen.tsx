@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { DrawnArrow } from "@/components/DrawnArrow";
 import { appGrid, appPage, nextPill, outlinePill, panel, scrollBody, scrollPanel, text } from "@/components/appStyles";
@@ -24,7 +25,8 @@ const scaleKey = (slug: string) => `foldie-scale-${slug}`;
 const MIN_SCALE = 0.3;
 
 export function FinishScreen({ id }: { id: string }) {
-  const { net, design, template } = useDesign({ id });
+  const router = useRouter();
+  const { net, design, template, save } = useDesign({ id });
   const slug = template ?? id;
   /** How large the shape prints, as a share of the template's own size; kept per template in this browser. */
   const [scale, setScaleState] = useState(() => {
@@ -142,6 +144,15 @@ export function FinishScreen({ id }: { id: string }) {
               </button>
               <button type="button" onClick={downloadSvg} className={`${outlinePill} py-2.5`}>
                 Download SVG
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (save()) router.push("/designs");
+                }}
+                className={`${outlinePill} py-2.5`}
+              >
+                Save &amp; print later
               </button>
             </div>
 

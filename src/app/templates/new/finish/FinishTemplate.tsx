@@ -10,10 +10,10 @@ import { FoldViewer } from "@/components/net/FoldViewer";
 import { SiteHeader } from "@/components/SiteNav";
 import { Steps } from "@/components/Steps";
 import { TurnHint } from "@/components/TurnHint";
-import { CUSTOM_NET_KEY, textOn, type Design } from "@/lib/design";
-import { getSaved, innerCuts, loadCustomNet, newSavedId, savedSlug, slotsOf, storeSaved, type CutSides } from "@/lib/finish";
+import { textOn, type Design } from "@/lib/design";
+import { finishFrom, innerCuts, keepCustomNet, loadCustomNet, savedSlug, slotsOf, type CutSides } from "@/lib/finish";
 import { ICON_LINE, LINE } from "@/lib/line";
-import { autoTabs, centroid, classifyEdges, netBounds, tabPolygon, tabSides, type NetTemplate, type Tab, type Vec2 } from "@/lib/net";
+import { centroid, classifyEdges, netBounds, tabPolygon, tabSides, type NetTemplate, type Tab, type Vec2 } from "@/lib/net";
 import { customToTemplate, type CustomNet } from "@/lib/templates";
 import { NUMBER } from "../NetStage";
 
@@ -35,15 +35,6 @@ const KNOB_ICON = 27;
 /** The icon's line on a filled button: the paper's colour. */
 const ON_FILL = "#F8F4EF";
 
-const shape = (n: CustomNet) => JSON.stringify([n.root, n.points, Object.entries(n.pages).map(([id, p]) => [id, p.corners, p.fold])]);
-
-/** The tabs and cut sides to start from: those saved with this net if it has not changed since, else worked out afresh. */
-function startFrom(net: CustomNet, template: NetTemplate): { tabs: Tab[]; sides: CutSides } {
-  const saved = net.id ? getSaved(net.id) : null;
-  if (saved && shape(saved.net) === shape(net)) return { tabs: saved.tabs, sides: saved.sides };
-  return { tabs: autoTabs(template), sides: {} };
-}
-
 export function FinishTemplate() {
   const [net] = useState(() => loadCustomNet());
   if (!net) {
@@ -61,7 +52,7 @@ export function FinishTemplate() {
 function Finish({ net }: { net: CustomNet }) {
   const router = useRouter();
   const shapeOnly = customToTemplate(net);
-  const [start] = useState(() => startFrom(net, shapeOnly));
+  const [start] = useState(() => finishFrom(net));
   const [tabs, setTabs] = useState<Tab[]>(start.tabs);
   const [sides, setSides] = useState<CutSides>(start.sides);
   /** The edge, tab or cut under the pointer (or keyboard focus): what it can do shows right there. */
@@ -85,19 +76,13 @@ function Finish({ net }: { net: CustomNet }) {
 
   /** Keeps the template among the user's own; hands back its slug, or null where storage is full. */
   const save = () => {
-    const id = net.id ?? newSavedId();
-    const kept = { ...net, id };
-    if (!storeSaved({ id, net: kept, tabs, sides, saved: Date.now() })) {
+    const kept = keepCustomNet(net, { tabs, sides });
+    if (!kept) {
       setToast("No room left to save it in this browser");
       window.setTimeout(() => setToast(null), 2600);
       return null;
     }
-    try {
-      localStorage.setItem(CUSTOM_NET_KEY, JSON.stringify(kept));
-    } catch {
-      /* the template is saved; the editor keeps what it had */
-    }
-    return savedSlug(id);
+    return savedSlug(kept.id!);
   };
 
   // The flat net, fitted to the stage.
@@ -338,7 +323,7 @@ function Finish({ net }: { net: CustomNet }) {
                 const slug = save();
                 if (slug) router.push(`/templates#${slug}`);
               }}>
-              Save
+              Save &amp; design later
             </button>
             <button
               type="button"

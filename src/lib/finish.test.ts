@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { finishedTemplate, innerCuts, slotsOf } from "./finish";
+import { beforeEach, describe, expect, it } from "vitest";
+import { CUSTOM_NET_KEY } from "./design";
+import { finishedTemplate, getSaved, innerCuts, keepCustomNet, loadCustomNet, loadSaved, slotsOf } from "./finish";
+import { autoTabs } from "./net";
 import type { NetTemplate, Vec2 } from "./net";
 import { cubeCustomNet, customToTemplate } from "./templates";
 
@@ -59,5 +61,25 @@ describe("finishedTemplate", () => {
     const net = cubeCustomNet();
     const auto = customToTemplate(net).tabs;
     expect(finishedTemplate(net, auto.slice(1), {}).tabs).toHaveLength(auto.length - 1);
+  });
+});
+
+describe("keepCustomNet", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("keeps a new net among the user's templates with tabs worked out, and opens it in the editor as kept", () => {
+    const net = cubeCustomNet();
+    const kept = keepCustomNet(net)!;
+    expect(kept.id).toBeTruthy();
+    expect(getSaved(kept.id!)!.tabs).toEqual(autoTabs(customToTemplate(net)));
+    expect(loadCustomNet()?.id).toBe(kept.id);
+    expect(JSON.parse(localStorage.getItem(CUSTOM_NET_KEY)!).id).toBe(kept.id);
+  });
+
+  it("keeps a net in its own place, with the tabs it was saved with while its shape stays the same", () => {
+    const kept = keepCustomNet(cubeCustomNet(), { tabs: [], sides: {} })!;
+    keepCustomNet({ ...kept, name: "Box" });
+    expect(loadSaved()).toHaveLength(1);
+    expect(getSaved(kept.id!)).toMatchObject({ tabs: [], net: { name: "Box" } });
   });
 });

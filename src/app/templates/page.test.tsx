@@ -154,7 +154,7 @@ describe("templates page", () => {
     render(<TemplatesPage />);
     const progress = screen.getByRole("list", { name: "Progress" });
     expect(within(progress).getByRole("link", { name: /design/i })).toHaveAttribute("href", "/design/new/cube");
-    expect(within(progress).queryByRole("link", { name: /save & export/i })).toBeNull();
+    expect(within(progress).queryByRole("link", { name: /print/i })).toBeNull();
 
     await user.click(within(grid()).getByRole("button", { name: "Pyramid" }));
     expect(within(progress).getByRole("link", { name: /design/i })).toHaveAttribute("href", "/design/new/pyramid");
@@ -186,7 +186,7 @@ describe("templates page", () => {
     render(<TemplatesPage />);
     expect(screen.getByRole("link", { name: "foldie home" })).toHaveAttribute("href", "/");
     const steps = within(screen.getByRole("list", { name: "Progress" })).getAllByRole("listitem");
-    expect(steps.map((s) => s.textContent)).toEqual(["1Templates", "2Design", "3Save & export"]);
+    expect(steps.map((s) => s.textContent)).toEqual(["1Templates", "2Design", "3Print"]);
     expect(steps[0]).toHaveAttribute("aria-current", "step");
   });
 });

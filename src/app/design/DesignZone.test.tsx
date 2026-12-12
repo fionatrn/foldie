@@ -685,6 +685,17 @@ describe("design page: keeping the work", () => {
     expect([x, y, r].map((n) => Math.round(n * 100) / 100)).toEqual([3, 4, -90]);
   });
 
+  it("saves a new design untouched so far, and ticks the button for a moment", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    expect(loadDesigns()).toEqual([]);
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(loadDesigns()).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Saved" })).toBeInTheDocument();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
   it("keeps a design saved before pages could hold several texts", async () => {
     const user = userEvent.setup();
     renderOnLid(kept({ front: { fill: "#FFFFFF", pattern: "none", text: "old note" } }));
@@ -738,16 +749,15 @@ describe("design page: designs of their own", () => {
 });
 
 describe("design page: layout", () => {
-  it("keeps the top bar to logo and steps, with Save & export on the stage", async () => {
+  it("keeps the top bar to logo and steps, with Print on the stage", async () => {
     const user = userEvent.setup();
     renderOnLid();
 
     const banner = screen.getByRole("banner");
     for (const name of [/save/i, /print/i, /finish/i])
       expect(within(banner).queryByRole("button", { name })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Print" })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Save & export" }));
+    await user.click(screen.getByRole("button", { name: "Print" }));
     expect(router.push).toHaveBeenCalledWith(`/design/${loadDesigns()[0].id}/print`);
   });
 
@@ -1113,11 +1123,11 @@ describe("design page: starting over", () => {
   const startOver = () => screen.getByRole("button", { name: "Start over" });
   const dialog = () => screen.getByRole("alertdialog", { name: "Start over?" });
 
-  it("sits with Save & export in one card, away from the tools, with no Save of its own", () => {
+  it("sits with Save and Print in one card, away from the tools", () => {
     renderOnLid();
-    expect(startOver().parentElement).toContainElement(screen.getByRole("button", { name: "Save & export" }));
+    expect(startOver().parentElement).toContainElement(screen.getByRole("button", { name: "Print" }));
+    expect(startOver().parentElement).toContainElement(screen.getByRole("button", { name: "Save" }));
     expect(tools()).not.toContainElement(startOver());
-    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
   });
 
   it("asks first, and keeps the design when told to, with focus back on the button", async () => {
