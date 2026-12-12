@@ -922,7 +922,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
 
         {/* Along the bottom, between the cards: flat to folded, and the view's zoom and turn. */}
         <div className="pointer-events-none flex justify-center max-lg:order-1 lg:absolute lg:bottom-[38px] lg:left-[512px] lg:right-[344px]">
-            <div ref={setViewBar} className={`${floating} flex min-h-[58px] flex-wrap items-center justify-center gap-2 rounded-full px-3 py-1.5 max-sm:min-h-11 max-sm:flex-nowrap max-sm:gap-1 max-sm:px-2 max-sm:py-0.5`}>
+            <div ref={setViewBar} className={`${floating} flex min-h-[58px] flex-wrap items-center justify-center gap-2 rounded-full px-3 py-1.5 max-sm:min-h-10 max-sm:flex-nowrap max-sm:gap-1 max-sm:px-2 max-sm:py-0.5`}>
               <div className={`flex items-center gap-3 px-1 ${text} max-sm:gap-2 max-sm:text-[17px]`}>
                 <button type="button" onClick={() => foldTo(0)} className={`transition-colors hover:text-dusk ${flat ? "text-dusk" : "text-ink-soft"}`}>
                   flat

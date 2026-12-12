@@ -41,7 +41,7 @@ export function Divider() {
 }
 
 /** The bar's own look, floating over the stage: a white pill as tall as the view bar along the bottom. */
-export const barShell = `${panel} pointer-events-auto flex w-max max-w-full items-center justify-center gap-0.5 min-h-[58px] rounded-[29px] px-3 py-1.5 max-sm:min-h-11 max-sm:gap-0 max-sm:px-1.5 max-sm:py-1 motion-safe:animate-[pop_160ms_ease-out]`;
+export const barShell = `${panel} pointer-events-auto flex w-max max-w-full items-center justify-center gap-0.5 min-h-[58px] rounded-[29px] px-3 py-1.5 max-sm:min-h-10 max-sm:gap-0 max-sm:px-1.5 max-sm:py-0.5 motion-safe:animate-[pop_160ms_ease-out]`;
 
 /**
  * What the picked text can be set in, floating over the stage while a text is
@@ -138,7 +138,7 @@ export function TextBar({
         role="toolbar"
         aria-label={what}
         onMouseDown={(e) => e.preventDefault()}
-        className={`${panel} pointer-events-auto flex w-max max-w-full items-center justify-center gap-0.5 min-h-[58px] rounded-[29px] px-3 py-1.5 max-sm:min-h-11 max-sm:gap-0 max-sm:px-1.5 max-sm:py-1 lg:max-w-[calc(100vw-576px)] motion-safe:animate-[pop_160ms_ease-out]`}
+        className={`${panel} pointer-events-auto flex w-max max-w-full items-center justify-center gap-0.5 min-h-[58px] rounded-[29px] px-3 py-1.5 max-sm:min-h-10 max-sm:gap-0 max-sm:px-1.5 max-sm:py-0.5 lg:max-w-[calc(100vw-576px)] motion-safe:animate-[pop_160ms_ease-out]`}
       >
         {edit}
       </div>
@@ -160,7 +160,7 @@ export function TextBar({
       role="toolbar"
       aria-label={what}
       onMouseDown={(e) => e.target instanceof HTMLInputElement || e.preventDefault()}
-      className={`${panel} pointer-events-auto flex w-max max-w-full flex-wrap items-center justify-center gap-0.5 min-h-[58px] rounded-[29px] px-3 py-1.5 max-sm:min-h-11 max-sm:gap-0 max-sm:px-1.5 max-sm:py-1 lg:max-w-[calc(100vw-576px)] motion-safe:animate-[pop_160ms_ease-out]`}
+      className={`${panel} pointer-events-auto flex w-max max-w-full flex-wrap items-center justify-center gap-0.5 min-h-[58px] rounded-[29px] px-3 py-1.5 max-sm:min-h-10 max-sm:gap-0 max-sm:px-1.5 max-sm:py-0.5 lg:max-w-[calc(100vw-576px)] motion-safe:animate-[pop_160ms_ease-out]`}
     >
       {el.kind !== "sticker" && (
       <div className="relative">
