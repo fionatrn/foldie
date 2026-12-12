@@ -1131,7 +1131,7 @@ export function NetStage(props: Props) {
       </div>
 
       {/* Along the bottom, as on the design page: zoom, see the whole shape, and the turn dial. */}
-      <div className="flex justify-center pt-3 lg:pointer-events-none lg:absolute lg:inset-x-0 lg:bottom-[38px] lg:pt-0">
+      <div className="flex justify-center pt-3 max-sm:mb-3 lg:pointer-events-none lg:absolute lg:inset-x-0 lg:bottom-[38px] lg:pt-0">
         <div
           role="toolbar"
           aria-label="View"

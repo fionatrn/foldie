@@ -9,6 +9,7 @@ import { DrawnArrow } from "@/components/DrawnArrow";
 import { EraserIcon } from "@/components/EraserIcon";
 import { SaveIcon } from "@/components/SaveIcon";
 import { FoldViewer } from "@/components/net/FoldViewer";
+import { NetSvg } from "@/components/net/NetSvg";
 import { SiteHeader } from "@/components/SiteNav";
 import { Steps } from "@/components/Steps";
 import { TurnHint } from "@/components/TurnHint";
@@ -291,7 +292,7 @@ export function NetEditor() {
           {/* On a wide screen the bars float over the whole page, centred in the window, the top one level with the name and the card. */}
           <div className="relative flex min-h-0 flex-1 flex-col lg:static">
           {bar && (
-            <div className="pointer-events-none absolute inset-x-0 top-[140px] z-10 flex justify-start sm:top-[320px] lg:top-[22px] lg:justify-center lg:px-2">
+            <div className="pointer-events-none absolute inset-x-0 top-[138px] z-10 flex justify-start sm:top-[320px] lg:top-[22px] lg:justify-center lg:px-2">
               <div role="toolbar" aria-label={bar} onMouseDown={(e) => e.preventDefault()} className={barShell}>
                 {bar === "Corner" && (
                   <button type="button" aria-label="Delete corner" data-tip="Delete corner · Del" onClick={removePickedCorner} className={toggle(false)}>
@@ -425,12 +426,20 @@ export function NetEditor() {
         </section>
 
         <div className="flex flex-col justify-between gap-5 max-lg:contents lg:min-h-0">
-          <aside aria-labelledby="editor-flat-title" className={`${panel} px-5 pb-6 pt-4 max-lg:absolute max-lg:left-5 max-lg:top-[58px] sm:max-lg:top-[84px] max-lg:z-10 max-sm:w-[120px] max-sm:px-3 max-sm:pb-2 max-sm:pt-2 sm:max-lg:left-10 sm:max-lg:w-[260px] max-sm:[&_[role=slider]]:hidden max-sm:[&_label]:hidden`}>
+          <aside aria-labelledby="editor-flat-title" className={`${panel} px-5 pb-6 pt-4 max-lg:absolute max-lg:left-5 max-lg:top-[58px] sm:max-lg:top-[84px] max-lg:z-10 max-sm:top-[64px] max-sm:flex max-sm:size-[120px] max-sm:flex-col max-sm:px-3 max-sm:pb-3 max-sm:pt-2 sm:max-lg:left-10 sm:max-lg:w-[260px] max-sm:[&_[role=slider]]:hidden max-sm:[&_label]:hidden`}>
             <h2 id="editor-flat-title" className={`${title} max-sm:text-[22px] max-sm:leading-[26px]`}>
               Net
             </h2>
+            {/* On a phone the card is a small square with the net lying flat, seen from above; a tap on a page picks it. */}
+            <NetSvg
+              net={template}
+              design={previewDesign}
+              idPrefix="editor-flat"
+              onSelect={(id) => pick(id, false)}
+              className="mt-1 block min-h-0 w-full flex-1 sm:hidden"
+            />
             <div
-              className="relative"
+              className="relative max-sm:hidden"
               onPointerDownCapture={(e) => {
                 if ((e.target as Element).closest("svg")) setTurned(true);
               }}
