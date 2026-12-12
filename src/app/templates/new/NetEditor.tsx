@@ -57,7 +57,7 @@ const HISTORY = 80;
 
 export function NetEditor() {
   const router = useRouter();
-  const [net, setNetState] = useState<CustomNet>(() => loadCustomNet() ?? emptyCustomNet());
+  const [net, setNetState] = useState<CustomNet>(() => loadCustomNet() ?? cubeCustomNet());
   /** The net as it is now, also between a change and the render it brings: a drag may change it twice in one go. */
   const netRef = useRef(net);
   /** The pages picked: a click picks one, Shift or Ctrl/⌘ + click adds or takes away. */

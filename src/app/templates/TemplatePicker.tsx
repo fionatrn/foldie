@@ -16,7 +16,7 @@ import { ICON_LINE, smallLine } from "@/lib/line";
 import { netBounds, type NetTemplate } from "@/lib/net";
 import type { Design } from "@/lib/design";
 import { deleteDesignsOn, designsOn, designsServerSnapshot, designsSnapshot, loadDesignPages, subscribeDesigns } from "@/lib/designs";
-import { deleteSaved, editSaved, renameSaved, savedId, savedServerSnapshot, savedSnapshot, savedToTemplate, subscribeSaved } from "@/lib/finish";
+import { deleteSaved, editSaved, renameSaved, savedId, savedServerSnapshot, savedSnapshot, savedToTemplate, startNewNet, subscribeSaved } from "@/lib/finish";
 import { StartOverDialog } from "@/app/design/StartOverDialog";
 import { EXAMPLE_DESIGNS, TEMPLATES } from "@/lib/templates";
 
@@ -183,7 +183,7 @@ export function TemplatePicker() {
             <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 sm:gap-y-11 xl:grid-cols-4">
               {shelf === "mine" && (
                 <li>
-                  <Link href="/templates/new" className="group block text-center">
+                  <Link href="/templates/new" onClick={startNewNet} className="group block text-center">
                     <span className="relative block aspect-square overflow-hidden rounded-[12px] border-[length:var(--line)] border-dashed border-ink-soft/45 bg-[#FFFCFA] transition-colors duration-200 ease-out group-hover:border-dusk">
                       <span className="absolute inset-0 grid place-items-center">
                         <img alt="" src="/templates/blank-net.svg" width={47} height={47} className="h-auto w-[40%]" />
