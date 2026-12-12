@@ -5,7 +5,7 @@ import Home from "./page";
 // The router is Next's boundary: pretend we are on "/".
 vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
 
-// The page ships two layouts (Figma composition for md+, stacked for phones);
+// The page ships three Figma compositions (desktop, tablet, phone);
 // CSS picks one, jsdom renders both, so assertions hold for every copy.
 
 describe("home page", () => {
@@ -33,8 +33,8 @@ describe("home page", () => {
     const headings = screen.getAllByRole("heading", { level: 1 });
     expect(headings.length).toBeGreaterThan(0);
     for (const h of headings) expect(h).toHaveAccessibleName("Print, fold, gift!");
-    expect(screen.getByText("your template")).toBeInTheDocument();
-    expect(screen.getByText("folded")).toBeInTheDocument();
+    expect(screen.getAllByText("your template")).toHaveLength(3);
+    expect(screen.getAllByText("folded")).toHaveLength(3);
   });
 
   it("lets you turn the folded cube, hinting at it until you do", () => {
