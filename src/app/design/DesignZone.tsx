@@ -707,7 +707,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
         {/* The design's name, above the work as in the template editor: a dashed line to write on and a pencil beside it. */}
         <label
           ref={setNameField}
-          className="group pointer-events-auto flex max-w-full cursor-text items-center gap-2 self-start rounded-[12px] px-2 py-1 transition-colors hover:bg-white/70 focus-within:bg-white max-lg:order-0 max-lg:-ml-2 max-sm:min-h-[80px] sm:max-lg:min-h-[86px] max-lg:max-w-[calc(100%-56px)] max-lg:items-start lg:absolute lg:left-[504px] lg:top-[22px] lg:max-w-[calc(100vw-504px-64px)]"
+          className="group pointer-events-auto flex max-w-full cursor-text items-center gap-2 self-start rounded-[12px] px-2 py-1 transition-colors lg:hover:bg-white/70 lg:focus-within:bg-white max-lg:order-0 max-lg:-ml-2 max-sm:min-h-[80px] sm:max-lg:min-h-[86px] max-lg:max-w-[calc(100%-56px)] max-lg:items-start lg:absolute lg:left-[504px] lg:top-[22px] lg:max-w-[calc(100vw-504px-64px)]"
         >
           <input
             aria-label="Name"
@@ -922,7 +922,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
 
         {/* Along the bottom, between the cards: flat to folded, and the view's zoom and turn. */}
         <div className="pointer-events-none flex justify-center max-lg:order-1 lg:absolute lg:bottom-[38px] lg:left-[512px] lg:right-[344px]">
-            <div ref={setViewBar} className={`${floating} flex min-h-[58px] flex-wrap items-center justify-center gap-2 rounded-full px-3 py-1.5 max-sm:min-h-[38px] max-sm:flex-nowrap max-sm:gap-1 max-sm:px-2 max-sm:py-0`}>
+            <div ref={setViewBar} className={`${floating} flex min-h-[58px] flex-wrap items-center justify-center gap-2 rounded-full px-3 py-1.5 sm:max-lg:min-h-[50px] sm:max-lg:py-1.5 max-sm:min-h-[38px] max-sm:flex-nowrap max-sm:gap-1 max-sm:px-2 max-sm:py-0`}>
               <div className={`flex items-center gap-3 px-1 ${text} max-sm:gap-2 max-sm:text-[17px]`}>
                 <button type="button" onClick={() => foldTo(0)} className={`transition-colors hover:text-dusk ${flat ? "text-dusk" : "text-ink-soft"}`}>
                   flat

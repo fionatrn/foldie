@@ -1145,7 +1145,7 @@ export function NetStage(props: Props) {
         <div
           role="toolbar"
           aria-label="View"
-          className={`${panel} pointer-events-auto flex min-h-[58px] items-center gap-0.5 rounded-full px-3 py-1.5 max-sm:min-h-[38px] max-sm:px-1.5 max-sm:py-[5px]`}
+          className={`${panel} pointer-events-auto flex min-h-[58px] items-center gap-0.5 rounded-full px-3 py-1.5 sm:max-lg:min-h-[50px] sm:max-lg:py-1.5 max-sm:min-h-[38px] max-sm:px-1.5 max-sm:py-[5px]`}
         >
           <ViewControls
             percent={view.zoom * 100}
