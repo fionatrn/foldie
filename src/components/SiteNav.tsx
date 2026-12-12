@@ -46,7 +46,11 @@ export function SiteNav({ tone = "graphite" }: { tone?: LogoTone }) {
     <SiteHeader tone={tone}>
       <nav
         className={`flex items-center gap-5 text-[18px] tracking-[0.02em] max-sm:hidden sm:gap-[56px] sm:text-[24px] lg:gap-[74px] lg:text-[28px] ${
-          cream ? "text-[#FFFCFA] [text-shadow:0_1px_6px_rgba(31,28,28,0.35)]" : "text-ink"
+          cream
+            ? "text-[#FFFCFA] [text-shadow:0_1px_6px_rgba(31,28,28,0.35)]"
+            : tone === "fold-blue"
+              ? "text-dusk"
+              : "text-ink"
         }`}
       >
         {LINKS.map((l) => (
@@ -68,7 +72,7 @@ export function SiteNav({ tone = "graphite" }: { tone?: LogoTone }) {
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
-        className={`-mr-2 grid size-11 cursor-pointer place-items-center rounded-full sm:hidden ${cream ? "text-[#FFFCFA]" : "text-ink"}`}
+        className={`-mr-2 grid size-11 cursor-pointer place-items-center rounded-full sm:hidden ${cream ? "text-[#FFFCFA]" : tone === "fold-blue" ? "text-dusk" : "text-ink"}`}
       >
         <svg width={32} height={32} viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth={LINE} strokeLinecap="round" aria-hidden>
           <path d="M6 9.5C12 9 19 10 26 9.4M6 16.2C11 15.8 20 16.6 26 16M6 22.8C13 22.4 18 23.2 26 22.6" />
