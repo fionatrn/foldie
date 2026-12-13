@@ -51,7 +51,7 @@ const onFront = (x: number, y: number): Vec2 => [FRONT[0] + x, FRONT[1] + y];
 /** Where the photo strip comes out: a slit on the front, its middle and width. */
 const SLOT = { x: -22, y: 19, w: 26 };
 const CURTAIN = { x: 24, y: -5, w: 36, h: 50 };
-const STRIP = { w: 22, h: 60 };
+const STRIP = { w: 20, h: 52 };
 const SIGN = { w: 86, d: 10, h: 20 };
 
 function photoBooth(): NetTemplate {
@@ -76,7 +76,7 @@ function photoBooth(): NetTemplate {
       { root: "sign-base", name: "Sign", on: { face: "lid", at: [D + W / 2, D - SIGN.d / 2 - 2], stand: true } },
       { root: "curtain", name: "Curtain", on: { face: "front", at: onFront(CURTAIN.x, CURTAIN.y) } },
       // Its top edge in the slot, leaning out as it comes out.
-      { root: "strip", name: "Photo strip", on: { face: "front", at: onFront(SLOT.x, SLOT.y), from: [250 + STRIP.w / 2, 80], tilt: 40 } },
+      { root: "strip", name: "Photo strip", on: { face: "front", at: onFront(SLOT.x, SLOT.y), from: [250 + STRIP.w / 2, 80], tilt: 28 } },
     ],
   };
 }
@@ -166,6 +166,6 @@ export function photoBoothDesign(): Design {
       GREEN,
       [-13.5, -4.5, 4.5, 13.5].map((x) => sticker("drape", x, 0, 9, CURTAIN.h, 0, DEEP_GREEN)),
     ),
-    strip: page(PAPER, [sticker("photo-strip", 0, -3, 18, 50, 0, "#6E6B67"), text("xoxo", 0, 26, 3.5, { font: "typewriter" })]),
+    strip: page(PAPER, [sticker("photo-strip", 0, -3, 16, 42, 0, "#6E6B67"), text("xoxo", 0, 22, 3.2, { font: "typewriter" })]),
   };
 }
