@@ -229,11 +229,30 @@ describe("flaps on the finish screen", () => {
     expect(container.querySelector(`[data-flap="c2_4:2"]`)).toBeNull();
   });
 
+  it("adds a glue tab from the button on a hovered edge and picks the edge, so its bar offers the other flaps too", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<FinishTemplate />);
+    await user.hover(screen.getByRole("button", { name: "Page 4, edge 3" }));
+    await user.pointer({ keys: "[MouseLeft>]", target: container.querySelector(`[data-tip="Add glue tab"]`)! });
+    const bar = screen.getByRole("toolbar", { name: "Edge" });
+    expect(within(bar).getByRole("button", { name: "Glue tab" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(bar).getByRole("button", { name: "Tuck flap" })).toBeInTheDocument();
+  });
+
+  it("mirrors a dust flap, so it slants the other way", async () => {
+    const { user, bar } = await bottomPicked();
+    expect(within(bar()).queryByRole("button", { name: "Mirror flap" })).toBeNull();
+    await user.click(within(bar()).getByRole("button", { name: "Dust flap" }));
+    await user.click(within(bar()).getByRole("button", { name: "Mirror flap" }));
+    await user.click(screen.getByRole("button", { name: "Save & design later" }));
+    expect(loadSaved()[0].tabs).toContainEqual({ face: "c2_4", edge: 2, kind: "dust", mirror: true });
+  });
+
   it("sets a flap's depth, deeper than the page if need be", async () => {
     const { user, bar } = await bottomPicked();
     await user.click(within(bar()).getByRole("button", { name: "Dust flap" }));
     const depth = within(bar()).getByRole("spinbutton", { name: "Flap depth in mm" });
-    expect(depth).toHaveValue(20);
+    expect(depth).toHaveValue(35);
     await user.clear(depth);
     await user.type(depth, "60");
     await user.click(screen.getByRole("button", { name: "Save & design later" }));

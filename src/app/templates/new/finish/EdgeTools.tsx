@@ -87,7 +87,20 @@ export function FlapIcon({ flap, size = 22 }: { flap: FlapChoice; size?: number 
 }
 
 /** The flap choices in a picked edge's bar, and the flap's depth where it has one. */
-export function FlapChoices({ flap, depth, onFlap, onDepth }: { flap: FlapChoice; depth: number; onFlap: (f: FlapChoice) => void; onDepth: (mm: number) => void }) {
+export function FlapChoices({
+  flap,
+  depth,
+  onFlap,
+  onDepth,
+  onMirror,
+}: {
+  flap: FlapChoice;
+  depth: number;
+  onFlap: (f: FlapChoice) => void;
+  onDepth: (mm: number) => void;
+  /** Turns a dust flap's slant to its other side. */
+  onMirror: () => void;
+}) {
   return (
     <>
       {FLAP_CHOICES.map((f) => (
@@ -106,6 +119,19 @@ export function FlapChoices({ flap, depth, onFlap, onDepth }: { flap: FlapChoice
         </button>
       ))}
       {flap !== "none" && <DepthInput depth={depth} onDepth={onDepth} />}
+      {flap === "dust" && (
+        <button
+          type="button"
+          aria-label="Mirror flap"
+          data-tip="Mirror flap"
+          onClick={onMirror}
+          className="grid size-[34px] place-items-center rounded-full text-ink transition-colors hover:bg-[#E7EDF3] hover:text-dusk"
+        >
+          <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden>
+            <path d="M11 3.5v15M8.5 6.5 4 16h4.5zM13.5 6.5 18 16h-4.5z" stroke="currentColor" strokeWidth={iconStroke(22, 22)} strokeLinejoin="round" strokeLinecap="round" />
+          </svg>
+        </button>
+      )}
       <span aria-hidden className="mx-1 h-6 w-[1.5px] bg-[#E2DED9]" />
     </>
   );

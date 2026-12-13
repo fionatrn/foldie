@@ -31,7 +31,7 @@ export type Face = {
 export type FlapKind = "glue" | "tuck" | "dust" | "lock";
 
 /** A flap on an outer edge of a page: a glue tab unless `kind` says otherwise, `depth` mm deep where not its own size. */
-export type Tab = { face: string; edge: number; kind?: FlapKind; depth?: number };
+export type Tab = { face: string; edge: number; kind?: FlapKind; depth?: number; mirror?: boolean };
 
 /** A cut inside a page, from a to b on the flat net, where another page passes through it once folded. */
 export type Slot = { face: string; a: Vec2; b: Vec2 };
@@ -147,13 +147,16 @@ export function tabPolygon(face: Face, a: Vec2, b: Vec2, depth = 8): Vec2[] {
   ];
 }
 
+/** How far (mm) a tuck flap's shoulders step in, just off its fold. */
+export const SHOULDER = 1.5;
+
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
 
 /** How deep (mm) a flap of its kind stands off an edge `len` mm long, where it is not given a depth of its own. */
 export function flapDepth(tab: Tab, len: number): number {
   if (tab.depth) return tab.depth;
   if (tab.kind === "tuck") return clamp(len * 0.3, 8, 20);
-  if (tab.kind === "dust") return clamp(len * 0.4, 6, 25);
+  if (tab.kind === "dust") return clamp(len * 0.7, 6, 60);
   if (tab.kind === "lock") return clamp(len * 0.12, 4, 10);
   return Math.min(8, len * 0.35);
 }
@@ -203,11 +206,15 @@ export function flapPolygon(face: Face, tab: Tab, a: Vec2, b: Vec2): Vec2[] {
     return roundCorners([at(from, 0), at(to, 0), at(to, d), at(from, d)], [2, 3], Math.min(d * 0.3, 1.5));
   }
   if (kind === "tuck") {
-    // Sides a touch in from the edge's ends, so the tongue slips in past the walls.
-    const inset = Math.min(1, len * 0.03);
-    return roundCorners([a, b, at(len - inset, d), at(inset, d)], [2, 3], Math.min(d * 0.6, len * 0.25));
+    // Shoulders: just off the fold the tongue steps in a little each side, and catches once tucked in.
+    const sh = Math.min(SHOULDER, len * 0.05, d * 0.2);
+    const tongue: Vec2[] = [a, b, at(len, sh), at(len - sh, sh), at(len - sh, d), at(sh, d), at(sh, sh), at(0, sh)];
+    return roundCorners(tongue, [4, 5], Math.min(d * 0.6, (len - sh * 2) * 0.3));
   }
-  return roundCorners([a, b, at(len * 0.6, d), at(len * 0.1, d)], [2, 3], Math.min(d * 0.3, len * 0.1, 4));
+  // A dust flap as on a carton: square to the edge at its end b, slanting in from its end a (mirrored, the other way), its tip rounded.
+  const r = Math.min(d * 0.2, len * 0.1, 4);
+  if (tab.mirror) return roundCorners([a, b, at(len, d * 0.2), at(len * 0.65, d), at(0, d)], [3, 4], r);
+  return roundCorners([a, b, at(len, d), at(len * 0.35, d), at(0, d * 0.2)], [2, 3], r);
 }
 
 /**
