@@ -9,6 +9,7 @@ import { apply, artFrame, camera, foldTransforms, mul, type Mat, type NetTemplat
 import { LINE } from "@/lib/line";
 import { shapedPages } from "@/lib/edges";
 import { isFlap, withFlaps } from "@/lib/flaps";
+import { withWallGaps } from "@/lib/walls";
 import { LINE_STYLE } from "@/lib/lines";
 import { cm } from "@/lib/paper";
 import { windowOutline, windowPath } from "@/lib/windows";
@@ -136,8 +137,9 @@ export function FoldedSvg({
   measure,
 }: Props) {
   // Tuck and dust flaps fold in as sides of their own.
-  const net = withFlaps(flat);
-  /** A side's design: a flap is printed in its page's colour and pattern, and nothing more. */
+  // A wall folded back stands a card's thickness off the one before it, so the double wall shows.
+  const net = withFlaps(withWallGaps(flat));
+  /** A side's design: a flap or rim is printed in its page's colour and pattern, and nothing more. */
   const ownerOf = (id: string) => (isFlap(id) ? id.slice(0, id.indexOf("~")) : id);
   const designOf = (id: string) => {
     const own = design[ownerOf(id)] ?? BLANK_FACE;

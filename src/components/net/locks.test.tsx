@@ -53,5 +53,7 @@ describe("double walls and lock tabs on the folded shape", () => {
     expect(container.querySelector(`[data-side="inner~2"]`)).not.toBeNull();
     expect(container.querySelector(`[data-side="inner~2~1"]`)).not.toBeNull();
     expect(container.querySelector(`[data-side="inner"]`)).not.toBeNull();
+    // The double wall shows: a rim across its top, between the front and the wall folded back inside it.
+    expect(container.querySelector(`[data-side="front~inner"]`)).not.toBeNull();
   });
 });
