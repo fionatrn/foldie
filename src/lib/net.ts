@@ -32,7 +32,11 @@ export type FlapKind = "glue" | "tuck" | "dust" | "lock" | "wall";
 
 /** A flap on an outer edge of a page: a glue tab unless `kind` says otherwise, `depth` mm deep where not its own size. */
 /** `lock`: a double wall's far edge carries lock nubs. */
-export type Tab = { face: string; edge: number; kind?: FlapKind; depth?: number; mirror?: boolean; lock?: boolean };
+/** `shape`: a tuck or dust flap cut square (an ear, as wide as its edge all the way out) or tapered (both sides slanting in alike). */
+export type Tab = { face: string; edge: number; kind?: FlapKind; depth?: number; mirror?: boolean; lock?: boolean; shape?: FlapShape };
+
+/** Shapes a tuck or dust flap can be cut in besides its own. */
+export type FlapShape = "square" | "taper";
 
 /** A cut inside a page, from a to b on the flat net, where another page passes through it once folded. */
 export type Slot = { face: string; a: Vec2; b: Vec2; /** Cut as a narrow rectangle this wide (mm), not a single line: a lock tab's slot. */ width?: number };
@@ -126,6 +130,16 @@ export function artFrame(face: Face) {
   const b = bounds(face.points);
   const [cx, cy] = face.points.length === 3 ? centroid(face.points) : [b.minX + b.w / 2, b.minY + b.h / 2];
   const rot = face.upright ?? 0;
+  if (rot % 90 !== 0 && face.points.length !== 3) {
+    // Turned at a slant: measured along its own turned sides, its middle the middle of those.
+    const t = (rot * Math.PI) / 180;
+    const [ux, uy, vx, vy] = [Math.cos(t), Math.sin(t), -Math.sin(t), Math.cos(t)];
+    const s = face.points.map(([x, y]) => x * ux + y * uy);
+    const r = face.points.map(([x, y]) => x * vx + y * vy);
+    const [s0, s1, r0, r1] = [Math.min(...s), Math.max(...s), Math.min(...r), Math.max(...r)];
+    const [ms, mr] = [(s0 + s1) / 2, (r0 + r1) / 2];
+    return { cx: ms * ux + mr * vx, cy: ms * uy + mr * vy, rot, w: s1 - s0, h: r1 - r0 };
+  }
   const sideways = Math.abs(rot % 180) === 90;
   return { cx, cy, rot, w: sideways ? b.h : b.w, h: sideways ? b.w : b.h };
 }
@@ -244,6 +258,11 @@ export function flapPolygon(face: Face, tab: Tab, a: Vec2, b: Vec2): Vec2[] {
           })
       : [];
     return [a, b, at(len - inset, d), ...nubs, at(inset, d)];
+  }
+  if (tab.shape === "square") return roundCorners([a, b, at(len, d), at(0, d)], [2, 3], Math.min(d * 0.15, len * 0.1, 2));
+  if (tab.shape === "taper") {
+    const k = Math.min(d * 0.6, len * 0.2);
+    return roundCorners([a, b, at(len - k, d), at(k, d)], [2, 3], Math.min(d * 0.3, (len - 2 * k) * 0.3));
   }
   if (kind === "tuck") {
     // Shoulders: just off the fold the tongue steps in a little each side, and catches once tucked in.

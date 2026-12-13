@@ -34,7 +34,7 @@ export const DEFAULT_FONT: FontId = "hand";
 /** The font a text is set in; unknown or missing ids read as the default. */
 export const fontOf = (el: { font?: string }) => FONTS.find((f) => f.id === el.font) ?? FONTS[0];
 
-export const PATTERNS = ["none", "dots", "stars", "stripes", "checks", "ribbon", "ribbon-cross"] as const;
+export const PATTERNS = ["none", "dots", "stars", "stripes", "checks", "ribbon", "ribbon-cross", "leaves", "hearts", "awning"] as const;
 export type PatternId = (typeof PATTERNS)[number];
 
 /**

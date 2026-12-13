@@ -57,6 +57,9 @@ const PATTERN_LABEL: Record<PatternId, string> = {
   checks: "Checks",
   ribbon: "Ribbon",
   "ribbon-cross": "Bow",
+  leaves: "Leaves",
+  hearts: "Hearts",
+  awning: "Awning",
 };
 const SAMPLE_FACE: Face = { id: "sample", name: "", points: [[0, 0], [40, 0], [40, 40], [0, 40]] };
 /** What the stage keeps free at its edges (px) with no card over it; the top keeps space for the text bar. */

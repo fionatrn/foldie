@@ -4,6 +4,11 @@ import { labelOf } from "@/lib/labels";
 import { artFrame, type Face, type Vec2 } from "@/lib/net";
 import { STICKER_LINE, stickerOf, stretchPath } from "@/lib/stickers";
 
+/** A little sprig, 1 long, its stem's foot at the origin, pointing up: two leaves off a short stem, the leaves pattern's mark. */
+const LEAF = "M0,0.5 L0,-0.55 M0,0.18 C-0.18,0.1 -0.5,-0.05 -0.5,-0.3 C-0.26,-0.32 -0.06,-0.12 0,0.18Z M0,-0.12 C0.18,-0.2 0.5,-0.35 0.5,-0.6 C0.26,-0.62 0.06,-0.42 0,-0.12Z";
+/** A small heart, 2 across, centred on the origin. */
+const HEART =
+  "M0,0.9 C-0.35,0.62 -1,0.2 -1,-0.32 C-1,-0.72 -0.66,-0.95 -0.36,-0.95 C-0.16,-0.95 -0.04,-0.84 0,-0.68 C0.04,-0.84 0.16,-0.95 0.36,-0.95 C0.66,-0.95 1,-0.72 1,-0.32 C1,0.2 0.35,0.62 0,0.9Z";
 const SPARKLE = "M0,-1 C0.12,-0.12 0.12,-0.12 1,0 C0.12,0.12 0.12,0.12 0,1 C-0.12,0.12 -0.12,0.12 -1,0 C-0.12,-0.12 -0.12,-0.12 0,-1Z";
 
 /** Pattern shapes covering a w×h box centred on the origin. */
@@ -35,6 +40,39 @@ function Pattern({ id, w, h, color }: { id: FaceDesign["pattern"]; w: number; h:
     for (let y = y0, r = 0; y < h / 2; y += g, r++)
       for (let x = x0 + (r % 2) * g; x < w / 2; x += g * 2)
         els.push(<rect key={`${x},${y}`} x={x} y={y} width={g} height={g} fill={color} opacity={0.35} />);
+  } else if (id === "leaves") {
+    // Little leaves on stems, each turned its own way, in staggered rows.
+    const g = 11;
+    for (let y = y0 + g / 2, r = 0; y < h / 2 + g; y += g * 0.85, r++)
+      for (let x = x0 + (r % 2 ? g : g / 2), i = 0; x < w / 2 + g; x += g, i++)
+        els.push(
+          <path
+            key={`${x},${y}`}
+            d={LEAF}
+            fill={color}
+            stroke={color}
+            strokeWidth={0.07}
+            strokeLinecap="round"
+            transform={`translate(${x} ${y}) rotate(${((r * 3 + i * 5) % 7) * 50 - 150}) scale(${(r + i) % 3 ? 4.6 : 5.6})`}
+          />,
+        );
+  } else if (id === "hearts") {
+    const g = 10;
+    for (let y = y0 + g / 2, r = 0; y < h / 2 + g; y += g * 0.8, r++)
+      for (let x = x0 + (r % 2 ? g : g / 2), i = 0; x < w / 2 + g; x += g, i++)
+        els.push(
+          <path
+            key={`${x},${y}`}
+            d={HEART}
+            fill={color}
+            transform={`translate(${x} ${y}) rotate(${(i + r) % 2 ? -12 : 12}) scale(1.5)`}
+          />,
+        );
+  } else if (id === "awning") {
+    // Wide stripes straight down the page, as on a shop's awning.
+    const g = 8;
+    for (let x = x0 - (((w / 2) % (g * 2)) + g / 2), i = 0; x < w / 2; x += g * 2, i++)
+      els.push(<rect key={x} x={x} y={-h} width={g} height={h * 2} fill={color} opacity={0.9} />);
   } else if (id === "ribbon" || id === "ribbon-cross") {
     els.push(<rect key="v" x={-5} y={-h} width={10} height={h * 2} fill={color} opacity={0.9} />);
     if (id === "ribbon-cross")
