@@ -67,6 +67,18 @@ export const BOOTH_STICKERS = [
     solid: [0],
   },
   {
+    id: "panel",
+    name: "Panel",
+    paths: ["M0 0L32 0L32 32L0 32Z"],
+    solid: [0],
+  },
+  {
+    id: "oval-fill",
+    name: "Oval",
+    paths: ["M16 0C24.8 0 32 7.2 32 16C32 24.8 24.8 32 16 32C7.2 32 0 24.8 0 16C0 7.2 7.2 0 16 0Z"],
+    solid: [0],
+  },
+  {
     id: "photo",
     name: "Snapshot",
     paths: ["M3 3L29 3L29 29L3 29Z"],

@@ -254,7 +254,7 @@ export function FoldedSvg({
       // How much the side is drawn bigger or smaller where the sticker sits, the same every way.
       const [o, ox, oy] = [[0, 0], [1, 0], [0, 1]].map((p) => through(map, toNet(p as Vec2)));
       const grow = Math.sqrt(Math.abs((ox[0] - o[0]) * (oy[1] - o[1]) - (ox[1] - o[1]) * (oy[0] - o[0])));
-      return { d, color: l.color, width: l.width * grow, solid: l.solid };
+      return { d, color: l.color, width: l.width * grow };
     });
   };
 
@@ -335,7 +335,7 @@ export function FoldedSvg({
                           </clipPath>
                           <g clipPath={`url(#${idPrefix}-${id}-lines)`} fill="none" strokeLinecap="round" strokeLinejoin="round">
                             {linesOn(face, m).map((l, i) => (
-                              l.solid ? <path key={i} d={l.d} fill={l.color} stroke="none" /> : <path key={i} d={l.d} stroke={l.color} strokeWidth={l.width} />
+                              <path key={i} d={l.d} stroke={l.color} strokeWidth={l.width} />
                             ))}
                           </g>
                         </>

@@ -73,7 +73,8 @@ function TextArt({ el, color }: { el: TextElement; color: string }) {
  * One sticker, its box centred on its own (x, y) in the face's upright frame. Stretched by moving
  * its points, never by scaling the drawing, so its line is one width all round.
  */
-export function StickerArt({ el, color }: { el: Pick<StickerElement, "sticker" | "x" | "y" | "w" | "h" | "rotate" | "color">; color: string }) {
+/** One sticker; `solidOnly`, only its solid parts (the folded view draws its lines apart, over the picture). */
+export function StickerArt({ el, color, solidOnly }: { el: Pick<StickerElement, "sticker" | "x" | "y" | "w" | "h" | "rotate" | "color">; color: string; solidOnly?: boolean }) {
   return (
     <g
       transform={`translate(${el.x} ${el.y}) rotate(${el.rotate})`}
@@ -85,7 +86,11 @@ export function StickerArt({ el, color }: { el: Pick<StickerElement, "sticker" |
     >
       {stickerOf(el.sticker).paths.map((d, i) =>
         // A solid part is filled in the ink instead.
-        solidParts(el.sticker).includes(i) ? <path key={d} d={stretchPath(d, el.w, el.h)} fill={el.color ?? color} stroke="none" /> : <path key={d} d={stretchPath(d, el.w, el.h)} />,
+        solidParts(el.sticker).includes(i) ? (
+          <path key={d} d={stretchPath(d, el.w, el.h)} fill={el.color ?? color} stroke="none" />
+        ) : (
+          !solidOnly && <path key={d} d={stretchPath(d, el.w, el.h)} />
+        ),
       )}
     </g>
   );
@@ -114,7 +119,7 @@ export function LabelArt({ el, color, lines = true }: { el: LabelElement; color:
 }
 
 /** A sticker's or label's line on a face: its path, ink and width (mm), and where it sits. */
-export type InkLine = { d: string; color: string; width: number; x: number; y: number; rotate: number; /** Filled in the ink, not stroked. */ solid?: boolean };
+export type InkLine = { d: string; color: string; width: number; x: number; y: number; rotate: number };
 
 /**
  * The lines of a face's stickers and labels, for drawing apart from the rest of its art
@@ -126,8 +131,9 @@ export function inkLines(design: FaceDesign): InkLine[] {
     if (el.kind === "text") return [];
     const paths = el.kind === "sticker" ? stickerOf(el.sticker).paths.map((d) => stretchPath(d, el.w, el.h)) : [labelOf(el.label).path(el.w, el.h)];
     const width = STICKER_LINE * Math.min(el.w, el.h);
+    // Solid parts are painted with the picture, under what goes on after them.
     const solid = el.kind === "sticker" ? solidParts(el.sticker) : [];
-    return paths.map((d, i) => ({ d, color: el.color ?? ink, width, x: el.x, y: el.y, rotate: el.rotate, ...(solid.includes(i) && { solid: true }) }));
+    return paths.flatMap((d, i) => (solid.includes(i) ? [] : [{ d, color: el.color ?? ink, width, x: el.x, y: el.y, rotate: el.rotate }]));
   });
 }
 
@@ -183,7 +189,7 @@ export function FaceArt({
           )}
           {design.elements.map((el) =>
             el.kind === "sticker" ? (
-              lines && <StickerArt key={el.id} el={el} color={ink} />
+              <StickerArt key={el.id} el={el} color={ink} solidOnly={!lines} />
             ) : el.kind === "label" ? (
               <LabelArt key={el.id} el={el} color={ink} lines={lines} />
             ) : (
