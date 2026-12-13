@@ -163,7 +163,7 @@ describe("lock tabs in a finished template", () => {
 
   it("get their slots cut where they come to rest", () => {
     const t = finishedTemplate(tray, { tabs: [{ face: "inner", edge: 2, kind: "lock" }], sides: {} });
-    expect(t.locks).toHaveLength(1);
+    expect(t.locks).toHaveLength(2);
     expect(t.locks![0].face).toBe("base");
   });
 

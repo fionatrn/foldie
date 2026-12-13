@@ -34,7 +34,7 @@ export type FlapKind = "glue" | "tuck" | "dust" | "lock";
 export type Tab = { face: string; edge: number; kind?: FlapKind; depth?: number; mirror?: boolean };
 
 /** A cut inside a page, from a to b on the flat net, where another page passes through it once folded. */
-export type Slot = { face: string; a: Vec2; b: Vec2 };
+export type Slot = { face: string; a: Vec2; b: Vec2; /** Cut as a narrow rectangle this wide (mm), not a single line: a lock tab's slot. */ width?: number };
 
 export type NetTemplate = {
   slug: string;
@@ -157,12 +157,31 @@ export function flapDepth(tab: Tab, len: number): number {
   if (tab.depth) return tab.depth;
   if (tab.kind === "tuck") return clamp(len * 0.3, 8, 20);
   if (tab.kind === "dust") return clamp(len * 0.7, 6, 60);
-  if (tab.kind === "lock") return clamp(len * 0.12, 4, 10);
+  if (tab.kind === "lock") return clamp(len * 0.05, 2, 4);
   return Math.min(8, len * 0.35);
 }
 
-/** Where along an edge `len` mm long a lock tab sits: its middle two fifths. */
-export const lockSpan = (len: number): [number, number] => [len * 0.3, len * 0.7];
+/**
+ * Where along an edge `len` mm long a lock tab's nubs sit, each from–to: two, at three and seven tenths of the edge, as on
+ * the heart tray box; one in the middle of an edge shorter than 40 mm.
+ */
+export function lockSpans(len: number): [number, number][] {
+  const w = Math.min(len * 0.22, 20);
+  return (len >= 40 ? [0.3, 0.7] : [0.5]).map((k) => [len * k - w / 2, len * k + w / 2]);
+}
+
+/** An edge `len` mm long carrying `tab`, as cut and folded stretches from–to: a lock tab's edge folds along its nubs only. */
+export function edgeParts(tab: Tab, len: number): { from: number; to: number; fold: boolean }[] {
+  if (tab.kind !== "lock") return [{ from: 0, to: len, fold: true }];
+  const out: { from: number; to: number; fold: boolean }[] = [];
+  let at = 0;
+  for (const [from, to] of lockSpans(len)) {
+    out.push({ from: at, to: from, fold: false }, { from, to, fold: true });
+    at = to;
+  }
+  out.push({ from: at, to: len, fold: false });
+  return out;
+}
 
 /** The corners at `at` of `poly` rounded off with radius `r`, each as a curve. */
 function roundCorners(poly: Vec2[], at: number[], r: number): Vec2[] {
@@ -200,11 +219,7 @@ export function flapPolygon(face: Face, tab: Tab, a: Vec2, b: Vec2): Vec2[] {
   if ((c[0] - mid[0]) * n[0] + (c[1] - mid[1]) * n[1] > 0) n = [-n[0], -n[1]];
   const d = flapDepth(tab, len);
   const at = (s: number, h: number): Vec2 => [a[0] + e[0] * s + n[0] * h, a[1] + e[1] * s + n[1] * h];
-  if (kind === "lock") {
-    // Its base is the middle of the edge only: the rest of the edge stays cut.
-    const [from, to] = lockSpan(len);
-    return roundCorners([at(from, 0), at(to, 0), at(to, d), at(from, d)], [2, 3], Math.min(d * 0.3, 1.5));
-  }
+  if (kind === "lock") return flapPolygons(face, tab, a, b)[0];
   if (kind === "tuck") {
     // Shoulders: just off the fold the tongue steps in a little each side, and catches once tucked in.
     const sh = Math.min(SHOULDER, len * 0.05, d * 0.2);
@@ -215,6 +230,25 @@ export function flapPolygon(face: Face, tab: Tab, a: Vec2, b: Vec2): Vec2[] {
   const r = Math.min(d * 0.2, len * 0.1, 4);
   if (tab.mirror) return roundCorners([a, b, at(len, d * 0.2), at(len * 0.65, d), at(0, d)], [3, 4], r);
   return roundCorners([a, b, at(len, d), at(len * 0.35, d), at(0, d * 0.2)], [2, 3], r);
+}
+
+/**
+ * Every piece of the flap `tab` along edge a→b of `face`: its one polygon (see `flapPolygon`), or a lock tab's nubs, each
+ * a trapezoid off the edge, its shoulders slanting in at 45° to a narrower tip, as on the heart tray box.
+ */
+export function flapPolygons(face: Face, tab: Tab, a: Vec2, b: Vec2): Vec2[][] {
+  if (tab.kind !== "lock") return [flapPolygon(face, tab, a, b)];
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const e: Vec2 = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+  let n: Vec2 = [-e[1], e[0]];
+  const c = centroid(face.points);
+  const mid: Vec2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  if ((c[0] - mid[0]) * n[0] + (c[1] - mid[1]) * n[1] > 0) n = [-n[0], -n[1]];
+  const at = (s: number, h: number): Vec2 => [a[0] + e[0] * s + n[0] * h, a[1] + e[1] * s + n[1] * h];
+  return lockSpans(len).map(([from, to]) => {
+    const h = Math.min(flapDepth(tab, len), (to - from) / 3);
+    return [at(from, 0), at(to, 0), at(to - h, h), at(from + h, h)];
+  });
 }
 
 /**
@@ -236,7 +270,7 @@ export function netBounds(net: Pick<NetTemplate, "faces" | "tabs">) {
   const faces = new Map(net.faces.map((f) => [f.id, f]));
   for (const f of net.faces) pts.push(...f.points);
   for (const e of classifyEdges(net)) {
-    if (e.kind === "tab") pts.push(...flapPolygon(faces.get(e.face)!, tabOf(net, e), e.a, e.b));
+    if (e.kind === "tab") pts.push(...flapPolygons(faces.get(e.face)!, tabOf(net, e), e.a, e.b).flat());
   }
   return bounds(pts);
 }

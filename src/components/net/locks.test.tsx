@@ -19,22 +19,31 @@ const tray: CustomNet = {
 const net = finishedTemplate(tray, { tabs: [{ face: "inner", edge: 2, kind: "lock" }], sides: {} });
 
 describe("lock tabs on the print sheet", () => {
-  it("cut the slot their tab goes through, solid, as a slit", () => {
+  it("cut a narrow rectangle for each nub to go through, solid, in the cut's ink", () => {
     const { container } = render(<NetSvg net={net} design={{}} idPrefix="t" print />);
-    const slot = container.querySelector(`[data-lock="base"]`)!;
-    expect(slot).toHaveAttribute("stroke", "#3A3836");
-    expect(slot).not.toHaveAttribute("stroke-dasharray");
+    const slots = container.querySelectorAll(`[data-lock="base"]`);
+    expect(slots).toHaveLength(2);
+    for (const slot of slots) {
+      expect(slot.tagName).toBe("polygon");
+      expect(slot.getAttribute("points")!.trim().split(" ")).toHaveLength(4);
+      expect(slot).toHaveAttribute("stroke", "#3A3836");
+      expect(slot).not.toHaveAttribute("stroke-dasharray");
+    }
   });
 
-  it("fold only along the tab: the rest of its edge is cut", () => {
+  it("fold only along the nubs: the rest of their edge is cut", () => {
     const { container } = render(<NetSvg net={net} design={{}} idPrefix="t" print />);
-    const edge = container.querySelectorAll(`[data-edge="inner:2"]`);
-    const solid = [...edge].filter((e) => !e.hasAttribute("stroke-dasharray"));
-    const dashed = [...edge].filter((e) => e.hasAttribute("stroke-dasharray"));
-    expect(solid).toHaveLength(2);
-    expect(dashed).toHaveLength(1);
-    // The fold: the tab's base, the middle two fifths of the 50 mm edge.
-    expect(Math.abs(Number(dashed[0].getAttribute("x1")) - Number(dashed[0].getAttribute("x2")))).toBeCloseTo(20);
+    const edge = [...container.querySelectorAll(`[data-edge="inner:2"]`)];
+    expect(edge.filter((e) => !e.hasAttribute("stroke-dasharray"))).toHaveLength(3);
+    const folds = edge.filter((e) => e.hasAttribute("stroke-dasharray"));
+    expect(folds).toHaveLength(2);
+    // Each nub's base: 11 mm of the 50 mm edge.
+    for (const f of folds) expect(Math.abs(Number(f.getAttribute("x1")) - Number(f.getAttribute("x2")))).toBeCloseTo(11);
+  });
+
+  it("draw both nubs, each cut round its sides", () => {
+    const { container } = render(<NetSvg net={net} design={{}} idPrefix="t" print />);
+    expect(container.querySelectorAll(`[data-flap="inner:2"] polyline`)).toHaveLength(2);
   });
 });
 
@@ -42,6 +51,7 @@ describe("double walls and lock tabs on the folded shape", () => {
   it("show the lock tab going on from its page, and the wall folded back as a side of its own", () => {
     const { container } = render(<FoldedSvg net={net} design={{}} idPrefix="f" />);
     expect(container.querySelector(`[data-side="inner~2"]`)).not.toBeNull();
+    expect(container.querySelector(`[data-side="inner~2~1"]`)).not.toBeNull();
     expect(container.querySelector(`[data-side="inner"]`)).not.toBeNull();
   });
 });

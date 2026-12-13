@@ -1,5 +1,6 @@
 import { BLANK_FACE, type Design } from "@/lib/design";
-import { classifyEdges, flapPolygon, lockSpan, netBounds, tabOf, tabSides, type NetTemplate } from "@/lib/net";
+import { classifyEdges, edgeParts, flapPolygons, netBounds, tabOf, tabSides, type NetTemplate } from "@/lib/net";
+import { slotOutline } from "@/lib/flaps";
 import { LINE } from "@/lib/line";
 import { shapedPages } from "@/lib/edges";
 import { LINE_STYLE } from "@/lib/lines";
@@ -75,30 +76,36 @@ export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSe
           const face = faces.get(e.face)!;
           const t = tabOf(net, e);
           const kind = t.kind ?? "glue";
-          const tab = flapPolygon(face, t, e.a, e.b);
-          const points = tab.map((p) => p.join(",")).join(" ");
           const own = design[e.face] ?? BLANK_FACE;
           return (
             <g key={`tab-${e.face}-${e.edge}`} data-flap={`${e.face}:${e.edge}`} data-kind={kind}>
-              {kind === "glue" || kind === "lock" ? (
-                <polygon points={points} fill="#FFFFFF" />
-              ) : (
-                // A tuck or dust flap shows once the box is opened: printed in its page's colour and pattern.
-                <FaceArt
-                  face={{ id: `${e.face}~${e.edge}`, name: face.name, points: tab, upright: face.upright }}
-                  design={{ ...BLANK_FACE, fill: own.fill, pattern: own.pattern }}
-                  clipId={`${idPrefix}-flap-${e.face}-${e.edge}`}
-                />
-              )}
-              <polyline
-                points={tabSides(tab).map((p) => p.join(",")).join(" ")}
-                fill="none"
-                stroke="#3A3836"
-                strokeLinejoin="round"
-                strokeLinecap="round"
-                {...line}
-              />
-              {veil(points, !!focus)}
+              {/* One piece, or a lock tab's nubs. */}
+              {flapPolygons(face, t, e.a, e.b).map((tab, i) => {
+                const points = tab.map((p) => p.join(",")).join(" ");
+                return (
+                  <g key={i}>
+                    {kind === "glue" || kind === "lock" ? (
+                      <polygon points={points} fill="#FFFFFF" />
+                    ) : (
+                      // A tuck or dust flap shows once the box is opened: printed in its page's colour and pattern.
+                      <FaceArt
+                        face={{ id: `${e.face}~${e.edge}`, name: face.name, points: tab, upright: face.upright }}
+                        design={{ ...BLANK_FACE, fill: own.fill, pattern: own.pattern }}
+                        clipId={`${idPrefix}-flap-${e.face}-${e.edge}`}
+                      />
+                    )}
+                    <polyline
+                      points={tabSides(tab).map((p) => p.join(",")).join(" ")}
+                      fill="none"
+                      stroke="#3A3836"
+                      strokeLinejoin="round"
+                      strokeLinecap="round"
+                      {...line}
+                    />
+                    {veil(points, !!focus)}
+                  </g>
+                );
+              })}
             </g>
           );
         })}
@@ -141,11 +148,10 @@ export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSe
 
       {edges.map((e) => {
         const run = e.kind === "cut" ? shaped.get(e.face)?.runs[e.edge] : undefined;
-        // A lock tab's edge: folded along the tab's base, the middle of it, and cut either side.
+        // A lock tab's edge: folded along its nubs' bases, and cut between them.
         if (e.kind === "tab" && tabOf(net, e).kind === "lock") {
           const len = Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]);
           const at = (s: number) => [e.a[0] + ((e.b[0] - e.a[0]) * s) / len, e.a[1] + ((e.b[1] - e.a[1]) * s) / len];
-          const [from, to] = lockSpan(len);
           const part = (s0: number, s1: number, fold: boolean) => {
             const [p, q] = [at(s0), at(s1)];
             return (
@@ -164,7 +170,7 @@ export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSe
               />
             );
           };
-          return [part(0, from, false), part(from, to, true), part(to, len, false)];
+          return edgeParts(tabOf(net, e), len).map((x) => part(x.from, x.to, x.fold));
         }
         // A shaped cut edge: cut along its shape, solid.
         if (run && run.length > 2)
@@ -200,7 +206,7 @@ export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSe
 
       {/* Slots for lock tabs: cut, solid, as slits are. */}
       {net.locks?.map((s, i) => (
-        <line key={`lock-${s.face}-${i}`} data-lock={s.face} x1={s.a[0]} y1={s.a[1]} x2={s.b[0]} y2={s.b[1]} stroke={INK} strokeLinecap="round" {...line} />
+        <polygon key={`lock-${s.face}-${i}`} data-lock={s.face} points={slotOutline(s).map((p) => p.join(",")).join(" ")} fill="none" stroke={INK} strokeLinejoin="round" {...line} />
       ))}
 
       {/* Lines inside pages: slits, perforations and half cuts in the cut's ink, creases as folds. */}
