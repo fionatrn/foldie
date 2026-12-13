@@ -1,0 +1,13 @@
+.git
+.github
+.claude
+.idea
+.impeccable
+.next
+node_modules
+coverage
+deploy
+.env*
+*.md
+*.tsbuildinfo
+next-env.d.ts
