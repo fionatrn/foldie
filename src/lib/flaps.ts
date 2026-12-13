@@ -3,7 +3,7 @@
 
 import { classifyEdges, flapPolygon, type NetTemplate } from "./net";
 
-export { flapDepth, flapPolygon } from "./net";
+export { flapDepth, flapPolygon, SHOULDER } from "./net";
 
 /** How far (degrees) a tuck or dust flap folds: just past square, so it lies inside the box rather than in its wall. */
 export const FLAP_FOLD = 92;

@@ -118,6 +118,16 @@ function Finish({ net }: { net: CustomNet }) {
       if (kind === "none") return rest;
       return [...rest, { face, edge, ...(kind !== "glue" && { kind }), ...(depth && { depth }) }];
     });
+  /** Changes the flap on edge `edge` of page `face`, its kind kept; a field set to undefined is dropped. */
+  const changeTab = (face: string, edge: number, change: Partial<Tab>) =>
+    setTabs((ts) =>
+      ts.map((t) => {
+        if (t.face !== face || t.edge !== edge) return t;
+        const next: Tab = { ...t, ...change };
+        for (const k of Object.keys(next) as (keyof Tab)[]) if (next[k] === undefined) delete next[k];
+        return next;
+      }),
+    );
   const toggleTab = (face: string, edge: number) =>
     setTabs((ts) => (ts.some((t) => t.face === face && t.edge === edge) ? ts.filter((t) => !(t.face === face && t.edge === edge)) : [...ts, { face, edge }]));
 
@@ -545,7 +555,7 @@ function Finish({ net }: { net: CustomNet }) {
                   const on = hover === k;
                   const has = e.kind === "tab";
                   const xy = { x1: e.a[0], y1: e.a[1], x2: e.b[0], y2: e.b[1] };
-                  const tab = on ? tabPolygon(faces.get(e.face)!, e.a, e.b) : null;
+                  const tab = on ? (has ? flapPolygon(faces.get(e.face)!, tabOf(template, e), e.a, e.b) : tabPolygon(faces.get(e.face)!, e.a, e.b)) : null;
                   const flip = () => toggleTab(e.face, e.edge);
                   const choose = () => pickEdge(e.face, e.edge);
                   const run = !has ? shaped.get(e.face)?.runs[e.edge] : undefined;
@@ -559,7 +569,14 @@ function Finish({ net }: { net: CustomNet }) {
                       {...live(k, `Page ${pageNo(e.face)}, edge ${e.edge + 1}`, choose, has ? flip : undefined)}
                       onPointerDown={choose}
                     >
-                      {tab && float(k, has ? knob(centroid(tab), BIN, "Delete glue tab", flip, "delete") : knob(centroid(tab), PLUS, "Add glue tab", flip, "add"))}
+                      {tab &&
+                        float(
+                          k,
+                          has
+                            ? knob(centroid(tab), BIN, "Delete flap", flip, "delete")
+                            : // Added, the edge is picked too: its bar offers the other flaps and the depth.
+                              knob(centroid(tab), PLUS, "Add glue tab", () => (flip(), choose()), "add"),
+                        )}
                       {has ? (
                         <line {...xy} stroke={on ? DEL : DUSK} strokeDasharray="5 4" strokeLinecap="round" {...line} />
                       ) : run && run.length > 2 ? (
@@ -641,7 +658,8 @@ function Finish({ net }: { net: CustomNet }) {
                           flap={tab ? (tab.kind ?? "glue") : "none"}
                           depth={tab ? flapDepth(tab, len) : 0}
                           onFlap={(kind) => setFlap(f, edge, kind)}
-                          onDepth={(mm) => tab && setFlap(f, edge, tab.kind ?? "glue", mm)}
+                          onDepth={(mm) => tab && changeTab(f, edge, { depth: mm })}
+                          onMirror={() => tab && changeTab(f, edge, tab.mirror ? { mirror: undefined } : { mirror: true })}
                         />
                       </EdgeBar>
                     );

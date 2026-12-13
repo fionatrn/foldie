@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { flapDepth, flapPolygon, withFlaps } from "./flaps";
+import { flapPolygon, SHOULDER, withFlaps } from "./flaps";
 import { foldTransforms, netBounds, tabPolygon, type Face, type NetTemplate, type Vec2 } from "./net";
 
 /** A 50 mm square page from (100, 100); its top edge (edge 0) runs left to right at y 100, so a flap there sits above it. */
@@ -26,12 +26,32 @@ describe("flapPolygon", () => {
     expect(widthAt(tuck, 85)).toBeLessThan(40);
   });
 
-  it("makes a dust flap: outside the page, narrower at its tip than at its fold", () => {
+  it("makes a dust flap as on a carton: deep, square to the edge on one side, slanting in on the other, its tip rounded", () => {
     const dust = flapPolygon(page, { face: "p", edge: 0, kind: "dust" }, a, b);
     expect(above(dust)).toBe(true);
-    expect(height(dust)).toBeCloseTo(flapDepth({ face: "p", edge: 0, kind: "dust" }, 50));
+    // Most of the way across the page it closes.
+    expect(height(dust)).toBeCloseTo(35);
+    // Square to the edge at its end b: straight up from (150, 100) for most of its depth.
+    expect(Math.min(...dust.filter((p) => Math.abs(p[0] - 150) < 1e-6).map((p) => p[1]))).toBeLessThan(100 - 35 * 0.8);
+    // Slanting in from its end a: the tip is narrower than the fold, but not much more than half.
     const tip = Math.min(...dust.map((p) => p[1]));
-    expect(widthAt(dust, tip)).toBeLessThan(25);
+    expect(widthAt(dust, tip)).toBeLessThan(40);
+    expect(widthAt(dust, tip)).toBeGreaterThan(20);
+  });
+
+  it("mirrors a dust flap when asked: square at its end a, slanting in from b", () => {
+    const dust = flapPolygon(page, { face: "p", edge: 0, kind: "dust", mirror: true }, a, b);
+    expect(dust.slice(0, 2)).toEqual([a, b]);
+    expect(Math.min(...dust.filter((p) => Math.abs(p[0] - 100) < 1e-6).map((p) => p[1]))).toBeLessThan(100 - 35 * 0.8);
+  });
+
+  it("gives a tuck flap shoulders: just off its fold it steps in a little each side, so it catches once tucked", () => {
+    const tuck = flapPolygon(page, { face: "p", edge: 0, kind: "tuck" }, a, b);
+    const at = (x: number) => tuck.some((p) => Math.abs(p[0] - x) < 1e-6 && Math.abs(p[1] - (100 - SHOULDER)) < 1e-6);
+    expect(at(150)).toBe(true);
+    expect(at(100)).toBe(true);
+    expect(at(150 - SHOULDER)).toBe(true);
+    expect(at(100 + SHOULDER)).toBe(true);
   });
 
   it("is as deep as asked, past the page's own size if need be: a flap that folds over", () => {
