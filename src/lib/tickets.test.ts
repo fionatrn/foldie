@@ -16,9 +16,24 @@ const normal = (face: string) => {
 };
 
 describe("ticket dispenser", () => {
-  it("is a built-in template: the dispenser, its screen, and strips of tickets to tear off", () => {
+  it("is a built-in template: the dispenser, and strips of tickets to tear off", () => {
     expect(dispenser.name).toBe("Ticket dispenser");
-    expect(netPieces(dispenser).map((p) => p.name)).toEqual(["Dispenser", "Screen", "Tickets 1", "Tickets 2", "Tickets 3", "Tickets 4"]);
+    expect(netPieces(dispenser).map((p) => p.name)).toEqual(["Dispenser", "Tickets 1", "Tickets 2", "Tickets 3", "Tickets 4"]);
+  });
+
+  it("is shaped like a ticket machine: a front going straight up, then a panel leaning back to a flat top", () => {
+    // Walls rise towards −z from the base.
+    const up = (face: string) => -normal(face)[2];
+    expect(Math.abs(up("front"))).toBeLessThan(1e-6);
+    // The panel faces up as well as out: it leans back.
+    expect(up("panel")).toBeGreaterThan(0.2);
+    expect(up("panel")).toBeLessThan(0.9);
+    expect(up("top")).toBeCloseTo(1, 5);
+    // It closes: the top lies level with the panel's upper edge, the back comes down to the floor.
+    const height = (face: string) => Math.max(...corners(face).map((p) => -p[2]));
+    expect(height("panel")).toBeCloseTo(height("top"), 5);
+    expect(Math.min(...corners("back").map((p) => -p[2]))).toBeCloseTo(0, 5);
+    expect(height("front")).toBeLessThan(height("top") - 20);
   });
 
   it("perforates each strip between its tickets, and notches its edges there", () => {
@@ -54,10 +69,18 @@ describe("ticket dispenser", () => {
     expect(printSheets(dispenser, 1, DEFAULT_PAPER).length).toBeLessThanOrEqual(2);
   });
 
-  it("comes in pinks: “pull for tickets” over the screen, and numbered tickets that admit one", () => {
+  it("prints its look straight onto its pages: the banner, the screen, the lights, card slot and keypad", () => {
     const design = exampleDesign("ticket-dispenser");
     const words = (face: string) => design[face].elements.flatMap((e) => (e.kind === "text" ? [e.text] : []));
-    expect(words("front").join(" ")).toMatch(/pull for tickets/i);
+    const stickers = (face: string) => design[face].elements.flatMap((e) => (e.kind === "sticker" ? [e.sticker] : []));
+    expect(words("panel").join(" ")).toMatch(/love tickets/i);
+    expect(words("panel").join(" ")).toMatch(/pull for\ntickets/i);
+    expect(stickers("panel")).toEqual(expect.arrayContaining(["panel", "ring", "keypad"]));
+  });
+
+  it("numbers its tickets, each to admit one", () => {
+    const design = exampleDesign("ticket-dispenser");
+    const words = (face: string) => design[face].elements.flatMap((e) => (e.kind === "text" ? [e.text] : []));
     const tickets = ["tickets-1", "tickets-2", "tickets-3", "tickets-4"].flatMap(words).join(" ");
     for (const n of ["01", "08", "16"]) expect(tickets).toContain(n);
     expect(tickets).toMatch(/admit\none/i);

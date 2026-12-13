@@ -127,6 +127,19 @@ export const BOOTH_STICKERS = [
     solid: [0],
   },
   {
+    id: "ring",
+    name: "Ring",
+    paths: ["M16 6C21.5 6 26 10.5 26 16C26 21.5 21.5 26 16 26C10.5 26 6 21.5 6 16C6 10.5 10.5 6 16 6Z"],
+  },
+  {
+    id: "keypad",
+    name: "Keypad",
+    paths: [
+      "M2 1L10 1L10 7L2 7ZM12 1L20 1L20 7L12 7ZM22 1L30 1L30 7L22 7ZM2 9L10 9L10 15L2 15ZM12 9L20 9L20 15L12 15ZM22 9L30 9L30 15L22 15ZM2 17L10 17L10 23L2 23ZM12 17L20 17L20 23L12 23ZM22 17L30 17L30 23L22 23ZM2 25L10 25L10 31L2 31ZM12 25L20 25L20 31L12 31ZM22 25L30 25L30 31L22 31Z",
+    ],
+    solid: [0],
+  },
+  {
     id: "slider",
     name: "Slider",
     paths: ["M2 16L30 16", "M13 12L19 12L19 20L13 20Z"],

@@ -1,5 +1,6 @@
-// The ticket dispenser: a pink box with a screen on its front and a slot to pull tickets from, and strips of tickets to
-// tear off, perforated between tickets and notched there. Each piece is cut out on its own (see pieces.ts).
+// The ticket dispenser: a little pink ticket machine, its screen, lights and keypad printed on its leaning panel and a slot
+// in its front to pull tickets from, and strips of tickets to tear off, perforated between tickets and notched there.
+// The tickets are cut out on their own (see pieces.ts).
 
 import type { Design, FaceElement, FontId, StickerElement, TextElement } from "./design";
 import type { Face, NetTemplate, Tab, Vec2 } from "./net";
@@ -13,14 +14,23 @@ const rect = (x: number, y: number, w: number, h: number): Vec2[] => [
   [x, y + h],
 ];
 
-// The dispenser: 7 cm wide, 4 deep, 8.5 tall; its front on the base's far side, as the 3D view faces it.
+// The dispenser, shaped as a ticket machine: 7 cm wide, 5 deep, 8.5 tall. Its front goes straight up 3.4 cm, then a panel
+// leans back to a top 2.8 cm deep, over a straight back. Its front is on the base's far side, as the 3D view faces it.
 const W = 70;
-const D = 40;
+const D = 50;
 const H = 85;
-const FRONT: Vec2 = [D + W / 2, D + H / 2];
+const LOW = 34;
+const TOP = 28;
+/** How far the panel leans back, and how long it is. */
+const RUN = D - TOP;
+const RISE = H - LOW;
+const PANEL = Math.hypot(RUN, RISE);
+const LEAN = (Math.atan2(RUN, RISE) * 180) / Math.PI;
+/** Down the flat net, from the back: back, top, panel, front, base, in one column; the sides either side of the back. */
+const Y = { top: H, panel: H + TOP, front: H + TOP + PANEL, base: H + TOP + PANEL + LOW };
+const FRONT: Vec2 = [D + W / 2, Y.front + LOW / 2];
 const onFront = (x: number, y: number): Vec2 => [FRONT[0] + x, FRONT[1] + y];
-const SCREEN = { w: 56, h: 36, y: -11 };
-const SLOT = { y: 27, w: 44 };
+const SLOT = { y: -LOW / 2 + 7, w: 40 };
 
 /** A ticket, and a strip of them. */
 const TICKET = { w: 22, h: 38 };
@@ -47,22 +57,36 @@ function stripOutline(x: number, y: number): Vec2[] {
 }
 
 function body(): { faces: Face[]; tabs: Tab[] } {
+  const x = D;
+  // A side: its back edge on the back, its foot on the floor, its front straight up, then leaning back to the top.
+  const side = (dir: -1 | 1): Vec2[] => {
+    const at = (depth: number, up: number): Vec2 => [dir < 0 ? x - depth : x + W + depth, up];
+    const ring = [at(D, 0), at(0, 0), at(0, H), at(TOP, H), at(D, LOW)];
+    // Clockwise on screen either side.
+    return dir < 0 ? ring : [at(0, 0), at(D, 0), at(D, LOW), at(TOP, H), at(0, H)];
+  };
   return {
     faces: [
-      { id: "lid", name: "Top", points: rect(D, 0, W, D) },
-      { id: "front", name: "Front", points: rect(D, D, W, H) },
-      { id: "base", name: "Base", points: rect(D, D + H, W, D) },
-      { id: "back", name: "Back", points: rect(D, 2 * D + H, W, H), upright: 180 },
-      { id: "left", name: "Left", points: rect(0, D, D, H) },
-      { id: "right", name: "Right", points: rect(D + W, D, D, H) },
+      { id: "back", name: "Back", points: rect(x, 0, W, H), upright: 180 },
+      { id: "left", name: "Left", points: side(-1), upright: 180 },
+      { id: "right", name: "Right", points: side(1), upright: 180 },
+      // Folded up from the base in turn: the front square to it, the panel leaning back, the top level, the back down.
+      { id: "top", name: "Top", points: rect(x, Y.top, W, TOP), fold: 90 - LEAN },
+      { id: "panel", name: "Panel", points: rect(x, Y.panel, W, PANEL), fold: LEAN },
+      { id: "front", name: "Front", points: rect(x, Y.front, W, LOW) },
+      { id: "base", name: "Base", points: rect(x, Y.base, W, D) },
     ],
     tabs: [
-      { face: "lid", edge: 1, kind: "tuck" },
+      // The base onto the back's foot and the sides' feet; the front, panel and top onto the sides.
       { face: "base", edge: 1 },
+      { face: "base", edge: 2, depth: 6 },
       { face: "base", edge: 3 },
-      { face: "back", edge: 1 },
-      { face: "back", edge: 2 },
-      { face: "back", edge: 3 },
+      { face: "front", edge: 1 },
+      { face: "front", edge: 3 },
+      { face: "panel", edge: 1 },
+      { face: "panel", edge: 3 },
+      { face: "top", edge: 1 },
+      { face: "top", edge: 3 },
     ],
   };
 }
@@ -72,30 +96,28 @@ function ticketDispenser(): NetTemplate {
   const strips: Face[] = Array.from({ length: STRIPS }, (_, i) => ({
     id: `tickets-${i + 1}`,
     name: `Tickets ${i + 1}`,
-    points: stripOutline(170 + i * (TICKET.w + 4), 50),
+    points: stripOutline(190 + i * (TICKET.w + 4), 0),
     // Read along the strip, as a row of tickets.
     upright: 90,
   }));
   const perforations: InnerLine[] = strips.flatMap((s, i) =>
     Array.from({ length: PER_STRIP - 1 }, (_, k) => {
-      const [x, y] = [170 + i * (TICKET.w + 4), 50 + TICKET.h * (k + 1)];
+      const [x, y] = [190 + i * (TICKET.w + 4), TICKET.h * (k + 1)];
       return { id: `${s.id}-tear-${k + 1}`, face: s.id, kind: "perforation" as const, a: [x + NOTCH + 0.5, y] as Vec2, b: [x + TICKET.w - NOTCH - 0.5, y] as Vec2 };
     }),
   );
   // Tickets on the table in front of it, in rows across: the base's near edge is its front.
-  const table = (i: number): Vec2 => [D + W / 2 + (i % 2 ? 8 : -8), D + H - 16 - i * (TICKET.w + 6)];
+  const table = (i: number): Vec2 => [D + W / 2 + (i % 2 ? 8 : -8), Y.base - 16 - i * (TICKET.w + 6)];
   return {
     slug: "ticket-dispenser",
     name: "Ticket dispenser",
-    blurb: "A pink box to pull tickets from, with strips of tear-off tickets.",
+    blurb: "A little pink ticket machine, with strips of tear-off tickets.",
     root: "base",
-    faces: [...box.faces, { id: "screen", name: "Screen", points: rect(170, 0, SCREEN.w, SCREEN.h) }, ...strips],
+    faces: [...box.faces, ...strips],
     tabs: box.tabs,
     lines: [{ id: "slot", face: "front", kind: "slit", a: onFront(-SLOT.w / 2, SLOT.y), b: onFront(SLOT.w / 2, SLOT.y) }, ...perforations],
-    profiles: [{ face: "screen", edge: 0, profile: "rounded" }],
     pieces: [
       { root: "base", name: "Dispenser" },
-      { root: "screen", name: "Screen", on: { face: "front", at: onFront(0, SCREEN.y) } },
       ...strips.map((s, i) => ({ root: s.id, name: s.name, on: { face: "base", at: table(i), stand: true, turn: 90 } })),
     ],
   };
@@ -107,7 +129,6 @@ export const TICKET_DISPENSER = ticketDispenser();
 // Its example design: pink on pink, tickets in four pinks, some with a treat written on.
 
 const PINK = "#E57FA5";
-const PALE = "#FBEFF2";
 const WHITE = "#FFFFFF";
 const PLUM = "#7A2E4C";
 /** Each strip's pink, and the ink on it. */
@@ -165,31 +186,42 @@ function strip(s: number): FaceElement[] {
   }).flat();
 }
 
+const BODY = "#F4B3C2";
+const RED = "#D9455F";
+const SLATE = "#41505E";
+const KEYS = "#B9C4D0";
+const SHADE = "#E991A3";
+
 export function ticketDispenserDesign(): Design {
   n = 0;
+  const top = -PANEL / 2;
   return {
-    front: page(PINK, [
-      text("PULL FOR TICKETS", 0, -34, 4.4, WHITE, "serif", true),
-      sticker("slider", 0, 13, 54, 6, WHITE),
-      // The slot, in a white bar.
-      sticker("bar", 0, SLOT.y, 54, 7, WHITE),
+    // The leaning panel: a banner across its top, the screen, lights down its left, a card slot and keypad on its right.
+    panel: page(BODY, [
+      sticker("panel", 0, top + 5.5, W, 9, RED),
+      text("LOVE TICKETS", 0, top + 6.1, 4.6, WHITE, "round", true),
+      sticker("heart-fill", -27, top + 5.5, 5, 5, WHITE),
+      sticker("heart-fill", 27, top + 5.5, 5, 5, WHITE),
+      sticker("panel", -1, 4, 34, 25, RED),
+      sticker("panel", -1, 4.6, 30, 20.5, WHITE),
+      text("● ● ●", -11.5, -3.8, 1.5, RED, "round"),
+      text("PULL FOR\nTICKETS", -1, 5.6, 3.6, SLATE, "round", true),
+      sticker("panel", -26, 4, 4.6, 24, WHITE),
+      ...[-6, -1, 4, 9, 14].map((y) => sticker("ring", -26, y, 4.4, 4.4, RED)),
+      sticker("panel", 24, -2.5, 12, 8, WHITE),
+      sticker("panel", 24, -4.6, 12, 1.6, RED),
+      sticker("bar", 24, -1, 9, 1.6, SLATE),
+      sticker("panel", 24, 11.5, 12, 13, WHITE),
+      sticker("keypad", 24, 11.5, 10, 11, KEYS),
+      sticker("panel", 20.85, 7.53, 2.5, 1.65, RED),
     ]),
-    lid: page(PINK),
-    base: page(PINK),
-    back: page(PINK),
-    left: page(PINK),
-    right: page(PINK),
-    screen: page(PALE, [
-      sticker("bar", -10, -14.2, 30, 3.2, "#F4D3DE"),
-      text("● ● ●", -22.5, -14.6, 1.8, PINK, "round"),
-      sticker("heart-fill", -4, 1.5, 18, 18, "#F4B6C4"),
-      sticker("heart-fill", -4, 1.5, 12, 12, PINK),
-      sticker("sparkle", -7.5, -1, 4, 4, WHITE),
-      sticker("sparkle", 6, 8, 5, 5, "#F4B6C4"),
-      sticker("bar", 24, -6, 0.5, 2.5, PINK),
-      sticker("bar", 24, -1, 0.5, 2.5, PINK),
-      sticker("bar", 24, 4, 0.5, 2.5, PINK),
-    ]),
+    // The front: the slot in a dark bar, over a deeper pink panel.
+    front: page(BODY, [sticker("panel", 0, 6, 44, 16, SHADE), sticker("bar", 0, SLOT.y, SLOT.w + 6, 4, SLATE)]),
+    top: page(BODY),
+    base: page(BODY),
+    back: page(BODY),
+    left: page(BODY, [sticker("heart-fill", 0, 6, 9, 9, RED), sticker("heart-fill", -9, -4, 5, 5, WHITE), sticker("heart-fill", 8, -8, 6, 6, RED)]),
+    right: page(BODY, [text("made with\nlove", 0, 2, 5, RED, "script")]),
     ...Object.fromEntries(STRIP_LOOKS.map((look, s) => [`tickets-${s + 1}`, page(look.fill, strip(s))])),
   };
 }
