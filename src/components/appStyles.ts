@@ -10,11 +10,11 @@ export const appGrid =
 
 export const panel = "rounded-[16px] bg-white shadow-[0_18px_40px_-24px_rgba(58,56,54,0.35)]";
 
-/** Card headings: Sunshiney, a step up from the Figma 28 px. */
-export const title = "font-display text-[36px] leading-[42px]";
+/** Card headings: Sunshiney, a step up from the Figma 28 px; on a phone the one heading size, 26 px. */
+export const title = "font-display text-[36px] leading-[42px] max-sm:text-[26px] max-sm:leading-[32px]";
 
-/** Running text: one size for blurbs, labels, tile names and the fold slider labels. */
-export const text = "text-[20px] leading-[26px]";
+/** Running text: one size for blurbs, labels, tile names and the fold slider labels; 18 px on a phone, like the pills. */
+export const text = "text-[20px] leading-[26px] max-sm:text-[18px] max-sm:leading-[24px]";
 
 /** A panel whose body scrolls on large screens: the bar stays clear of the rounded corners, thin and light. */
 export const scrollPanel = `${panel} lg:flex lg:flex-col lg:overflow-hidden lg:py-3 lg:pr-1`;

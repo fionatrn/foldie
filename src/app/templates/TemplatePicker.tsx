@@ -166,7 +166,9 @@ export function TemplatePicker() {
           </h1>
           <div role="tablist" aria-label="Shelves" className="flex flex-wrap gap-x-5 px-5 pt-4 sm:gap-x-7 sm:px-6 lg:pt-1">
             {/* The shelf not shown is grey in a solid colour (ink-soft at 45 % on the white card): Safari on iOS paints
-                a see-through colour twice where a letter's strokes overlap, and the T came out darker than the rest. */}
+                a see-through colour twice where a letter's strokes overlap, and the T came out darker than the rest.
+                The handwritten T reaches past the left edge of its box, so the box has room on both sides: Safari repaints
+                only the box, and the stray part of the T kept its old colour when the shelf changed. */}
             {SHELVES.map((s) => (
               <button
                 key={s.id}
@@ -176,7 +178,7 @@ export function TemplatePicker() {
                 aria-selected={shelf === s.id}
                 aria-controls="shelf"
                 onClick={() => setShelf(s.id)}
-                className={`${title} cursor-pointer transition-colors duration-200 max-sm:text-[28px] max-sm:leading-[36px] ${shelf === s.id ? "text-ink" : "text-[#BEBCBB] hover:text-dusk"}`}
+                className={`${title} -mx-2 cursor-pointer px-2 transition-colors duration-200 ${shelf === s.id ? "text-ink" : "text-[#BEBCBB] hover:text-dusk"}`}
               >
                 {s.label}
               </button>

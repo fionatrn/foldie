@@ -740,7 +740,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
             onChange={(e) => setName(e.target.value)}
             onBlur={settleName}
             onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-            className="field-sizing-content min-w-[4ch] max-w-full border-b-[length:var(--line)] border-dashed border-ink-soft/45 bg-transparent pb-1 font-display text-[36px] leading-[50px] outline-none transition-colors group-hover:border-dusk focus:border-dusk max-lg:border-transparent max-lg:pb-0 max-xl:text-[30px] max-xl:leading-[40px] max-sm:pb-1.5! max-sm:-mb-1.5"
+            className="field-sizing-content min-w-[4ch] max-w-full border-b-[length:var(--line)] border-dashed border-ink-soft/45 bg-transparent pb-1 font-display text-[36px] leading-[50px] outline-none transition-colors group-hover:border-dusk focus:border-dusk max-lg:border-transparent max-lg:pb-0 max-xl:text-[30px] max-xl:leading-[40px] max-sm:text-[26px] max-sm:leading-[34px] max-sm:pb-1.5! max-sm:-mb-1.5"
           />
           <span aria-hidden className="text-ink-soft transition-colors group-hover:text-dusk group-focus-within:text-dusk max-lg:hidden">
             <svg width={24} height={24} viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth={iconStroke(24, 22)} strokeLinecap="round" strokeLinejoin="round">
@@ -798,7 +798,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
 
             <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden py-3 pr-1">
               <div className={`px-5 pb-2 pt-1 ${text} ${scrollBody} max-sm:px-4 max-lg:min-h-0 max-lg:flex-1 max-lg:overflow-y-auto max-lg:[scrollbar-width:thin]`}>
-                <h1 className={`${title} ${resting} max-sm:text-[24px] max-sm:leading-[30px] sm:max-lg:text-[28px] sm:max-lg:leading-[34px]`}>{TOOLS.find((t) => t.id === tool)!.name}</h1>
+                <h1 className={`${title} ${resting} max-sm:text-[22px]! max-sm:leading-[28px]! sm:max-lg:text-[28px] sm:max-lg:leading-[34px]`}>{TOOLS.find((t) => t.id === tool)!.name}</h1>
 
                 <fieldset disabled={!face} className={`mt-4 min-w-0 max-sm:mt-2 ${resting}`}>
                 {/* The page's ground: a colour, and a pattern drawn over it in a darker tone of that colour. */}
@@ -999,7 +999,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
 
         {/* The whole design, bottom right, as in the editor: start over and save, quietly, and the way on.
             Every change is kept as it is made; Save keeps a new design untouched so far too, and says so. */}
-        <div className="relative z-10 flex justify-end max-lg:order-3 lg:absolute lg:bottom-(--edge) lg:right-16">
+        <div className="z-10 flex justify-end max-lg:order-3 lg:absolute lg:bottom-(--edge) lg:right-16">
           <div ref={setExportCard} className="pointer-events-auto flex items-center gap-2 max-lg:min-h-[46px] max-sm:min-h-10">
             {/* On smaller screens start over and save stand in a column top right, beside the name. */}
             {/* Its first icon level with the name beside it */}

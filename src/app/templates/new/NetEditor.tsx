@@ -303,7 +303,7 @@ export function NetEditor() {
               style={{ outline: "none" }}
               onChange={(e) => setNet({ ...net, name: e.target.value }, "name")}
               onBlur={() => !net.name.trim() && keep({ ...net, name: TEMPLATE_DEFAULT })}
-              className="field-sizing-content min-w-[4ch] max-w-full border-b-[length:var(--line)] border-dashed border-ink-soft/45 bg-transparent pb-1 font-display text-[36px] leading-[50px] outline-none transition-colors group-hover:border-dusk focus:border-dusk max-lg:border-transparent max-lg:pb-0 max-xl:text-[30px] max-xl:leading-[40px] max-sm:pb-1.5! max-sm:-mb-1.5"
+              className="field-sizing-content min-w-[4ch] max-w-full border-b-[length:var(--line)] border-dashed border-ink-soft/45 bg-transparent pb-1 font-display text-[36px] leading-[50px] outline-none transition-colors group-hover:border-dusk focus:border-dusk max-lg:border-transparent max-lg:pb-0 max-xl:text-[30px] max-xl:leading-[40px] max-sm:text-[26px] max-sm:leading-[34px] max-sm:pb-1.5! max-sm:-mb-1.5"
             />
             <span aria-hidden className="text-ink-soft transition-colors group-hover:text-dusk group-focus-within:text-dusk max-lg:hidden">
               <Icon size={24}>
@@ -480,7 +480,7 @@ export function NetEditor() {
             onClick={() => setNetOpen(true)}
             className={`${panel} absolute left-5 top-[64px] z-10 flex size-[120px] cursor-pointer flex-col px-3 pb-3 pt-2 text-left sm:left-10 sm:top-[92px] sm:size-[200px] sm:px-5 sm:pb-5 sm:pt-4 lg:hidden ${netOpen ? "invisible" : ""}`}
           >
-            <span className={`${title} max-sm:text-[22px] max-sm:leading-[26px]`}>Net</span>
+            <span className={`${title} max-sm:text-[22px]! max-sm:leading-[26px]!`}>Net</span>
             <NetSvg net={template} design={previewDesign} idPrefix="editor-flat" line="1px" className="pointer-events-none mt-1 block min-h-0 w-full flex-1" />
           </button>
           {netOpen && (
@@ -495,7 +495,7 @@ export function NetEditor() {
                 }`}
               >
                 <div className="flex items-start justify-between">
-                  <h2 id="editor-net-big" className={`${title} max-sm:text-[22px] max-sm:leading-[26px]`}>
+                  <h2 id="editor-net-big" className={`${title} max-sm:text-[22px]! max-sm:leading-[26px]!`}>
                     Net
                   </h2>
                   <button type="button" aria-label="Close" onClick={closeNet} className="-mr-2 -mt-1 grid size-10 cursor-pointer place-items-center rounded-full transition-colors hover:bg-[#E7EDF3] hover:text-dusk">

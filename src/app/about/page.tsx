@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "About" };
 const PORTFOLIO = "https://fiona-tran.com";
 
 /** Running text on this page: as large as the home page's, a little smaller on short laptop screens so it all fits. */
-const body = "text-[22px] leading-[32px] sm:text-[26px] sm:leading-[38px] sm:max-lg:text-[22px] sm:max-lg:leading-[34px] xl:text-[28px] xl:leading-[40px] short:text-[24px] short:leading-[35px]";
+const body = "text-[18px] leading-[27px] sm:text-[26px] sm:leading-[38px] sm:max-lg:text-[22px] sm:max-lg:leading-[34px] xl:text-[28px] xl:leading-[40px] short:text-[24px] short:leading-[35px]";
 /** The pills here, a size up from the app pages to match. */
 const bigPill = "!py-3 !pl-7 !pr-6 !text-[24px] xl:!text-[26px] short:!py-2.5 short:!text-[22px] max-sm:!h-10 max-sm:!py-0 max-sm:!pl-4 max-sm:!pr-3.5 max-sm:!text-[18px] sm:max-lg:!px-[26px] sm:max-lg:!text-[22px] sm:max-lg:!leading-[28.6px]";
 /** Cream lettering straight on the painting, lifted off it like the nav links. */
@@ -37,7 +37,7 @@ export default function About() {
 
       <main className="grid w-full flex-1 items-center gap-14 px-6 pb-12 pt-6 sm:px-16 sm:pb-[38px] sm:max-lg:min-h-0 sm:max-lg:content-start sm:max-lg:gap-[152px] sm:max-lg:px-10 sm:max-lg:pt-[43px] lg:grid-cols-2 lg:gap-20 lg:pb-(--edge) lg:pt-[calc(var(--edge)-16px)]">
         <section className={`${panel} flex flex-col p-8 text-ink sm:p-12 sm:max-lg:rounded-[16px] sm:max-lg:px-10 sm:max-lg:pb-[30px] sm:max-lg:pt-[26px] xl:p-14`}>
-          <h1 className="font-display text-[52px] leading-[60px] sm:text-[72px] sm:leading-[80px] xl:text-[84px] xl:leading-[88px] short:text-[68px] short:leading-[72px] sm:max-lg:text-[64px] sm:max-lg:leading-[75px]">
+          <h1 className="font-display text-[34px] leading-[42px] sm:text-[72px] sm:leading-[80px] xl:text-[84px] xl:leading-[88px] short:text-[68px] short:leading-[72px] sm:max-lg:text-[64px] sm:max-lg:leading-[75px]">
             About foldie
           </h1>
           <p className={`mt-5 ${body}`}>
@@ -66,7 +66,7 @@ export default function About() {
                 className="object-cover object-[50%_35%]"
               />
             </div>
-            <figcaption id="me" className="py-3 font-display text-[40px] leading-[48px] text-ink sm:text-[52px] sm:leading-[60px] short:text-[44px] short:leading-[52px] sm:max-lg:pb-2 sm:max-lg:pt-[9px] sm:max-lg:text-center sm:max-lg:text-[33px] sm:max-lg:leading-[39px]">
+            <figcaption id="me" className="py-3 font-display text-[26px] leading-[32px] text-ink sm:text-[52px] sm:leading-[60px] short:text-[44px] short:leading-[52px] sm:max-lg:pb-2 sm:max-lg:pt-[9px] sm:max-lg:text-center sm:max-lg:text-[33px] sm:max-lg:leading-[39px]">
               Hi, I&apos;m Fiona!
             </figcaption>
             <img alt="" src="/home/sparkle-l.svg" className="absolute -left-8 -top-7 size-16 -rotate-12" />
