@@ -1,4 +1,5 @@
 import type { Design } from "@/lib/design";
+import { CREASE_RED } from "@/lib/lines";
 import type { NetTemplate } from "@/lib/net";
 import { DEFAULT_PAPER, PAGE_MARGIN, placeOn, sheetSize, type Paper } from "@/lib/paper";
 import { NetSvg } from "./net/NetSvg";
@@ -21,12 +22,15 @@ export function PrintSheet({
   id,
   scale = 1,
   paper = DEFAULT_PAPER,
+  redCreases,
 }: {
   net: NetTemplate;
   design: Design;
   id?: string;
   scale?: number;
   paper?: Paper;
+  /** Folds and creases in red, apart from the cuts, as printers mark them. */
+  redCreases?: boolean;
 }) {
   const info = sheetInfo(net, scale, paper);
   const turned = info.fits && info.landscape;
@@ -41,6 +45,7 @@ export function PrintSheet({
         idPrefix="print"
         print
         scale={scale}
+        creases={redCreases ? CREASE_RED : undefined}
         className={info.fits ? undefined : "h-auto max-h-full w-full"}
       />
       <p style={{ font: "9pt var(--font-swanky)", color: "#6E6B67", marginTop: "4mm" }}>

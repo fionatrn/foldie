@@ -104,3 +104,64 @@ describe("windows on the finish screen", () => {
     expect(saved.windows[0]).toMatchObject({ face: "c2_2", shape: "heart" });
   });
 });
+
+describe("lines on the finish screen", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem(CUSTOM_NET_KEY, JSON.stringify(cubeCustomNet()));
+  });
+
+  /** The cube open, with a line added to page 2 and picked. */
+  const withLine = async () => {
+    const user = userEvent.setup();
+    render(<FinishTemplate />);
+    await user.click(page(2));
+    await user.click(screen.getByRole("button", { name: "Add line" }));
+    return user;
+  };
+  const lines = () => screen.queryAllByRole("button", { name: /^(Slit|Perforation|Half cut|Crease) on page/ });
+
+  it("a page clicked offers Add line, which draws a slit across that page and picks it", async () => {
+    await withLine();
+    const line = screen.getByRole("button", { name: "Slit on page 2" });
+    expect(line).toHaveAttribute("aria-pressed", "true");
+    expect(line).toHaveAttribute("data-kind", "slit");
+    expect(screen.getByRole("toolbar", { name: "Line" })).toBeInTheDocument();
+  });
+
+  it("changes the line's kind from the kinds its bar opens", async () => {
+    const user = await withLine();
+    await user.click(screen.getByRole("button", { name: "Kind: Slit" }));
+    const kinds = screen.getByRole("group", { name: "Line kinds" });
+    expect(within(kinds).getByRole("button", { name: "Slit" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(within(kinds).getByRole("button", { name: "Perforation" }));
+    expect(lines()[0]).toHaveAttribute("data-kind", "perforation");
+    expect(lines()[0]).toHaveAccessibleName("Perforation on page 2");
+    expect(screen.queryByRole("group", { name: "Line kinds" })).toBeNull();
+  });
+
+  it("takes the line away with the bin, or with the Delete key", async () => {
+    const user = await withLine();
+    await user.click(screen.getByRole("button", { name: "Delete line" }));
+    expect(lines()).toHaveLength(0);
+    await user.click(screen.getByRole("button", { name: "Add line" }));
+    await user.keyboard("{Delete}");
+    expect(lines()).toHaveLength(0);
+  });
+
+  it("moves the line with the arrow keys, no further than the page's margin", async () => {
+    const user = await withLine();
+    await user.keyboard("{Shift>}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{/Shift}");
+    // The page ends at x 150; the line keeps 2 mm clear of it, and keeps its length.
+    expect(Number(lines()[0].getAttribute("x2"))).toBeCloseTo(148, 1);
+    expect(Number(lines()[0].getAttribute("x1"))).toBeCloseTo(123, 1);
+  });
+
+  it("saves the lines with the template", async () => {
+    const user = await withLine();
+    await user.click(screen.getByRole("button", { name: "Save & design later" }));
+    const [saved] = loadSaved();
+    expect(saved.lines).toHaveLength(1);
+    expect(saved.lines[0]).toMatchObject({ face: "c2_2", kind: "slit" });
+  });
+});

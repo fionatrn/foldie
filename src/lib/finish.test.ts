@@ -4,6 +4,7 @@ import { finishedTemplate, finishFrom, getSaved, innerCuts, keepCustomNet, loadC
 import { autoTabs } from "./net";
 import type { NetTemplate, Vec2 } from "./net";
 import { cubeCustomNet, customToTemplate, removePages } from "./templates";
+import type { InnerLine } from "./lines";
 import type { Window } from "./windows";
 
 const rect = (x: number, y: number, w: number, h: number): Vec2[] => [
@@ -61,7 +62,7 @@ describe("finishedTemplate", () => {
   it("keeps the tabs chosen, not the ones worked out", () => {
     const net = cubeCustomNet();
     const auto = customToTemplate(net).tabs;
-    expect(finishedTemplate(net, auto.slice(1), {}).tabs).toHaveLength(auto.length - 1);
+    expect(finishedTemplate(net, { tabs: auto.slice(1), sides: {} }).tabs).toHaveLength(auto.length - 1);
   });
 });
 
@@ -108,5 +109,25 @@ describe("windows kept with a template", () => {
   it("are none on a template saved before there were windows", () => {
     const kept = keepCustomNet(cubeCustomNet(), { tabs: [], sides: {} })!;
     expect(savedToTemplate(getSaved(kept.id!)!).windows).toEqual([]);
+  });
+});
+
+describe("lines kept with a template", () => {
+  beforeEach(() => localStorage.clear());
+  const slit = (face: string, id = "l1"): InnerLine => ({ id, face, kind: "slit", a: [110, 125], b: [140, 125] });
+
+  it("are saved with it and drawn in the template it is designed and printed from", () => {
+    const kept = keepCustomNet(cubeCustomNet(), { tabs: [], sides: {}, lines: [slit("c2_2")] })!;
+    expect(savedToTemplate(getSaved(kept.id!)!).lines).toEqual([slit("c2_2")]);
+  });
+
+  it("go with their page when it is taken out of the net, the others stay", () => {
+    const kept = keepCustomNet(cubeCustomNet(), { tabs: [], sides: {}, lines: [slit("c2_2"), slit("c2_1", "l2")] })!;
+    expect(finishFrom(removePages(kept, ["c2_1"])).lines).toEqual([slit("c2_2")]);
+  });
+
+  it("are none on a template saved before there were lines", () => {
+    const kept = keepCustomNet(cubeCustomNet(), { tabs: [], sides: {} })!;
+    expect(savedToTemplate(getSaved(kept.id!)!).lines).toEqual([]);
   });
 });

@@ -19,6 +19,8 @@ import { customToTemplate, newId, type CustomNet } from "@/lib/templates";
 import { newWindow, towards, windowPath, type Window } from "@/lib/windows";
 import { NUMBER } from "../NetStage";
 import { AddWindowIcon, WindowBar, WindowHandles, type WindowDrag } from "./WindowTools";
+import { AddLineIcon, KIND_NAME, LineBar, LineHandles, type LineDrag } from "./LineTools";
+import { keepOn, LINE_STYLE, moveOn, newLine, type InnerLine } from "@/lib/lines";
 
 const INK = "#3A3836";
 const DUSK = "#6A83A3";
@@ -42,6 +44,9 @@ const WINDOW_MIN = 4;
 /** How far (mm) a pasted window sits from the one it was copied from, and an arrow key moves one (with shift, five times as far). */
 const NUDGE = 1;
 const PASTE_OFFSET = 5;
+/** The round buttons over the page picked. */
+const addButton =
+  "pointer-events-auto grid size-[46px] place-items-center rounded-full bg-white text-ink shadow-[0_8px_24px_-6px_rgba(58,56,54,0.22)] transition-[color,scale] hover:scale-105 hover:text-dusk motion-safe:animate-[pop_160ms_ease-out]";
 
 export function FinishTemplate() {
   const [net] = useState(() => loadCustomNet());
@@ -68,19 +73,22 @@ function Finish({ net }: { net: CustomNet }) {
   const [turned, setTurned] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [windows, setWindows] = useState<Window[]>(start.windows);
+  const [lines, setLines] = useState<InnerLine[]>(start.lines);
+  /** The line picked: its bar and end handles show. */
+  const [pickedLineId, setPickedLine] = useState<string | null>(null);
   /** The page picked: a window can be added to it. */
   const [page, setPage] = useState<string | null>(null);
   /** The window picked: its bar and handles show. */
   const [picked, setPicked] = useState<string | null>(null);
   /** The stage's size in px, to set the bars over the page picked. */
   const [size, setSize] = useState<Vec2>([0, 0]);
-  const copied = useRef<Window | null>(null);
+  const copied = useRef<Window | InnerLine | null>(null);
   /** Screen pixels to a millimetre of the net, so the buttons on a cut keep their size whatever the zoom. */
   const [px, setPx] = useState(4);
   const stage = useRef<SVGSVGElement>(null);
 
   const cuts = innerCuts(shapeOnly);
-  const template: NetTemplate = { ...shapeOnly, tabs, slots: slotsOf(cuts, sides), windows };
+  const template: NetTemplate = { ...shapeOnly, tabs, slots: slotsOf(cuts, sides), windows, lines };
   const edges = classifyEdges(template);
   const faces = new Map(template.faces.map((f) => [f.id, f]));
   const sideOf = (key: string) => {
@@ -92,7 +100,7 @@ function Finish({ net }: { net: CustomNet }) {
 
   /** Keeps the template among the user's own; hands back its slug, or null where storage is full. */
   const save = () => {
-    const kept = keepCustomNet(net, { tabs, sides, windows });
+    const kept = keepCustomNet(net, { tabs, sides, windows, lines });
     if (!kept) {
       setToast("No room left to save it in this browser");
       window.setTimeout(() => setToast(null), 2600);
@@ -181,7 +189,53 @@ function Finish({ net }: { net: CustomNet }) {
     setWindows((ws) => ws.map((w) => (w.id === id ? towards(w, next(w), faces.get(w.face)!) : w)));
   const pick = (w: Window | null) => {
     setPicked(w?.id ?? null);
-    if (w) setPage(w.face);
+    if (w) {
+      setPage(w.face);
+      setPickedLine(null);
+    }
+  };
+
+  // ---- Lines: drawn across the page picked, their ends dragged, kept inside the page's margin.
+  const pickedLine = lines.find((l) => l.id === pickedLineId) ?? null;
+  const pickLine = (l: InnerLine | null) => {
+    setPickedLine(l?.id ?? null);
+    if (l) {
+      setPage(l.face);
+      setPicked(null);
+    }
+  };
+  const changeLine = (id: string, next: (l: InnerLine) => InnerLine) => setLines((ls) => ls.map((l) => (l.id === id ? next(l) : l)));
+  const addLine = (faceId: string, like?: InnerLine) => {
+    const face = faces.get(faceId);
+    if (!face) return;
+    const id = newId("l");
+    let made = newLine(face, id);
+    if (like && like.face === faceId) made = moveOn({ ...like, id }, PASTE_OFFSET, PASTE_OFFSET, face);
+    else if (like) made = { ...made, kind: like.kind };
+    setLines((ls) => [...ls, made]);
+    pickLine(made);
+  };
+  const deleteLine = (id: string) => {
+    setLines((ls) => ls.filter((l) => l.id !== id));
+    setPickedLine(null);
+  };
+  const dragLine = (e: React.PointerEvent, l: InnerLine, mode: LineDrag) => {
+    e.stopPropagation();
+    pickLine(l);
+    const from = toNet(e);
+    const face = faces.get(l.face);
+    if (!from || !face) return;
+    const move = (ev: PointerEvent) => {
+      const p = toNet(ev);
+      if (!p) return;
+      changeLine(l.id, () => (mode === "move" ? moveOn(l, p[0] - from[0], p[1] - from[1], face) : keepOn({ ...l, [mode]: p }, face)));
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
   };
   const addWindow = (faceId: string, like?: Window) => {
     const face = faces.get(faceId);
@@ -250,11 +304,21 @@ function Finish({ net }: { net: CustomNet }) {
     if ((e.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable='true']")) return;
     const mod = e.ctrlKey || e.metaKey;
     const k = e.key.toLowerCase();
-    if (mod && k === "c" && pickedWin) {
-      copied.current = pickedWin;
+    if (mod && k === "c" && (pickedWin || pickedLine)) {
+      copied.current = pickedWin ?? pickedLine;
       e.preventDefault();
     } else if (mod && k === "v" && copied.current) {
-      addWindow(page ?? copied.current.face, copied.current);
+      const c = copied.current;
+      if ("kind" in c) addLine(page ?? c.face, c);
+      else addWindow(page ?? c.face, c);
+      e.preventDefault();
+    } else if (!mod && pickedLine && (e.key === "Delete" || e.key === "Backspace")) {
+      deleteLine(pickedLine.id);
+      e.preventDefault();
+    } else if (!mod && pickedLine && e.key.startsWith("Arrow")) {
+      const step = e.shiftKey ? NUDGE * 5 : NUDGE;
+      const [dx, dy] = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key] ?? [0, 0];
+      changeLine(pickedLine.id, (l) => moveOn(l, dx, dy, faces.get(l.face)!));
       e.preventDefault();
     } else if (!mod && pickedWin && (e.key === "Delete" || e.key === "Backspace")) {
       deleteWindow(pickedWin.id);
@@ -264,8 +328,9 @@ function Finish({ net }: { net: CustomNet }) {
       const [dx, dy] = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key] ?? [0, 0];
       reshape(pickedWin.id, (w) => ({ ...w, x: w.x + dx, y: w.y + dy }));
       e.preventDefault();
-    } else if (e.key === "Escape" && (picked || page)) {
+    } else if (e.key === "Escape" && (picked || pickedLineId || page)) {
       setPicked(null);
+      setPickedLine(null);
       setPage(null);
     }
   };
@@ -320,6 +385,7 @@ function Finish({ net }: { net: CustomNet }) {
                 if (e.target === e.currentTarget) {
                   setPage(null);
                   setPicked(null);
+                  setPickedLine(null);
                 }
               }}
             >
@@ -362,6 +428,7 @@ function Finish({ net }: { net: CustomNet }) {
                 const choose = () => {
                   setPage(face.id);
                   setPicked(null);
+                  setPickedLine(null);
                 };
                 return (
                   <g
@@ -406,6 +473,32 @@ function Finish({ net }: { net: CustomNet }) {
                   {...line}
                 />
               ))}
+
+              {/* Lines inside pages, each in its own style; a wide band under it to catch the pointer. */}
+              {lines.map((l) => {
+                const style = LINE_STYLE[l.kind];
+                const xy = { x1: l.a[0], y1: l.a[1], x2: l.b[0], y2: l.b[1] };
+                return (
+                  <g key={l.id} className="cursor-move" onPointerDown={(e) => dragLine(e, l, "move")}>
+                    <line {...xy} {...hit} />
+                    <line
+                      {...xy}
+                      role="button"
+                      aria-label={`${KIND_NAME[l.kind]} on page ${pageNo(l.face)}`}
+                      aria-pressed={pickedLineId === l.id}
+                      data-line={l.id}
+                      data-kind={l.kind}
+                      tabIndex={0}
+                      onFocus={() => pickLine(l)}
+                      stroke={style.like === "fold" ? DUSK : INK}
+                      strokeDasharray={style.like === "fold" ? "5 4" : (style.screen ?? undefined)}
+                      strokeLinecap="round"
+                      className="outline-none"
+                      {...line}
+                    />
+                  </g>
+                );
+              })}
 
               {/* Folds, dashed. */}
               {edges
@@ -493,22 +586,23 @@ function Finish({ net }: { net: CustomNet }) {
 
               {top}
               {pickedWin && <WindowHandles win={pickedWin} px={px} onDrag={(e, mode) => startDrag(e, pickedWin, mode)} />}
+              {pickedLine && <LineHandles line={pickedLine} px={px} onDrag={(e, mode) => dragLine(e, pickedLine, mode)} />}
             </svg>
             {page && barAt && (
               <div className="pointer-events-none absolute z-10 -translate-x-1/2" style={barAt}>
                 {pickedWin ? (
                   <WindowBar win={pickedWin} onShape={(shape) => reshape(pickedWin.id, (w) => ({ ...w, shape }))} onDelete={() => deleteWindow(pickedWin.id)} />
+                ) : pickedLine ? (
+                  <LineBar line={pickedLine} onKind={(kind) => changeLine(pickedLine.id, (l) => ({ ...l, kind }))} onDelete={() => deleteLine(pickedLine.id)} />
                 ) : (
-                  <button
-                    type="button"
-                    aria-label="Add window"
-                    data-tip="Add window"
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={() => addWindow(page)}
-                    className="pointer-events-auto grid size-[46px] place-items-center rounded-full bg-white text-ink shadow-[0_8px_24px_-6px_rgba(58,56,54,0.22)] transition-[color,scale] hover:scale-105 hover:text-dusk motion-safe:animate-[pop_160ms_ease-out]"
-                  >
-                    <AddWindowIcon />
-                  </button>
+                  <div className="flex gap-2">
+                    <button type="button" aria-label="Add window" data-tip="Add window" onPointerDown={(e) => e.stopPropagation()} onClick={() => addWindow(page)} className={addButton}>
+                      <AddWindowIcon />
+                    </button>
+                    <button type="button" aria-label="Add line" data-tip="Add line" onPointerDown={(e) => e.stopPropagation()} onClick={() => addLine(page)} className={addButton}>
+                      <AddLineIcon />
+                    </button>
+                  </div>
                 )}
               </div>
             )}

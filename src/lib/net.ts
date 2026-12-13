@@ -4,6 +4,7 @@
 // Each face folds about the edge it shares with its parent by `fold` degrees,
 // which is enough to compute the finished 3D object from the flat net.
 
+import type { InnerLine } from "./lines";
 import type { Window } from "./windows";
 
 export type Vec2 = [number, number];
@@ -37,6 +38,8 @@ export type NetTemplate = {
   slots?: Slot[];
   /** Shapes cut out of pages, so the inside shows once folded. */
   windows?: Window[];
+  /** Lines inside pages: slits, perforations, half cuts and creases. */
+  lines?: InnerLine[];
 };
 
 export type EdgeRef = { face: string; edge: number; a: Vec2; b: Vec2 };
