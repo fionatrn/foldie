@@ -63,7 +63,7 @@ export default function About() {
                 fill
                 placeholder="blur"
                 sizes="(min-width: 1024px) 400px, 90vw"
-                className="object-cover object-[50%_35%]"
+                className="origin-bottom scale-[1.2] object-cover object-[50%_35%]"
               />
             </div>
             <figcaption id="me" className="py-3 font-display text-[26px] leading-[32px] text-ink sm:text-[52px] sm:leading-[60px] short:text-[44px] short:leading-[52px] sm:max-lg:pb-2 sm:max-lg:pt-[9px] sm:max-lg:text-center sm:max-lg:text-[33px] sm:max-lg:leading-[39px]">
