@@ -15,7 +15,8 @@ import { Steps } from "@/components/Steps";
 import { TurnHint } from "@/components/TurnHint";
 import { iconStroke } from "@/lib/line";
 import { CUSTOM_NET_KEY, textOn, type Design } from "@/lib/design";
-import { classifyEdges, foldTree, samePlane, seamEdges } from "@/lib/net";
+import { classifyEdges, samePlane, seamEdges } from "@/lib/net";
+import { addPiece, netPieces } from "@/lib/pieces";
 import {
   cubeCustomNet,
   customToTemplate,
@@ -159,7 +160,7 @@ export function NetEditor() {
     if (!cells.length) return;
     const next = removePages(net, cells);
     if (!Object.keys(next.pages).length) return flash("A net needs at least one page");
-    if (foldTree(customToTemplate(next)).size < Object.keys(next.pages).length) return flash("That would cut the net in two");
+    if (netPieces(customToTemplate(next)).length > netPieces(template).length) return flash("That would cut the net in two");
     setNet(next);
     setPicked([]);
   };
@@ -526,6 +527,26 @@ export function NetEditor() {
                 {/* A cube, drawn by hand like the rubber beside it */}
                 <path d="M16 5.4C19.6 7.2 23.1 9 26.6 10.8C26.5 14.6 26.7 18.4 26.6 22.1C23.1 23.9 19.6 25.6 16 27.4C12.5 25.7 8.9 23.9 5.4 22.1C5.5 18.4 5.3 14.6 5.4 10.8C8.9 9 12.5 7.2 16 5.4Z" />
                 <path d="M5.4 10.8C8.9 12.6 12.5 14.4 16 16.2C19.6 14.4 23.1 12.6 26.6 10.8M16 16.2C15.9 19.9 16.1 23.7 16 27.4" />
+              </Icon>
+            </button>
+            <button
+              type="button"
+              aria-label="Add piece"
+              data-tip="Add piece"
+              onClick={() => {
+                const made = addPiece(net);
+                setNet(made.net);
+                setPicked([made.id]);
+                setCorner(null);
+                setEdge(null);
+              }}
+              className={round}
+            >
+              <Icon size={30} grid={32}>
+                {/* A second piece of card beside the first, drawn by hand */}
+                <path d="M5.2 8.6C8.6 8.5 12 8.7 15.4 8.6C15.5 13.2 15.3 17.8 15.4 22.4C12 22.5 8.6 22.3 5.2 22.4C5.3 17.8 5.1 13.2 5.2 8.6Z" />
+                <path d="M19.6 14.2C22.2 14.1 24.4 14.3 26.8 14.2C26.9 16.8 26.7 19.6 26.8 22.4C24.4 22.5 22.2 22.3 19.6 22.4C19.7 19.6 19.5 16.8 19.6 14.2Z" />
+                <path d="M23.2 5.4v5.4M20.5 8.1h5.4" />
               </Icon>
             </button>
             <button

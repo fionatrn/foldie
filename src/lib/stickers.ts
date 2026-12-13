@@ -1,6 +1,8 @@
 // The stickers a page can carry: little drawings in the hand of the app's own icons, fine ink lines
 // with soft corners and round ends, on a 32 grid. Stroked in one ink; nothing is filled.
 
+import { BOOTH_STICKERS } from "./boothStickers";
+
 export const STICKER_GRID = 32;
 
 /** A sticker's line, as a share of its shorter side: as fine as the app's own icons. */
@@ -79,6 +81,7 @@ export const STICKERS = [
       "M10.9 11.3C15.8 14.4 21.2 18.6 27.2 23.8M10.9 20.7C15.8 17.6 21.2 13.4 27.2 8.2",
     ],
   },
+  ...BOOTH_STICKERS,
 ] as const;
 
 export type StickerId = (typeof STICKERS)[number]["id"];

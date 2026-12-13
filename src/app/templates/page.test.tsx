@@ -23,11 +23,11 @@ describe("templates page", () => {
     window.location.hash = "";
   });
 
-  it("shows the five templates, in Figma order, on the first shelf", () => {
+  it("shows the built-in templates, in Figma order, on the first shelf", () => {
     render(<TemplatesPage />);
     expect(screen.getByRole("tab", { name: "Templates" })).toHaveAttribute("aria-selected", "true");
     const choices = within(screen.getByRole("tabpanel")).getAllByRole("button");
-    const names = ["Cube", "Gift box", "Little house", "Pyramid", "Tent card"];
+    const names = ["Cube", "Gift box", "Little house", "Pyramid", "Tent card", "Photo booth"];
     expect(choices).toHaveLength(names.length);
     names.forEach((name, i) => expect(choices[i]).toHaveAccessibleName(name));
     expect(screen.queryByRole("link", { name: /create your own/i })).toBeNull();
