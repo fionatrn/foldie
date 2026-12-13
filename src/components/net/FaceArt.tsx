@@ -1,4 +1,4 @@
-import { accentOn, fontOf, inkOn, PHOTO_COVER, type FaceDesign, type LabelElement, type StickerElement, type TextElement } from "@/lib/design";
+import { accentOn, AWNING_STRIPE, fontOf, inkOn, PHOTO_COVER, type FaceDesign, type LabelElement, type StickerElement, type TextElement } from "@/lib/design";
 import { labelText, photoBox, textBox } from "@/lib/elements";
 import { labelOf } from "@/lib/labels";
 import { artFrame, type Face, type Vec2 } from "@/lib/net";
@@ -69,9 +69,9 @@ function Pattern({ id, w, h, color }: { id: FaceDesign["pattern"]; w: number; h:
           />,
         );
   } else if (id === "awning") {
-    // Wide stripes straight down the page, as on a shop's awning.
-    const g = 8;
-    for (let x = x0 - (((w / 2) % (g * 2)) + g / 2), i = 0; x < w / 2; x += g * 2, i++)
+    // Wide stripes straight down the page, as on a shop's awning, one right in its middle.
+    const g = AWNING_STRIPE;
+    for (let x = -g / 2 - g * 2 * Math.ceil(w / 2 / (g * 2)); x < w / 2; x += g * 2)
       els.push(<rect key={x} x={x} y={-h} width={g} height={h * 2} fill={color} opacity={0.9} />);
   } else if (id === "ribbon" || id === "ribbon-cross") {
     els.push(<rect key="v" x={-5} y={-h} width={10} height={h * 2} fill={color} opacity={0.9} />);

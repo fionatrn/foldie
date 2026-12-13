@@ -1,6 +1,6 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { PATTERNS, type PatternId } from "@/lib/design";
+import { AWNING_STRIPE, PATTERNS, type PatternId } from "@/lib/design";
 import type { Face } from "@/lib/net";
 import { FaceArt } from "./FaceArt";
 
@@ -44,6 +44,11 @@ describe("the new patterns", () => {
     );
     const rects = [...container.querySelectorAll("g g rect")];
     expect(rects.length).toBeGreaterThan(2);
-    for (const r of rects) expect(Number(r.getAttribute("height"))).toBeGreaterThanOrEqual(40);
+    for (const r of rects) {
+      expect(Number(r.getAttribute("height"))).toBeGreaterThanOrEqual(40);
+      expect(Number(r.getAttribute("width"))).toBe(AWNING_STRIPE);
+    }
+    // One stripe right in the page's middle, so a hem of scallops one stripe wide each lines up with them.
+    expect(rects.some((r) => Math.abs(Number(r.getAttribute("x")) + AWNING_STRIPE / 2) < 1e-6)).toBe(true);
   });
 });

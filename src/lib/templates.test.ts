@@ -3,6 +3,7 @@ import { flapId, isFlap, lockSlots, withFlaps } from "./flaps";
 import { elementBox } from "./elements";
 import { apply, artFrame, foldTransforms, netBounds, type Vec3 } from "./net";
 import { fitsOn } from "./windows";
+import { AWNING_STRIPE } from "./design";
 import { EXAMPLE_DESIGNS, getTemplate, TEMPLATES } from "./templates";
 
 /** Every page of the template `slug`, flaps included, folded up: its corners in space, by page. */
@@ -77,7 +78,7 @@ describe("the heart box", () => {
     expect(heart().profiles?.map((p) => p.profile)).toEqual(["thumb"]);
   });
 
-  it("is cut as on the reference: square ears on the side walls, tapered flaps on the lid, a big heart pointing to the tuck", () => {
+  it("is cut as on the reference: square ears on the side walls, tapered flaps on the lid, a big heart standing upright along the lid", () => {
     const tabs = heart().tabs;
     for (const side of ["left", "right"]) {
       const ears = tabs.filter((t) => t.face === side && t.kind === "dust");
@@ -89,8 +90,8 @@ describe("the heart box", () => {
     expect(win.w).toBeGreaterThan(
       0.7 * (Math.max(...lid.points.map((p) => p[0])) - Math.min(...lid.points.map((p) => p[0]))),
     );
-    // The heart's tip points at the lid's tuck flap, its far edge to the left.
-    expect(win.rotate).toBe(90);
+    // Upright as the lid's art is: tall along the lid, its tip towards the front.
+    expect(win.rotate).toBe(lid.upright);
   });
 
   it("has double walls front and back, held by lock tabs in slots in the base", () => {
@@ -159,20 +160,9 @@ describe("the example designs", () => {
     expect(stickers("tea-box")).toEqual(expect.arrayContaining(["teacup", "blossom", "sprig", "fern"]));
     expect(stickers("heart-box")).toEqual(expect.arrayContaining(["bow", "moon", "sparkle", "wreath"]));
     expect(stickers("cake-box")).toEqual(expect.arrayContaining(["cake", "cherries"]));
-    expect(stickers("cake-slice")).toEqual(expect.arrayContaining(["layers", "frame", "wreath"]));
     expect(stickers("carry-box")).toEqual(expect.arrayContaining(["fern", "mushroom", "berries", "clover", "leaf"]));
     expect(stickers("display-box")).toEqual(expect.arrayContaining(["moon", "bow", "sparkle"]));
     expect(stickers("shop-box")).toEqual(expect.arrayContaining(["cherries", "cake"]));
-  });
-
-  it("stretch the cake layers along the slice's side walls", () => {
-    for (const side of ["left", "right"]) {
-      const [layers] = EXAMPLE_DESIGNS["cake-slice"][side].elements.filter(
-        (e) => e.kind === "sticker" && e.sticker === "layers",
-      );
-      const face = getTemplate("cake-slice")!.faces.find((f) => f.id === side)!;
-      expect(elementBox(layers).w).toBeGreaterThan(artFrame(face).w * 0.9);
-    }
   });
 
   it("keep every sticker and text within its page", () => {
@@ -185,31 +175,6 @@ describe("the example designs", () => {
           expect(Math.abs(el.y) + box.h / 2, `${t.slug} ${face.id}`).toBeLessThanOrEqual(h / 2);
         }
       }
-  });
-});
-
-describe("the cake slice", () => {
-  const slice = () => getTemplate("cake-slice")!;
-
-  it("is a wedge: a triangle top and bottom, a wall down each long side and across the back", () => {
-    const tri = slice()
-      .faces.filter((f) => f.points.length === 3)
-      .map((f) => f.id);
-    expect(tri.sort()).toEqual(["base", "lid"]);
-    expect(slice().faces).toHaveLength(5);
-  });
-
-  it("opens at the back: the back wall closes with a tuck flap under the lid", () => {
-    expect(slice().tabs.find((t) => t.face === "back" && t.kind === "tuck")).toBeDefined();
-  });
-
-  it("folds shut, its walls standing straight up round the wedge", () => {
-    const [, , h] = foldsShut("cake-slice");
-    expect(h).toBeGreaterThan(20);
-  });
-
-  it("lies flat on an A4 sheet", () => {
-    expect(fitsA4("cake-slice")).toBe(true);
   });
 });
 
@@ -277,11 +242,26 @@ describe("the display box", () => {
 describe("the shop box", () => {
   const shop = () => getTemplate("shop-box")!;
 
-  it("has a window in its front and an awning with a scalloped hem over it", () => {
+  it("has a window in its front and an awning with a hem of scallops bulging out, edge to edge, one per stripe", () => {
     expect(shop().windows?.map((w) => w.face)).toEqual(["front"]);
-    expect(shop().profiles).toEqual(
-      expect.arrayContaining([expect.objectContaining({ face: "awning", profile: "wave" })]),
-    );
+    const awning = shop().faces.find((f) => f.id === "awning")!;
+    const lid = shop().faces.find((f) => f.id === "lid")!;
+    // The hem is the awning's far side from the lid: on the flat net, above it.
+    const top = Math.min(...lid.points.map((p) => p[1]));
+    const xs = lid.points.map((p) => p[0]);
+    const [left, right] = [Math.min(...xs), Math.max(...xs)];
+    const hem = awning.points.filter((p) => p[1] < top - 1);
+    const rim = Math.max(...hem.map((p) => p[1]));
+    // Bulging out: past the line its scallops meet on, never cut in from it.
+    expect(Math.min(...hem.map((p) => p[1]))).toBeLessThan(rim - AWNING_STRIPE * 0.3);
+    // The points where scallops meet: on that line, from edge to edge, one stripe apart.
+    const meets = hem.filter((p) => Math.abs(p[1] - rim) < 1e-6).map((p) => p[0]);
+    expect(Math.min(...meets)).toBeCloseTo(left);
+    expect(Math.max(...meets)).toBeCloseTo(right);
+    const sorted = [...new Set(meets.map((x) => Math.round(x * 1000) / 1000))].sort((a, b) => a - b);
+    for (let i = 1; i < sorted.length; i++) expect(sorted[i] - sorted[i - 1]).toBeCloseTo(AWNING_STRIPE);
+    // With a stripe in the middle, as the awning pattern draws one.
+    expect((sorted.length - 1) % 2).toBe(1);
   });
 
   it("folds shut, the awning sloping out and down over the front from the lid's edge, its printed side up", () => {

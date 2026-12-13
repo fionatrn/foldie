@@ -1,4 +1,4 @@
-import { labelOn, stickerOn, textOn, type Design, type FaceDesign, type FaceElement, type FontId } from "./design";
+import { AWNING_STRIPE, labelOn, stickerOn, textOn, type Design, type FaceDesign, type FaceElement, type FontId } from "./design";
 import type { LabelId } from "./labels";
 import { apply, artFrame, autoTabs, classifyEdges, foldTransforms, seamEdges, type Face, type Mat, type NetTemplate, type Vec2, type Vec3 } from "./net";
 import type { StickerId } from "./stickers";
@@ -99,7 +99,7 @@ function heartBox(w: number, d: number, h: number): NetTemplate {
       { face: "lid", edge: 2, kind: "dust", shape: "taper", depth: h - 2 },
       { face: "lid", edge: 3, kind: "tuck", shape: "taper", depth: h - 4 },
     ],
-    // Big, its tip pointing at the tuck flap, as on the reference.
+    // Big, upright as the lid's art is.
     windows: [
       {
         id: "heart",
@@ -109,7 +109,7 @@ function heartBox(w: number, d: number, h: number): NetTemplate {
         y: d / 2,
         w: w * 0.75,
         h: w * 0.75,
-        rotate: 90,
+        rotate: 180,
       },
     ],
     profiles: [{ face: "right", edge: 1, profile: "thumb" }],
@@ -159,54 +159,6 @@ function cakeBox(s: number, h: number): NetTemplate {
   };
 }
 
-/** The page standing on edge a→b of a page whose corners run clockwise: a wall `h` mm high, on the far side from that page. */
-function wallOn(a: Vec2, b: Vec2, h: number): { points: Vec2[]; upright: number } {
-  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  const n: Vec2 = [(b[1] - a[1]) / len, -(b[0] - a[0]) / len];
-  const off = (p: Vec2): Vec2 => [p[0] + n[0] * h, p[1] + n[1] * h];
-  // Its art stands up away from the page it stands on.
-  const upright = Math.round(((Math.atan2(n[0], -n[1]) * 180) / Math.PI) * 1000) / 1000;
-  return {
-    points: [b, a, off(a), off(b)],
-    upright: upright === -180 ? 180 : upright,
-  };
-}
-
-/**
- * A slice of cake: a wedge, its tip `angle` degrees, its long sides `len` mm, `h` high. The lid hangs off the right wall and
- * is glued down on the left; the back wall is a door that closes with a tuck flap under the lid.
- */
-function cakeSlice(len: number, angle: number, h: number): NetTemplate {
-  const t = (angle * Math.PI) / 180;
-  // The right side runs along the top, so the right wall faces you; the base below it, its tip at the left.
-  const tip: Vec2 = [0, 0];
-  const right: Vec2 = [len, 0];
-  const left: Vec2 = [len * Math.cos(t), len * Math.sin(t)];
-  const r = wallOn(tip, right, h);
-  const back = wallOn(right, left, h);
-  const l = wallOn(left, tip, h);
-  // The lid: the base folded over the right wall's top edge.
-  const lid: Vec2[] = [tip, right, left].map(([x, y]) => [x, -h - y] as Vec2).reverse();
-  return {
-    slug: "cake-slice",
-    name: "Cake slice",
-    blurb: "A wedge of a box, like a slice of cake.",
-    root: "base",
-    faces: [
-      { id: "base", name: "Base", points: [tip, right, left] },
-      { id: "right", name: "Right", ...r },
-      { id: "back", name: "Back", ...back },
-      { id: "left", name: "Left", ...l },
-      { id: "lid", name: "Lid", points: lid },
-    ],
-    tabs: [
-      { face: "back", edge: 2, kind: "tuck", shape: "taper" },
-      { face: "lid", edge: 2 },
-      { face: "right", edge: 1 },
-    ],
-  };
-}
-
 /**
  * A display box, `w` wide, `h` tall and `d` deep, with an arched window in its front to show what stands inside: the top
  * and back fold over from the front's top edge, the back tucks in behind the base, and the side walls carry ears that
@@ -251,12 +203,22 @@ function displayBox(w: number, h: number, d: number): NetTemplate {
 }
 
 /**
- * A shop box: a carton `w` wide, `d` deep and `h` tall with a window in its front and a striped awning, scalloped along its
- * hem, running on from the lid's front edge and sloping down over the window. The lid folds over from the back; the base
+ * A shop box: a carton `w` wide, `d` deep and `h` tall with a window in its front and a striped awning, its hem a row of
+ * scallops bulging out, one to each stripe, running on from the lid's front edge and sloping down over the window. The lid folds over from the back; the base
  * tucks in at the front.
  */
 function shopBox(w: number, d: number, h: number): NetTemplate {
   const awning = Math.min(d * 0.55, 20);
+  // Its hem: scallops bulging out, one to each of its stripes, from edge to edge.
+  const [x0, y0] = [w + d, -d - awning];
+  const count = Math.round(w / AWNING_STRIPE);
+  const step = w / count;
+  const hem: Vec2[] = [[x0, y0]];
+  for (let k = 0; k < count; k++)
+    for (let i = 1; i <= 8; i++) {
+      const t = i / 8;
+      hem.push([x0 + step * (k + t), i === 8 ? y0 : y0 - step * 0.45 * Math.sin(Math.PI * t)]);
+    }
   return {
     slug: "shop-box",
     name: "Shop box",
@@ -269,7 +231,7 @@ function shopBox(w: number, d: number, h: number): NetTemplate {
       { id: "right", name: "Right", points: rect(2 * w + d, 0, d, h) },
       { id: "lid", name: "Lid", points: rect(w + d, -d, w, d) },
       // Running on out past the front from the lid's edge, then bent down: its printed side stays up.
-      { id: "awning", name: "Awning", points: rect(w + d, -d - awning, w, awning), upright: 180, fold: 50 },
+      { id: "awning", name: "Awning", points: [...hem, [w + d + w, -d], [w + d, -d]], upright: 180, fold: 50 },
       { id: "base", name: "Base", points: rect(0, h, w, d), upright: 180 },
     ],
     tabs: [
@@ -281,7 +243,6 @@ function shopBox(w: number, d: number, h: number): NetTemplate {
       { face: "right", edge: 1 },
     ],
     windows: [{ id: "window", face: "front", shape: "rounded", x: w / 2, y: h * 0.5, w: w * 0.6, h: h * 0.6, rotate: 0 }],
-    profiles: [{ face: "awning", edge: 0, profile: "wave" }],
   };
 }
 
@@ -489,10 +450,9 @@ export const TEMPLATES: NetTemplate[] = [
   teaBox(54, 34, 100),
   heartBox(58, 90, 25),
   cakeBox(80, 40),
-  cakeSlice(95, 40, 40),
   carryBox(50, 70, 40, 16, 26),
   displayBox(60, 84, 36),
-  shopBox(52, 36, 80),
+  shopBox(7 * AWNING_STRIPE, 34, 80),
 ];
 
 export function getTemplate(slug: string) {
@@ -525,9 +485,6 @@ const BUTTER = "#EFD58A";
 /** The tea box's second colour, a soft sage beside the blush, as on a matcha carton; and the deep green its leaves are drawn in. */
 const SAGE = "#BFD1B5";
 const MOSS = "#55704C";
-/** The cake slice's sponge and cream, and the chocolate its layers are drawn in. */
-const CREAM = "#F6E7D2";
-const COCOA = "#7A4E2D";
 /** The display box's dusty rose, and the deeper rose its bows and moons are drawn in. */
 const ROSE = "#ECD4CC";
 const ROSEWOOD = "#9A615B";
@@ -640,17 +597,6 @@ const EXAMPLE_SKETCHES: Record<string, Record<string, Sketch>> = {
     back: f(BLUSH, "hearts"),
     left: f(BLUSH, "stripes", undefined, { stickers: [dab("cherries", 0, 0, 0.55, -8)] }),
     right: f(BLUSH, "stripes", undefined, { stickers: [dab("cake", 0, 0, 0.55)] }),
-  },
-  "cake-slice": {
-    // After the slice of cake: sponge and cream down the sides, a striped back with a framed note, a leafy heart on top.
-    base: f(MIST),
-    right: f(CREAM, "none", undefined, { stickers: [dab("layers", 0, 0.06, [0.96, 0.84], 0, COCOA)] }),
-    left: f(CREAM, "none", undefined, { stickers: [dab("layers", 0, 0.06, [0.96, 0.84], 0, COCOA)] }),
-    back: f(MIST, "stripes", undefined, {
-      words: [{ text: "for you", size: 0.17, font: "script", ink: DUSK }],
-      stickers: [dab("frame", 0, 0, [0.62, 0.84], 0, DUSK)],
-    }),
-    lid: f(PAPER, "none", undefined, { stickers: [dab("wreath", 0, 0, 0.5, 0, DUSK)] }),
   },
   "carry-box": {
     // After the botanical carry box: powder blue, fine blue line drawings of woodland plants.
