@@ -1,6 +1,7 @@
 import { BLANK_FACE, type Design } from "@/lib/design";
 import { classifyEdges, netBounds, tabPolygon, tabSides, type NetTemplate } from "@/lib/net";
 import { LINE } from "@/lib/line";
+import { windowPath } from "@/lib/windows";
 import { FaceArt } from "./FaceArt";
 
 type Props = {
@@ -98,7 +99,12 @@ export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSe
           })}
           className={onSelect ? "cursor-pointer outline-none [&:focus-visible>.face-hover]:opacity-100 [&:hover>.face-hover]:opacity-100" : undefined}
         >
-          <FaceArt face={face} design={design[face.id] ?? BLANK_FACE} clipId={`${idPrefix}-${face.id}`} />
+          <FaceArt
+            face={face}
+            design={design[face.id] ?? BLANK_FACE}
+            clipId={`${idPrefix}-${face.id}`}
+            holes={net.windows?.filter((w) => w.face === face.id).map(windowPath)}
+          />
           {veil(face.points.map((p) => p.join(",")).join(" "), !!focus && face.id !== focus)}
           {onSelect && (
             <polygon
@@ -122,6 +128,11 @@ export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSe
           strokeLinecap="round"
           {...line}
         />
+      ))}
+
+      {/* Windows: cut out like the outline, solid. */}
+      {net.windows?.map((w) => (
+        <path key={`window-${w.id}`} data-window={w.id} d={windowPath(w)} fill="none" stroke="#3A3836" strokeLinejoin="round" {...line} />
       ))}
 
       {/* Cuts inside pages, where another page goes through: dashed like a fold, in the cut's colour. */}

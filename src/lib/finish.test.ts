@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { CUSTOM_NET_KEY } from "./design";
-import { finishedTemplate, getSaved, innerCuts, keepCustomNet, loadCustomNet, loadSaved, slotsOf } from "./finish";
+import { finishedTemplate, finishFrom, getSaved, innerCuts, keepCustomNet, loadCustomNet, loadSaved, savedToTemplate, slotsOf } from "./finish";
 import { autoTabs } from "./net";
 import type { NetTemplate, Vec2 } from "./net";
-import { cubeCustomNet, customToTemplate } from "./templates";
+import { cubeCustomNet, customToTemplate, removePages } from "./templates";
+import type { Window } from "./windows";
 
 const rect = (x: number, y: number, w: number, h: number): Vec2[] => [
   [x, y],
@@ -81,5 +82,31 @@ describe("keepCustomNet", () => {
     keepCustomNet({ ...kept, name: "Box" });
     expect(loadSaved()).toHaveLength(1);
     expect(getSaved(kept.id!)).toMatchObject({ tabs: [], net: { name: "Box" } });
+  });
+});
+
+describe("windows kept with a template", () => {
+  beforeEach(() => localStorage.clear());
+  const heart = (face: string): Window => ({ id: "w1", face, shape: "heart", x: 125, y: 125, w: 20, h: 20, rotate: 0 });
+
+  it("are saved with it and cut in the template it is designed and printed from", () => {
+    const net = cubeCustomNet();
+    const kept = keepCustomNet(net, { tabs: [], sides: {}, windows: [heart("c2_2")] })!;
+    expect(savedToTemplate(getSaved(kept.id!)!).windows).toEqual([heart("c2_2")]);
+  });
+
+  it("come back when the template is finished again", () => {
+    const kept = keepCustomNet(cubeCustomNet(), { tabs: [], sides: {}, windows: [heart("c2_2")] })!;
+    expect(finishFrom(kept).windows).toEqual([heart("c2_2")]);
+  });
+
+  it("go with their page when it is taken out of the net, the others stay", () => {
+    const kept = keepCustomNet(cubeCustomNet(), { tabs: [], sides: {}, windows: [heart("c2_2"), { ...heart("c2_1"), id: "w2", y: 75 }] })!;
+    expect(finishFrom(removePages(kept, ["c2_1"])).windows).toEqual([heart("c2_2")]);
+  });
+
+  it("are none on a template saved before there were windows", () => {
+    const kept = keepCustomNet(cubeCustomNet(), { tabs: [], sides: {} })!;
+    expect(savedToTemplate(getSaved(kept.id!)!).windows).toEqual([]);
   });
 });

@@ -4,6 +4,8 @@
 // Each face folds about the edge it shares with its parent by `fold` degrees,
 // which is enough to compute the finished 3D object from the flat net.
 
+import type { Window } from "./windows";
+
 export type Vec2 = [number, number];
 export type Vec3 = [number, number, number];
 
@@ -33,6 +35,8 @@ export type NetTemplate = {
   tabs: Tab[];
   /** Cuts inside pages, drawn dashed: where pages pass through each other once folded. */
   slots?: Slot[];
+  /** Shapes cut out of pages, so the inside shows once folded. */
+  windows?: Window[];
 };
 
 export type EdgeRef = { face: string; edge: number; a: Vec2; b: Vec2 };
