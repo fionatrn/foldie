@@ -14,12 +14,12 @@ import { TurnHint } from "@/components/TurnHint";
 import { textOn, type Design } from "@/lib/design";
 import { finishFrom, innerCuts, keepCustomNet, loadCustomNet, savedSlug, slotsOf, type CutSides } from "@/lib/finish";
 import { ICON_LINE, LINE } from "@/lib/line";
-import { bounds, centroid, classifyEdges, netBounds, tabPolygon, tabSides, type NetTemplate, type Tab, type Vec2 } from "@/lib/net";
+import { bounds, centroid, classifyEdges, flapDepth, flapPolygon, netBounds, tabOf, tabPolygon, tabSides, type NetTemplate, type Tab, type Vec2 } from "@/lib/net";
 import { customToTemplate, newId, type CustomNet } from "@/lib/templates";
 import { newWindow, towards, windowPath, type Window } from "@/lib/windows";
 import { NUMBER } from "../NetStage";
 import { AddWindowIcon, WindowBar, WindowHandles, type WindowDrag } from "./WindowTools";
-import { EdgeBar } from "./EdgeTools";
+import { AddFlapButton, EdgeBar, FlapBar, type FlapChoice } from "./EdgeTools";
 import { AddLineIcon, KIND_NAME, LineBar, LineHandles, type LineDrag } from "./LineTools";
 import { shapedPages, type EdgeProfile, type EdgeShape } from "@/lib/edges";
 import { keepOn, LINE_STYLE, moveOn, newLine, type InnerLine } from "@/lib/lines";
@@ -111,6 +111,23 @@ function Finish({ net }: { net: CustomNet }) {
     setPicked(null);
     setPickedLine(null);
   };
+  /** Puts flap `kind` on edge `edge` of page `face`, or takes its flap away; a depth of its own only where given. */
+  const setFlap = (face: string, edge: number, kind: FlapChoice | "none", depth?: number) =>
+    setTabs((ts) => {
+      const rest = ts.filter((t) => !(t.face === face && t.edge === edge));
+      if (kind === "none") return rest;
+      return [...rest, { face, edge, ...(kind !== "glue" && { kind }), ...(depth && { depth }) }];
+    });
+  /** Changes the flap on edge `edge` of page `face`, its kind kept; a field set to undefined is dropped. */
+  const changeTab = (face: string, edge: number, change: Partial<Tab>) =>
+    setTabs((ts) =>
+      ts.map((t) => {
+        if (t.face !== face || t.edge !== edge) return t;
+        const next: Tab = { ...t, ...change };
+        for (const k of Object.keys(next) as (keyof Tab)[]) if (next[k] === undefined) delete next[k];
+        return next;
+      }),
+    );
   const toggleTab = (face: string, edge: number) =>
     setTabs((ts) => (ts.some((t) => t.face === face && t.edge === edge) ? ts.filter((t) => !(t.face === face && t.edge === edge)) : [...ts, { face, edge }]));
 
@@ -424,10 +441,12 @@ function Finish({ net }: { net: CustomNet }) {
                   const on = hover === k;
                   const has = e.kind === "tab";
                   if (!has && !on) return null;
-                  const tab = tabPolygon(faces.get(e.face)!, e.a, e.b);
+                  const tab = has ? flapPolygon(faces.get(e.face)!, tabOf(template, e), e.a, e.b) : tabPolygon(faces.get(e.face)!, e.a, e.b);
                   return (
                     <g
                       key={`tab-${k}`}
+                      data-flap={has ? `${e.face}:${e.edge}` : undefined}
+                      data-kind={has ? (tabOf(template, e).kind ?? "glue") : undefined}
                       className="cursor-pointer"
                       onPointerEnter={() => setHover(k)}
                       onPointerLeave={() => setHover((h) => (h === k ? null : h))}
@@ -543,7 +562,7 @@ function Finish({ net }: { net: CustomNet }) {
                   const on = hover === k;
                   const has = e.kind === "tab";
                   const xy = { x1: e.a[0], y1: e.a[1], x2: e.b[0], y2: e.b[1] };
-                  const tab = on ? tabPolygon(faces.get(e.face)!, e.a, e.b) : null;
+                  const tab = on ? (has ? flapPolygon(faces.get(e.face)!, tabOf(template, e), e.a, e.b) : tabPolygon(faces.get(e.face)!, e.a, e.b)) : null;
                   const flip = () => toggleTab(e.face, e.edge);
                   const choose = () => pickEdge(e.face, e.edge);
                   const run = !has ? shaped.get(e.face)?.runs[e.edge] : undefined;
@@ -557,7 +576,14 @@ function Finish({ net }: { net: CustomNet }) {
                       {...live(k, `Page ${pageNo(e.face)}, edge ${e.edge + 1}`, choose, has ? flip : undefined)}
                       onPointerDown={choose}
                     >
-                      {tab && float(k, has ? knob(centroid(tab), BIN, "Delete glue tab", flip, "delete") : knob(centroid(tab), PLUS, "Add glue tab", flip, "add"))}
+                      {tab &&
+                        float(
+                          k,
+                          has
+                            ? knob(centroid(tab), BIN, "Delete flap", flip, "delete")
+                            : // Added, the edge is picked too: its bar offers the other flaps and the depth.
+                              knob(centroid(tab), PLUS, "Add flap", () => (flip(), choose()), "add"),
+                        )}
                       {has ? (
                         <line {...xy} stroke={on ? DEL : DUSK} strokeDasharray="5 4" strokeLinecap="round" {...line} />
                       ) : run && run.length > 2 ? (
@@ -643,8 +669,24 @@ function Finish({ net }: { net: CustomNet }) {
                   (() => {
                     const [f, n] = pickedEdge.split(":");
                     const edge = Number(n);
-                    const cutHere = edges.some((e) => e.face === f && e.edge === edge && e.kind === "cut");
-                    return <EdgeBar profile={profileOf(f, edge)} cut={cutHere} onProfile={(p) => setProfile(f, edge, p)} />;
+                    const at = edges.find((e) => e.face === f && e.edge === edge);
+                    if (!at) return null;
+                    const tab = at.kind === "tab" ? tabOf(template, at) : null;
+                    const len = Math.hypot(at.b[0] - at.a[0], at.b[1] - at.a[1]);
+                    return tab ? (
+                      <FlapBar
+                        flap={tab.kind ?? "glue"}
+                        depth={flapDepth(tab, len)}
+                        onFlap={(kind) => setFlap(f, edge, kind)}
+                        onDepth={(mm) => changeTab(f, edge, { depth: mm })}
+                        onMirror={() => changeTab(f, edge, tab.mirror ? { mirror: undefined } : { mirror: true })}
+                        onDelete={() => setFlap(f, edge, "none")}
+                      />
+                    ) : (
+                      <EdgeBar profile={profileOf(f, edge)} cut={at.kind === "cut"} onProfile={(p) => setProfile(f, edge, p)}>
+                        {at.kind === "cut" && <AddFlapButton onAdd={() => setFlap(f, edge, "glue")} />}
+                      </EdgeBar>
+                    );
                   })()
                 ) : pickedWin ? (
                   <WindowBar win={pickedWin} onShape={(shape) => reshape(pickedWin.id, (w) => ({ ...w, shape }))} onDelete={() => deleteWindow(pickedWin.id)} />

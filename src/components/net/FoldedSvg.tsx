@@ -8,6 +8,7 @@ import { flattenPath } from "@/lib/flatten";
 import { apply, artFrame, camera, foldTransforms, mul, type Mat, type NetTemplate, type Vec2, type Vec3 } from "@/lib/net";
 import { LINE } from "@/lib/line";
 import { shapedPages } from "@/lib/edges";
+import { isFlap, withFlaps } from "@/lib/flaps";
 import { LINE_STYLE } from "@/lib/lines";
 import { cm } from "@/lib/paper";
 import { windowOutline, windowPath } from "@/lib/windows";
@@ -119,7 +120,7 @@ function useSize() {
  * straight however the shape is turned, and its edge, shade and click area are drawn over it.
  */
 export function FoldedSvg({
-  net,
+  net: flat,
   design,
   idPrefix,
   progress = 1,
@@ -134,6 +135,14 @@ export function FoldedSvg({
   backs,
   measure,
 }: Props) {
+  // Tuck and dust flaps fold in as sides of their own.
+  const net = withFlaps(flat);
+  /** A side's design: a flap is printed in its page's colour and pattern, and nothing more. */
+  const ownerOf = (id: string) => (isFlap(id) ? id.slice(0, id.indexOf("~")) : id);
+  const designOf = (id: string) => {
+    const own = design[ownerOf(id)] ?? BLANK_FACE;
+    return isFlap(id) ? { ...BLANK_FACE, fill: own.fill, pattern: own.pattern } : own;
+  };
   const transforms = foldTransforms(net, progress);
   const cam = view ?? camera(yaw, pitch);
 
@@ -235,7 +244,7 @@ export function FoldedSvg({
     const plane: Mat3 = [m[0], m[1], m[3], m[4], m[5], m[7], m[8], m[9], m[11]];
     const map = mul3(flipY, eyeAt.homography(plane));
     const { cx, cy, rot } = artFrame(face);
-    return inkLines(design[face.id] ?? BLANK_FACE).map((l) => {
+    return inkLines(designOf(face.id)).map((l) => {
       const toNet = (p: Vec2) => place(place(p, l.x, l.y, l.rotate), cx, cy, rot);
       const d = flattenPath(l.d)
         .map((r) => r.points.map((p, i) => `${i ? "L" : "M"}${through(map, toNet(p)).join(",")}`).join("") + (r.closed ? "Z" : ""))
@@ -249,7 +258,7 @@ export function FoldedSvg({
 
   /** The text or sticker under a click on a side: the click taken back through the perspective onto the face's upright frame. */
   const elementUnder = (face: NetTemplate["faces"][number], m: Mat, e: MouseEvent) => {
-    const elements = (design[face.id] ?? BLANK_FACE).elements;
+    const elements = designOf(face.id).elements;
     const r = stage.current?.getBoundingClientRect();
     if (!elements.length || !r) return undefined;
     const plane: Mat3 = [m[0], m[1], m[3], m[4], m[5], m[7], m[8], m[9], m[11]];
@@ -271,7 +280,7 @@ export function FoldedSvg({
           const poly = screen.map((p) => p.join(",")).join(" ");
           const art = front ? artPlace(face, m) : null;
           const whole = piece.edges.every(Boolean);
-          const faded = selected && selected !== face.id;
+          const faded = selected && selected !== ownerOf(face.id);
           // A side's window outlines go with its first part.
           const firstPart = pieces.findIndex((p) => p.side === piece.side) === k;
           // The part of the side, and within it the side as cut: its shaped outline, its windows left open.
@@ -299,7 +308,7 @@ export function FoldedSvg({
                     >
                       <FaceArt
                         face={face}
-                        design={design[face.id] ?? BLANK_FACE}
+                        design={designOf(face.id)}
                         clipId={`${idPrefix}-${id}`}
                         lines={false}
                         holes={net.windows?.filter((w) => w.face === face.id).map(windowPath)}
@@ -313,7 +322,7 @@ export function FoldedSvg({
                     xmlns="http://www.w3.org/2000/svg"
                   >
                     <g
-                      onClick={onSelect ? (e) => onSelect(face.id, front ? elementUnder(face, m, e) : undefined) : undefined}
+                      onClick={onSelect ? (e) => onSelect(ownerOf(face.id), front ? elementUnder(face, m, e) : undefined) : undefined}
                       className={onSelect ? "pointer-events-auto cursor-pointer" : undefined}
                     >
                       {!front && <polygon points={poly} fill={backs?.[face.id] ?? "#F3F1EE"} />}

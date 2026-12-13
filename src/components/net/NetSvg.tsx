@@ -1,5 +1,5 @@
 import { BLANK_FACE, type Design } from "@/lib/design";
-import { classifyEdges, netBounds, tabPolygon, tabSides, type NetTemplate } from "@/lib/net";
+import { classifyEdges, flapPolygon, netBounds, tabOf, tabSides, type NetTemplate } from "@/lib/net";
 import { LINE } from "@/lib/line";
 import { shapedPages } from "@/lib/edges";
 import { LINE_STYLE } from "@/lib/lines";
@@ -72,11 +72,20 @@ export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSe
       {edges
         .filter((e) => e.kind === "tab")
         .map((e) => {
-          const tab = tabPolygon(faces.get(e.face)!, e.a, e.b);
+          const face = faces.get(e.face)!;
+          const t = tabOf(net, e);
+          const kind = t.kind ?? "glue";
+          const tab = flapPolygon(face, t, e.a, e.b);
           const points = tab.map((p) => p.join(",")).join(" ");
+          const own = design[e.face] ?? BLANK_FACE;
           return (
-            <g key={`tab-${e.face}-${e.edge}`}>
-              <polygon points={points} fill="#FFFFFF" />
+            <g key={`tab-${e.face}-${e.edge}`} data-flap={`${e.face}:${e.edge}`} data-kind={kind}>
+              {/* Every flap takes its page's background, its colour and pattern: printed on as the page is. */}
+              <FaceArt
+                face={{ id: `${e.face}~${e.edge}`, name: face.name, points: tab, upright: face.upright }}
+                design={{ ...BLANK_FACE, fill: own.fill, pattern: own.pattern }}
+                clipId={`${idPrefix}-flap-${e.face}-${e.edge}`}
+              />
               <polyline
                 points={tabSides(tab).map((p) => p.join(",")).join(" ")}
                 fill="none"

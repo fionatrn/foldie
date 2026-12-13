@@ -22,7 +22,11 @@ export type Face = {
   fold?: number;
 };
 
-export type Tab = { face: string; edge: number };
+/** What an outer edge carries: a glue tab, a tuck flap (a tongue that tucks into the box) or a dust flap (under a tuck flap). */
+export type FlapKind = "glue" | "tuck" | "dust";
+
+/** A flap on an outer edge of a page: a glue tab unless `kind` says otherwise, `depth` mm deep where not its own size. */
+export type Tab = { face: string; edge: number; kind?: FlapKind; depth?: number; mirror?: boolean };
 
 /** A cut inside a page, from a to b on the flat net, where another page passes through it once folded. */
 export type Slot = { face: string; a: Vec2; b: Vec2 };
@@ -136,6 +140,67 @@ export function tabPolygon(face: Face, a: Vec2, b: Vec2, depth = 8): Vec2[] {
   ];
 }
 
+/** How far (mm) a tuck flap's shoulders step in, just off its fold. */
+export const SHOULDER = 1.5;
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
+
+/** How deep (mm) a flap of its kind stands off an edge `len` mm long, where it is not given a depth of its own. */
+export function flapDepth(tab: Tab, len: number): number {
+  if (tab.depth) return tab.depth;
+  if (tab.kind === "tuck") return clamp(len * 0.3, 8, 20);
+  if (tab.kind === "dust") return clamp(len * 0.7, 6, 60);
+  return Math.min(8, len * 0.35);
+}
+
+/** The corners at `at` of `poly` rounded off with radius `r`, each as a curve. */
+function roundCorners(poly: Vec2[], at: number[], r: number): Vec2[] {
+  const n = poly.length;
+  const STEPS = 8;
+  return poly.flatMap((p, i) => {
+    if (!at.includes(i)) return [p];
+    const [prev, next] = [poly[(i - 1 + n) % n], poly[(i + 1) % n]];
+    const toward = (q: Vec2): Vec2 => {
+      const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+      const k = Math.min(r, l / 2) / l;
+      return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
+    };
+    const [p0, p2] = [toward(prev), toward(next)];
+    return Array.from({ length: STEPS + 1 }, (_, s) => {
+      const t = s / STEPS;
+      const [u, v, w] = [(1 - t) * (1 - t), 2 * (1 - t) * t, t * t];
+      return [u * p0[0] + v * p[0] + w * p2[0], u * p0[1] + v * p[1] + w * p2[1]] as Vec2;
+    });
+  });
+}
+
+/**
+ * The flap `tab` along edge a→b of `face`, outside the page, its base the edge: a glue tab's trapezoid; a tuck flap's
+ * tongue, as wide as the edge, its tip's corners well rounded; or a dust flap, narrowing towards its rounded tip.
+ */
+export function flapPolygon(face: Face, tab: Tab, a: Vec2, b: Vec2): Vec2[] {
+  const kind = tab.kind ?? "glue";
+  if (kind === "glue") return tabPolygon(face, a, b, tab.depth ?? 8);
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const e: Vec2 = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+  let n: Vec2 = [-e[1], e[0]];
+  const c = centroid(face.points);
+  const mid: Vec2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  if ((c[0] - mid[0]) * n[0] + (c[1] - mid[1]) * n[1] > 0) n = [-n[0], -n[1]];
+  const d = flapDepth(tab, len);
+  const at = (s: number, h: number): Vec2 => [a[0] + e[0] * s + n[0] * h, a[1] + e[1] * s + n[1] * h];
+  if (kind === "tuck") {
+    // Shoulders: just off the fold the tongue steps in a little each side, and catches once tucked in.
+    const sh = Math.min(SHOULDER, len * 0.05, d * 0.2);
+    const tongue: Vec2[] = [a, b, at(len, sh), at(len - sh, sh), at(len - sh, d), at(sh, d), at(sh, sh), at(0, sh)];
+    return roundCorners(tongue, [4, 5], Math.min(d * 0.6, (len - sh * 2) * 0.3));
+  }
+  // A dust flap as on a carton: square to the edge at its end b, slanting in from its end a (mirrored, the other way), its tip rounded.
+  const r = Math.min(d * 0.2, len * 0.1, 4);
+  if (tab.mirror) return roundCorners([a, b, at(len, d * 0.2), at(len * 0.65, d), at(0, d)], [3, 4], r);
+  return roundCorners([a, b, at(len, d), at(len * 0.35, d), at(0, d * 0.2)], [2, 3], r);
+}
+
 /**
  * A tab's outline without its base: the base is the fold line, drawn dashed on
  * its own, and a solid stroke under the dashes would make that fold look heavier.
@@ -145,12 +210,17 @@ export function tabSides(tab: Vec2[]): Vec2[] {
   return [b, ...rest, a];
 }
 
+/** The tab on edge `e`, as the net lists it. */
+export function tabOf(net: Pick<NetTemplate, "tabs">, e: { face: string; edge: number }): Tab {
+  return net.tabs.find((t) => t.face === e.face && t.edge === e.edge) ?? { face: e.face, edge: e.edge };
+}
+
 export function netBounds(net: Pick<NetTemplate, "faces" | "tabs">) {
   const pts: Vec2[] = [];
   const faces = new Map(net.faces.map((f) => [f.id, f]));
   for (const f of net.faces) pts.push(...f.points);
   for (const e of classifyEdges(net)) {
-    if (e.kind === "tab") pts.push(...tabPolygon(faces.get(e.face)!, e.a, e.b));
+    if (e.kind === "tab") pts.push(...flapPolygon(faces.get(e.face)!, tabOf(net, e), e.a, e.b));
   }
   return bounds(pts);
 }
