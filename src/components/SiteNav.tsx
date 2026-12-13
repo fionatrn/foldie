@@ -97,14 +97,14 @@ function MenuDrawer({ path, onClose }: { path: string; onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-50 sm:hidden" role="dialog" aria-modal="true" aria-label="Menu">
       <button type="button" aria-label="Close menu" tabIndex={-1} onClick={onClose} className="menu-veil absolute inset-0 cursor-default bg-[rgba(46,44,42,0.28)]" />
-      <div ref={sheet} tabIndex={-1} style={{ outline: "none" }} className="menu-sheet absolute inset-y-0 right-0 flex w-[70%] max-w-[320px] flex-col bg-[#F8F4EF] px-8 pt-[88px] text-ink shadow-[-18px_0_40px_-24px_rgba(58,56,54,0.45)]">
+      <div ref={sheet} tabIndex={-1} style={{ outline: "none" }} className="menu-sheet absolute inset-y-0 right-0 flex w-1/3 min-w-[148px] flex-col bg-[#F8F4EF] px-5 pt-[88px] text-ink shadow-[-18px_0_40px_-24px_rgba(58,56,54,0.45)]">
         {/* The cross sits exactly where the menu icon was: same box, same place. */}
         <button type="button" aria-label="Close menu" onClick={onClose} className="absolute right-3 top-[22px] grid size-11 cursor-pointer place-items-center rounded-full text-dusk">
           <svg width={26} height={26} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={2.1} strokeLinecap="round" aria-hidden>
             <path d="M5 5l10 10M15 5L5 15" />
           </svg>
         </button>
-        <nav aria-label="Menu" className="flex flex-col items-start gap-7 text-[30px] text-dusk">
+        <nav aria-label="Menu" className="flex flex-col items-start gap-6 text-[24px] text-dusk">
           {LINKS.map((l) => (
             <Link
               key={l.href}

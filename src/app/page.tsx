@@ -68,7 +68,8 @@ function SmallHome({ headline, button, stars, net, cube, template, folded, arrow
         <span className="sr-only">Print, fold, gift!</span>
         <img alt="" src={headline.src} className="block max-w-none" style={{ width: headline.width, height: headline.height }} />
       </h1>
-      <div className="pointer-events-auto absolute -translate-x-1/2" style={{ left: button.cx, top: button.top }}>
+      {/* On a phone the button keeps its real size, like every other button: the artboard shrinks on short screens, so undo that. */}
+      <div className="pointer-events-auto absolute -translate-x-1/2 origin-top max-sm:[scale:calc(1/var(--stage,1))]" style={{ left: button.cx, top: button.top }}>
         <PrimaryButton href="/templates" transitionTypes={[TO_TEMPLATES]}>Get started</PrimaryButton>
       </div>
       {stars.map((s) => (

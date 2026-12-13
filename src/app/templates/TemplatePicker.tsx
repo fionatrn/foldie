@@ -178,7 +178,7 @@ export function TemplatePicker() {
                 aria-selected={shelf === s.id}
                 aria-controls="shelf"
                 onClick={() => setShelf(s.id)}
-                className={`${title} -mx-2 cursor-pointer px-2 transition-colors duration-200 max-sm:text-[28px] max-sm:leading-[36px] ${shelf === s.id ? "text-ink" : "text-[#BEBCBB] hover:text-dusk"}`}
+                className={`${title} -mx-2 cursor-pointer px-2 transition-colors duration-200 ${shelf === s.id ? "text-ink" : "text-[#BEBCBB] hover:text-dusk"}`}
               >
                 {s.label}
               </button>

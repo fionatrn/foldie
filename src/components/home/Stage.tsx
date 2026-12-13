@@ -8,6 +8,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
  * It measures that box, not the window: on an iPhone the window grows and shrinks as the browser bars
  * slide away while scrolling, and the composition swelled and shrank with it. Give the box a steady height (svh).
  * Where the box has no size of its own yet, the window stands in.
+ * The scale is also handed down as --stage, so a child that must keep its real size can undo it.
  */
 export function Stage({ width, height, children }: { width: number; height: number; children: ReactNode }) {
   const board = useRef<HTMLDivElement>(null);
@@ -36,6 +37,7 @@ export function Stage({ width, height, children }: { width: number; height: numb
         width,
         height,
         transform: `translate(-50%, -50%) scale(${scale || 1})`,
+        ["--stage" as string]: scale || 1,
         visibility: scale ? "visible" : "hidden",
       }}
     >

@@ -180,7 +180,7 @@ function Finish({ net }: { net: CustomNet }) {
 
       <main className={`${appGrid} relative max-lg:flex max-lg:min-h-0 max-lg:flex-col max-sm:gap-4 max-sm:px-5 max-sm:pb-5 lg:grid-cols-[minmax(0,1fr)_300px]! xl:grid-cols-[minmax(0,1fr)_340px]!`}>
         <section className="flex min-h-0 flex-1 flex-col" aria-label="Finished net">
-          <h1 className={`${title} truncate px-2 pb-1.5 -mb-1.5 max-lg:pr-14 max-lg:pl-0 max-sm:text-[30px] max-sm:leading-[40px]`}>{net.name}</h1>
+          <h1 className={`${title} truncate px-2 pb-1.5 -mb-1.5 max-lg:pr-14 max-lg:pl-0 `}>{net.name}</h1>
           <div className="relative flex min-h-0 flex-1 flex-col">
             <svg ref={stage} viewBox={vb.join(" ")} className="min-h-0 w-full flex-1 select-none" aria-label={`${net.name}, flat`}>
               {/* Glue tabs, and the one a bare cut edge would get under the pointer: beneath the pages, which hide them where they overlap. */}
@@ -323,7 +323,7 @@ function Finish({ net }: { net: CustomNet }) {
             aria-labelledby="finish-folded-title"
             className={`${panel} px-5 pb-6 pt-4 max-sm:grid max-sm:grid-flow-row-dense max-sm:grid-cols-[110px_minmax(0,1fr)] max-sm:content-center max-sm:gap-x-5 max-sm:py-4 sm:max-lg:absolute sm:max-lg:right-10 sm:max-lg:top-[80px] sm:max-lg:z-10 sm:max-lg:w-[220px] sm:max-lg:pb-4`}
           >
-            <h2 id="finish-folded-title" className={`${title} max-sm:col-start-2 max-sm:self-end max-sm:text-[28px] sm:max-lg:text-[28px] sm:max-lg:leading-[34px]`}>
+            <h2 id="finish-folded-title" className={`${title} max-sm:col-start-2 max-sm:self-end sm:max-lg:text-[28px] sm:max-lg:leading-[34px]`}>
               Folded
             </h2>
             <div className="relative max-sm:contents" onPointerDownCapture={(e) => (e.target as Element).closest("svg") && setTurned(true)}>
