@@ -45,13 +45,13 @@ export function Warning({
           setLeaving(false);
         }
       }}
-      className={`flex items-center gap-4 rounded-[16px] bg-butter py-2.5 pl-3 pr-2.5 text-ink max-sm:gap-2.5 max-sm:rounded-[12px] max-sm:py-1 max-sm:pl-1.5 max-sm:pr-1 ${
+      className={`flex items-center gap-4 rounded-[16px] bg-butter py-1.5 pl-2.5 pr-2 text-ink max-sm:gap-2.5 max-sm:rounded-[12px] max-sm:py-1 max-sm:pl-1.5 max-sm:pr-1 ${
         leaving
           ? "pointer-events-none motion-safe:animate-[warning-out_220ms_ease-in_both]"
           : "motion-safe:animate-[warning-in_480ms_var(--hand-off-ease)_both]"
       } ${className}`}
     >
-      <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-white/70 max-sm:size-7">
+      <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-white/70 max-sm:size-7">
         <svg width="24" height="24" className="max-sm:size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={iconStroke(24, 24)} strokeLinecap="round" strokeLinejoin="round">
           {icon}
         </svg>

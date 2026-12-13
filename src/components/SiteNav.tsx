@@ -19,7 +19,7 @@ const LINKS = [
  */
 export function SiteHeader({ tone = "graphite", children }: { tone?: LogoTone; children?: ReactNode }) {
   return (
-    <header className="relative z-10 flex items-center justify-between gap-x-4 px-5 pt-[22px] pb-4 sm:flex-wrap sm:gap-x-6 sm:gap-y-4 sm:px-10 sm:pt-[38px] lg:px-16">
+    <header className="relative z-10 flex items-center justify-between gap-x-4 px-5 pt-[22px] pb-4 sm:flex-wrap sm:gap-x-6 sm:gap-y-4 sm:px-10 sm:pt-[38px] lg:px-16 lg:pt-(--edge)">
       <ViewTransition name="site-logo" share={onHandOff("logo")} default="none">
         <Link href="/" aria-label="foldie home" className="shrink-0 max-sm:[&_img]:h-[41px] max-sm:[&_img]:w-auto" transitionTypes={[TO_HOME]}>
           <Logo tone={tone} />
@@ -85,9 +85,11 @@ export function SiteNav({ tone = "graphite" }: { tone?: LogoTone }) {
 
 /** The phone menu: a sheet of cream paper from the right with the three links, a drawn cross to close it. */
 function MenuDrawer({ path, onClose }: { path: string; onClose: () => void }) {
-  const first = useRef<HTMLAnchorElement>(null);
+  // Focus goes to the sheet itself, not its first link: Safari on iOS drew the keyboard ring and the wave on
+  // "Templates" as soon as the menu opened. Tab still goes on to the links.
+  const sheet = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    first.current?.focus();
+    sheet.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -95,7 +97,7 @@ function MenuDrawer({ path, onClose }: { path: string; onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-50 sm:hidden" role="dialog" aria-modal="true" aria-label="Menu">
       <button type="button" aria-label="Close menu" tabIndex={-1} onClick={onClose} className="menu-veil absolute inset-0 cursor-default bg-[rgba(46,44,42,0.28)]" />
-      <div className="menu-sheet absolute inset-y-0 right-0 flex w-[70%] max-w-[320px] flex-col bg-[#F8F4EF] px-8 pt-[88px] text-ink shadow-[-18px_0_40px_-24px_rgba(58,56,54,0.45)]">
+      <div ref={sheet} tabIndex={-1} style={{ outline: "none" }} className="menu-sheet absolute inset-y-0 right-0 flex w-[70%] max-w-[320px] flex-col bg-[#F8F4EF] px-8 pt-[88px] text-ink shadow-[-18px_0_40px_-24px_rgba(58,56,54,0.45)]">
         {/* The cross sits exactly where the menu icon was: same box, same place. */}
         <button type="button" aria-label="Close menu" onClick={onClose} className="absolute right-3 top-[22px] grid size-11 cursor-pointer place-items-center rounded-full text-dusk">
           <svg width={26} height={26} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={2.1} strokeLinecap="round" aria-hidden>
@@ -103,10 +105,9 @@ function MenuDrawer({ path, onClose }: { path: string; onClose: () => void }) {
           </svg>
         </button>
         <nav aria-label="Menu" className="flex flex-col items-start gap-7 text-[30px] text-dusk">
-          {LINKS.map((l, i) => (
+          {LINKS.map((l) => (
             <Link
               key={l.href}
-              ref={i === 0 ? first : undefined}
               href={l.href}
               onClick={onClose}
               transitionTypes={l.href === "/templates" ? [TO_TEMPLATES] : undefined}

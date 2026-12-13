@@ -303,7 +303,7 @@ export function NetEditor() {
               style={{ outline: "none" }}
               onChange={(e) => setNet({ ...net, name: e.target.value }, "name")}
               onBlur={() => !net.name.trim() && keep({ ...net, name: TEMPLATE_DEFAULT })}
-              className="field-sizing-content min-w-[4ch] max-w-full border-b-[length:var(--line)] border-dashed border-ink-soft/45 bg-transparent pb-1 font-display text-[36px] leading-[50px] outline-none transition-colors group-hover:border-dusk focus:border-dusk max-lg:border-transparent max-lg:pb-0 max-sm:text-[30px] max-sm:leading-[40px] max-sm:pb-1.5! max-sm:-mb-1.5"
+              className="field-sizing-content min-w-[4ch] max-w-full border-b-[length:var(--line)] border-dashed border-ink-soft/45 bg-transparent pb-1 font-display text-[36px] leading-[50px] outline-none transition-colors group-hover:border-dusk focus:border-dusk max-lg:border-transparent max-lg:pb-0 max-xl:text-[30px] max-xl:leading-[40px] max-sm:pb-1.5! max-sm:-mb-1.5"
             />
             <span aria-hidden className="text-ink-soft transition-colors group-hover:text-dusk group-focus-within:text-dusk max-lg:hidden">
               <Icon size={24}>
@@ -314,7 +314,7 @@ export function NetEditor() {
           {/* On a wide screen the bars float over the whole page, centred in the window, the top one level with the name and the card. */}
           <div className="relative flex min-h-0 flex-1 flex-col lg:static">
           {bar && (
-            <div className="pointer-events-none absolute inset-x-0 top-[138px] z-20 flex justify-start sm:top-[226px] lg:top-[22px] lg:justify-center lg:px-2">
+            <div className="pointer-events-none absolute inset-x-0 top-[138px] z-20 flex justify-start sm:top-[226px] lg:top-[calc(var(--edge)-16px)] lg:justify-center lg:px-2">
               <div role="toolbar" aria-label={bar} onMouseDown={(e) => e.preventDefault()} className={barShell}>
                 {bar === "Corner" && (
                   <button type="button" aria-label="Delete corner" data-tip="Delete corner · Del" onClick={removePickedCorner} className={toggle(false)}>

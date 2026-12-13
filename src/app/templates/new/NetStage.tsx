@@ -1141,11 +1141,11 @@ export function NetStage(props: Props) {
       </div>
 
       {/* Along the bottom, as on the design page: zoom, see the whole shape, and the turn dial. On a tablet it sits in the row below, between the way back and the way on. */}
-      <div className="flex justify-center pt-3 max-sm:mb-3 sm:max-lg:pointer-events-none sm:max-lg:absolute sm:max-lg:inset-x-0 sm:max-lg:-bottom-[52px] sm:max-lg:z-10 sm:max-lg:pt-0 lg:pointer-events-none lg:absolute lg:inset-x-0 lg:bottom-[38px] lg:pt-0">
+      <div className="flex justify-center pt-3 max-sm:mb-3 sm:max-lg:pointer-events-none sm:max-lg:absolute sm:max-lg:inset-x-0 sm:max-lg:-bottom-[46px] sm:max-lg:z-10 sm:max-lg:pt-0 lg:pointer-events-none lg:absolute lg:inset-x-0 lg:bottom-(--edge) lg:pt-0">
         <div
           role="toolbar"
           aria-label="View"
-          className={`${panel} pointer-events-auto flex min-h-[58px] items-center gap-0.5 rounded-full px-3 py-1.5 sm:max-lg:min-h-[50px] sm:max-lg:py-1.5 max-sm:min-h-[38px] max-sm:px-1.5 max-sm:py-[5px]`}
+          className={`${panel} pointer-events-auto flex min-h-[46px] items-center gap-0.5 rounded-full px-3 py-0 max-sm:min-h-[38px] max-sm:px-1.5 max-sm:py-[5px]`}
         >
           <ViewControls
             percent={view.zoom * 100}

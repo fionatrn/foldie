@@ -689,14 +689,14 @@ export function DesignZone({ at }: { at: DesignAt }) {
             onPickElement={pickOnShape}
             controls={flat ? null : controls}
             overview={overview}
-            className={`absolute inset-0 transition-opacity duration-300 lg:bottom-[104px] lg:left-[512px] lg:right-[88px] lg:top-[78px] ${
+            className={`absolute inset-0 transition-opacity duration-300 lg:bottom-[calc(2*var(--edge)+48px)] lg:left-[512px] lg:right-[88px] lg:top-[calc(var(--edge)+40px)] ${
               flat ? "pointer-events-none invisible opacity-0" : ""
             }`}
           />
 
           {/* Over the piece: the bar for the picked text.
               Centred over the same stretch as the fold bar along the bottom, so the two line up. */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center-safe gap-2 px-2 text-center lg:left-[512px] lg:right-[344px] lg:top-[100px]">
+          <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center-safe gap-2 px-2 text-center lg:left-[512px] lg:right-[344px] lg:top-[calc(var(--edge)+62px)]">
             {(activeEl || photoPicked || (face && clip)) && (
               <TextBar
                 el={activeEl}
@@ -718,7 +718,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
             open={!face && !noticeClosed}
             icon={<path d="M5 4.5l14 7-6 2-2 6z" />}
             onClose={() => setNoticeClosed(true)}
-            className="pointer-events-auto absolute inset-x-2 top-0 max-sm:hidden sm:max-lg:inset-x-0 lg:left-[512px] lg:right-16 lg:top-[100px]"
+            className="pointer-events-auto absolute inset-x-2 top-0 max-sm:hidden sm:max-lg:inset-x-0 lg:left-[512px] lg:right-16 lg:top-[calc(var(--edge)+62px)]"
           >
             Select a page
           </Warning>
@@ -727,7 +727,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
         {/* The design's name, above the work as in the template editor: a dashed line to write on and a pencil beside it. */}
         <label
           ref={setNameField}
-          className="group pointer-events-auto flex max-w-full cursor-text items-center gap-2 self-start rounded-[12px] px-2 py-1 transition-colors lg:hover:bg-white/70 lg:focus-within:bg-white max-lg:order-0 max-lg:-ml-2 max-sm:min-h-[80px] sm:max-lg:min-h-[86px] max-lg:max-w-[calc(100%-56px)] max-lg:items-start lg:absolute lg:left-[504px] lg:top-[22px] lg:max-w-[calc(100vw-504px-64px)]"
+          className="group pointer-events-auto relative z-10 flex max-w-full cursor-text items-center gap-2 self-start rounded-[12px] px-2 py-1 transition-colors lg:hover:bg-white/70 lg:focus-within:bg-white max-lg:order-0 max-lg:-ml-2 max-sm:min-h-[80px] sm:max-lg:min-h-[86px] max-lg:max-w-[calc(100%-56px)] max-lg:items-start lg:absolute lg:left-[504px] lg:top-[calc(var(--edge)-16px)] lg:max-w-[calc(100vw-504px-64px)]"
         >
           <input
             aria-label="Name"
@@ -740,7 +740,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
             onChange={(e) => setName(e.target.value)}
             onBlur={settleName}
             onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-            className="field-sizing-content min-w-[4ch] max-w-full border-b-[length:var(--line)] border-dashed border-ink-soft/45 bg-transparent pb-1 font-display text-[36px] leading-[50px] outline-none transition-colors group-hover:border-dusk focus:border-dusk max-lg:border-transparent max-lg:pb-0 max-sm:text-[30px] max-sm:leading-[40px] max-sm:pb-1.5! max-sm:-mb-1.5"
+            className="field-sizing-content min-w-[4ch] max-w-full border-b-[length:var(--line)] border-dashed border-ink-soft/45 bg-transparent pb-1 font-display text-[36px] leading-[50px] outline-none transition-colors group-hover:border-dusk focus:border-dusk max-lg:border-transparent max-lg:pb-0 max-xl:text-[30px] max-xl:leading-[40px] max-sm:pb-1.5! max-sm:-mb-1.5"
           />
           <span aria-hidden className="text-ink-soft transition-colors group-hover:text-dusk group-focus-within:text-dusk max-lg:hidden">
             <svg width={24} height={24} viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth={iconStroke(24, 22)} strokeLinecap="round" strokeLinejoin="round">
@@ -761,7 +761,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
           }}
           onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setDropping(false)}
           onDrop={dropOnTools}
-          className={`${floating} ${dropping ? "outline-dashed outline-[length:var(--line)] -outline-offset-8 outline-dusk" : ""} relative flex shrink-0 flex-row overflow-hidden max-lg:order-2 max-sm:-mx-2 max-sm:h-[240px] max-sm:rounded-[20px] sm:max-lg:max-h-[min(300px,32svh)] lg:absolute lg:bottom-[102px] lg:left-16 lg:top-[22px] lg:w-[420px]`}
+          className={`${floating} ${dropping ? "outline-dashed outline-[length:var(--line)] -outline-offset-8 outline-dusk" : ""} relative flex shrink-0 flex-row overflow-hidden max-lg:order-2 max-sm:-mx-2 max-sm:h-[240px] max-sm:rounded-[20px] sm:max-lg:max-h-[min(300px,32svh)] lg:absolute lg:bottom-[calc(2*var(--edge)+46px)] lg:left-16 lg:top-[calc(var(--edge)-16px)] lg:w-[420px]`}
         >
             <nav
               aria-label="Tools"
@@ -943,8 +943,8 @@ export function DesignZone({ at }: { at: DesignAt }) {
         {/* Along the bottom, between the cards: flat to folded, and the view's zoom and turn. Always one row: on a small
             laptop it takes the room between the way back and the icons, and the slider gets shorter. */}
         {/* Not on a phone: there a tap on the shape opens its page flat, and the bar only took room from the stage. */}
-        <div className="pointer-events-none flex justify-center max-lg:order-1 max-sm:hidden lg:absolute lg:bottom-[32px] lg:left-[236px] lg:right-[288px] xl:left-[512px] xl:right-[344px]">
-            <div ref={setViewBar} className={`${floating} flex min-h-[58px] max-w-full flex-wrap items-center justify-center gap-2 rounded-full lg:flex-nowrap px-3 py-1.5 sm:max-lg:min-h-[50px] sm:max-lg:py-1.5 max-sm:min-h-[38px] max-sm:flex-nowrap max-sm:gap-1 max-sm:px-2 max-sm:py-0`}>
+        <div className="pointer-events-none relative z-10 flex justify-center max-lg:order-1 max-sm:hidden lg:absolute lg:bottom-(--edge) lg:left-[236px] lg:right-[288px] xl:left-[512px] xl:right-[344px]">
+            <div ref={setViewBar} className={`${floating} flex min-h-[46px] max-w-full flex-wrap items-center justify-center gap-2 rounded-full lg:flex-nowrap px-3 py-0 max-sm:min-h-[38px] max-sm:flex-nowrap max-sm:gap-1 max-sm:px-2 max-sm:py-0`}>
               <div className={`flex min-w-0 items-center gap-3 px-1 ${text} max-sm:gap-2 max-sm:text-[17px]`}>
                 <button type="button" onClick={() => foldTo(0)} className={`transition-colors hover:text-dusk ${flat ? "text-dusk" : "text-ink-soft"}`}>
                   flat
@@ -981,7 +981,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
         </div>
 
         {/* The way back, bottom left, as in the editor: to a template of one's own in the editor, else to the templates. */}
-        <div className="flex justify-start max-lg:absolute max-lg:bottom-5 max-lg:left-5 max-lg:z-10 sm:max-lg:bottom-[38px] sm:max-lg:left-10 lg:absolute lg:bottom-[38px] lg:left-16">
+        <div className="flex justify-start max-lg:absolute max-lg:bottom-5 max-lg:left-5 max-lg:z-10 sm:max-lg:bottom-[38px] sm:max-lg:left-10 lg:absolute lg:bottom-(--edge) lg:left-16">
           <div className="pointer-events-auto">
             {template && savedId(template) ? (
               <Link href="/templates/new" onClick={() => editSaved(template)} aria-label="Change the net" className={backPill}>
@@ -999,7 +999,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
 
         {/* The whole design, bottom right, as in the editor: start over and save, quietly, and the way on.
             Every change is kept as it is made; Save keeps a new design untouched so far too, and says so. */}
-        <div className="flex justify-end max-lg:order-3 lg:absolute lg:bottom-[38px] lg:right-16">
+        <div className="relative z-10 flex justify-end max-lg:order-3 lg:absolute lg:bottom-(--edge) lg:right-16">
           <div ref={setExportCard} className="pointer-events-auto flex items-center gap-2 max-lg:min-h-[46px] max-sm:min-h-10">
             {/* On smaller screens start over and save stand in a column top right, beside the name. */}
             {/* Its first icon level with the name beside it */}

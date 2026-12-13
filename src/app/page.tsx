@@ -87,9 +87,10 @@ export default function Home() {
       enter={{ [TO_HOME]: "photo-in", default: "none" }}
       default="none"
     >
-    {/* As tall as the largest viewport: on an iPhone the browser bars float over the bottom of the page,
-        and a shorter hero showed the footer behind them. The compositions fit the smallest one, at the top, and keep their size while scrolling. */}
-    <div className="relative isolate flex h-lvh flex-col overflow-hidden bg-[#9a9590]">
+    {/* On a phone as tall as the largest viewport: on an iPhone the browser bars float over the bottom of the page,
+        and a shorter hero showed the footer behind them. An iPad keeps its bars, so there it is as tall as the screen
+        it shows. The compositions fit the smallest one, at the top, and keep their size while scrolling. */}
+    <div className="relative isolate flex h-svh flex-col overflow-hidden bg-[#9a9590] max-sm:h-lvh">
       <Image src={monet} alt="" fill priority placeholder="blur" sizes="100vw" className="-z-20 object-cover" />
       <div className="absolute inset-0 -z-10 bg-[rgba(46,44,42,0.28)]" aria-hidden />
 

@@ -35,7 +35,7 @@ export default function About() {
 
       <SiteNav tone="cream" />
 
-      <main className="grid w-full flex-1 items-center gap-14 px-6 pb-12 pt-6 sm:px-16 sm:pb-[38px] sm:max-lg:min-h-0 sm:max-lg:content-start sm:max-lg:gap-[152px] sm:max-lg:px-10 sm:max-lg:pt-[43px] lg:grid-cols-2 lg:gap-20 lg:pb-6 lg:pt-2 short:pt-0">
+      <main className="grid w-full flex-1 items-center gap-14 px-6 pb-12 pt-6 sm:px-16 sm:pb-[38px] sm:max-lg:min-h-0 sm:max-lg:content-start sm:max-lg:gap-[152px] sm:max-lg:px-10 sm:max-lg:pt-[43px] lg:grid-cols-2 lg:gap-20 lg:pb-(--edge) lg:pt-[calc(var(--edge)-16px)]">
         <section className={`${panel} flex flex-col p-8 text-ink sm:p-12 sm:max-lg:rounded-[16px] sm:max-lg:px-10 sm:max-lg:pb-[30px] sm:max-lg:pt-[26px] xl:p-14`}>
           <h1 className="font-display text-[52px] leading-[60px] sm:text-[72px] sm:leading-[80px] xl:text-[84px] xl:leading-[88px] short:text-[68px] short:leading-[72px] sm:max-lg:text-[64px] sm:max-lg:leading-[75px]">
             About foldie
