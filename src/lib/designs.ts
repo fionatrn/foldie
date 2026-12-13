@@ -175,13 +175,14 @@ export function duplicateDesign(id: string): string | null {
   return writeList([{ id: copy, name, template: at.template, created: now, updated: now }, ...list]) ? copy : null;
 }
 
-/** The paper and size design `id` was last set to print at: the paper's id and the scale. */
-export type PrintSettings = { paper: string; scale: number };
+/** The paper and size design `id` was last set to print at: the paper's id and the scale; and whether its creases print in red. */
+export type PrintSettings = { paper: string; scale: number; redCreases?: boolean };
 
 export function loadPrint(id: string): PrintSettings | null {
   try {
     const v = JSON.parse(localStorage.getItem(printKey(id)) ?? "null");
-    return v && typeof v.paper === "string" && typeof v.scale === "number" && v.scale > 0 ? { paper: v.paper, scale: v.scale } : null;
+    if (!(v && typeof v.paper === "string" && typeof v.scale === "number" && v.scale > 0)) return null;
+    return v.redCreases === true ? { paper: v.paper, scale: v.scale, redCreases: true } : { paper: v.paper, scale: v.scale };
   } catch {
     return null;
   }

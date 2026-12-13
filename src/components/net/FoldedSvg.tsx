@@ -7,6 +7,7 @@ import { elementAt } from "@/lib/elements";
 import { flattenPath } from "@/lib/flatten";
 import { apply, artFrame, camera, foldTransforms, mul, type Mat, type NetTemplate, type Vec2, type Vec3 } from "@/lib/net";
 import { LINE } from "@/lib/line";
+import { LINE_STYLE } from "@/lib/lines";
 import { cm } from "@/lib/paper";
 import { windowOutline, windowPath } from "@/lib/windows";
 import { EYE_DISTANCE, perspective, type Mat3 } from "@/lib/perspective";
@@ -173,7 +174,9 @@ export function FoldedSvg({
     const light = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
     // Its windows on screen, each a ring of points: holes in the side.
     const holes = (net.windows ?? []).filter((w) => w.face === face.id).map((w) => ({ id: w.id, screen: windowOutline(w).map((p) => toScreen(apply(m, [p[0], p[1], 0]))) }));
-    return { face, m, pts, screen: pts.map(toScreen), front, light, holes };
+    // Its lines inside, on screen: slits, perforations, half cuts and creases.
+    const inner = (net.lines ?? []).filter((l) => l.face === face.id).map((l) => ({ id: l.id, kind: l.kind, a: toScreen(apply(m, [l.a[0], l.a[1], 0])), b: toScreen(apply(m, [l.b[0], l.b[1], 0])) }));
+    return { face, m, pts, screen: pts.map(toScreen), front, light, holes, inner };
   });
   // A side another goes through is drawn in parts, each in front of what it covers.
   const { pieces, crossings } = depthOrder(
@@ -260,7 +263,7 @@ export function FoldedSvg({
   return (
     <div className={className}>
       <div ref={stage} className="relative isolate size-full">
-        {layers.map(({ piece, k, id, d: { face, m, screen, front, light, holes } }) => {
+        {layers.map(({ piece, k, id, d: { face, m, screen, front, light, holes, inner } }) => {
           const poly = screen.map((p) => p.join(",")).join(" ");
           const art = front ? artPlace(face, m) : null;
           const whole = piece.edges.every(Boolean);
@@ -354,6 +357,20 @@ export function FoldedSvg({
                   )}
                   {firstPart &&
                     holes.map((hh) => <polygon key={hh.id} data-window={hh.id} points={hh.screen.map((p) => p.join(",")).join(" ")} vectorEffect="non-scaling-stroke" />)}
+                  {firstPart &&
+                    inner.map((l) => (
+                      <line
+                        key={l.id}
+                        data-line={l.id}
+                        x1={l.a[0]}
+                        y1={l.a[1]}
+                        x2={l.b[0]}
+                        y2={l.b[1]}
+                        stroke={LINE_STYLE[l.kind].like === "fold" ? "#6A83A3" : undefined}
+                        strokeDasharray={LINE_STYLE[l.kind].like === "fold" ? "5 4" : (LINE_STYLE[l.kind].screen ?? undefined)}
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    ))}
                   {crossings
                     .filter((x) => x.layer === k)
                     .map((x, i) => (

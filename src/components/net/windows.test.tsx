@@ -7,7 +7,7 @@ import { FoldedSvg } from "./FoldedSvg";
 import { NetSvg } from "./NetSvg";
 
 const heart: Window = { id: "w1", face: "c2_2", shape: "heart", x: 125, y: 125, w: 20, h: 20, rotate: 0 };
-const cube = finishedTemplate(cubeCustomNet(), [], {}, "custom", [heart]);
+const cube = finishedTemplate(cubeCustomNet(), { tabs: [], sides: {}, windows: [heart] });
 
 describe("windows drawn on the flat net", () => {
   it("are cut lines on the printed sheet: solid, in the cut's ink", () => {

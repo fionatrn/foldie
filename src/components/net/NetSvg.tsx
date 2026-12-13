@@ -1,6 +1,7 @@
 import { BLANK_FACE, type Design } from "@/lib/design";
 import { classifyEdges, netBounds, tabPolygon, tabSides, type NetTemplate } from "@/lib/net";
 import { LINE } from "@/lib/line";
+import { LINE_STYLE } from "@/lib/lines";
 import { windowPath } from "@/lib/windows";
 import { FaceArt } from "./FaceArt";
 
@@ -24,10 +25,12 @@ type Props = {
   nested?: boolean;
   /** Screen width of the lines (a CSS length), when not LINE: see `smallLine`. */
   line?: string;
+  /** Folds and creases in this colour instead of the fold's blue, as printers mark them apart from the cuts. */
+  creases?: string;
 };
 
 /** The flat dieline: artwork, glue tabs, solid cut lines and dashed fold lines. */
-export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSelect, className, margin = 6, nested, line: width }: Props) {
+export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSelect, className, margin = 6, nested, line: width, creases }: Props) {
   const b = netBounds(net);
   const faces = new Map(net.faces.map((f) => [f.id, f]));
   const edges = classifyEdges(net);
@@ -39,6 +42,9 @@ export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSe
         vectorEffect: "non-scaling-stroke" as const,
         ...(width && { style: { strokeWidth: width } }),
       };
+  const INK = "#3A3836";
+  const FOLD = creases ?? "#6A83A3";
+  const foldDash = print ? `${2 / scale} ${1.4 / scale}` : "5 4";
   const focus = selected && faces.has(selected) ? selected : null;
   /** Paper-coloured veil over what is not being worked on. */
   const veil = (points: string, on: boolean) =>
@@ -119,16 +125,39 @@ export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSe
       {edges.map((e) => (
         <line
           key={`${e.face}-${e.edge}`}
+          {...(e.kind !== "cut" && { "data-fold": "" })}
           x1={e.a[0]}
           y1={e.a[1]}
           x2={e.b[0]}
           y2={e.b[1]}
-          stroke={e.kind === "cut" ? "#3A3836" : "#6A83A3"}
-          strokeDasharray={e.kind === "cut" ? undefined : print ? `${2 / scale} ${1.4 / scale}` : "5 4"}
+          stroke={e.kind === "cut" ? INK : FOLD}
+          strokeDasharray={e.kind === "cut" ? undefined : foldDash}
           strokeLinecap="round"
           {...line}
         />
       ))}
+
+      {/* Lines inside pages: slits, perforations and half cuts in the cut's ink, creases as folds. */}
+      {net.lines?.map((l) => {
+        const style = LINE_STYLE[l.kind];
+        const fold = style.like === "fold";
+        const dash = fold ? foldDash : print ? style.dash?.map((d) => d / scale).join(" ") : (style.screen ?? undefined);
+        return (
+          <line
+            key={`line-${l.id}`}
+            data-line={l.id}
+            data-kind={l.kind}
+            x1={l.a[0]}
+            y1={l.a[1]}
+            x2={l.b[0]}
+            y2={l.b[1]}
+            stroke={fold ? FOLD : INK}
+            strokeDasharray={dash}
+            strokeLinecap="round"
+            {...line}
+          />
+        );
+      })}
 
       {/* Windows: cut out like the outline, solid. */}
       {net.windows?.map((w) => (

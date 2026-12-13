@@ -24,6 +24,13 @@ const page = (text: string) => ({ front: { fill: "#FFFFFF", pattern: "none" as c
 describe("designs", () => {
   beforeEach(() => localStorage.clear());
 
+  it("keeps whether a design prints its creases in red", () => {
+    storePrint("a", { paper: "a4", scale: 1, redCreases: true });
+    expect(loadPrint("a")).toEqual({ paper: "a4", scale: 1, redCreases: true });
+    storePrint("a", { paper: "a4", scale: 1 });
+    expect(loadPrint("a")?.redCreases).toBeFalsy();
+  });
+
   it("keeps each design's paper and size to print at, and drops or copies them with it", () => {
     storeDesign("a", "cube", page("one"));
     storeDesign("b", "cube", page("two"));
