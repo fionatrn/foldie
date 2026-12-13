@@ -14,8 +14,9 @@
 # automatisch die neue Version. Zurückrollen = Commit in deploy/ reverten.
 # Bis zum ersten Lauf der Pipeline auf main steht hier :latest.
 #
-# Variablen (in Portainer unter "Environment variables" setzbar):
-#   HOST_PORT  Port auf dem Server, Standard 8081 (das Portfolio hat 8080)
+# Variablen (in Portainer unter "Environment variables" setzen):
+#   HOST_PORT  Port auf dem Server, Pflicht. Ohne ihn startet der Stack nicht.
+#              Nicht 8080 nehmen, den hat das Portfolio.
 
 services:
   web:
@@ -23,7 +24,7 @@ services:
     container_name: foldie
     restart: unless-stopped
     ports:
-      - "${HOST_PORT:-8081}:3000"
+      - "${HOST_PORT:?HOST_PORT is not set}:3000"
     read_only: true
     tmpfs:
       - /app/.next/cache
