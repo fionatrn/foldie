@@ -25,8 +25,15 @@ describe("flaps on the flat net", () => {
     const design = { c2_1: { ...BLANK_FACE, fill: "#B5D99C" } };
     const { container } = render(<NetSvg net={cube} design={design} idPrefix="t" print />);
     expect(container.querySelector(`[data-flap="c2_1:0"] polygon[fill="#B5D99C"]`)).not.toBeNull();
-    // A glue tab is glued out of sight: it stays white.
-    expect(container.querySelector(`[data-flap="c1_2:0"] polygon[fill="#B5D99C"]`)).toBeNull();
+  });
+
+  it("glue tabs too take their own page's background: its colour and its pattern", () => {
+    const design = { c1_2: { ...BLANK_FACE, fill: "#F6C1CC", pattern: "dots" as const } };
+    const { container } = render(<NetSvg net={cube} design={design} idPrefix="t" print />);
+    const tab = container.querySelector(`[data-flap="c1_2:0"]`)!;
+    expect(tab.querySelector(`polygon[fill="#F6C1CC"]`)).not.toBeNull();
+    expect(tab.querySelectorAll("circle").length).toBeGreaterThan(0);
+    expect(container.querySelector(`[data-flap="c2_1:0"] polygon[fill="#F6C1CC"]`)).toBeNull();
   });
 });
 

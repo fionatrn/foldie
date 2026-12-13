@@ -80,16 +80,12 @@ export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSe
           const own = design[e.face] ?? BLANK_FACE;
           return (
             <g key={`tab-${e.face}-${e.edge}`} data-flap={`${e.face}:${e.edge}`} data-kind={kind}>
-              {kind === "glue" ? (
-                <polygon points={points} fill="#FFFFFF" />
-              ) : (
-                // A tuck or dust flap shows once the box is opened: printed in its page's colour and pattern.
-                <FaceArt
-                  face={{ id: `${e.face}~${e.edge}`, name: face.name, points: tab, upright: face.upright }}
-                  design={{ ...BLANK_FACE, fill: own.fill, pattern: own.pattern }}
-                  clipId={`${idPrefix}-flap-${e.face}-${e.edge}`}
-                />
-              )}
+              {/* Every flap takes its page's background, its colour and pattern: printed on as the page is. */}
+              <FaceArt
+                face={{ id: `${e.face}~${e.edge}`, name: face.name, points: tab, upright: face.upright }}
+                design={{ ...BLANK_FACE, fill: own.fill, pattern: own.pattern }}
+                clipId={`${idPrefix}-flap-${e.face}-${e.edge}`}
+              />
               <polyline
                 points={tabSides(tab).map((p) => p.join(",")).join(" ")}
                 fill="none"
