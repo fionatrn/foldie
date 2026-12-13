@@ -31,47 +31,72 @@ export function ProfileIcon({ profile, size = 22 }: { profile: EdgeProfile; size
 }
 
 /**
- * The bar over a picked edge: the shapes it can be cut in. `cut` is false where the edge carries a glue tab or flap,
- * which folds there: no shape can be cut into a fold.
+ * The bar over a picked edge: its shape, opening the shapes it can be cut in to its right. `cut` is false where the edge
+ * carries a glue tab, which folds there: no shape can be cut into a fold.
  */
 export function EdgeBar({ profile, cut, onProfile, children }: { profile: EdgeProfile; cut: boolean; onProfile: (p: EdgeProfile) => void; children?: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
   return (
     <div
       role="toolbar"
       aria-label="Edge"
       onPointerDown={(e) => e.stopPropagation()}
-      className={`${panel} pointer-events-auto flex min-h-[46px] w-max items-center gap-1.5 rounded-[23px] px-3 py-1.5 motion-safe:animate-[pop_160ms_ease-out]`}
+      className={`${panel} pointer-events-auto flex min-h-[46px] w-max items-center gap-0.5 rounded-[23px] px-3 motion-safe:animate-[pop_160ms_ease-out]`}
     >
-      {children}
-      {EDGE_PROFILES.map((p) => (
+      <div className="relative">
         <button
-          key={p}
           type="button"
-          aria-label={PROFILE_NAME[p]}
-          data-tip={PROFILE_NAME[p]}
-          aria-pressed={cut && profile === p}
+          aria-label={`Edge shape: ${PROFILE_NAME[profile]}`}
+          data-tip="Edge shape"
+          aria-haspopup="true"
+          aria-expanded={open}
           disabled={!cut}
-          onClick={() => onProfile(p)}
-          className={`grid size-[34px] place-items-center rounded-full border-[length:var(--line)] border-ink-soft/30 bg-white text-ink outline-offset-2 transition-transform hover:scale-110 disabled:pointer-events-none disabled:opacity-35 ${
-            cut && profile === p ? "outline-[length:var(--line)] outline-dusk outline-solid" : ""
+          onClick={() => setOpen((o) => !o)}
+          className={`flex h-[42px] items-center gap-1.5 rounded-full px-4 transition-colors disabled:pointer-events-none disabled:opacity-35 sm:max-lg:h-[38px] max-sm:h-9 max-sm:px-3 ${
+            open ? "bg-[#E7EDF3] text-dusk" : "text-ink hover:bg-[#E7EDF3] hover:text-dusk"
           }`}
         >
-          <ProfileIcon profile={p} size={22} />
+          <ProfileIcon profile={profile} size={24} />
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden>
+            <path d="M3.5 6 8 10.5 12.5 6" stroke="currentColor" strokeWidth={iconStroke(14, 16)} strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
         </button>
-      ))}
+        {open && (
+          <div role="group" aria-label="Edge shapes" className={`${panel} absolute left-0 top-full z-20 mt-2 flex w-max gap-2 p-3.5 motion-safe:animate-[pop_160ms_ease-out] origin-top-left`}>
+            {EDGE_PROFILES.map((p) => (
+              <button
+                key={p}
+                type="button"
+                aria-label={PROFILE_NAME[p]}
+                data-tip={PROFILE_NAME[p]}
+                aria-pressed={profile === p}
+                onClick={() => {
+                  onProfile(p);
+                  setOpen(false);
+                }}
+                className={`grid size-[34px] place-items-center rounded-full border-[length:var(--line)] border-ink-soft/30 bg-white text-ink outline-offset-2 transition-transform hover:scale-110 ${
+                  profile === p ? "outline-[length:var(--line)] outline-dusk outline-solid" : ""
+                }`}
+              >
+                <ProfileIcon profile={p} size={22} />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      {children}
     </div>
   );
 }
 
-/** The flaps an outer edge can carry, "none" for a bare cut edge. */
-export const FLAP_CHOICES = ["none", "glue", "tuck", "dust", "lock"] as const;
-export type FlapChoice = (typeof FLAP_CHOICES)[number];
+/** The flaps an outer edge can carry. */
+export const FLAP_KINDS = ["glue", "tuck", "dust", "lock"] as const;
+export type FlapChoice = (typeof FLAP_KINDS)[number];
 
-export const FLAP_NAME: Record<FlapChoice, string> = { none: "No flap", glue: "Glue tab", tuck: "Tuck flap", dust: "Dust flap", lock: "Lock tab" };
+export const FLAP_NAME: Record<FlapChoice, string> = { glue: "Glue tab", tuck: "Tuck flap", dust: "Dust flap", lock: "Lock tab" };
 
 /** Each flap standing off the top of a small page. */
 const FLAP_ICONS: Record<FlapChoice, string> = {
-  none: "M4 10H18V18H4Z",
   glue: "M4 10H18V18H4ZM6 10L7.5 6H14.5L16 10",
   tuck: "M4 10H18V18H4ZM4.5 10V6.5Q4.5 3.5 8 3.5H14Q17.5 3.5 17.5 6.5V10",
   dust: "M4 10H18V18H4ZM4 10L5.5 5.5Q5.8 4.5 6.8 4.5H10L12.5 10",
@@ -86,13 +111,30 @@ export function FlapIcon({ flap, size = 22 }: { flap: FlapChoice; size?: number 
   );
 }
 
-/** The flap choices in a picked edge's bar, and the flap's depth where it has one. */
-export function FlapChoices({
+const round = "grid size-[42px] shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-[#E7EDF3] hover:text-dusk sm:max-lg:size-[38px] max-sm:size-9";
+
+/** Add flap, in a picked edge's bar: a page with a flap and a plus. */
+export function AddFlapButton({ onAdd }: { onAdd: () => void }) {
+  return (
+    <>
+      <span aria-hidden className="mx-1 h-6 w-[1.5px] bg-[#E2DED9]" />
+      <button type="button" aria-label="Add flap" data-tip="Add flap" onClick={onAdd} className={round}>
+        <svg width="27" height="27" viewBox="0 0 22 22" fill="none" aria-hidden>
+          <path d="M4 11H14V18H4ZM5.5 11L6.8 7.5H11.2L12.5 11M17 4.5v6M14 7.5h6" stroke="currentColor" strokeWidth={iconStroke(27, 22)} strokeLinejoin="round" strokeLinecap="round" />
+        </svg>
+      </button>
+    </>
+  );
+}
+
+/** The bar over a picked edge's flap: its kind, opening the kinds to its right; its depth; a dust flap's mirror; the bin. */
+export function FlapBar({
   flap,
   depth,
   onFlap,
   onDepth,
   onMirror,
+  onDelete,
 }: {
   flap: FlapChoice;
   depth: number;
@@ -100,40 +142,71 @@ export function FlapChoices({
   onDepth: (mm: number) => void;
   /** Turns a dust flap's slant to its other side. */
   onMirror: () => void;
+  onDelete: () => void;
 }) {
+  const [open, setOpen] = useState(false);
   return (
-    <>
-      {FLAP_CHOICES.map((f) => (
+    <div
+      role="toolbar"
+      aria-label="Flap"
+      onPointerDown={(e) => e.stopPropagation()}
+      className={`${panel} pointer-events-auto flex min-h-[46px] w-max items-center gap-0.5 rounded-[23px] px-3 motion-safe:animate-[pop_160ms_ease-out]`}
+    >
+      <div className="relative">
         <button
-          key={f}
           type="button"
-          aria-label={FLAP_NAME[f]}
-          data-tip={FLAP_NAME[f]}
-          aria-pressed={flap === f}
-          onClick={() => onFlap(f)}
-          className={`grid size-[34px] place-items-center rounded-full border-[length:var(--line)] border-ink-soft/30 bg-white text-ink outline-offset-2 transition-transform hover:scale-110 ${
-            flap === f ? "outline-[length:var(--line)] outline-dusk outline-solid" : ""
+          aria-label={`Flap: ${FLAP_NAME[flap]}`}
+          data-tip="Kind of flap"
+          aria-haspopup="true"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+          className={`flex h-[42px] items-center gap-1.5 rounded-full px-4 transition-colors sm:max-lg:h-[38px] max-sm:h-9 max-sm:px-3 ${
+            open ? "bg-[#E7EDF3] text-dusk" : "text-ink hover:bg-[#E7EDF3] hover:text-dusk"
           }`}
         >
-          <FlapIcon flap={f} />
+          <FlapIcon flap={flap} size={24} />
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden>
+            <path d="M3.5 6 8 10.5 12.5 6" stroke="currentColor" strokeWidth={iconStroke(14, 16)} strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
         </button>
-      ))}
-      {flap !== "none" && <DepthInput depth={depth} onDepth={onDepth} />}
+        {open && (
+          <div role="group" aria-label="Flap kinds" className={`${panel} absolute left-0 top-full z-20 mt-2 flex w-max gap-2 p-3.5 motion-safe:animate-[pop_160ms_ease-out] origin-top-left`}>
+            {FLAP_KINDS.map((f) => (
+              <button
+                key={f}
+                type="button"
+                aria-label={FLAP_NAME[f]}
+                data-tip={FLAP_NAME[f]}
+                aria-pressed={flap === f}
+                onClick={() => {
+                  onFlap(f);
+                  setOpen(false);
+                }}
+                className={`grid size-[34px] place-items-center rounded-full border-[length:var(--line)] border-ink-soft/30 bg-white text-ink outline-offset-2 transition-transform hover:scale-110 ${
+                  flap === f ? "outline-[length:var(--line)] outline-dusk outline-solid" : ""
+                }`}
+              >
+                <FlapIcon flap={f} />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <DepthInput depth={depth} onDepth={onDepth} />
       {flap === "dust" && (
-        <button
-          type="button"
-          aria-label="Mirror flap"
-          data-tip="Mirror flap"
-          onClick={onMirror}
-          className="grid size-[34px] place-items-center rounded-full text-ink transition-colors hover:bg-[#E7EDF3] hover:text-dusk"
-        >
-          <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden>
-            <path d="M11 3.5v15M8.5 6.5 4 16h4.5zM13.5 6.5 18 16h-4.5z" stroke="currentColor" strokeWidth={iconStroke(22, 22)} strokeLinejoin="round" strokeLinecap="round" />
+        <button type="button" aria-label="Mirror flap" data-tip="Mirror flap" onClick={onMirror} className={round}>
+          <svg width="24" height="24" viewBox="0 0 22 22" fill="none" aria-hidden>
+            <path d="M11 3.5v15M8.5 6.5 4 16h4.5zM13.5 6.5 18 16h-4.5z" stroke="currentColor" strokeWidth={iconStroke(24, 22)} strokeLinejoin="round" strokeLinecap="round" />
           </svg>
         </button>
       )}
       <span aria-hidden className="mx-1 h-6 w-[1.5px] bg-[#E2DED9]" />
-    </>
+      <button type="button" aria-label="Delete flap" data-tip="Delete flap" onClick={onDelete} className={round}>
+        <svg width="27" height="27" viewBox="0 0 22 22" fill="none" aria-hidden>
+          <path d="M4.5 6.5h13M9 6.5V4.5h4v2M6.5 6.5l.8 11h7.4l.8-11" stroke="currentColor" strokeWidth={iconStroke(27, 22)} strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+    </div>
   );
 }
 

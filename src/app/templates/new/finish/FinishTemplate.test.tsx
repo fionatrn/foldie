@@ -174,31 +174,57 @@ describe("edge shapes on the finish screen", () => {
 
   // The bottom edge of page 4: cut, with no glue tab on it (its tab is on page 1, the page it meets).
   const bottom = () => screen.getByRole("button", { name: "Page 4, edge 3" });
+  /** Picks the shape named from the picked edge's shape menu. */
+  const shape = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+    await user.click(within(screen.getByRole("toolbar", { name: "Edge" })).getByRole("button", { name: /^Edge shape:/ }));
+    await user.click(within(screen.getByRole("group", { name: "Edge shapes" })).getByRole("button", { name }));
+  };
 
-  it("a cut edge clicked offers its shapes, straight to start with; a thumb notch picked is cut into it", async () => {
+  it("a cut edge clicked is picked on its own, not its page", async () => {
+    const user = userEvent.setup();
+    render(<FinishTemplate />);
+    await user.click(bottom());
+    expect(bottom()).toHaveAttribute("aria-pressed", "true");
+    expect(page(4)).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("toolbar", { name: "Edge" })).toBeInTheDocument();
+  });
+
+  it("opens the shapes from the edge's bar, straight to start with; a thumb notch picked is cut into it", async () => {
     const user = userEvent.setup();
     const { container } = render(<FinishTemplate />);
     await user.click(bottom());
     const bar = screen.getByRole("toolbar", { name: "Edge" });
-    expect(within(bar).getByRole("button", { name: "Straight" })).toHaveAttribute("aria-pressed", "true");
-    await user.click(within(bar).getByRole("button", { name: "Thumb notch" }));
-    expect(within(bar).getByRole("button", { name: "Thumb notch" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(within(bar).getByRole("button", { name: "Edge shape: Straight" }));
+    const shapes = screen.getByRole("group", { name: "Edge shapes" });
+    expect(within(shapes).getByRole("button", { name: "Straight" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(within(shapes).getByRole("button", { name: "Thumb notch" }));
     expect(container.querySelector(`[data-edge="c2_4:2"]`)).toHaveAttribute("data-profile", "thumb");
+    expect(within(bar).getByRole("button", { name: "Edge shape: Thumb notch" })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Edge shapes" })).toBeNull();
   });
 
-  it("offers no shape on an edge with a glue tab: the tab's fold is not cut", async () => {
+  it("shows a flap's bar for an edge with a glue tab, not its shapes: the tab's fold is not cut", async () => {
     const user = userEvent.setup();
     render(<FinishTemplate />);
     await user.click(screen.getByRole("button", { name: "Page 1, edge 1" }));
-    const bar = screen.getByRole("toolbar", { name: "Edge" });
-    expect(within(bar).getByRole("button", { name: "Rounded corners" })).toBeDisabled();
+    expect(screen.getByRole("toolbar", { name: "Flap" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Edge shape:/ })).toBeNull();
+  });
+
+  it("lets go of the edge when a page is clicked", async () => {
+    const user = userEvent.setup();
+    render(<FinishTemplate />);
+    await user.click(bottom());
+    await user.click(page(2));
+    expect(bottom()).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByRole("toolbar", { name: "Edge" })).toBeNull();
   });
 
   it("saves the edge shapes with the template", async () => {
     const user = userEvent.setup();
     render(<FinishTemplate />);
     await user.click(bottom());
-    await user.click(within(screen.getByRole("toolbar", { name: "Edge" })).getByRole("button", { name: "Wave" }));
+    await shape(user, "Wave");
     await user.click(screen.getByRole("button", { name: "Save & design later" }));
     expect(loadSaved()[0].profiles).toEqual([{ face: "c2_4", edge: 2, profile: "wave" }]);
   });
@@ -215,43 +241,69 @@ describe("flaps on the finish screen", () => {
     const user = userEvent.setup();
     const view = render(<FinishTemplate />);
     await user.click(screen.getByRole("button", { name: "Page 4, edge 3" }));
-    return { user, bar: () => screen.getByRole("toolbar", { name: "Edge" }), ...view };
+    return { user, ...view };
+  };
+  const flapBar = () => screen.getByRole("toolbar", { name: "Flap" });
+  /** The bottom edge of page 4 with a flap of kind `name` on it, picked. */
+  const withFlap = async (name: string) => {
+    const view = await bottomPicked();
+    await view.user.click(within(screen.getByRole("toolbar", { name: "Edge" })).getByRole("button", { name: "Add flap" }));
+    if (name !== "Glue tab") {
+      await view.user.click(within(flapBar()).getByRole("button", { name: /^Flap:/ }));
+      await view.user.click(within(screen.getByRole("group", { name: "Flap kinds" })).getByRole("button", { name }));
+    }
+    return view;
   };
 
-  it("offers a glue tab, tuck flap or dust flap on a picked edge; a tuck flap picked is drawn there, and the edge takes no shape then", async () => {
-    const { user, bar, container } = await bottomPicked();
-    expect(within(bar()).getByRole("button", { name: "No flap" })).toHaveAttribute("aria-pressed", "true");
-    await user.click(within(bar()).getByRole("button", { name: "Tuck flap" }));
-    expect(within(bar()).getByRole("button", { name: "Tuck flap" })).toHaveAttribute("aria-pressed", "true");
-    expect(container.querySelector(`[data-flap="c2_4:2"]`)).toHaveAttribute("data-kind", "tuck");
-    expect(within(bar()).getByRole("button", { name: "Thumb notch" })).toBeDisabled();
-    await user.click(within(bar()).getByRole("button", { name: "No flap" }));
-    expect(container.querySelector(`[data-flap="c2_4:2"]`)).toBeNull();
+  it("adds a flap from a picked edge's bar: a glue tab to start with, the flap's bar showing right after", async () => {
+    const { container } = await withFlap("Glue tab");
+    expect(container.querySelector(`[data-flap="c2_4:2"]`)).toHaveAttribute("data-kind", "glue");
+    expect(within(flapBar()).getByRole("button", { name: "Flap: Glue tab" })).toBeInTheDocument();
+    expect(screen.queryByRole("toolbar", { name: "Edge" })).toBeNull();
   });
 
-  it("adds a glue tab from the button on a hovered edge and picks the edge, so its bar offers the other flaps too", async () => {
+  it("adds a flap from the + on a hovered edge too, the flap's bar showing right after", async () => {
     const user = userEvent.setup();
     const { container } = render(<FinishTemplate />);
     await user.hover(screen.getByRole("button", { name: "Page 4, edge 3" }));
-    await user.pointer({ keys: "[MouseLeft>]", target: container.querySelector(`[data-tip="Add glue tab"]`)! });
-    const bar = screen.getByRole("toolbar", { name: "Edge" });
-    expect(within(bar).getByRole("button", { name: "Glue tab" })).toHaveAttribute("aria-pressed", "true");
-    expect(within(bar).getByRole("button", { name: "Tuck flap" })).toBeInTheDocument();
+    await user.pointer({ keys: "[MouseLeft>]", target: container.querySelector(`[data-tip="Add flap"]`)! });
+    expect(container.querySelector(`[data-flap="c2_4:2"]`)).toHaveAttribute("data-kind", "glue");
+    expect(within(flapBar()).getByRole("button", { name: "Flap: Glue tab" })).toBeInTheDocument();
+  });
+
+  it("changes the flap's kind from the menu its bar opens", async () => {
+    const { user, container } = await withFlap("Glue tab");
+    await user.click(within(flapBar()).getByRole("button", { name: "Flap: Glue tab" }));
+    const kinds = screen.getByRole("group", { name: "Flap kinds" });
+    expect(within(kinds).getByRole("button", { name: "Glue tab" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(within(kinds).getByRole("button", { name: "Tuck flap" }));
+    expect(container.querySelector(`[data-flap="c2_4:2"]`)).toHaveAttribute("data-kind", "tuck");
+    expect(within(flapBar()).getByRole("button", { name: "Flap: Tuck flap" })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Flap kinds" })).toBeNull();
+  });
+
+  it("takes the flap away with the bin in its bar, the edge's own bar back", async () => {
+    const { user, container } = await withFlap("Tuck flap");
+    await user.click(within(flapBar()).getByRole("button", { name: "Delete flap" }));
+    expect(container.querySelector(`[data-flap="c2_4:2"]`)).toBeNull();
+    expect(screen.getByRole("toolbar", { name: "Edge" })).toBeInTheDocument();
   });
 
   it("mirrors a dust flap, so it slants the other way", async () => {
-    const { user, bar } = await bottomPicked();
-    expect(within(bar()).queryByRole("button", { name: "Mirror flap" })).toBeNull();
-    await user.click(within(bar()).getByRole("button", { name: "Dust flap" }));
-    await user.click(within(bar()).getByRole("button", { name: "Mirror flap" }));
+    const { user } = await withFlap("Dust flap");
+    await user.click(within(flapBar()).getByRole("button", { name: "Mirror flap" }));
     await user.click(screen.getByRole("button", { name: "Save & design later" }));
     expect(loadSaved()[0].tabs).toContainEqual({ face: "c2_4", edge: 2, kind: "dust", mirror: true });
   });
 
+  it("offers no mirror on other flaps", async () => {
+    await withFlap("Tuck flap");
+    expect(within(flapBar()).queryByRole("button", { name: "Mirror flap" })).toBeNull();
+  });
+
   it("sets a flap's depth, deeper than the page if need be", async () => {
-    const { user, bar } = await bottomPicked();
-    await user.click(within(bar()).getByRole("button", { name: "Dust flap" }));
-    const depth = within(bar()).getByRole("spinbutton", { name: "Flap depth in mm" });
+    const { user } = await withFlap("Dust flap");
+    const depth = within(flapBar()).getByRole("spinbutton", { name: "Flap depth in mm" });
     expect(depth).toHaveValue(35);
     await user.clear(depth);
     await user.type(depth, "60");
@@ -282,8 +334,11 @@ describe("lock tabs on the finish screen", () => {
     const { container } = render(<FinishTemplate />);
     expect(container.querySelector("[data-lock]")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Page 3, edge 3" }));
-    await user.click(within(screen.getByRole("toolbar", { name: "Edge" })).getByRole("button", { name: "Lock tab" }));
+    await user.click(within(screen.getByRole("toolbar", { name: "Edge" })).getByRole("button", { name: "Add flap" }));
+    await user.click(screen.getByRole("button", { name: "Flap: Glue tab" }));
+    await user.click(within(screen.getByRole("group", { name: "Flap kinds" })).getByRole("button", { name: "Lock tab" }));
     expect(container.querySelector(`[data-flap="inner:2"]`)).toHaveAttribute("data-kind", "lock");
+    expect(screen.getByRole("button", { name: "Flap: Lock tab" })).toBeInTheDocument();
     expect(container.querySelector(`[data-lock="base"]`)).not.toBeNull();
   });
 });

@@ -19,7 +19,7 @@ import { customToTemplate, newId, type CustomNet } from "@/lib/templates";
 import { newWindow, towards, windowPath, type Window } from "@/lib/windows";
 import { NUMBER } from "../NetStage";
 import { AddWindowIcon, WindowBar, WindowHandles, type WindowDrag } from "./WindowTools";
-import { EdgeBar, FlapChoices, type FlapChoice } from "./EdgeTools";
+import { AddFlapButton, EdgeBar, FlapBar, type FlapChoice } from "./EdgeTools";
 import { AddLineIcon, KIND_NAME, LineBar, LineHandles, type LineDrag } from "./LineTools";
 import { shapedPages, type EdgeProfile, type EdgeShape } from "@/lib/edges";
 import { lockSlots, slotOutline } from "@/lib/flaps";
@@ -106,15 +106,15 @@ function Finish({ net }: { net: CustomNet }) {
   const profileOf = (face: string, edge: number): EdgeProfile => profiles.find((p) => p.face === face && p.edge === edge)?.profile ?? "straight";
   const setProfile = (face: string, edge: number, profile: EdgeProfile) =>
     setProfiles((ps) => [...ps.filter((p) => !(p.face === face && p.edge === edge)), ...(profile === "straight" ? [] : [{ face, edge, profile }])]);
-  /** Picks edge `edge` of page `face`: its bar shows over the page. */
+  /** Picks edge `edge` of page `face` on its own, its page let go: its bar shows over it. */
   const pickEdge = (face: string, edge: number) => {
     setPickedEdge(`${face}:${edge}`);
-    setPage(face);
+    setPage(null);
     setPicked(null);
     setPickedLine(null);
   };
   /** Puts flap `kind` on edge `edge` of page `face`, or takes its flap away; a depth of its own only where given. */
-  const setFlap = (face: string, edge: number, kind: FlapChoice, depth?: number) =>
+  const setFlap = (face: string, edge: number, kind: FlapChoice | "none", depth?: number) =>
     setTabs((ts) => {
       const rest = ts.filter((t) => !(t.face === face && t.edge === edge));
       if (kind === "none") return rest;
@@ -378,15 +378,22 @@ function Finish({ net }: { net: CustomNet }) {
     return () => document.removeEventListener("keydown", onKey);
   });
 
-  /** Where the bars over the page picked sit on the stage, in px: centred over the page, above the whole net, as in Figma. */
+  /**
+   * Where the bars over the page or edge picked sit on the stage, in px: centred over the page, or the edge's middle,
+   * above the whole net, as in Figma.
+   */
   const barAt = (() => {
+    const edge = pickedEdge ? edges.find((e) => `${e.face}:${e.edge}` === pickedEdge) : null;
     const f = page ? faces.get(page) : null;
-    if (!f) return null;
+    if (!f && !edge) return null;
     // Not measured yet: over the middle of the stage.
     if (!size[0]) return { left: "50%", top: 0 };
-    const fb = bounds(f.points);
+    const x = edge ? (edge.a[0] + edge.b[0]) / 2 : (() => {
+      const fb = bounds(f!.points);
+      return fb.minX + fb.w / 2;
+    })();
     const [ox, oy] = [(size[0] - vb[2] * px) / 2, (size[1] - vb[3] * px) / 2];
-    return { left: ox + (fb.minX + fb.w / 2 - vb[0]) * px, top: Math.max(0, oy + (b.minY - vb[1]) * px - 58) };
+    return { left: ox + (x - vb[0]) * px, top: Math.max(0, oy + (b.minY - vb[1]) * px - 58) };
   })();
 
   const previewDesign: Design = Object.fromEntries(
@@ -581,7 +588,7 @@ function Finish({ net }: { net: CustomNet }) {
                           has
                             ? knob(centroid(tab), BIN, "Delete flap", flip, "delete")
                             : // Added, the edge is picked too: its bar offers the other flaps and the depth.
-                              knob(centroid(tab), PLUS, "Add glue tab", () => (flip(), choose()), "add"),
+                              knob(centroid(tab), PLUS, "Add flap", () => (flip(), choose()), "add"),
                         )}
                       {has && tabOf(template, e).kind === "lock" ? (
                         (() => {
@@ -603,6 +610,20 @@ function Finish({ net }: { net: CustomNet }) {
                         <polyline points={pts(run)} fill="none" stroke={on || chosen ? ADD : INK} strokeLinejoin="round" strokeLinecap="round" {...line} />
                       ) : (
                         <line {...xy} stroke={on || chosen ? ADD : INK} strokeLinecap="round" {...line} />
+                      )}
+                      {/* The edge picked, marked on its own: a broad blue band along it. */}
+                      {chosen && (
+                        <polyline
+                          points={pts(run && run.length > 2 ? run : [e.a, e.b])}
+                          fill="none"
+                          stroke={ADD}
+                          strokeOpacity={0.45}
+                          strokeWidth={LINE * 4}
+                          vectorEffect="non-scaling-stroke"
+                          strokeLinejoin="round"
+                          strokeLinecap="round"
+                          className="pointer-events-none"
+                        />
                       )}
                       <line {...xy} {...hit} />
                     </g>
@@ -667,7 +688,7 @@ function Finish({ net }: { net: CustomNet }) {
               {pickedWin && <WindowHandles win={pickedWin} px={px} onDrag={(e, mode) => startDrag(e, pickedWin, mode)} />}
               {pickedLine && <LineHandles line={pickedLine} px={px} onDrag={(e, mode) => dragLine(e, pickedLine, mode)} />}
             </svg>
-            {page && barAt && (
+            {(page || pickedEdge) && barAt && (
               <div className="pointer-events-none absolute z-10 -translate-x-1/2" style={barAt}>
                 {pickedEdge ? (
                   (() => {
@@ -677,15 +698,18 @@ function Finish({ net }: { net: CustomNet }) {
                     if (!at) return null;
                     const tab = at.kind === "tab" ? tabOf(template, at) : null;
                     const len = Math.hypot(at.b[0] - at.a[0], at.b[1] - at.a[1]);
-                    return (
+                    return tab ? (
+                      <FlapBar
+                        flap={tab.kind ?? "glue"}
+                        depth={flapDepth(tab, len)}
+                        onFlap={(kind) => setFlap(f, edge, kind)}
+                        onDepth={(mm) => changeTab(f, edge, { depth: mm })}
+                        onMirror={() => changeTab(f, edge, tab.mirror ? { mirror: undefined } : { mirror: true })}
+                        onDelete={() => setFlap(f, edge, "none")}
+                      />
+                    ) : (
                       <EdgeBar profile={profileOf(f, edge)} cut={at.kind === "cut"} onProfile={(p) => setProfile(f, edge, p)}>
-                        <FlapChoices
-                          flap={tab ? (tab.kind ?? "glue") : "none"}
-                          depth={tab ? flapDepth(tab, len) : 0}
-                          onFlap={(kind) => setFlap(f, edge, kind)}
-                          onDepth={(mm) => tab && changeTab(f, edge, { depth: mm })}
-                          onMirror={() => tab && changeTab(f, edge, tab.mirror ? { mirror: undefined } : { mirror: true })}
-                        />
+                        {at.kind === "cut" && <AddFlapButton onAdd={() => setFlap(f, edge, "glue")} />}
                       </EdgeBar>
                     );
                   })()
@@ -693,7 +717,7 @@ function Finish({ net }: { net: CustomNet }) {
                   <WindowBar win={pickedWin} onShape={(shape) => reshape(pickedWin.id, (w) => ({ ...w, shape }))} onDelete={() => deleteWindow(pickedWin.id)} />
                 ) : pickedLine ? (
                   <LineBar line={pickedLine} onKind={(kind) => changeLine(pickedLine.id, (l) => ({ ...l, kind }))} onDelete={() => deleteLine(pickedLine.id)} />
-                ) : (
+                ) : page ? (
                   <div className="flex gap-2">
                     <button type="button" aria-label="Add window" data-tip="Add window" onPointerDown={(e) => e.stopPropagation()} onClick={() => addWindow(page)} className={addButton}>
                       <AddWindowIcon />
@@ -702,7 +726,7 @@ function Finish({ net }: { net: CustomNet }) {
                       <AddLineIcon />
                     </button>
                   </div>
-                )}
+                ) : null}
               </div>
             )}
           </div>
