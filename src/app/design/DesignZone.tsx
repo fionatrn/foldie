@@ -6,6 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEve
 import { appPage, backPill, nextPill, outlinePill, panel, scrollBody, text, title } from "@/components/appStyles";
 import { ButtonLink } from "@/components/Button";
 import { DrawnArrow } from "@/components/DrawnArrow";
+import { CubeIcon } from "@/components/CubeIcon";
 import { EraserIcon } from "@/components/EraserIcon";
 import { SaveIcon } from "@/components/SaveIcon";
 import { FaceArt, LabelArt, StickerArt } from "@/components/net/FaceArt";
@@ -245,6 +246,28 @@ export function DesignZone({ at }: { at: DesignAt }) {
   const draggedPhoto = useRef<string | null>(null);
   /** Files are being dragged over the tool card, to drop among the photos. */
   const [dropping, setDropping] = useState(false);
+  /** Counts the taps on "Fold up": each turns the folded shape back to the whole of it. */
+  const [overview, setOverview] = useState(0);
+  // Below desktop the page is exactly one screen tall, yet a phone scrolls it up to make room for the keyboard
+  // and leaves it there once the keyboard is gone. When typing ends, it goes back to the top.
+  useEffect(() => {
+    const small = window.matchMedia("(max-width: 1023.98px)");
+    let later = 0;
+    const settle = () => {
+      window.clearTimeout(later);
+      later = window.setTimeout(() => {
+        const typing = document.activeElement?.matches("input:not([type=range]), textarea, [contenteditable]");
+        if (small.matches && !typing && window.scrollY !== 0) window.scrollTo(0, 0);
+      }, 120);
+    };
+    document.addEventListener("focusout", settle);
+    window.visualViewport?.addEventListener("resize", settle);
+    return () => {
+      window.clearTimeout(later);
+      document.removeEventListener("focusout", settle);
+      window.visualViewport?.removeEventListener("resize", settle);
+    };
+  }, []);
   // A file let go anywhere else stays out: the browser would leave the page to open it.
   useEffect(() => {
     const hold = (e: globalThis.DragEvent) => {
@@ -665,6 +688,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
             onSelect={pickPage}
             onPickElement={pickOnShape}
             controls={flat ? null : controls}
+            overview={overview}
             className={`absolute inset-0 transition-opacity duration-300 lg:bottom-[104px] lg:left-[512px] lg:right-[88px] lg:top-[78px] ${
               flat ? "pointer-events-none invisible opacity-0" : ""
             }`}
@@ -688,12 +712,13 @@ export function DesignZone({ at }: { at: DesignAt }) {
             )}
           </div>
 
-          {/* With no page picked, the tools rest faded; this says what they wait for, across from the tool card to the right edge. */}
+          {/* With no page picked, the tools rest faded; this says what they wait for, across from the tool card to the right edge.
+              Not on a phone: there the faded card under the shape says enough. */}
           <Warning
             open={!face && !noticeClosed}
             icon={<path d="M5 4.5l14 7-6 2-2 6z" />}
             onClose={() => setNoticeClosed(true)}
-            className="pointer-events-auto absolute inset-x-2 top-0 max-sm:-inset-x-2 sm:max-lg:inset-x-0 lg:left-[512px] lg:right-16 lg:top-[100px]"
+            className="pointer-events-auto absolute inset-x-2 top-0 max-sm:hidden sm:max-lg:inset-x-0 lg:left-[512px] lg:right-16 lg:top-[100px]"
           >
             Select a page
           </Warning>
@@ -917,7 +942,8 @@ export function DesignZone({ at }: { at: DesignAt }) {
 
         {/* Along the bottom, between the cards: flat to folded, and the view's zoom and turn. Always one row: on a small
             laptop it takes the room between the way back and the icons, and the slider gets shorter. */}
-        <div className="pointer-events-none flex justify-center max-lg:order-1 lg:absolute lg:bottom-[32px] lg:left-[236px] lg:right-[288px] xl:left-[512px] xl:right-[344px]">
+        {/* Not on a phone: there a tap on the shape opens its page flat, and the bar only took room from the stage. */}
+        <div className="pointer-events-none flex justify-center max-lg:order-1 max-sm:hidden lg:absolute lg:bottom-[32px] lg:left-[236px] lg:right-[288px] xl:left-[512px] xl:right-[344px]">
             <div ref={setViewBar} className={`${floating} flex min-h-[58px] max-w-full flex-wrap items-center justify-center gap-2 rounded-full lg:flex-nowrap px-3 py-1.5 sm:max-lg:min-h-[50px] sm:max-lg:py-1.5 max-sm:min-h-[38px] max-sm:flex-nowrap max-sm:gap-1 max-sm:px-2 max-sm:py-0`}>
               <div className={`flex min-w-0 items-center gap-3 px-1 ${text} max-sm:gap-2 max-sm:text-[17px]`}>
                 <button type="button" onClick={() => foldTo(0)} className={`transition-colors hover:text-dusk ${flat ? "text-dusk" : "text-ink-soft"}`}>
@@ -974,7 +1000,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
         {/* The whole design, bottom right, as in the editor: start over and save, quietly, and the way on.
             Every change is kept as it is made; Save keeps a new design untouched so far too, and says so. */}
         <div className="flex justify-end max-lg:order-3 lg:absolute lg:bottom-[38px] lg:right-16">
-          <div ref={setExportCard} className="pointer-events-auto flex items-center gap-2 max-lg:min-h-12">
+          <div ref={setExportCard} className="pointer-events-auto flex items-center gap-2 max-lg:min-h-[46px] max-sm:min-h-10">
             {/* On smaller screens start over and save stand in a column top right, beside the name. */}
             {/* Its first icon level with the name beside it */}
             <div className="flex items-center gap-2 max-lg:absolute max-lg:right-3 max-lg:top-0 max-sm:top-2 sm:max-lg:top-3 max-lg:z-10 max-lg:flex-col max-lg:gap-1 sm:max-lg:right-8 max-sm:right-2 max-sm:gap-0 max-sm:[&>button]:size-10 max-sm:[&_svg]:size-6">
@@ -998,10 +1024,24 @@ export function DesignZone({ at }: { at: DesignAt }) {
             >
               <SaveIcon done={saved} />
             </button>
+            {/* A phone has no fold bar: this folds the piece up again, to see it whole. */}
+            <button
+              type="button"
+              aria-label="Fold up"
+              data-tip="Fold up"
+              onClick={() => {
+                setActive(null);
+                foldTo(1);
+                setOverview((n) => n + 1);
+              }}
+              className={`grid size-[42px] place-items-center rounded-full transition-colors hover:bg-[#E7EDF3] hover:text-dusk sm:hidden ${progress === 1 ? "text-dusk" : "text-ink"}`}
+            >
+              <CubeIcon />
+            </button>
             </div>
             <button
               type="button"
-              className={`${nextPill} ml-2 whitespace-nowrap max-lg:h-12 max-sm:h-10 max-sm:shadow-[0_10px_24px_-8px_rgba(58,56,54,0.32)]`}
+              className={`${nextPill} ml-2 whitespace-nowrap max-sm:h-10 max-sm:shadow-[0_10px_24px_-8px_rgba(58,56,54,0.32)]`}
               onClick={toPrint}
             >
               Print

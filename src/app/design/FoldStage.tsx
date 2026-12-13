@@ -23,6 +23,8 @@ type Props = {
   onTurned?: () => void;
   /** Where the zoom and turn buttons go; none while the shape is out of sight. */
   controls?: HTMLElement | null;
+  /** Each new value turns the whole shape back to how it first stood, the picked page or not. */
+  overview?: number;
   className?: string;
 };
 
@@ -61,7 +63,7 @@ const reducedMotion = () =>
  * it a quarter or freely. Picking a side turns it to face you, the right way
  * up, and zooms in on it, however far the shape is folded.
  */
-export function FoldStage({ net, design, progress, selected, onSelect, onPickElement, onTurned, controls, className = "" }: Props) {
+export function FoldStage({ net, design, progress, selected, onSelect, onPickElement, onTurned, controls, overview = 0, className = "" }: Props) {
   const [view, setViewState] = useState(START);
   const viewRef = useRef(view);
   const setView = useCallback((next: View) => {
@@ -143,6 +145,13 @@ export function FoldStage({ net, design, progress, selected, onSelect, onPickEle
     shown.current = selected;
     if (selected && selected !== prev) focusOn(selected);
   }, [selected, focusOn]);
+
+  const asked = useRef(overview);
+  useEffect(() => {
+    if (overview === asked.current) return;
+    asked.current = overview;
+    glideTo(START, 520);
+  }, [overview, glideTo]);
 
   const box = useRef<HTMLDivElement>(null);
   /** A pointer's place, px from the middle of the stage. */
