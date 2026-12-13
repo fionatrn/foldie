@@ -203,3 +203,40 @@ describe("edge shapes on the finish screen", () => {
     expect(loadSaved()[0].profiles).toEqual([{ face: "c2_4", edge: 2, profile: "wave" }]);
   });
 });
+
+describe("flaps on the finish screen", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem(CUSTOM_NET_KEY, JSON.stringify(cubeCustomNet()));
+  });
+
+  /** The cube open with the bottom edge of page 4 picked: cut, with no glue tab on it. */
+  const bottomPicked = async () => {
+    const user = userEvent.setup();
+    const view = render(<FinishTemplate />);
+    await user.click(screen.getByRole("button", { name: "Page 4, edge 3" }));
+    return { user, bar: () => screen.getByRole("toolbar", { name: "Edge" }), ...view };
+  };
+
+  it("offers a glue tab, tuck flap or dust flap on a picked edge; a tuck flap picked is drawn there, and the edge takes no shape then", async () => {
+    const { user, bar, container } = await bottomPicked();
+    expect(within(bar()).getByRole("button", { name: "No flap" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(within(bar()).getByRole("button", { name: "Tuck flap" }));
+    expect(within(bar()).getByRole("button", { name: "Tuck flap" })).toHaveAttribute("aria-pressed", "true");
+    expect(container.querySelector(`[data-flap="c2_4:2"]`)).toHaveAttribute("data-kind", "tuck");
+    expect(within(bar()).getByRole("button", { name: "Thumb notch" })).toBeDisabled();
+    await user.click(within(bar()).getByRole("button", { name: "No flap" }));
+    expect(container.querySelector(`[data-flap="c2_4:2"]`)).toBeNull();
+  });
+
+  it("sets a flap's depth, deeper than the page if need be", async () => {
+    const { user, bar } = await bottomPicked();
+    await user.click(within(bar()).getByRole("button", { name: "Dust flap" }));
+    const depth = within(bar()).getByRole("spinbutton", { name: "Flap depth in mm" });
+    expect(depth).toHaveValue(20);
+    await user.clear(depth);
+    await user.type(depth, "60");
+    await user.click(screen.getByRole("button", { name: "Save & design later" }));
+    expect(loadSaved()[0].tabs).toContainEqual({ face: "c2_4", edge: 2, kind: "dust", depth: 60 });
+  });
+});
