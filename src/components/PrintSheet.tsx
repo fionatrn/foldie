@@ -1,6 +1,6 @@
 import type { Design } from "@/lib/design";
 import type { NetTemplate } from "@/lib/net";
-import { DEFAULT_PAPER, placeOn, sheetSize, type Paper } from "@/lib/paper";
+import { DEFAULT_PAPER, PAGE_MARGIN, placeOn, sheetSize, type Paper } from "@/lib/paper";
 import { NetSvg } from "./net/NetSvg";
 
 /** The printed sheet on `paper` at `scale`: its size in whole mm and how it goes on the paper. */
@@ -25,8 +25,11 @@ export function PrintSheet({
   paper?: Paper;
 }) {
   const info = sheetInfo(net, scale, paper);
+  // One sheet, never more: a net that fills the page leaves no room for the line under it, which is cut
+  // off rather than spilling onto a second, otherwise empty page.
+  const pageHeight = (info.landscape ? paper.w : paper.h) - PAGE_MARGIN * 2;
   return (
-    <div className="print-only" id={id}>
+    <div className="print-only" id={id} style={{ maxHeight: `${pageHeight}mm`, overflow: "hidden" }}>
       <style>{`@media print { @page { size: ${paper.css} ${info.landscape ? "landscape" : "portrait"}; } }`}</style>
       <NetSvg
         net={net}

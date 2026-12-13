@@ -734,8 +734,11 @@ function TextField({
   const s = Math.hypot(frame[0], frame[1]);
   const turn = (Math.atan2(frame[1], frame[0]) * 180) / Math.PI + el.rotate;
   const [x, y] = apply(frame, [el.x, el.y]);
-  const width = (w + el.size * 2) * s;
-  const height = (h + el.size) * s;
+  // Safari on iOS zooms in on a field with type under 16 px and stays zoomed once the keyboard is gone,
+  // leaving the page shifted. So the field is laid out at least 16 px and drawn back down to size.
+  const k = Math.max(1, 16 / (el.size * s));
+  const width = (w + el.size * 2) * s * k;
+  const height = (h + el.size) * s * k;
   return (
     <textarea
       aria-label="Edit text"
@@ -747,14 +750,14 @@ function TextField({
       className="absolute m-0 block resize-none overflow-hidden border-0 bg-transparent p-0 caret-dusk outline-none"
       style={{
         left: x - width / 2,
-        top: y - (h / 2) * s,
+        top: y - (h / 2) * s * k,
         width,
         height,
-        transformOrigin: `${width / 2}px ${(h / 2) * s}px`,
-        transform: `rotate(${turn}deg)`,
+        transformOrigin: `${width / 2}px ${(h / 2) * s * k}px`,
+        transform: `rotate(${turn}deg) scale(${1 / k})`,
         color: ink,
         ["--mark" as string]: markFor(ink),
-        fontSize: el.size * s,
+        fontSize: el.size * s * k,
         lineHeight: 1.2,
         fontFamily: fontOf(el).family,
         fontWeight: el.bold ? 700 : undefined,
@@ -762,7 +765,7 @@ function TextField({
         textDecoration: el.underline ? "underline" : undefined,
         textAlign: el.align ?? "center",
         // Left and right line up with the box's edges, as on the page; the field is an em wider each side.
-        paddingInline: el.align && el.align !== "center" ? el.size * s : 0,
+        paddingInline: el.align && el.align !== "center" ? el.size * s * k : 0,
         // The box around the text already shows where you write; the global focus ring would double it.
         outline: "none",
       }}

@@ -48,10 +48,16 @@ export function Steps({
             ) : (
               <span className="flex items-center gap-2">{inner}</span>
             )}
+            {/* The dashes are counted out along the wave (pathLength), so it starts and ends on a whole dash. */}
             {i < STEPS.length - 1 && (
-              <svg width="48" height="8" viewBox="0 0 48 8" preserveAspectRatio="xMinYMid slice" aria-hidden className="w-6 text-ink-soft/60 sm:w-12">
-                <path d="M1 4 Q6.75 1 12.5 4 T24 4 T35.5 4 T47 4" fill="none" stroke="currentColor" strokeWidth={LINE} strokeDasharray="3 3" strokeLinecap="round" />
-              </svg>
+              <>
+                <svg width="24" height="8" viewBox="0 0 24 8" aria-hidden className="text-ink-soft/60 sm:hidden">
+                  <path d="M1 4 Q6.5 1 12 4 T23 4" pathLength={27} fill="none" stroke="currentColor" strokeWidth={LINE} strokeDasharray="3 3" strokeLinecap="round" />
+                </svg>
+                <svg width="48" height="8" viewBox="0 0 48 8" aria-hidden className="text-ink-soft/60 max-sm:hidden">
+                  <path d="M1 4 Q6.75 1 12.5 4 T24 4 T35.5 4 T47 4" pathLength={51} fill="none" stroke="currentColor" strokeWidth={LINE} strokeDasharray="3 3" strokeLinecap="round" />
+                </svg>
+              </>
             )}
           </li>
         );

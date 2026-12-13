@@ -130,20 +130,29 @@ body {
   body {
     background: #fff !important;
   }
-  body * {
-    visibility: hidden;
+  /* Everything else leaves the page entirely: only hidden, the screen's page still took its room and
+     printed a blank second sheet after the template. */
+  body *:not(.print-only, .print-only *, :has(.print-only)) {
+    display: none !important;
   }
-  .print-only,
-  .print-only * {
-    visibility: visible;
+  /* What holds the sheet is laid flat: no screen heights, no clipping, nothing around it. */
+  html,
+  body,
+  body :has(.print-only) {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    transform: none !important;
   }
   .print-only {
     display: block;
-    position: absolute;
-    inset: 0;
-  }
-  .mist {
-    display: none;
+    break-inside: avoid;
   }
 }
 

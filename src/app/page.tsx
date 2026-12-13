@@ -87,7 +87,9 @@ export default function Home() {
       enter={{ [TO_HOME]: "photo-in", default: "none" }}
       default="none"
     >
-    <div className="relative isolate flex h-svh flex-col overflow-hidden bg-[#9a9590]">
+    {/* As tall as the largest viewport: on an iPhone the browser bars float over the bottom of the page,
+        and a shorter hero showed the footer behind them. The compositions fit the smallest one, at the top, and keep their size while scrolling. */}
+    <div className="relative isolate flex h-lvh flex-col overflow-hidden bg-[#9a9590]">
       <Image src={monet} alt="" fill priority placeholder="blur" sizes="100vw" className="-z-20 object-cover" />
       <div className="absolute inset-0 -z-10 bg-[rgba(46,44,42,0.28)]" aria-hidden />
 
@@ -111,12 +113,12 @@ export default function Home() {
       </main>
 
       {/* Phone and tablet: their own compositions (Figma "Phone / 01 Home", "iPad / 01 Home"), scaled to fit the screen like the desktop one */}
-      <main className="pointer-events-none absolute inset-0 sm:hidden">
+      <main className="pointer-events-none absolute inset-x-0 top-0 h-svh sm:hidden">
         <Stage width={390} height={844}>
           <SmallHome {...PHONE} />
         </Stage>
       </main>
-      <main className="pointer-events-none absolute inset-0 hidden sm:block lg:hidden">
+      <main className="pointer-events-none absolute inset-x-0 top-0 h-svh hidden sm:block lg:hidden">
         <Stage width={820} height={1180}>
           <SmallHome {...TABLET} />
         </Stage>
