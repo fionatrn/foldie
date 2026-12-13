@@ -187,3 +187,13 @@ describe("addPiece", () => {
     expect(template.tabs.filter((t) => t.face === id)).toEqual([]);
   });
 });
+
+describe("pieces set into a page", () => {
+  it("sets a piece that far behind the page it is glued to, printed side still out, as the back of a recess", () => {
+    const net = { ...twoPieces, pieces: [{ root: "card", on: { face: "wall", at: [5, -5] as Vec2, inset: 8 } }] };
+    expect(facing(net, "card")).toEqual(facing(net, "wall"));
+    const back = at(net, "card", [45, 5]).map((v, i) => v - at(net, "wall", [5, -5])[i]);
+    const n = facing(net, "wall");
+    expect(back.reduce((s, v, i) => s + v * n[i], 0)).toBeCloseTo(-8, 5);
+  });
+});

@@ -41,8 +41,9 @@ export type Slot = { face: string; a: Vec2; b: Vec2; /** Cut as a narrow rectang
  * Where a piece of its own is glued once folded: its point `from` (flat net, mm; left out, the middle of its root page) put on
  * point `at` of page `face`, turned `turn`° in that page's plane. `stand`: it stands on the page (a box glued down by its base),
  * else it lies on it (a card glued flat). `tilt`: it leans out of the page that far, about the line across it through `from`.
+ * `inset`: it is set that far (mm) behind the page instead, as the back of a recess seen through a hole in it.
  */
-export type Mount = { face: string; at: Vec2; from?: Vec2; turn?: number; stand?: boolean; tilt?: number };
+export type Mount = { face: string; at: Vec2; from?: Vec2; turn?: number; stand?: boolean; tilt?: number; inset?: number };
 
 /** A piece cut out on its own: named by its root page (the one the rest of it folds around), and where it is glued, if anywhere. */
 export type PieceInfo = { root: string; name?: string; on?: Mount };
@@ -440,7 +441,7 @@ function mountOf(root: Face, on: Mount): Mat {
   // Standing: turned over about that line, its printed side against the page and its walls rising away from it.
   const over: Mat = on.stand ? [1, 0, 0, 0, 0, -1, 0, 0, 0, 0, -1, 0] : IDENTITY;
   const turn: Mat = [Math.cos(r), -Math.sin(r), 0, 0, Math.sin(r), Math.cos(r), 0, 0, 0, 0, 1, 0];
-  return [move(on.at[0], on.at[1], MOUNT_LIFT), turn, over, tilt, move(-fx, -fy, 0)].reduce(mul);
+  return [move(on.at[0], on.at[1], on.inset ? -on.inset : MOUNT_LIFT), turn, over, tilt, move(-fx, -fy, 0)].reduce(mul);
 }
 
 /** Camera: root face becomes the floor, then yaw around the vertical and tilt to look down. */
