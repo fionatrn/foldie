@@ -107,7 +107,7 @@ export function DesignShelf() {
         <Steps current={1} hrefs={["/templates", undefined, selected ? `/design/${selected.info.id}/print` : undefined]} />
       </SiteHeader>
 
-      <main className={`${appGrid} lg:grid-cols-[minmax(0,1fr)_340px]! max-sm:pb-[190px]`}>
+      <main className={`${appGrid} lg:grid-cols-[minmax(0,1fr)_max(340px,25%)]! max-sm:pb-[190px]`}>
         <section aria-labelledby="designs-title" className={scrollPanel}>
           <h1 id="designs-title" className={`${title} px-5 pt-4 sm:px-6 lg:pt-1`}>
             Your designs
@@ -202,7 +202,7 @@ export function DesignShelf() {
                     design={selected.pages}
                     idPrefix={`picked-${selected.info.id}`}
                     label={`${selected.info.name}, folded`}
-                    className={`${foldViewer} lg:[&>div:first-child]:max-w-[clamp(120px,calc(100svh-560px),300px)]!`}
+                    className={`${foldViewer} max-w-[420px]! lg:[&>div:first-child]:max-w-[clamp(120px,calc(100svh-560px),420px)]!`}
                   />
                   {!turned && <TurnHint />}
                 </div>
