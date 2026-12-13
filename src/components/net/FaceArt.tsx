@@ -134,7 +134,20 @@ export function inkLines(design: FaceDesign): InkLine[] {
  * Pattern, photo and elements sit in the face's upright frame (`artFrame`),
  * so they read correctly once the net is folded.
  */
-export function FaceArt({ face, design, clipId, lines = true }: { face: Face; design: FaceDesign; clipId: string; lines?: boolean }) {
+export function FaceArt({
+  face,
+  design,
+  clipId,
+  lines = true,
+  holes = [],
+}: {
+  face: Face;
+  design: FaceDesign;
+  clipId: string;
+  lines?: boolean;
+  /** Windows cut out of the face, as paths in net coordinates: the art leaves them open. */
+  holes?: string[];
+}) {
   const { cx, cy, rot, w, h } = artFrame(face);
   const poly = face.points.map((p) => p.join(",")).join(" ");
   const ink = design.image ? "#FFFFFF" : inkOn(design.fill);
@@ -145,7 +158,7 @@ export function FaceArt({ face, design, clipId, lines = true }: { face: Face; de
     <g>
       <defs>
         <clipPath id={clipId}>
-          <polygon points={poly} />
+          <path d={`M${poly}Z${holes.join("")}`} clipRule="evenodd" />
         </clipPath>
       </defs>
       <g clipPath={`url(#${clipId})`}>

@@ -8,6 +8,7 @@ import { flattenPath } from "@/lib/flatten";
 import { apply, artFrame, camera, foldTransforms, mul, type Mat, type NetTemplate, type Vec2, type Vec3 } from "@/lib/net";
 import { LINE } from "@/lib/line";
 import { cm } from "@/lib/paper";
+import { windowOutline, windowPath } from "@/lib/windows";
 import { EYE_DISTANCE, perspective, type Mat3 } from "@/lib/perspective";
 import { FaceArt, inkLines } from "./FaceArt";
 
@@ -170,7 +171,9 @@ export function FoldedSvg({
     const toEye = eyeAt.eye.map((v, i) => v - middle[i]);
     const front = n[0] * toEye[0] + n[1] * toEye[1] + n[2] * toEye[2] > 0.001;
     const light = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
-    return { face, m, pts, screen: pts.map(toScreen), front, light };
+    // Its windows on screen, each a ring of points: holes in the side.
+    const holes = (net.windows ?? []).filter((w) => w.face === face.id).map((w) => ({ id: w.id, screen: windowOutline(w).map((p) => toScreen(apply(m, [p[0], p[1], 0]))) }));
+    return { face, m, pts, screen: pts.map(toScreen), front, light, holes };
   });
   // A side another goes through is drawn in parts, each in front of what it covers.
   const { pieces, crossings } = depthOrder(
@@ -192,8 +195,10 @@ export function FoldedSvg({
     }))
     .sort((a, b) => Number(b.first) - Number(a.first) || a.piece.side - b.piece.side || a.k - b.k);
   const toPxPoint = (p: Vec2) => through(toPx, p);
-  const clipPath = (regions: Vec2[][]) =>
-    `path('${regions.map((r) => r.map((p, i) => `${i ? "L" : "M"}${toPxPoint(p).map((v) => v.toFixed(2)).join(" ")}`).join("") + "Z").join("")}')`;
+  const ring = (r: Vec2[]) => r.map((p, i) => `${i ? "L" : "M"}${toPxPoint(p).map((v) => v.toFixed(2)).join(" ")}`).join("") + "Z";
+  /** The part of a side to show: its regions, with its windows left open (even-odd, so a hole inside a region cuts it). */
+  const clipPath = (regions: Vec2[][], holes: Vec2[][] = []) =>
+    holes.length ? `path(evenodd, '${[...regions, ...holes].map(ring).join("")}')` : `path('${regions.map(ring).join("")}')`;
   /** A part's own edges, the cuts left out. */
   const outline = (screen: Vec2[], edges: boolean[]) =>
     screen.map((p, i) => (edges[i] ? `M${p.join(",")}L${screen[(i + 1) % screen.length].join(",")}` : "")).join("");
@@ -255,11 +260,14 @@ export function FoldedSvg({
   return (
     <div className={className}>
       <div ref={stage} className="relative isolate size-full">
-        {layers.map(({ piece, k, id, d: { face, m, screen, front, light } }) => {
+        {layers.map(({ piece, k, id, d: { face, m, screen, front, light, holes } }) => {
           const poly = screen.map((p) => p.join(",")).join(" ");
           const art = front ? artPlace(face, m) : null;
           const whole = piece.edges.every(Boolean);
           const faded = selected && selected !== face.id;
+          // A side's window outlines go with its first part.
+          const firstPart = pieces.findIndex((p) => p.side === piece.side) === k;
+          const cut = holes.length ? clipPath(piece.clip ?? [screen], holes.map((hh) => hh.screen)) : piece.clip ? clipPath(piece.clip) : null;
           return (
             <div
               key={id}
@@ -267,7 +275,7 @@ export function FoldedSvg({
               className="pointer-events-none absolute inset-0"
               style={{ zIndex: k + 1 }}
             >
-              <div className="absolute inset-0" style={piece.clip ? { clipPath: clipPath(piece.clip) } : undefined}>
+              <div className="absolute inset-0" style={cut ? { clipPath: cut } : undefined}>
                 {art && (
                   <svg
                     aria-hidden
@@ -279,7 +287,13 @@ export function FoldedSvg({
                     style={{ transform: art.transform }}
                     xmlns="http://www.w3.org/2000/svg"
                   >
-                    <FaceArt face={face} design={design[face.id] ?? BLANK_FACE} clipId={`${idPrefix}-${id}`} lines={false} />
+                    <FaceArt
+                      face={face}
+                      design={design[face.id] ?? BLANK_FACE}
+                      clipId={`${idPrefix}-${id}`}
+                      lines={false}
+                      holes={net.windows?.filter((w) => w.face === face.id).map(windowPath)}
+                    />
                   </svg>
                 )}
                 <svg
@@ -338,6 +352,8 @@ export function FoldedSvg({
                   ) : (
                     <path d={outline(piece.screen, piece.edges)} vectorEffect="non-scaling-stroke" />
                   )}
+                  {firstPart &&
+                    holes.map((hh) => <polygon key={hh.id} data-window={hh.id} points={hh.screen.map((p) => p.join(",")).join(" ")} vectorEffect="non-scaling-stroke" />)}
                   {crossings
                     .filter((x) => x.layer === k)
                     .map((x, i) => (

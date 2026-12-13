@@ -14,9 +14,11 @@ import { TurnHint } from "@/components/TurnHint";
 import { textOn, type Design } from "@/lib/design";
 import { finishFrom, innerCuts, keepCustomNet, loadCustomNet, savedSlug, slotsOf, type CutSides } from "@/lib/finish";
 import { ICON_LINE, LINE } from "@/lib/line";
-import { centroid, classifyEdges, netBounds, tabPolygon, tabSides, type NetTemplate, type Tab, type Vec2 } from "@/lib/net";
-import { customToTemplate, type CustomNet } from "@/lib/templates";
+import { bounds, centroid, classifyEdges, netBounds, tabPolygon, tabSides, type NetTemplate, type Tab, type Vec2 } from "@/lib/net";
+import { customToTemplate, newId, type CustomNet } from "@/lib/templates";
+import { newWindow, towards, windowPath, type Window } from "@/lib/windows";
 import { NUMBER } from "../NetStage";
+import { AddWindowIcon, WindowBar, WindowHandles, type WindowDrag } from "./WindowTools";
 
 const INK = "#3A3836";
 const DUSK = "#6A83A3";
@@ -35,6 +37,11 @@ const KNOB = 42;
 const KNOB_ICON = 27;
 /** The icon's line on a filled button: the paper's colour. */
 const ON_FILL = "#F8F4EF";
+/** The smallest a window can be made, in mm each way. */
+const WINDOW_MIN = 4;
+/** How far (mm) a pasted window sits from the one it was copied from, and an arrow key moves one (with shift, five times as far). */
+const NUDGE = 1;
+const PASTE_OFFSET = 5;
 
 export function FinishTemplate() {
   const [net] = useState(() => loadCustomNet());
@@ -60,12 +67,20 @@ function Finish({ net }: { net: CustomNet }) {
   const [hover, setHover] = useState<string | null>(null);
   const [turned, setTurned] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [windows, setWindows] = useState<Window[]>(start.windows);
+  /** The page picked: a window can be added to it. */
+  const [page, setPage] = useState<string | null>(null);
+  /** The window picked: its bar and handles show. */
+  const [picked, setPicked] = useState<string | null>(null);
+  /** The stage's size in px, to set the bars over the page picked. */
+  const [size, setSize] = useState<Vec2>([0, 0]);
+  const copied = useRef<Window | null>(null);
   /** Screen pixels to a millimetre of the net, so the buttons on a cut keep their size whatever the zoom. */
   const [px, setPx] = useState(4);
   const stage = useRef<SVGSVGElement>(null);
 
   const cuts = innerCuts(shapeOnly);
-  const template: NetTemplate = { ...shapeOnly, tabs, slots: slotsOf(cuts, sides) };
+  const template: NetTemplate = { ...shapeOnly, tabs, slots: slotsOf(cuts, sides), windows };
   const edges = classifyEdges(template);
   const faces = new Map(template.faces.map((f) => [f.id, f]));
   const sideOf = (key: string) => {
@@ -77,7 +92,7 @@ function Finish({ net }: { net: CustomNet }) {
 
   /** Keeps the template among the user's own; hands back its slug, or null where storage is full. */
   const save = () => {
-    const kept = keepCustomNet(net, { tabs, sides });
+    const kept = keepCustomNet(net, { tabs, sides, windows });
     if (!kept) {
       setToast("No room left to save it in this browser");
       window.setTimeout(() => setToast(null), 2600);
@@ -96,6 +111,7 @@ function Finish({ net }: { net: CustomNet }) {
     const ro = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
       if (width && height) setPx(Math.min(width / vb[2], height / vb[3]));
+      setSize([width, height]);
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -158,6 +174,118 @@ function Finish({ net }: { net: CustomNet }) {
     );
   };
 
+  // ---- Windows: added to the page picked, moved, turned and sized as a sticker is, kept inside the page's margin.
+  const pickedWin = windows.find((w) => w.id === picked) ?? null;
+  /** The window as `next` asks, as far as it gets before leaving its page's margin. */
+  const reshape = (id: string, next: (w: Window) => Window) =>
+    setWindows((ws) => ws.map((w) => (w.id === id ? towards(w, next(w), faces.get(w.face)!) : w)));
+  const pick = (w: Window | null) => {
+    setPicked(w?.id ?? null);
+    if (w) setPage(w.face);
+  };
+  const addWindow = (faceId: string, like?: Window) => {
+    const face = faces.get(faceId);
+    if (!face) return;
+    const id = newId("w");
+    let made = newWindow(face, id);
+    if (like && like.face === faceId) {
+      // A copy on its own page sits a little off the original, as far as the page lets it.
+      made = towards({ ...like, id }, { ...like, id, x: like.x + PASTE_OFFSET, y: like.y + PASTE_OFFSET }, face);
+    } else if (like) {
+      // On another page: in its middle, as big as the original where that fits.
+      const want = { ...like, id, face: faceId, x: made.x, y: made.y };
+      made = towards({ ...want, w: 0, h: 0 }, want, face);
+    }
+    setWindows((ws) => [...ws, made]);
+    pick(made);
+  };
+  const deleteWindow = (id: string) => {
+    setWindows((ws) => ws.filter((w) => w.id !== id));
+    setPicked(null);
+  };
+
+  /** A pointer on the screen, in the net's mm. */
+  const toNet = (e: { clientX: number; clientY: number }): Vec2 | null => {
+    const m = stage.current?.getScreenCTM?.();
+    if (!m) return null;
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    return [p.x, p.y];
+  };
+  const startDrag = (e: React.PointerEvent, win: Window, mode: WindowDrag) => {
+    e.stopPropagation();
+    pick(win);
+    const from = toNet(e);
+    if (!from) return;
+    const s = win;
+    const move = (ev: PointerEvent) => {
+      const p = toNet(ev);
+      if (!p) return;
+      const local = (q: Vec2): Vec2 => {
+        const a = (-s.rotate * Math.PI) / 180;
+        const [dx, dy] = [q[0] - s.x, q[1] - s.y];
+        return [dx * Math.cos(a) - dy * Math.sin(a), dx * Math.sin(a) + dy * Math.cos(a)];
+      };
+      reshape(s.id, () => {
+        if (mode === "move") return { ...s, x: s.x + p[0] - from[0], y: s.y + p[1] - from[1] };
+        if (mode === "turn") return { ...s, rotate: (Math.atan2(p[1] - s.y, p[0] - s.x) * 180) / Math.PI + 90 };
+        if (mode === "resize") {
+          const k = Math.hypot(p[0] - s.x, p[1] - s.y) / Math.max(Math.hypot(from[0] - s.x, from[1] - s.y), 1e-6);
+          const grow = Math.max(k, WINDOW_MIN / Math.min(s.w, s.h));
+          return { ...s, w: s.w * grow, h: s.h * grow };
+        }
+        if (mode === "width") return { ...s, w: Math.max(WINDOW_MIN, Math.abs(local(p)[0]) * 2) };
+        return { ...s, h: Math.max(WINDOW_MIN, Math.abs(local(p)[1]) * 2) };
+      });
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
+  // Keys for the window picked: Delete takes it away, arrows move it, Escape lets go; Ctrl/⌘ + C and V copy it.
+  const onKey = (e: KeyboardEvent) => {
+    if ((e.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable='true']")) return;
+    const mod = e.ctrlKey || e.metaKey;
+    const k = e.key.toLowerCase();
+    if (mod && k === "c" && pickedWin) {
+      copied.current = pickedWin;
+      e.preventDefault();
+    } else if (mod && k === "v" && copied.current) {
+      addWindow(page ?? copied.current.face, copied.current);
+      e.preventDefault();
+    } else if (!mod && pickedWin && (e.key === "Delete" || e.key === "Backspace")) {
+      deleteWindow(pickedWin.id);
+      e.preventDefault();
+    } else if (!mod && pickedWin && e.key.startsWith("Arrow")) {
+      const step = e.shiftKey ? NUDGE * 5 : NUDGE;
+      const [dx, dy] = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key] ?? [0, 0];
+      reshape(pickedWin.id, (w) => ({ ...w, x: w.x + dx, y: w.y + dy }));
+      e.preventDefault();
+    } else if (e.key === "Escape" && (picked || page)) {
+      setPicked(null);
+      setPage(null);
+    }
+  };
+  // Listened for afresh each render, so the keys always act on the windows as they are now.
+  useEffect(() => {
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  });
+
+  /** Where the bars over the page picked sit on the stage, in px: centred over the page, above the whole net, as in Figma. */
+  const barAt = (() => {
+    const f = page ? faces.get(page) : null;
+    if (!f) return null;
+    // Not measured yet: over the middle of the stage.
+    if (!size[0]) return { left: "50%", top: 0 };
+    const fb = bounds(f.points);
+    const [ox, oy] = [(size[0] - vb[2] * px) / 2, (size[1] - vb[3] * px) / 2];
+    return { left: ox + (fb.minX + fb.w / 2 - vb[0]) * px, top: Math.max(0, oy + (b.minY - vb[1]) * px - 58) };
+  })();
+
   const previewDesign: Design = Object.fromEntries(
     template.faces.map((face, i) => [face.id, { fill: "#FFFFFF", pattern: "none", elements: [{ ...textOn(face, String(i + 1), `${face.id}-n`), color: NUMBER }] }]),
   );
@@ -182,7 +310,19 @@ function Finish({ net }: { net: CustomNet }) {
         <section className="flex min-h-0 flex-1 flex-col" aria-label="Finished net">
           <h1 className={`${title} truncate px-2 pb-1.5 -mb-1.5 max-lg:pr-14 max-lg:pl-0 `}>{net.name}</h1>
           <div className="relative flex min-h-0 flex-1 flex-col">
-            <svg ref={stage} viewBox={vb.join(" ")} className="min-h-0 w-full flex-1 select-none" aria-label={`${net.name}, flat`}>
+            <svg
+              ref={stage}
+              viewBox={vb.join(" ")}
+              className="min-h-0 w-full flex-1 select-none"
+              aria-label={`${net.name}, flat`}
+              onPointerDown={(e) => {
+                // A click beside the net lets go of the page and window picked.
+                if (e.target === e.currentTarget) {
+                  setPage(null);
+                  setPicked(null);
+                }
+              }}
+            >
               {/* Glue tabs, and the one a bare cut edge would get under the pointer: beneath the pages, which hide them where they overlap. */}
               {edges
                 .filter((e) => e.kind !== "fold")
@@ -218,15 +358,54 @@ function Finish({ net }: { net: CustomNet }) {
               {template.faces.map((face, i) => {
                 const c = centroid(face.points);
                 const fb = netBounds({ faces: [face], tabs: [] });
+                const on = page === face.id;
+                const choose = () => {
+                  setPage(face.id);
+                  setPicked(null);
+                };
                 return (
-                  <g key={face.id}>
-                    <polygon points={pts(face.points)} fill="#FFFFFF" />
+                  <g
+                    key={face.id}
+                    role="button"
+                    aria-label={`Page ${i + 1}`}
+                    aria-pressed={on}
+                    tabIndex={0}
+                    className="cursor-pointer outline-none"
+                    onPointerDown={choose}
+                    onKeyDown={(e) => {
+                      if (e.key !== "Enter" && e.key !== " ") return;
+                      e.preventDefault();
+                      choose();
+                    }}
+                  >
+                    <polygon points={pts(face.points)} fill={on ? ADD_FILL : "#FFFFFF"} />
                     <text x={c[0]} y={c[1]} fontSize={Math.min(fb.w, fb.h) * 0.28} textAnchor="middle" dominantBaseline="central" fill={NUMBER} className="pointer-events-none font-display" opacity={0.5}>
                       {i + 1}
                     </text>
                   </g>
                 );
               })}
+
+              {/* Windows: holes in their pages, so the paper under the net shows through. */}
+              {windows.map((w) => (
+                <path
+                  key={w.id}
+                  role="button"
+                  aria-label={`Window on page ${pageNo(w.face)}`}
+                  aria-pressed={picked === w.id}
+                  data-window={w.id}
+                  data-shape={w.shape}
+                  tabIndex={0}
+                  d={windowPath(w)}
+                  fill="#F8F4EF"
+                  stroke={INK}
+                  strokeLinejoin="round"
+                  className="cursor-move outline-none"
+                  onPointerDown={(e) => startDrag(e, w, "move")}
+                  onFocus={() => pick(w)}
+                  {...line}
+                />
+              ))}
 
               {/* Folds, dashed. */}
               {edges
@@ -307,8 +486,32 @@ function Finish({ net }: { net: CustomNet }) {
                 });
               })}
 
+              {/* The page picked, outlined in blue. */}
+              {page && faces.get(page) && (
+                <polygon points={pts(faces.get(page)!.points)} fill="none" stroke={DUSK} strokeLinejoin="round" className="pointer-events-none" strokeWidth={LINE * 1.4} vectorEffect="non-scaling-stroke" />
+              )}
+
               {top}
+              {pickedWin && <WindowHandles win={pickedWin} px={px} onDrag={(e, mode) => startDrag(e, pickedWin, mode)} />}
             </svg>
+            {page && barAt && (
+              <div className="pointer-events-none absolute z-10 -translate-x-1/2" style={barAt}>
+                {pickedWin ? (
+                  <WindowBar win={pickedWin} onShape={(shape) => reshape(pickedWin.id, (w) => ({ ...w, shape }))} onDelete={() => deleteWindow(pickedWin.id)} />
+                ) : (
+                  <button
+                    type="button"
+                    aria-label="Add window"
+                    data-tip="Add window"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={() => addWindow(page)}
+                    className="pointer-events-auto grid size-[46px] place-items-center rounded-full bg-white text-ink shadow-[0_8px_24px_-6px_rgba(58,56,54,0.22)] transition-[color,scale] hover:scale-105 hover:text-dusk motion-safe:animate-[pop_160ms_ease-out]"
+                  >
+                    <AddWindowIcon />
+                  </button>
+                )}
+              </div>
+            )}
           </div>
           <div className="flex justify-start max-lg:absolute max-lg:bottom-5 max-lg:left-5 sm:max-lg:bottom-[38px] sm:max-lg:left-10">
             <Link href="/templates/new" aria-label="Change the net" className={backPill}>

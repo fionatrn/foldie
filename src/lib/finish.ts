@@ -4,6 +4,7 @@
 import { apply, autoTabs, foldTransforms, foldTree, type Mat, type NetTemplate, type Slot, type Tab, type Vec2, type Vec3 } from "./net";
 import { CUSTOM_NET_KEY } from "./design";
 import { cubeCustomNet, customToTemplate, NAME_MAX, newId, readCustomNet, type CustomNet } from "./templates";
+import { fitsOn, type Window } from "./windows";
 
 /**
  * Where two pages pass through each other once folded: the line they share there, on each page's flat outline.
@@ -134,8 +135,11 @@ export function slotsOf(cuts: InnerCut[], sides: CutSides): Slot[] {
 // ---------------------------------------------------------------------------
 // Finished templates, kept in this browser.
 
-/** A finished template: the net, its glue tabs and where its inner cuts go. */
-export type SavedTemplate = { id: string; net: CustomNet; tabs: Tab[]; sides: CutSides; saved: number };
+/** A finished template: the net, its glue tabs, where its inner cuts go and the windows cut out of its pages. */
+export type SavedTemplate = { id: string; net: CustomNet; tabs: Tab[]; sides: CutSides; windows: Window[]; saved: number };
+
+/** What finishing a net chooses beyond its shape. */
+export type Finishing = { tabs: Tab[]; sides: CutSides; windows?: Window[] };
 
 export const SAVED_KEY = "foldie:my-templates";
 /** Saved templates go by this slug prefix wherever a template is named. */
@@ -150,7 +154,7 @@ function readSaved(raw: string | null): SavedTemplate[] {
     return list.flatMap((s) => {
       const net = readCustomNet(s?.net);
       if (!net || typeof s.id !== "string") return [];
-      return [{ id: s.id, net: { ...net, name: net.name.slice(0, NAME_MAX) }, tabs: Array.isArray(s.tabs) ? s.tabs : [], sides: s.sides ?? {}, saved: Number(s.saved) || 0 }];
+      return [{ id: s.id, net: { ...net, name: net.name.slice(0, NAME_MAX) }, tabs: Array.isArray(s.tabs) ? s.tabs : [], sides: s.sides ?? {}, windows: Array.isArray(s.windows) ? s.windows : [], saved: Number(s.saved) || 0 }];
     });
   } catch {
     return [];
@@ -224,21 +228,27 @@ export const newSavedId = () => newId("t");
 /** The net's shape alone, its name left out: a saved template keeps its tabs and cuts while this stays the same. */
 const shapeOf = (n: CustomNet) => JSON.stringify([n.root, n.points, Object.entries(n.pages).map(([id, p]) => [id, p.corners, p.fold])]);
 
-/** The tabs and cut sides to start from: those saved with this net if its shape has not changed since, else worked out afresh. */
-export function finishFrom(net: CustomNet): { tabs: Tab[]; sides: CutSides } {
+/**
+ * The tabs, cut sides and windows to start from: the tabs and sides saved with this net if its shape has not changed since,
+ * else worked out afresh; its windows wherever their page is still there and they still fit on it.
+ */
+export function finishFrom(net: CustomNet): Required<Finishing> {
   const saved = net.id ? getSaved(net.id) : null;
-  if (saved && shapeOf(saved.net) === shapeOf(net)) return { tabs: saved.tabs, sides: saved.sides };
-  return { tabs: autoTabs(customToTemplate(net)), sides: {} };
+  const t = customToTemplate(net);
+  const faces = new Map(t.faces.map((f) => [f.id, f]));
+  const windows = (saved?.windows ?? []).filter((w) => faces.has(w.face) && fitsOn(w, faces.get(w.face)!));
+  if (saved && shapeOf(saved.net) === shapeOf(net)) return { tabs: saved.tabs, sides: saved.sides, windows };
+  return { tabs: autoTabs(t), sides: {}, windows };
 }
 
 /**
  * Keeps the net among the user's own templates, in its own place if it has one, and opens it in the editor as kept.
  * Without tabs and sides, those it was saved with stay, or are worked out afresh. Hands back the kept net, or null where storage is full.
  */
-export function keepCustomNet(net: CustomNet, finish: { tabs: Tab[]; sides: CutSides } = finishFrom(net)): CustomNet | null {
+export function keepCustomNet(net: CustomNet, finish: Finishing = finishFrom(net)): CustomNet | null {
   const id = net.id ?? newSavedId();
   const kept = { ...net, id };
-  if (!storeSaved({ id, net: kept, tabs: finish.tabs, sides: finish.sides, saved: Date.now() })) return null;
+  if (!storeSaved({ id, net: kept, tabs: finish.tabs, sides: finish.sides, windows: finish.windows ?? [], saved: Date.now() })) return null;
   try {
     localStorage.setItem(CUSTOM_NET_KEY, JSON.stringify(kept));
   } catch {
@@ -249,12 +259,12 @@ export function keepCustomNet(net: CustomNet, finish: { tabs: Tab[]; sides: CutS
 
 /** A saved template as a net to design on and print: its own tabs, its inner cuts on the pages chosen. */
 export function savedToTemplate(s: SavedTemplate): NetTemplate {
-  return finishedTemplate(s.net, s.tabs, s.sides, savedSlug(s.id));
+  return finishedTemplate(s.net, s.tabs, s.sides, savedSlug(s.id), s.windows);
 }
 
-export function finishedTemplate(net: CustomNet, tabs: Tab[], sides: CutSides, slug = "custom"): NetTemplate {
+export function finishedTemplate(net: CustomNet, tabs: Tab[], sides: CutSides, slug = "custom", windows: Window[] = []): NetTemplate {
   const t = customToTemplate(net);
-  return { ...t, slug, tabs, slots: slotsOf(innerCuts(t), sides) };
+  return { ...t, slug, tabs, slots: slotsOf(innerCuts(t), sides), windows };
 }
 
 /** Opens a new template in the editor, starting from a cube: nothing saved or worked on before carries over. */
