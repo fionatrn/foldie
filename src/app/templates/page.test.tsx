@@ -133,6 +133,15 @@ describe("templates page", () => {
     expect(within(info).getByText("Glue tabs").nextSibling).toHaveTextContent("7");
   });
 
+  it("counts a box's glue tabs apart from its other flaps", async () => {
+    const user = userEvent.setup();
+    render(<TemplatesPage />);
+    await user.click(within(grid()).getByRole("button", { name: "Tea box" }));
+    const info = screen.getByRole("complementary", { name: "Selected template" });
+    expect(within(info).getByText("Glue tabs").nextSibling).toHaveTextContent("1");
+    expect(within(info).getByText("Flaps").nextSibling).toHaveTextContent("6");
+  });
+
   it("selects another template on click and designs on that one", async () => {
     const user = userEvent.setup();
     render(<TemplatesPage />);

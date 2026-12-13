@@ -68,8 +68,8 @@ function box(
 }
 
 /**
- * A tuck end box, as tea comes in: four walls in a row closed by a glue tab, the lid on the front's top and the base on the
- * back's foot (so they open opposite ways), each with a tuck flap, dust flaps on the side walls under them.
+ * A tuck end box, as tea comes in: four walls in a row closed by a glue tab, the lid on the back's top and the base on the
+ * front's foot (so they open opposite ways), each with a tuck flap, dust flaps on the side walls under them.
  */
 function teaBox(w: number, d: number, h: number): NetTemplate {
   return {
@@ -78,21 +78,21 @@ function teaBox(w: number, d: number, h: number): NetTemplate {
     blurb: "A tall carton with a tuck flap at each end.",
     root: "base",
     faces: [
-      { id: "front", name: "Front", points: rect(0, 0, w, h) },
-      { id: "right", name: "Right", points: rect(w, 0, d, h) },
-      { id: "back", name: "Back", points: rect(w + d, 0, w, h) },
-      { id: "left", name: "Left", points: rect(2 * w + d, 0, d, h) },
+      { id: "back", name: "Back", points: rect(0, 0, w, h) },
+      { id: "left", name: "Left", points: rect(w, 0, d, h) },
+      { id: "front", name: "Front", points: rect(w + d, 0, w, h) },
+      { id: "right", name: "Right", points: rect(2 * w + d, 0, d, h) },
       { id: "lid", name: "Lid", points: rect(0, -d, w, d) },
       { id: "base", name: "Base", points: rect(w + d, h, w, d), upright: 180 },
     ],
     tabs: [
       { face: "lid", edge: 0, kind: "tuck" },
       { face: "base", edge: 2, kind: "tuck" },
-      { face: "right", edge: 0, kind: "dust" },
-      { face: "right", edge: 2, kind: "dust", mirror: true },
-      { face: "left", edge: 0, kind: "dust", mirror: true },
-      { face: "left", edge: 2, kind: "dust" },
-      { face: "left", edge: 1 },
+      { face: "left", edge: 0, kind: "dust" },
+      { face: "left", edge: 2, kind: "dust", mirror: true },
+      { face: "right", edge: 0, kind: "dust", mirror: true },
+      { face: "right", edge: 2, kind: "dust" },
+      { face: "right", edge: 1 },
     ],
   };
 }
@@ -115,7 +115,7 @@ function heartBox(w: number, d: number, h: number): NetTemplate {
       { id: "back", name: "Back", points: rect(0, d, w, h), upright: 180 },
       { id: "left", name: "Left", points: rect(-h, 0, h, d), upright: -90 },
       { id: "right", name: "Right", points: rect(w, 0, h, d), upright: 90 },
-      { id: "lid", name: "Lid", points: rect(-h - w, 0, w, d) },
+      { id: "lid", name: "Lid", points: rect(-h - w, 0, w, d), upright: 180 },
     ],
     tabs: [
       { face: "front", edge: 0, kind: "wall", lock: true },
@@ -137,7 +137,7 @@ function heartBox(w: number, d: number, h: number): NetTemplate {
         y: d / 2,
         w: w * 0.55,
         h: w * 0.55,
-        rotate: 0,
+        rotate: 180,
       },
     ],
     profiles: [{ face: "right", edge: 1, profile: "thumb" }],
@@ -157,14 +157,14 @@ function cakeBox(s: number, h: number): NetTemplate {
     root: "base",
     faces: [
       { id: "base", name: "Base", points: rect(0, 0, s, s) },
-      { id: "back", name: "Back", points: rect(0, -h, s, h) },
-      { id: "lid", name: "Lid", points: rect(0, -h - s, s, s) },
-      { id: "front", name: "Front", points: rect(0, s, s, h), upright: 180 },
+      { id: "front", name: "Front", points: rect(0, -h, s, h) },
+      { id: "back", name: "Back", points: rect(0, s, s, h), upright: 180 },
+      { id: "lid", name: "Lid", points: rect(0, s + h, s, s) },
       { id: "left", name: "Left", points: rect(-h, 0, h, s), upright: -90 },
       { id: "right", name: "Right", points: rect(s, 0, h, s), upright: 90 },
     ],
     tabs: [
-      { face: "lid", edge: 0, kind: "tuck" },
+      { face: "lid", edge: 2, kind: "tuck" },
       { face: "lid", edge: 1, kind: "dust", depth: h - 2 },
       { face: "lid", edge: 3, kind: "dust", depth: h - 2, mirror: true },
       { face: "left", edge: 0, kind: "dust", depth: ear },
@@ -178,7 +178,7 @@ function cakeBox(s: number, h: number): NetTemplate {
         face: "lid",
         shape: "rounded",
         x: s / 2,
-        y: -h - s / 2,
+        y: s + h + s / 2,
         w: s * 0.6,
         h: s * 0.6,
         rotate: 0,

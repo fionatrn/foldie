@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { flapId, isFlap, lockSlots, withFlaps } from "./flaps";
 import { elementBox } from "./elements";
 import { apply, artFrame, foldTransforms, netBounds, type Vec3 } from "./net";
+import { fitsOn } from "./windows";
 import { EXAMPLE_DESIGNS, getTemplate, TEMPLATES } from "./templates";
 
 /** Every page of the template `slug`, flaps included, folded up: its corners in space, by page. */
@@ -142,6 +143,17 @@ describe("the cake box", () => {
 
   it("lies flat on an A4 sheet", () => {
     expect(fitsA4("cake-box")).toBe(true);
+  });
+});
+
+describe("the built-in templates", () => {
+  it("cut each window out of its own page, clear of the page's edges", () => {
+    for (const t of TEMPLATES)
+      for (const w of t.windows ?? [])
+        expect(
+          fitsOn(w, t.faces.find((f) => f.id === w.face)!),
+          `${t.slug} ${w.id}`,
+        ).toBe(true);
   });
 });
 
