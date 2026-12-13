@@ -64,10 +64,10 @@ export function EdgeBar({ profile, cut, onProfile, children }: { profile: EdgePr
 }
 
 /** The flaps an outer edge can carry, "none" for a bare cut edge. */
-export const FLAP_CHOICES = ["none", "glue", "tuck", "dust"] as const;
+export const FLAP_CHOICES = ["none", "glue", "tuck", "dust", "lock"] as const;
 export type FlapChoice = (typeof FLAP_CHOICES)[number];
 
-export const FLAP_NAME: Record<FlapChoice, string> = { none: "No flap", glue: "Glue tab", tuck: "Tuck flap", dust: "Dust flap" };
+export const FLAP_NAME: Record<FlapChoice, string> = { none: "No flap", glue: "Glue tab", tuck: "Tuck flap", dust: "Dust flap", lock: "Lock tab" };
 
 /** Each flap standing off the top of a small page. */
 const FLAP_ICONS: Record<FlapChoice, string> = {
@@ -75,6 +75,7 @@ const FLAP_ICONS: Record<FlapChoice, string> = {
   glue: "M4 10H18V18H4ZM6 10L7.5 6H14.5L16 10",
   tuck: "M4 10H18V18H4ZM4.5 10V6.5Q4.5 3.5 8 3.5H14Q17.5 3.5 17.5 6.5V10",
   dust: "M4 10H18V18H4ZM4 10L5.5 5.5Q5.8 4.5 6.8 4.5H10L12.5 10",
+  lock: "M4 10H18V18H4ZM8.5 10V6.5H13.5V10",
 };
 
 export function FlapIcon({ flap, size = 22 }: { flap: FlapChoice; size?: number }) {

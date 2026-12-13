@@ -3,7 +3,7 @@ import { CUSTOM_NET_KEY } from "./design";
 import { finishedTemplate, finishFrom, getSaved, innerCuts, keepCustomNet, loadCustomNet, loadSaved, savedToTemplate, slotsOf } from "./finish";
 import { autoTabs } from "./net";
 import type { NetTemplate, Vec2 } from "./net";
-import { cubeCustomNet, customToTemplate, removePages } from "./templates";
+import { cubeCustomNet, customToTemplate, removePages, type CustomNet } from "./templates";
 import type { InnerLine } from "./lines";
 import type { Window } from "./windows";
 
@@ -145,5 +145,29 @@ describe("edge shapes kept with a template", () => {
   it("are dropped when the net's shape changes, as its tabs are: the edges are numbered afresh", () => {
     const kept = keepCustomNet(cubeCustomNet(), { tabs: [], sides: {}, profiles: [thumb] })!;
     expect(finishFrom(removePages(kept, ["c2_1"])).profiles).toEqual([]);
+  });
+});
+
+describe("lock tabs in a finished template", () => {
+  /** A base with a front wall and an inner wall folded back down it: the inner wall's free edge is its edge 2. */
+  const tray: CustomNet = {
+    name: "Tray",
+    root: "base",
+    points: { a: [0, 0], b: [50, 0], c: [50, 50], d: [0, 50], e: [50, 80], f: [0, 80], g: [50, 110], h: [0, 110] },
+    pages: {
+      base: { corners: ["a", "b", "c", "d"], fold: 0 },
+      front: { corners: ["d", "c", "e", "f"], fold: 90 },
+      inner: { corners: ["f", "e", "g", "h"], fold: 180 },
+    },
+  };
+
+  it("get their slots cut where they come to rest", () => {
+    const t = finishedTemplate(tray, { tabs: [{ face: "inner", edge: 2, kind: "lock" }], sides: {} });
+    expect(t.locks).toHaveLength(1);
+    expect(t.locks![0].face).toBe("base");
+  });
+
+  it("have none where there is no lock tab", () => {
+    expect(finishedTemplate(tray, { tabs: [], sides: {} }).locks).toEqual([]);
   });
 });

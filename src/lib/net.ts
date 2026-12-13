@@ -20,10 +20,15 @@ export type Face = {
   upright?: number;
   /** Degrees this face folds away from its parent. Default 90. */
   fold?: number;
+  /** Where a face that shares no whole edge with another hangs off one: its parent and the line it folds about. */
+  hinge?: { parent: string; a: Vec2; b: Vec2 };
 };
 
-/** What an outer edge carries: a glue tab, a tuck flap (a tongue that tucks into the box) or a dust flap (under a tuck flap). */
-export type FlapKind = "glue" | "tuck" | "dust";
+/**
+ * What an outer edge carries: a glue tab, a tuck flap (a tongue that tucks into the box), a dust flap (under a tuck flap)
+ * or a lock tab (a small tab in the middle of the edge that goes through a slot in another page).
+ */
+export type FlapKind = "glue" | "tuck" | "dust" | "lock";
 
 /** A flap on an outer edge of a page: a glue tab unless `kind` says otherwise, `depth` mm deep where not its own size. */
 export type Tab = { face: string; edge: number; kind?: FlapKind; depth?: number };
@@ -47,6 +52,8 @@ export type NetTemplate = {
   lines?: InnerLine[];
   /** Cut edges given a shape: rounded corners, notches, thumb notches, waves. */
   profiles?: EdgeShape[];
+  /** Slots cut for lock tabs, where each comes to rest once folded: cut solid, as slits are. */
+  locks?: Slot[];
 };
 
 export type EdgeRef = { face: string; edge: number; a: Vec2; b: Vec2 };
@@ -147,8 +154,12 @@ export function flapDepth(tab: Tab, len: number): number {
   if (tab.depth) return tab.depth;
   if (tab.kind === "tuck") return clamp(len * 0.3, 8, 20);
   if (tab.kind === "dust") return clamp(len * 0.4, 6, 25);
+  if (tab.kind === "lock") return clamp(len * 0.12, 4, 10);
   return Math.min(8, len * 0.35);
 }
+
+/** Where along an edge `len` mm long a lock tab sits: its middle two fifths. */
+export const lockSpan = (len: number): [number, number] => [len * 0.3, len * 0.7];
 
 /** The corners at `at` of `poly` rounded off with radius `r`, each as a curve. */
 function roundCorners(poly: Vec2[], at: number[], r: number): Vec2[] {
@@ -186,6 +197,11 @@ export function flapPolygon(face: Face, tab: Tab, a: Vec2, b: Vec2): Vec2[] {
   if ((c[0] - mid[0]) * n[0] + (c[1] - mid[1]) * n[1] > 0) n = [-n[0], -n[1]];
   const d = flapDepth(tab, len);
   const at = (s: number, h: number): Vec2 => [a[0] + e[0] * s + n[0] * h, a[1] + e[1] * s + n[1] * h];
+  if (kind === "lock") {
+    // Its base is the middle of the edge only: the rest of the edge stays cut.
+    const [from, to] = lockSpan(len);
+    return roundCorners([at(from, 0), at(to, 0), at(to, d), at(from, d)], [2, 3], Math.min(d * 0.3, 1.5));
+  }
   if (kind === "tuck") {
     // Sides a touch in from the edge's ends, so the tongue slips in past the walls.
     const inset = Math.min(1, len * 0.03);
@@ -268,6 +284,11 @@ export function foldTree(net: Pick<NetTemplate, "faces" | "tabs" | "root">): Fol
   const queue = [net.root];
   while (queue.length) {
     const id = queue.shift()!;
+    for (const f of net.faces) {
+      if (f.hinge?.parent !== id || tree.has(f.id)) continue;
+      tree.set(f.id, { parent: id, a: f.hinge.a, b: f.hinge.b });
+      queue.push(f.id);
+    }
     for (const e of folds) {
       const other = e.face === id ? e.other! : e.other!.face === id ? e : null;
       if (!other || tree.has(other.face)) continue;

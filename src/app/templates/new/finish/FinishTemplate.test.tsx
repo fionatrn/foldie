@@ -240,3 +240,31 @@ describe("flaps on the finish screen", () => {
     expect(loadSaved()[0].tabs).toContainEqual({ face: "c2_4", edge: 2, kind: "dust", depth: 60 });
   });
 });
+
+describe("lock tabs on the finish screen", () => {
+  /** A base with a front wall and an inner wall folded back down it (page 3): its free edge is its edge 3. */
+  const tray = {
+    name: "Tray",
+    root: "base",
+    points: { a: [0, 0], b: [50, 0], c: [50, 50], d: [0, 50], e: [50, 80], f: [0, 80], g: [50, 110], h: [0, 110] },
+    pages: {
+      base: { corners: ["a", "b", "c", "d"], fold: 0 },
+      front: { corners: ["d", "c", "e", "f"], fold: 90 },
+      inner: { corners: ["f", "e", "g", "h"], fold: 180 },
+    },
+  };
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem(CUSTOM_NET_KEY, JSON.stringify(tray));
+  });
+
+  it("puts a lock tab on a picked edge, and cuts its slot where it comes to rest", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<FinishTemplate />);
+    expect(container.querySelector("[data-lock]")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Page 3, edge 3" }));
+    await user.click(within(screen.getByRole("toolbar", { name: "Edge" })).getByRole("button", { name: "Lock tab" }));
+    expect(container.querySelector(`[data-flap="inner:2"]`)).toHaveAttribute("data-kind", "lock");
+    expect(container.querySelector(`[data-lock="base"]`)).not.toBeNull();
+  });
+});
