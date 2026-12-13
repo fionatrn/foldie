@@ -254,7 +254,10 @@ export function TemplatePicker() {
               {selected.blurb && <p className="mt-5">{selected.blurb}</p>}
               <dl className="mt-5 border-b-[length:var(--line)] border-dashed border-ink-soft/40">
                 <Fact label="Pages" value={selected.faces.length} />
-                <Fact label="Glue tabs" value={selected.tabs.length} />
+                <Fact label="Glue tabs" value={selected.tabs.filter((t) => (t.kind ?? "glue") === "glue").length} />
+                {selected.tabs.some((t) => (t.kind ?? "glue") !== "glue") && (
+                  <Fact label="Flaps" value={selected.tabs.filter((t) => (t.kind ?? "glue") !== "glue").length} />
+                )}
                 {!!selected.slots?.length && <Fact label="Inner cuts" value={selected.slots.length} />}
               </dl>
               {onSelected.length > 0 && (

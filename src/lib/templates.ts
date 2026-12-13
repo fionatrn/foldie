@@ -1,7 +1,10 @@
-import { textOn, type Design, type FaceDesign } from "./design";
+import { AWNING_STRIPE, labelOn, stickerOn, textOn, type Design, type FaceDesign, type FaceElement, type FontId } from "./design";
+import type { LabelId } from "./labels";
 import { PHOTO_BOOTH, photoBoothDesign } from "./photobooth";
 import { TICKET_DISPENSER, ticketDispenserDesign } from "./tickets";
-import { apply, autoTabs, classifyEdges, foldTransforms, seamEdges, type Face, type Mat, type NetTemplate, type Vec2, type Vec3 } from "./net";
+import { apply, artFrame, autoTabs, classifyEdges, foldTransforms, seamEdges, type Face, type Mat, type NetTemplate, type Vec2, type Vec3 } from "./net";
+import type { StickerId } from "./stickers";
+import type { Window, WindowShape } from "./windows";
 
 const rect = (x: number, y: number, w: number, h: number): Vec2[] => [
   [x, y],
@@ -35,6 +38,193 @@ function box(slug: string, name: string, blurb: string, w: number, d: number, h:
       { face: "back", edge: 2 },
       { face: "back", edge: 3 },
     ],
+  };
+}
+
+/**
+ * A tuck end box, as tea comes in: four walls in a row closed by a glue tab, the lid on the back's top and the base on the
+ * front's foot (so they open opposite ways), each with a tuck flap, dust flaps on the side walls under them. `cut` is what
+ * window, if any, is cut out of the front, as a share of the front's width, upright.
+ */
+function tuckBox(
+  slug: string,
+  name: string,
+  blurb: string,
+  [w, d, h]: [number, number, number],
+  cut?: { shape: WindowShape; size: number; y?: number },
+): NetTemplate {
+  const window: Window[] = cut
+    ? [{ id: cut.shape, face: "front", shape: cut.shape, x: w + d + w / 2, y: h * (cut.y ?? 0.5), w: w * cut.size, h: w * cut.size * (cut.shape === "arch" ? 1.5 : 1), rotate: 0 }]
+    : [];
+  return {
+    slug,
+    name,
+    blurb,
+    root: "base",
+    faces: [
+      { id: "back", name: "Back", points: rect(0, 0, w, h) },
+      { id: "left", name: "Left", points: rect(w, 0, d, h) },
+      { id: "front", name: "Front", points: rect(w + d, 0, w, h) },
+      { id: "right", name: "Right", points: rect(2 * w + d, 0, d, h) },
+      { id: "lid", name: "Lid", points: rect(0, -d, w, d) },
+      { id: "base", name: "Base", points: rect(w + d, h, w, d), upright: 180 },
+    ],
+    tabs: [
+      { face: "lid", edge: 0, kind: "tuck" },
+      { face: "base", edge: 2, kind: "tuck" },
+      { face: "left", edge: 0, kind: "dust" },
+      { face: "left", edge: 2, kind: "dust", mirror: true },
+      { face: "right", edge: 0, kind: "dust", mirror: true },
+      { face: "right", edge: 2, kind: "dust" },
+      { face: "right", edge: 1 },
+    ],
+    ...(window.length && { windows: window }),
+  };
+}
+
+/**
+ * A cake box: a square tray whose side walls have ears that tuck behind the front and back, and a lid with a window in it
+ * hanging off the back wall, dust flaps at its sides and a tuck flap that goes in behind the front.
+ */
+function cakeBox(s: number, h: number): NetTemplate {
+  const ear = Math.min(h, s / 2 - 2);
+  return {
+    slug: "cake-box",
+    name: "Cake box",
+    blurb: "A square box with a window in its lid.",
+    root: "base",
+    faces: [
+      { id: "base", name: "Base", points: rect(0, 0, s, s) },
+      { id: "front", name: "Front", points: rect(0, -h, s, h) },
+      { id: "back", name: "Back", points: rect(0, s, s, h), upright: 180 },
+      { id: "lid", name: "Lid", points: rect(0, s + h, s, s) },
+      { id: "left", name: "Left", points: rect(-h, 0, h, s), upright: -90 },
+      { id: "right", name: "Right", points: rect(s, 0, h, s), upright: 90 },
+    ],
+    tabs: [
+      { face: "lid", edge: 2, kind: "tuck" },
+      { face: "lid", edge: 1, kind: "dust", depth: h - 2 },
+      { face: "lid", edge: 3, kind: "dust", depth: h - 2, mirror: true },
+      { face: "left", edge: 0, kind: "dust", depth: ear },
+      { face: "left", edge: 2, kind: "dust", depth: ear, mirror: true },
+      { face: "right", edge: 0, kind: "dust", depth: ear, mirror: true },
+      { face: "right", edge: 2, kind: "dust", depth: ear },
+    ],
+    windows: [
+      {
+        id: "window",
+        face: "lid",
+        shape: "rounded",
+        x: s / 2,
+        y: s + h + s / 2,
+        w: s * 0.6,
+        h: s * 0.6,
+        rotate: 0,
+      },
+    ],
+  };
+}
+
+/** The page standing on edge a→b of a page whose corners run clockwise: a wall `h` mm high, on the far side from that page. */
+function wallOn(a: Vec2, b: Vec2, h: number): { points: Vec2[]; upright: number } {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const n: Vec2 = [(b[1] - a[1]) / len, -(b[0] - a[0]) / len];
+  const off = (p: Vec2): Vec2 => [p[0] + n[0] * h, p[1] + n[1] * h];
+  // Its art stands up away from the page it stands on.
+  const upright = Math.round(((Math.atan2(n[0], -n[1]) * 180) / Math.PI) * 1000) / 1000;
+  return {
+    points: [b, a, off(a), off(b)],
+    upright: upright === -180 ? 180 : upright,
+  };
+}
+
+/**
+ * A slice of cake: a wedge, its tip `angle` degrees, its long sides `len` mm, `h` high. The lid hangs off the right wall and
+ * is glued down on the left; the back wall is a door that closes with a tuck flap under the lid.
+ */
+function cakeSlice(len: number, angle: number, h: number): NetTemplate {
+  const t = (angle * Math.PI) / 180;
+  // The right side runs along the top, so the right wall faces you; the base below it, its tip at the left.
+  const tip: Vec2 = [0, 0];
+  const right: Vec2 = [len, 0];
+  const left: Vec2 = [len * Math.cos(t), len * Math.sin(t)];
+  const r = wallOn(tip, right, h);
+  const back = wallOn(right, left, h);
+  const l = wallOn(left, tip, h);
+  // The lid: the base folded over the right wall's top edge.
+  const lid: Vec2[] = [tip, right, left].map(([x, y]) => [x, -h - y] as Vec2).reverse();
+  return {
+    slug: "cake-slice",
+    name: "Cake slice",
+    blurb: "A wedge of a box, like a slice of cake.",
+    root: "base",
+    faces: [
+      { id: "base", name: "Base", points: [tip, right, left] },
+      { id: "right", name: "Right", ...r },
+      { id: "back", name: "Back", ...back },
+      { id: "left", name: "Left", ...l },
+      { id: "lid", name: "Lid", points: lid },
+    ],
+    tabs: [
+      { face: "back", edge: 2, kind: "tuck", shape: "taper" },
+      { face: "lid", edge: 2 },
+      { face: "right", edge: 1 },
+    ],
+  };
+}
+
+/** How far (degrees) a shop box's awning bends down from its lid. */
+const AWNING_TILT = 50;
+
+/**
+ * A shop box: a carton `w` wide, `d` deep and `h` tall with a window in its front and a striped awning, its hem a row of
+ * scallops bulging out, one to each stripe, running on from the lid's front edge and sloping down over the window, with a
+ * wall under each of its sides glued to the front. The lid folds over from the back; the base tucks in at the front.
+ */
+function shopBox(w: number, d: number, h: number): NetTemplate {
+  const awning = Math.min(d * 0.55, 20);
+  // Its hem: scallops bulging out, one to each of its stripes, from edge to edge.
+  const [x0, y0] = [w + d, -d - awning];
+  const count = Math.round(w / AWNING_STRIPE);
+  const step = w / count;
+  const hem: Vec2[] = [[x0, y0]];
+  for (let k = 0; k < count; k++)
+    for (let i = 1; i <= 8; i++) {
+      const t = i / 8;
+      hem.push([x0 + step * (k + t), i === 8 ? y0 : y0 - step * 0.45 * Math.sin(Math.PI * t)]);
+    }
+  // Its side walls: under each side of the awning, down to where its hem comes, and back to the front, glued to it.
+  const tilt = (AWNING_TILT * Math.PI) / 180;
+  const [out, down] = [awning * Math.sin(tilt) * Math.cos(tilt), awning * Math.sin(tilt) ** 2];
+  const x1 = x0 + w;
+  return {
+    slug: "shop-box",
+    name: "Shop box",
+    blurb: "A little shop window with a striped awning.",
+    root: "base",
+    faces: [
+      { id: "front", name: "Front", points: rect(0, 0, w, h) },
+      { id: "left", name: "Left", points: rect(w, 0, d, h) },
+      { id: "back", name: "Back", points: rect(w + d, 0, w, h) },
+      { id: "right", name: "Right", points: rect(2 * w + d, 0, d, h) },
+      { id: "lid", name: "Lid", points: rect(w + d, -d, w, d) },
+      // Running on out past the front from the lid's edge, then bent down: its printed side stays up.
+      { id: "awning", name: "Awning", points: [...hem, [x1, -d], [x0, -d]], upright: 180, fold: AWNING_TILT },
+      { id: "awning-left", name: "Awning side", points: [[x0, y0], [x0, -d], [x0 - out, -d - down]], fold: 90 },
+      { id: "awning-right", name: "Awning side", points: [[x1, -d], [x1, y0], [x1 + out, -d - down]], fold: 90 },
+      { id: "base", name: "Base", points: rect(0, h, w, d), upright: 180 },
+    ],
+    tabs: [
+      { face: "base", edge: 2, kind: "tuck" },
+      { face: "left", edge: 2, kind: "dust" },
+      { face: "right", edge: 2, kind: "dust", mirror: true },
+      { face: "lid", edge: 1, kind: "dust", shape: "taper", depth: d * 0.8 },
+      { face: "lid", edge: 3, kind: "dust", shape: "taper", depth: d * 0.8 },
+      { face: "right", edge: 1 },
+      { face: "awning-left", edge: 1 },
+      { face: "awning-right", edge: 2 },
+    ],
+    windows: [{ id: "window", face: "front", shape: "rounded", x: w / 2, y: h * 0.5, w: w * 0.6, h: h * 0.6, rotate: 0 }],
   };
 }
 
@@ -131,6 +321,12 @@ export const TEMPLATES: NetTemplate[] = [
   house(56, 48, 40, 26),
   pyramid(60, 58),
   prism(96, 42),
+  tuckBox("tea-box", "Tea box", "A tall carton with a tuck flap at each end.", [54, 34, 100]),
+  tuckBox("heart-box", "Heart box", "A tall carton with a heart window.", [54, 34, 100], { shape: "heart", size: 0.62, y: 0.46 }),
+  cakeBox(80, 40),
+  cakeSlice(95, 40, 40),
+  tuckBox("display-box", "Display box", "A tall carton with an arched window.", [54, 34, 100], { shape: "arch", size: 0.6, y: 0.5 }),
+  shopBox(7 * AWNING_STRIPE, 34, 80),
   PHOTO_BOOTH,
   TICKET_DISPENSER,
 ];
@@ -142,14 +338,37 @@ export function getTemplate(slug: string) {
 // ---------------------------------------------------------------------------
 // Example designs shown on the templates page and used as a starting point.
 
-/** Shorthand for a face's example look; `text` becomes a text element once the face is known. */
-type Sketch = { fill: string; pattern: FaceDesign["pattern"]; text?: string };
-const f = (fill: string, pattern: FaceDesign["pattern"] = "none", text?: string): Sketch => ({ fill, pattern, text });
+/** Where a sticker or label sits on an example page, from the page's middle, as shares of its upright width and height. */
+type At = [x: number, y: number];
+/**
+ * A sticker on an example page: which, where, how big (a share of the page's shorter side, or of its width and height to
+ * stretch it), its turn in degrees and its ink where not the page's own.
+ */
+type Dab = { sticker: StickerId; at: At; size: number | [w: number, h: number]; rotate?: number; ink?: string };
+/** A text sticker on an example page: its outline, its words, where, how wide (a share of the page's width), its ink. */
+type Tag = { label: LabelId; text: string; at: At; size: number; rotate?: number; ink?: string; font?: FontId };
+/** A text on an example page: its words, its height on the page (a share of it), its size (a share of the shorter side). */
+type Words = { text: string; y?: number; size?: number; font?: FontId; ink?: string };
+/** Shorthand for a face's example look, its texts, stickers and labels placed once the face is known. */
+type Sketch = { fill: string; pattern: FaceDesign["pattern"]; text?: string; words?: Words[]; stickers?: Dab[]; labels?: Tag[] };
+const f = (fill: string, pattern: FaceDesign["pattern"] = "none", text?: string, more: Partial<Sketch> = {}): Sketch => ({ fill, pattern, text, ...more });
+const dab = (sticker: StickerId, x: number, y: number, size: Dab["size"], rotate = 0, ink?: string): Dab => ({ sticker, at: [x, y], size, rotate, ink });
 const PAPER = "#FFFFFF";
 const MIST = "#CFD9E4";
 const DUSK = "#6A83A3";
 const BLUSH = "#F4B6C4";
 const BUTTER = "#EFD58A";
+/** The tea box's second colour, a soft sage beside the blush, as on a matcha carton; and the deep green its leaves are drawn in. */
+const SAGE = "#BFD1B5";
+const MOSS = "#55704C";
+/** The cake slice's sponge and cream, and the chocolate its layers are drawn in. */
+const CREAM = "#F6E7D2";
+const COCOA = "#7A4E2D";
+/** The display box's dusty rose, and the deeper rose its bows and moons are drawn in. */
+const ROSE = "#ECD4CC";
+const ROSEWOOD = "#9A615B";
+/** Deep cherry, for the shop box's awning and its words. */
+const CHERRY = "#B23A48";
 
 const EXAMPLE_SKETCHES: Record<string, Record<string, Sketch>> = {
   cube: {
@@ -191,15 +410,151 @@ const EXAMPLE_SKETCHES: Record<string, Record<string, Sketch>> = {
     "end-left": f(DUSK),
     "end-right": f(DUSK),
   },
+  "tea-box": {
+    lid: f(SAGE, "none", undefined, {
+      stickers: [dab("blossom", 0, 0, 0.55), dab("sprig", -0.32, 0.05, 0.45, -70, MOSS), dab("sprig", 0.32, 0.05, 0.45, 70, MOSS)],
+    }),
+    front: f(BLUSH, "none", undefined, {
+      labels: [{ label: "scallop", text: "rose tea", at: [0, -0.12], size: 0.8, font: "serif" }],
+      words: [{ text: "loose leaf", y: 0.43, size: 0.09, font: "typewriter" }],
+      stickers: [
+        dab("blossom", 0.28, -0.4, 0.3, 15),
+        dab("blossom", -0.3, -0.34, 0.2, -10),
+        dab("teacup", 0, 0.22, 0.5),
+        dab("sprig", -0.33, 0.16, 0.3, -25, MOSS),
+      ],
+    }),
+    back: f(BLUSH, "leaves", undefined, {
+      labels: [{ label: "ticket", text: "steep 3 min", at: [0, -0.2], size: 0.8, font: "typewriter" }],
+      words: [{ text: "brew warm,\nsip slowly", y: 0.16, size: 0.1 }],
+      stickers: [dab("sprig", 0, 0.38, 0.34, 0, MOSS)],
+    }),
+    left: f(SAGE, "none", undefined, { stickers: [dab("fern", 0, -0.14, 0.9, 0, MOSS), dab("berries", 0, 0.3, 0.55, 0, MOSS)] }),
+    right: f(SAGE, "leaves", undefined, { stickers: [dab("blossom", 0, 0, 0.6, 20)] }),
+    base: f(SAGE, "leaves"),
+  },
+  "heart-box": {
+    // After the cut-out box: dusty rose, a fine rosewood line, bows, sparkles and a moon round the heart.
+    front: f(ROSE, "none", undefined, {
+      words: [{ text: "with love", y: 0.31, size: 0.13, font: "script", ink: ROSEWOOD }],
+      stickers: [
+        dab("bow", 0, -0.36, 0.3, 0, ROSEWOOD),
+        dab("sparkle", -0.38, -0.14, 0.12, 0, ROSEWOOD),
+        dab("sparkle", 0.38, 0.04, 0.1, 0, ROSEWOOD),
+        dab("sparkle", 0.34, -0.3, 0.1, 0, ROSEWOOD),
+        dab("moon", -0.36, 0.14, 0.13, -20, ROSEWOOD),
+        dab("sparkle", 0.3, 0.43, 0.08, 0, ROSEWOOD),
+      ],
+    }),
+    back: f(ROSE, "none", undefined, {
+      words: [{ text: "for you", size: 0.14, font: "script", ink: ROSEWOOD }],
+      stickers: [dab("wreath", 0, 0, 0.85, 0, ROSEWOOD)],
+    }),
+    lid: f(ROSE, "hearts", undefined, { stickers: [dab("bow", 0, 0, 0.55, 0, ROSEWOOD)] }),
+    base: f(ROSE, "hearts"),
+    left: f(ROSE, "none", undefined, {
+      stickers: [dab("sparkle", 0, -0.3, 0.4, 0, ROSEWOOD), dab("moon", 0, 0, 0.5, -15, ROSEWOOD), dab("sparkle", 0, 0.3, 0.35, 0, ROSEWOOD)],
+    }),
+    right: f(ROSE, "none", undefined, {
+      stickers: [dab("sparkle", 0, -0.3, 0.35, 0, ROSEWOOD), dab("bow", 0, 0, 0.55, 0, ROSEWOOD), dab("sparkle", 0, 0.3, 0.4, 0, ROSEWOOD)],
+    }),
+  },
+  "cake-box": {
+    lid: f(PAPER, "none", undefined, {
+      words: [{ text: "fresh from the oven", y: -0.4, size: 0.07, font: "serif", ink: CHERRY }],
+      stickers: [
+        dab("cherries", -0.42, 0.42, 0.1, -10, CHERRY),
+        dab("cherries", 0.42, 0.42, 0.1, 10, CHERRY),
+        dab("sparkle", -0.42, -0.42, 0.08, 0, CHERRY),
+        dab("sparkle", 0.42, -0.42, 0.08, 0, CHERRY),
+      ],
+    }),
+    base: f(BLUSH, "checks", undefined, { stickers: [dab("cake", 0, 0, 0.5)] }),
+    front: f(PAPER, "none", undefined, {
+      labels: [{ label: "banner", text: "cake shop", at: [0, -0.12], size: 0.55, ink: CHERRY, font: "serif" }],
+      stickers: [dab("cake", -0.36, 0.22, 0.4, 0, CHERRY), dab("cherries", 0.36, 0.22, 0.38, 0, CHERRY)],
+    }),
+    back: f(BLUSH, "hearts"),
+    left: f(BLUSH, "stripes", undefined, { stickers: [dab("cherries", 0, 0, 0.55, -8)] }),
+    right: f(BLUSH, "stripes", undefined, { stickers: [dab("cake", 0, 0, 0.55)] }),
+  },
+  "cake-slice": {
+    // After the slice of cake: sponge and cream down the sides, a striped back with a framed note, a leafy heart on top.
+    base: f(MIST),
+    right: f(CREAM, "none", undefined, { stickers: [dab("layers", 0, 0.06, [0.96, 0.84], 0, COCOA)] }),
+    left: f(CREAM, "none", undefined, { stickers: [dab("layers", 0, 0.06, [0.96, 0.84], 0, COCOA)] }),
+    back: f(MIST, "stripes", undefined, {
+      words: [{ text: "for you", size: 0.17, font: "script", ink: DUSK }],
+      stickers: [dab("frame", 0, 0, [0.62, 0.84], 0, DUSK)],
+    }),
+    lid: f(PAPER, "none", undefined, { stickers: [dab("wreath", 0, 0, 0.5, 0, DUSK)] }),
+  },
+  "display-box": {
+    // A little night under the arch: dusk blue, a pale moon and butter sparkles.
+    front: f(DUSK, "none", undefined, {
+      words: [{ text: "sweet dreams", y: 0.38, size: 0.1, font: "script", ink: PAPER }],
+      stickers: [
+        dab("moon", 0.3, -0.4, 0.22, -15, PAPER),
+        dab("sparkle", -0.3, -0.38, 0.14, 0, BUTTER),
+        dab("sparkle", -0.08, -0.44, 0.08, 0, BUTTER),
+        dab("sparkle", 0.12, -0.33, 0.08, 0, BUTTER),
+      ],
+    }),
+    lid: f(DUSK, "stars", undefined, { stickers: [dab("moon", 0, 0, 0.5, -15, PAPER)] }),
+    back: f(DUSK, "stars"),
+    left: f(DUSK, "stars", undefined, { stickers: [dab("bow", 0, 0.25, 0.7, 0, PAPER)] }),
+    right: f(DUSK, "stars", undefined, { stickers: [dab("bow", 0, 0.25, 0.7, 0, PAPER)] }),
+    base: f(MIST),
+  },
+  "shop-box": {
+    // A sweet shop: white walls, a blush striped awning, cherry red lettering.
+    front: f(PAPER, "none", undefined, {
+      words: [{ text: "sweet shop", y: 0.41, size: 0.11, font: "serif", ink: CHERRY }],
+      stickers: [dab("sparkle", -0.4, 0.41, 0.1, 0, CHERRY), dab("sparkle", 0.4, 0.41, 0.1, 0, CHERRY)],
+    }),
+    awning: f(BLUSH, "awning"),
+    "awning-left": f(BLUSH),
+    "awning-right": f(BLUSH),
+    lid: f(BLUSH, "dots"),
+    back: f(PAPER, "none", undefined, {
+      labels: [{ label: "banner", text: "thank you", at: [0, -0.1], size: 0.8, ink: CHERRY, font: "serif" }],
+      stickers: [dab("heart", -0.25, 0.2, 0.16, -12, CHERRY), dab("heart", 0.25, 0.2, 0.16, 12, CHERRY)],
+    }),
+    left: f(PAPER, "none", undefined, {
+      labels: [{ label: "ticket", text: "fresh daily", at: [0, -0.2], size: 0.85, ink: CHERRY, font: "typewriter" }],
+      stickers: [dab("cherries", 0, 0.25, 0.5, 0, CHERRY)],
+    }),
+    right: f(PAPER, "none", undefined, { stickers: [dab("cake", 0, -0.15, 0.6, 0, CHERRY), dab("cherries", 0, 0.28, 0.4, 10, CHERRY)] }),
+    base: f(PAPER),
+  },
+
 };
 
-/** Turn a face-by-face sketch into a design, placing each text on its face. */
+/** Turn a face-by-face sketch into a design, placing each text, sticker and label on its face. */
 function fromSketch(faces: Face[], sketch: Record<string, Sketch>): Design {
   const byId = new Map(faces.map((face) => [face.id, face]));
   return Object.fromEntries(
-    Object.entries(sketch).map(([id, { fill, pattern, text }]) => {
+    Object.entries(sketch).map(([id, { fill, pattern, text, words = [], stickers = [], labels = [] }]) => {
       const face = byId.get(id);
-      return [id, { fill, pattern, elements: text && face ? [textOn(face, text, `${id}-text`)] : [] }];
+      if (!face) return [id, { fill, pattern, elements: [] }];
+      const { w, h } = artFrame(face);
+      const short = Math.min(w, h);
+      const elements: FaceElement[] = text ? [textOn(face, text, `${id}-text`)] : [];
+      words.forEach((t, i) => {
+        const el = textOn(face, t.text, `${id}-words-${i}`, t.font);
+        elements.push({ ...el, y: (t.y ?? 0) * h, ...(t.size && { size: t.size * short }), ...(t.ink && { color: t.ink }) });
+      });
+      stickers.forEach(({ sticker, at, size, rotate = 0, ink }, i) => {
+        const [sw, sh] = typeof size === "number" ? [short * size, short * size] : [w * size[0], h * size[1]];
+        const el = stickerOn(face, sticker, `${id}-sticker-${i}`);
+        elements.push({ ...el, x: at[0] * w, y: at[1] * h, w: sw, h: sh, rotate, ...(ink && { color: ink }) });
+      });
+      labels.forEach(({ label, text: t, at, size, rotate = 0, ink, font }, i) => {
+        const el = labelOn(face, label, t, `${id}-label-${i}`);
+        const k = (w * size) / el.w;
+        elements.push({ ...el, x: at[0] * w, y: at[1] * h, w: el.w * k, h: el.h * k, rotate, ...(ink && { color: ink }), ...(font && { font }) });
+      });
+      return [id, { fill, pattern, elements }];
     }),
   );
 }

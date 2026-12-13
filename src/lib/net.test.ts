@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoTabs, classifyEdges, meetingFolds, samePlane, seamEdges, tabPolygon, tabSides, type Vec2 } from "./net";
+import { artFrame, autoTabs, classifyEdges, meetingFolds, samePlane, seamEdges, tabPolygon, tabSides, type Vec2 } from "./net";
 import { addPageOn, cubeCustomNet, customToTemplate, emptyCustomNet, fillHole, growPage, insertCorner, readCustomNet, removeCorner, removePages } from "./templates";
 
 describe("tabSides", () => {
@@ -193,5 +193,21 @@ describe("template names", () => {
 
   it("calls a template started from a cube My Template too", () => {
     expect(cubeCustomNet().name).toBe("My Template");
+  });
+});
+
+describe("artFrame", () => {
+  it("measures a slanted page along its own sides once turned upright, not by the box around it", () => {
+    // A 40 × 20 page, its long side slanting at 30°, art turned 30° to match.
+    const u = [Math.cos(Math.PI / 6), Math.sin(Math.PI / 6)];
+    const v = [-u[1], u[0]];
+    const at = (s: number, t: number): [number, number] => [100 + u[0] * s + v[0] * t, 50 + u[1] * s + v[1] * t];
+    const page = { id: "p", name: "P", upright: 30, points: [at(0, 0), at(40, 0), at(40, 20), at(0, 20)] };
+    const frame = artFrame(page);
+    expect(frame.w).toBeCloseTo(40);
+    expect(frame.h).toBeCloseTo(20);
+    const mid = at(20, 10);
+    expect(frame.cx).toBeCloseTo(mid[0]);
+    expect(frame.cy).toBeCloseTo(mid[1]);
   });
 });
