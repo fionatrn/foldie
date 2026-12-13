@@ -33,7 +33,8 @@ const SLOT = { x: -18, y: 8, w: 26 };
 const BAND = 7;
 /** The curtain over the right of the front, down to the darker panel under it. */
 const CURTAIN = { x: 22, top: -H / 2 + BAND + 1, bottom: 14, w: 32 };
-const STRIP = { w: 22, segments: [16, 20, 22] };
+/** The photo strip: three frames of one size, a photo in each. */
+const STRIP = { w: 22, segments: [21, 21, 21] };
 const STRIP_AT: Vec2 = [200, 100];
 
 function photoBooth(): NetTemplate {
@@ -153,8 +154,8 @@ const page = (fill: string, elements: FaceElement[] = []) => ({ fill, pattern: "
 const band = (w: number, h: number) => sticker("panel", 0, -h / 2 + BAND / 2, w, BAND, 0, BAND_GREY);
 /** A sample photo strip on the front: a white card, three green photos, as one sticker. */
 const sample = (x: number, y: number, rotate: number) => sticker("sample-strip", x, y, 4.6, 14, rotate, GREEN);
-/** A frame of the strip, holding the grey stand-in photo. */
-const frame = (y: number, scale: number, elements: FaceElement[] = []) => ({ ...page(PAPER, elements), image: PLACEHOLDER, photo: { x: 0, y, scale, rotate: 0 } });
+/** A frame of the strip, holding the grey stand-in photo in its middle, the same size in every frame. */
+const frame = () => ({ ...page(PAPER), image: PLACEHOLDER, photo: { x: 0, y: 0, scale: 0.8, rotate: 0 } });
 
 export function photoBoothDesign(): Design {
   n = 0;
@@ -185,8 +186,8 @@ export function photoBoothDesign(): Design {
       GREEN,
       [-12, -4, 4, 12].map((x) => sticker("drape", x, 0, 8, CURTAIN.bottom - CURTAIN.top, 0, DEEP_GREEN)),
     ),
-    strip: page(PAPER),
-    "strip-2": frame(0, 0.78),
-    "strip-3": frame(-2.5, 0.72, [text("xoxo", 0, 8.2, 2.8, { font: "typewriter" })]),
+    strip: frame(),
+    "strip-2": frame(),
+    "strip-3": frame(),
   };
 }

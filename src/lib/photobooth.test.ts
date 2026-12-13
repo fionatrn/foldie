@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { apply, foldTransforms, type Vec2, type Vec3 } from "./net";
+import { photoBox } from "./elements";
+import { apply, artFrame, foldTransforms, type Vec2, type Vec3 } from "./net";
 import { DEFAULT_PAPER, fitsOn } from "./paper";
 import { netPieces } from "./pieces";
 import { printSheets } from "./sheets";
@@ -74,12 +75,17 @@ describe("photo booth", () => {
     expect(stickers("curtain").filter((s) => s === "drape").length).toBeGreaterThan(1);
   });
 
-  it("puts a grey placeholder photo in each frame of the strip, to swap for a photo of your own", () => {
+  it("puts a grey placeholder photo in each of the strip's three frames, all the same size, to swap for a photo of your own", () => {
     const design = exampleDesign("photo-booth");
-    for (const face of ["strip-2", "strip-3"]) {
-      expect(design[face].image).toMatch(/^data:image\//);
-      expect(design[face].photo!.scale).toBeLessThan(1);
-      expect(design[face].elements.filter((e) => e.kind === "sticker")).toEqual([]);
-    }
+    const frames = booth.faces.filter((f) => f.id.startsWith("strip"));
+    expect(frames).toHaveLength(3);
+    const heights = frames.map((f) => {
+      const page = design[f.id];
+      expect(page.image).toMatch(/^data:image\//);
+      expect(page.photo!.scale).toBeLessThan(1);
+      expect(page.elements).toEqual([]);
+      return photoBox(page.photo!, artFrame(f)).h;
+    });
+    expect(new Set(heights).size).toBe(1);
   });
 });
