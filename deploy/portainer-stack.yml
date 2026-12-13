@@ -1,0 +1,45 @@
+# Portainer-Stack für foldie.fiona-tran.com
+#
+# Das Image ist privat. Einmalig in Portainer: Registries → Add registry → Custom
+#   URL ghcr.io, Benutzer fionatrn, Passwort: GitHub-Token (classic) nur mit read:packages
+#
+# In Portainer: Stacks → Add stack → "Repository"
+#   Repository URL:  https://github.com/fionatrn/foldie
+#   Reference:       refs/heads/main
+#   Compose path:    deploy/portainer-stack.yml
+#   GitOps updates:  an, Mechanismus "Polling" (z. B. 5m)
+#
+# Die Pipeline trägt nach jedem Build das neue Image-Tag (sha-…) unten ein
+# und committet die Datei. Portainer sieht den neuen Commit und deployt
+# automatisch die neue Version. Zurückrollen = Commit in deploy/ reverten.
+# Bis zum ersten Lauf der Pipeline auf main steht hier :latest.
+#
+# Variablen (in Portainer unter "Environment variables" setzen):
+#   HOST_PORT  Port auf dem Server, Pflicht. Ohne ihn startet der Stack nicht.
+#              Nicht 8080 nehmen, den hat das Portfolio.
+
+services:
+  web:
+    image: ghcr.io/fionatrn/foldie:latest
+    container_name: foldie
+    restart: unless-stopped
+    ports:
+      - "${HOST_PORT:?HOST_PORT is not set}:3000"
+    read_only: true
+    tmpfs:
+      - /app/.next/cache
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

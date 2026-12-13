@@ -8,3 +8,13 @@ afterEach(() => cleanup());
 Element.prototype.setPointerCapture ??= () => {};
 Element.prototype.releasePointerCapture ??= () => {};
 Element.prototype.hasPointerCapture ??= () => false;
+
+// jsdom has no matchMedia either; the shelf asks it on every pointer down. Reduced motion counts as on, as it did
+// while matchMedia was missing, so zooms and turns land at once; every other query is off (a laptop, not a phone).
+window.matchMedia ??= (query: string) =>
+  ({
+    matches: query.includes("prefers-reduced-motion: reduce"),
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  }) as unknown as MediaQueryList;
