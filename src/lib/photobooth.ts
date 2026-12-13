@@ -111,8 +111,18 @@ const LOWER_GREY = "#9C9B97";
 const GREEN = "#5E8B62";
 const DEEP_GREEN = "#46704B";
 const PAPER = "#FFFFFF";
-const PHOTO_GREY = "#8E8D89";
-const SHINE = "#D5D4D0";
+const MIRROR = "#C9C8C4";
+
+/**
+ * A grey stand-in photo, a sun over two hills, for the strip's frames: a real picture on the page, so it swaps for a
+ * photo of your own like any other.
+ */
+const PLACEHOLDER =
+  "data:image/svg+xml," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#9A9995"/>' +
+      '<circle cx="68" cy="32" r="10" fill="#C4C3BF"/><path d="M0 78L30 46L52 68L66 56L100 84L100 100L0 100Z" fill="#B3B2AE"/></svg>',
+  );
 
 let n = 0;
 const sticker = (sticker: StickerId, x: number, y: number, w: number, h: number, rotate = 0, color = INK): StickerElement => ({
@@ -141,8 +151,10 @@ const text = (words: string, x: number, y: number, size: number, look: { font?: 
 const page = (fill: string, elements: FaceElement[] = []) => ({ fill, pattern: "none" as const, elements });
 /** The grey band along the top of a wall `w` wide and `h` tall. */
 const band = (w: number, h: number) => sticker("panel", 0, -h / 2 + BAND / 2, w, BAND, 0, BAND_GREY);
-/** A sample photo strip on the front: a white card, three green photos. */
-const sample = (x: number, y: number, rotate: number) => [sticker("panel", x, y, 4.6, 14, rotate, PAPER), sticker("photo-squares", x, y, 3.6, 13, rotate, GREEN)];
+/** A sample photo strip on the front: a white card, three green photos, as one sticker. */
+const sample = (x: number, y: number, rotate: number) => sticker("sample-strip", x, y, 4.6, 14, rotate, GREEN);
+/** A frame of the strip, holding the grey stand-in photo. */
+const frame = (y: number, scale: number, elements: FaceElement[] = []) => ({ ...page(PAPER, elements), image: PLACEHOLDER, photo: { x: 0, y, scale, rotate: 0 } });
 
 export function photoBoothDesign(): Design {
   n = 0;
@@ -151,20 +163,15 @@ export function photoBoothDesign(): Design {
       band(W, H),
       sticker("panel", CURTAIN.x, (CURTAIN.bottom + H / 2) / 2, CURTAIN.w, H / 2 - CURTAIN.bottom, 0, LOWER_GREY),
       text("YOU LOOK SO CUTE", -8, -22.8, 1.7, { font: "round", bold: true }),
-      // The instructions card.
-      sticker("panel", -32, -14.5, 11, 15, -2, PAPER),
-      text("INSTRUCTIONS", -32.2, -19.8, 1.25, { font: "round", bold: true, rotate: -2 }),
-      sticker("steps", -32, -13.2, 8.5, 10, -2),
-      ...sample(-21, -14.5, -14),
-      ...sample(-15, -15.5, 0),
-      ...sample(-9.5, -15, 5),
-      // The mirror, striped with its shine.
-      sticker("oval-fill", -2, -15.5, 8.5, 11, 0, PAPER),
-      sticker("shine", -2, -15.5, 8.5, 11, 0, SHINE),
+      sticker("instructions", -32, -13.5, 11, 15, -2),
+      sample(-21, -13, -14),
+      sample(-15, -13.5, 0),
+      sample(-9.5, -13.2, 5),
+      sticker("mirror-shine", -2, -14, 8.5, 11, 0, MIRROR),
       text("PICK UP PHOTOS", SLOT.x, SLOT.y - 4, 2.7, { font: "round", bold: true }),
     ]),
     left: page(BODY, [band(D, H)]),
-    right: page(BODY, [band(D, H), sticker("panel", -11, 12, 6, 16, 0, PAPER), sticker("handle", -11, 12, 6, 16, 0, "#6E6B67")]),
+    right: page(BODY, [band(D, H), sticker("latch", -11, 12, 6, 16, 0, "#6E6B67")]),
     back: page(BODY, [band(W, H)]),
     base: page(BODY),
     lid: page(ROOF),
@@ -179,7 +186,7 @@ export function photoBoothDesign(): Design {
       [-12, -4, 4, 12].map((x) => sticker("drape", x, 0, 8, CURTAIN.bottom - CURTAIN.top, 0, DEEP_GREEN)),
     ),
     strip: page(PAPER),
-    "strip-2": page(PAPER, [sticker("photo", 0, 0, 17, 16, 0, PHOTO_GREY), sticker("smile", 0, 0, 9, 9, 0, PAPER)]),
-    "strip-3": page(PAPER, [sticker("photo", 0, -2.5, 17, 15, 0, PHOTO_GREY), sticker("heart", 0, -2.5, 8, 8, 0, PAPER), text("xoxo", 0, 8.2, 2.8, { font: "typewriter" })]),
+    "strip-2": frame(0, 0.78),
+    "strip-3": frame(-2.5, 0.72, [text("xoxo", 0, 8.2, 2.8, { font: "typewriter" })]),
   };
 }

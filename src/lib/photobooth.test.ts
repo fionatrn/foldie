@@ -64,8 +64,22 @@ describe("photo booth", () => {
     expect(design["sign-front"].fill).toBe("#2F2E2C");
     expect(stickers("sign-front")).toContain("panel");
     expect(words("sign-front").join(" ")).toMatch(/photo booth/i);
-    expect(stickers("front")).toEqual(expect.arrayContaining(["steps", "photo-squares", "oval-fill", "shine"]));
+    // Each a sticker of its own, not shapes stacked on one another.
+    expect(stickers("front").filter((s) => s === "sample-strip")).toHaveLength(3);
+    expect(stickers("front")).toEqual(expect.arrayContaining(["instructions", "mirror-shine"]));
+    // The band and the grey panel under the curtain.
+    expect(stickers("front").filter((s) => s === "panel")).toHaveLength(2);
+    expect(stickers("right")).toEqual(["panel", "latch"]);
     expect(words("front").join(" ")).toMatch(/pick up photos/i);
     expect(stickers("curtain").filter((s) => s === "drape").length).toBeGreaterThan(1);
+  });
+
+  it("puts a grey placeholder photo in each frame of the strip, to swap for a photo of your own", () => {
+    const design = exampleDesign("photo-booth");
+    for (const face of ["strip-2", "strip-3"]) {
+      expect(design[face].image).toMatch(/^data:image\//);
+      expect(design[face].photo!.scale).toBeLessThan(1);
+      expect(design[face].elements.filter((e) => e.kind === "sticker")).toEqual([]);
+    }
   });
 });

@@ -15,7 +15,7 @@ const card: NetTemplate = {
 
 describe("solid sticker parts", () => {
   it("fills a sticker's solid parts in its ink, and strokes its lines", () => {
-    const design = { c: { fill: "#FFFFFF", pattern: "none" as const, elements: [{ id: "s", kind: "sticker" as const, sticker: "photo-squares" as const, x: 0, y: 0, w: 14, h: 34, rotate: 0, color: "#5E8B62" }] } };
+    const design = { c: { fill: "#FFFFFF", pattern: "none" as const, elements: [{ id: "s", kind: "sticker" as const, sticker: "sample-strip" as const, x: 0, y: 0, w: 14, h: 34, rotate: 0, color: "#5E8B62" }] } };
     const { container } = render(<NetSvg net={card} design={design} idPrefix="t" />);
     const filled = [...container.querySelectorAll("path")].filter((p) => p.getAttribute("fill") === "#5E8B62");
     expect(filled.length).toBeGreaterThan(0);
@@ -44,5 +44,14 @@ describe("solid sticker parts in the folded view", () => {
     expect(panel!.compareDocumentPosition(text!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // And the lines drawn on top leave it out.
     expect(inkLines(design)).toEqual([]);
+  });
+});
+
+describe("paper sticker parts", () => {
+  it("fills a sticker's paper parts white, under its ink: one sticker, a card with photos on it", () => {
+    const design = { c: { fill: "#E3E2DF", pattern: "none" as const, elements: [{ id: "s", kind: "sticker" as const, sticker: "sample-strip" as const, x: 0, y: 0, w: 5, h: 15, rotate: 0, color: "#5E8B62" }] } };
+    const { container } = render(<NetSvg net={card} design={design} idPrefix="t" />);
+    const fills = [...container.querySelectorAll("[data-face] g path[fill]")].map((p) => p.getAttribute("fill"));
+    expect(fills).toEqual(["#FFFFFF", "#5E8B62"]);
   });
 });

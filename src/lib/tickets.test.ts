@@ -75,7 +75,8 @@ describe("ticket dispenser", () => {
     const stickers = (face: string) => design[face].elements.flatMap((e) => (e.kind === "sticker" ? [e.sticker] : []));
     expect(words("panel").join(" ")).toMatch(/love tickets/i);
     expect(words("panel").join(" ")).toMatch(/pull for\ntickets/i);
-    expect(stickers("panel")).toEqual(expect.arrayContaining(["panel", "ring", "keypad"]));
+    // Each a sticker of its own, not shapes stacked on one another.
+    expect([...stickers("panel")].sort()).toEqual(["banner", "card-slot", "keypad", "lights", "screen"]);
   });
 
   it("numbers its tickets, each to admit one", () => {

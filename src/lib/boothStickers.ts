@@ -1,5 +1,59 @@
 // Stickers for the photo booth and the ticket dispenser: in the hand of the other stickers, fine ink lines on the 32 grid.
-// A few have solid parts (`solid`, by path), filled in the ink: the photos on a sample strip, the shine on a mirror.
+// Some are whole little pictures, one sticker each, not shapes stacked on one another: their `paper` parts
+// (by path) are filled white and their `solid` parts in the ink, in the drawing's order, under its lines.
+
+type Pt = [number, number];
+
+const num = (v: number) => String(Math.round(v * 100) / 100);
+const poly = (pts: Pt[]) => pts.map(([x, y], i) => `${i ? "L" : "M"}${num(x)} ${num(y)}`).join("") + "Z";
+const box = (x0: number, y0: number, x1: number, y1: number) => poly([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
+
+/** An ellipse about (cx, cy), as four curves. */
+function oval(cx: number, cy: number, rx: number, ry: number) {
+  const k = 0.5523;
+  const [a, b] = [rx * k, ry * k];
+  const p = (x: number, y: number) => `${num(x)} ${num(y)}`;
+  return (
+    `M${p(cx, cy - ry)}C${p(cx + a, cy - ry)} ${p(cx + rx, cy - b)} ${p(cx + rx, cy)}` +
+    `C${p(cx + rx, cy + b)} ${p(cx + a, cy + ry)} ${p(cx, cy + ry)}` +
+    `C${p(cx - a, cy + ry)} ${p(cx - rx, cy + b)} ${p(cx - rx, cy)}` +
+    `C${p(cx - rx, cy - b)} ${p(cx - a, cy - ry)} ${p(cx, cy - ry)}Z`
+  );
+}
+
+/** A box with round corners of radius r. */
+function card(x0: number, y0: number, x1: number, y1: number, r: number) {
+  const k = r * 0.45;
+  const p = (x: number, y: number) => `${num(x)} ${num(y)}`;
+  return (
+    `M${p(x0 + r, y0)}L${p(x1 - r, y0)}C${p(x1 - k, y0)} ${p(x1, y0 + k)} ${p(x1, y0 + r)}` +
+    `L${p(x1, y1 - r)}C${p(x1, y1 - k)} ${p(x1 - k, y1)} ${p(x1 - r, y1)}` +
+    `L${p(x0 + r, y1)}C${p(x0 + k, y1)} ${p(x0, y1 - k)} ${p(x0, y1 - r)}` +
+    `L${p(x0, y0 + r)}C${p(x0, y0 + k)} ${p(x0 + k, y0)} ${p(x0 + r, y0)}Z`
+  );
+}
+
+/** The part of a disc between two parallel lines x + y = a and x + y = b: a stripe of shine across a mirror. */
+function stripe(cx: number, cy: number, r: number, a: number, b: number) {
+  const ring: Pt[] = Array.from({ length: 64 }, (_, i) => [cx + r * Math.cos((i / 64) * 2 * Math.PI), cy + r * Math.sin((i / 64) * 2 * Math.PI)]);
+  // Keep the side of each line where f ≥ 0 (Sutherland–Hodgman, one line at a time).
+  const keep = (pts: Pt[], f: (p: Pt) => number) =>
+    pts.flatMap((p, i): Pt[] => {
+      const q = pts[(i + 1) % pts.length];
+      const [fp, fq] = [f(p), f(q)];
+      const cut: Pt[] = fp >= 0 !== fq >= 0 ? [[p[0] + ((q[0] - p[0]) * fp) / (fp - fq), p[1] + ((q[1] - p[1]) * fp) / (fp - fq)]] : [];
+      return fp >= 0 ? [p, ...cut] : cut;
+    });
+  return poly(keep(keep(ring, (p) => p[0] + p[1] - a), (p) => b - p[0] - p[1]));
+}
+
+const KEYS = [0, 1, 2, 3].flatMap((r) => [0, 1, 2].map((c) => card(5 + c * 8, 5 + r * 6, 11 + c * 8, 9.6 + r * 6, 0.8))).join("");
+const HEART = "M16 26.6C11.2 23.1 5.3 19 5.2 12.7C5.1 9.2 7.6 6.6 10.7 6.6C13.1 6.6 14.8 8 16 10.1C17.2 8 18.9 6.6 21.3 6.6C24.4 6.6 26.9 9.2 26.8 12.7C26.7 19 20.8 23.1 16 26.6Z";
+/** The heart, shrunk to s about (cx, cy): its 32 grid drawn smaller. */
+const heartAt = (cx: number, cy: number, sx: number, sy: number) => {
+  let i = 0;
+  return HEART.replace(/-?\d*\.?\d+/g, (n) => num(i++ % 2 === 0 ? cx + (Number(n) - 16) * sx : cy + (Number(n) - 16.6) * sy));
+};
 
 export const BOOTH_STICKERS = [
   {
@@ -61,43 +115,79 @@ export const BOOTH_STICKERS = [
     ],
   },
   {
-    id: "photo-squares",
-    name: "Photos",
-    paths: ["M5 3L27 3L27 10.5L5 10.5ZM5 12.3L27 12.3L27 19.7L5 19.7ZM5 21.5L27 21.5L27 29L5 29Z"],
+    id: "sample-strip",
+    name: "Sample strip",
+    paths: [card(0, 0, 32, 32, 1.2), [1.5, 10.5, 19.5].map((y) => box(4, y, 28, y + 7.5)).join("")],
+    paper: [0],
+    solid: [1],
+  },
+  {
+    id: "instructions",
+    name: "Instructions",
+    paths: [
+      card(0, 0, 32, 32, 2),
+      // Its header and the step numbers' squares, in the ink.
+      "M0 7L0 2C0 0.9 0.9 0 2 0L30 0C31.1 0 32 0.9 32 2L32 7Z" + [11.5, 18.5, 25.5].map((y) => card(5, y, 9.5, y + 3.6, 0.6)).join(""),
+      "M12.5 13.3L27 13.3M12.5 20.3L27 20.3M12.5 27.3L23 27.3",
+    ],
+    paper: [0],
+    solid: [1],
+  },
+  {
+    id: "mirror-shine",
+    name: "Mirror",
+    paths: [oval(16, 16, 16, 16), stripe(16, 16, 16, 6, 13) + stripe(16, 16, 16, 17, 20.5) + stripe(16, 16, 16, 36, 41)],
     solid: [0],
+    paper: [1],
+  },
+  {
+    id: "latch",
+    name: "Latch",
+    paths: [card(0, 0, 32, 32, 3), card(11, 4, 21, 22, 4), oval(16, 26.5, 1.6, 1.2)],
+    paper: [0],
+    solid: [1],
+  },
+  {
+    id: "screen",
+    name: "Screen",
+    paths: [card(2.5, 2.5, 29.5, 29.5, 2), card(0, 0, 32, 32, 3) + card(2.5, 2.5, 29.5, 29.5, 2)],
+    paper: [0],
+    solid: [1],
+  },
+  {
+    // Drawn for a tall strip, about 1 : 5, so its rings are round on it.
+    id: "lights",
+    name: "Lights",
+    paths: [card(0, 0, 32, 32, 2), [-2, -1, 0, 1, 2].map((k) => oval(16, 16 + k * 6.4, 11, 2.1)).join("")],
+    paper: [0],
+  },
+  {
+    id: "card-slot",
+    name: "Card slot",
+    paths: [card(0, 0, 32, 32, 2), box(0, 3, 32, 10) + card(4, 16, 28, 22, 3)],
+    paper: [0],
+    solid: [1],
+  },
+  {
+    id: "keypad",
+    name: "Keypad",
+    paths: [card(0, 0, 32, 32, 2.5), KEYS],
+    paper: [0],
+    solid: [1],
+  },
+  {
+    // Drawn for a wide banner, about 8 : 1, so its hearts keep their shape.
+    id: "banner",
+    name: "Banner",
+    paths: [box(0, 0, 32, 32), heartAt(3.7, 16, 0.1, 0.8) + heartAt(28.3, 16, 0.1, 0.8)],
+    solid: [0],
+    paper: [1],
   },
   {
     id: "panel",
     name: "Panel",
     paths: ["M0 0L32 0L32 32L0 32Z"],
     solid: [0],
-  },
-  {
-    id: "oval-fill",
-    name: "Oval",
-    paths: ["M16 0C24.8 0 32 7.2 32 16C32 24.8 24.8 32 16 32C7.2 32 0 24.8 0 16C0 7.2 7.2 0 16 0Z"],
-    solid: [0],
-  },
-  {
-    id: "photo",
-    name: "Snapshot",
-    paths: ["M3 3L29 3L29 29L3 29Z"],
-    solid: [0],
-  },
-  {
-    id: "shine",
-    name: "Shine",
-    paths: ["M2 22L14 2L21 2L9 22L2 30ZM13 30L25 10L30 10L30 14L20 30Z"],
-    solid: [0],
-  },
-  {
-    id: "steps",
-    name: "Steps",
-    paths: [
-      "M4 5L28 5",
-      "M4 10L9.5 10L9.5 15.5L4 15.5ZM4 17.5L9.5 17.5L9.5 23L4 23ZM4 25L9.5 25L9.5 30.5L4 30.5Z",
-      "M12.5 12.8L28 12.8M12.5 20.3L28 20.3M12.5 27.8L25 27.8",
-    ],
   },
   {
     id: "handle",
@@ -130,19 +220,5 @@ export const BOOTH_STICKERS = [
     id: "ring",
     name: "Ring",
     paths: ["M16 6C21.5 6 26 10.5 26 16C26 21.5 21.5 26 16 26C10.5 26 6 21.5 6 16C6 10.5 10.5 6 16 6Z"],
-  },
-  {
-    id: "keypad",
-    name: "Keypad",
-    paths: [
-      "M2 1L10 1L10 7L2 7ZM12 1L20 1L20 7L12 7ZM22 1L30 1L30 7L22 7ZM2 9L10 9L10 15L2 15ZM12 9L20 9L20 15L12 15ZM22 9L30 9L30 15L22 15ZM2 17L10 17L10 23L2 23ZM12 17L20 17L20 23L12 23ZM22 17L30 17L30 23L22 23ZM2 25L10 25L10 31L2 31ZM12 25L20 25L20 31L12 31ZM22 25L30 25L30 31L22 31Z",
-    ],
-    solid: [0],
-  },
-  {
-    id: "slider",
-    name: "Slider",
-    paths: ["M2 16L30 16", "M13 12L19 12L19 20L13 20Z"],
-    solid: [1],
   },
 ] as const;

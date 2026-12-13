@@ -8,6 +8,12 @@ export const STICKER_GRID = 32;
 /** A sticker's line, as a share of its shorter side: as fine as the app's own icons. */
 export const STICKER_LINE = 1.9 / STICKER_GRID;
 
+/** The widest a sticker's line gets (mm): a big sticker keeps a fine line, not a thick one. */
+export const STICKER_LINE_MAX = 0.7;
+
+/** A w × h sticker's line width (mm): in proportion to its shorter side, up to STICKER_LINE_MAX. */
+export const stickerLine = (w: number, h: number) => Math.min(STICKER_LINE * Math.min(w, h), STICKER_LINE_MAX);
+
 /**
  * A drawing's path on the 32 grid, stretched to w × h and centred on the origin. The points move,
  * not the line: stroked afterwards, it keeps one width all round however far it is stretched.
@@ -95,4 +101,10 @@ export const isSticker = (id: unknown): id is StickerId => STICKERS.some((s) => 
 export function solidParts(id: string): readonly number[] {
   const s = stickerOf(id);
   return "solid" in s ? s.solid : [];
+}
+
+/** Which of a sticker's paths are its paper: filled white, under its ink, so it reads as one sticker on any page. */
+export function paperParts(id: string): readonly number[] {
+  const s = stickerOf(id);
+  return "paper" in s ? s.paper : [];
 }

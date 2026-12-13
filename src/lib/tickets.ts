@@ -198,22 +198,14 @@ export function ticketDispenserDesign(): Design {
   return {
     // The leaning panel: a banner across its top, the screen, lights down its left, a card slot and keypad on its right.
     panel: page(BODY, [
-      sticker("panel", 0, top + 5.5, W, 9, RED),
+      sticker("banner", 0, top + 5.5, W, 9, RED),
       text("LOVE TICKETS", 0, top + 6.1, 4.6, WHITE, "round", true),
-      sticker("heart-fill", -27, top + 5.5, 5, 5, WHITE),
-      sticker("heart-fill", 27, top + 5.5, 5, 5, WHITE),
-      sticker("panel", -1, 4, 34, 25, RED),
-      sticker("panel", -1, 4.6, 30, 20.5, WHITE),
+      sticker("screen", -1, 4, 34, 25, RED),
       text("● ● ●", -11.5, -3.8, 1.5, RED, "round"),
       text("PULL FOR\nTICKETS", -1, 5.6, 3.6, SLATE, "round", true),
-      sticker("panel", -26, 4, 4.6, 24, WHITE),
-      ...[-6, -1, 4, 9, 14].map((y) => sticker("ring", -26, y, 4.4, 4.4, RED)),
-      sticker("panel", 24, -2.5, 12, 8, WHITE),
-      sticker("panel", 24, -4.6, 12, 1.6, RED),
-      sticker("bar", 24, -1, 9, 1.6, SLATE),
-      sticker("panel", 24, 11.5, 12, 13, WHITE),
-      sticker("keypad", 24, 11.5, 10, 11, KEYS),
-      sticker("panel", 20.85, 7.53, 2.5, 1.65, RED),
+      sticker("lights", -26, 4, 4.6, 24, RED),
+      sticker("card-slot", 24, -2.5, 12, 8, SLATE),
+      sticker("keypad", 24, 11.5, 12, 13, KEYS),
     ]),
     // The front: the slot in a dark bar, over a deeper pink panel.
     front: page(BODY, [sticker("panel", 0, 6, 44, 16, SHADE), sticker("bar", 0, SLOT.y, SLOT.w + 6, 4, SLATE)]),

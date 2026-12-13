@@ -2,7 +2,7 @@ import { accentOn, fontOf, inkOn, PHOTO_COVER, type FaceDesign, type LabelElemen
 import { labelText, photoBox, textBox } from "@/lib/elements";
 import { labelOf } from "@/lib/labels";
 import { artFrame, type Face, type Vec2 } from "@/lib/net";
-import { solidParts, STICKER_LINE, stickerOf, stretchPath } from "@/lib/stickers";
+import { paperParts, solidParts, stickerLine, stickerOf, stretchPath } from "@/lib/stickers";
 
 const SPARKLE = "M0,-1 C0.12,-0.12 0.12,-0.12 1,0 C0.12,0.12 0.12,0.12 0,1 C-0.12,0.12 -0.12,0.12 -1,0 C-0.12,-0.12 -0.12,-0.12 0,-1Z";
 
@@ -73,21 +73,27 @@ function TextArt({ el, color }: { el: TextElement; color: string }) {
  * One sticker, its box centred on its own (x, y) in the face's upright frame. Stretched by moving
  * its points, never by scaling the drawing, so its line is one width all round.
  */
-/** One sticker; `solidOnly`, only its solid parts (the folded view draws its lines apart, over the picture). */
+/** One sticker; `solidOnly`, only its paper and solid parts (the folded view draws its lines apart, over the picture). */
 export function StickerArt({ el, color, solidOnly }: { el: Pick<StickerElement, "sticker" | "x" | "y" | "w" | "h" | "rotate" | "color">; color: string; solidOnly?: boolean }) {
   return (
     <g
       transform={`translate(${el.x} ${el.y}) rotate(${el.rotate})`}
       fill="none"
       stroke={el.color ?? color}
-      strokeWidth={STICKER_LINE * Math.min(el.w, el.h)}
+      strokeWidth={stickerLine(el.w, el.h)}
       strokeLinecap="round"
       strokeLinejoin="round"
     >
       {stickerOf(el.sticker).paths.map((d, i) =>
-        // A solid part is filled in the ink instead.
-        solidParts(el.sticker).includes(i) ? (
-          <path key={d} d={stretchPath(d, el.w, el.h)} fill={el.color ?? color} stroke="none" />
+        // A paper part is filled white and a solid part in the ink, in the drawing's order.
+        paperParts(el.sticker).includes(i) || solidParts(el.sticker).includes(i) ? (
+          <path
+            key={d}
+            d={stretchPath(d, el.w, el.h)}
+            fill={paperParts(el.sticker).includes(i) ? "#FFFFFF" : (el.color ?? color)}
+            fillRule="evenodd"
+            stroke="none"
+          />
         ) : (
           !solidOnly && <path key={d} d={stretchPath(d, el.w, el.h)} />
         ),
@@ -109,7 +115,7 @@ export function LabelArt({ el, color, lines = true }: { el: LabelElement; color:
         transform={`translate(${el.x} ${el.y}) rotate(${el.rotate})`}
         fill="none"
         stroke={ink}
-        strokeWidth={STICKER_LINE * Math.min(el.w, el.h)}
+        strokeWidth={stickerLine(el.w, el.h)}
         strokeLinecap="round"
         strokeLinejoin="round"
       />}
@@ -130,9 +136,9 @@ export function inkLines(design: FaceDesign): InkLine[] {
   return design.elements.flatMap((el): InkLine[] => {
     if (el.kind === "text") return [];
     const paths = el.kind === "sticker" ? stickerOf(el.sticker).paths.map((d) => stretchPath(d, el.w, el.h)) : [labelOf(el.label).path(el.w, el.h)];
-    const width = STICKER_LINE * Math.min(el.w, el.h);
+    const width = stickerLine(el.w, el.h);
     // Solid parts are painted with the picture, under what goes on after them.
-    const solid = el.kind === "sticker" ? solidParts(el.sticker) : [];
+    const solid = el.kind === "sticker" ? [...solidParts(el.sticker), ...paperParts(el.sticker)] : [];
     return paths.flatMap((d, i) => (solid.includes(i) ? [] : [{ d, color: el.color ?? ink, width, x: el.x, y: el.y, rotate: el.rotate }]));
   });
 }
