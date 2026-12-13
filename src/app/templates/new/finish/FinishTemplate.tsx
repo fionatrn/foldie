@@ -14,7 +14,7 @@ import { TurnHint } from "@/components/TurnHint";
 import { textOn, type Design } from "@/lib/design";
 import { finishFrom, innerCuts, keepCustomNet, loadCustomNet, savedSlug, slotsOf, type CutSides } from "@/lib/finish";
 import { ICON_LINE, LINE } from "@/lib/line";
-import { bounds, centroid, classifyEdges, flapDepth, flapPolygon, netBounds, tabOf, tabPolygon, tabSides, type NetTemplate, type Tab, type Vec2 } from "@/lib/net";
+import { bounds, centroid, classifyEdges, edgeParts, flapDepth, flapPolygons, netBounds, pageHeight, tabOf, tabPolygon, tabSides, type NetTemplate, type Tab, type Vec2 } from "@/lib/net";
 import { customToTemplate, newId, type CustomNet } from "@/lib/templates";
 import { newWindow, towards, windowPath, type Window } from "@/lib/windows";
 import { NUMBER } from "../NetStage";
@@ -22,6 +22,7 @@ import { AddWindowIcon, WindowBar, WindowHandles, type WindowDrag } from "./Wind
 import { AddFlapButton, EdgeBar, FlapBar, type FlapChoice } from "./EdgeTools";
 import { AddLineIcon, KIND_NAME, LineBar, LineHandles, type LineDrag } from "./LineTools";
 import { shapedPages, type EdgeProfile, type EdgeShape } from "@/lib/edges";
+import { lockSlots, slotOutline } from "@/lib/flaps";
 import { keepOn, LINE_STYLE, moveOn, newLine, type InnerLine } from "@/lib/lines";
 
 const INK = "#3A3836";
@@ -93,7 +94,8 @@ function Finish({ net }: { net: CustomNet }) {
   const stage = useRef<SVGSVGElement>(null);
 
   const cuts = innerCuts(shapeOnly);
-  const template: NetTemplate = { ...shapeOnly, tabs, slots: slotsOf(cuts, sides), windows, lines, profiles };
+  const finished: NetTemplate = { ...shapeOnly, tabs, slots: slotsOf(cuts, sides), windows, lines, profiles };
+  const template = { ...finished, locks: lockSlots(finished) };
   const shaped = shapedPages(template);
   const edges = classifyEdges(template);
   const faces = new Map(template.faces.map((f) => [f.id, f]));
@@ -441,7 +443,7 @@ function Finish({ net }: { net: CustomNet }) {
                   const on = hover === k;
                   const has = e.kind === "tab";
                   if (!has && !on) return null;
-                  const tab = has ? flapPolygon(faces.get(e.face)!, tabOf(template, e), e.a, e.b) : tabPolygon(faces.get(e.face)!, e.a, e.b);
+                  const pieces = has ? flapPolygons(faces.get(e.face)!, tabOf(template, e), e.a, e.b) : [tabPolygon(faces.get(e.face)!, e.a, e.b)];
                   return (
                     <g
                       key={`tab-${k}`}
@@ -452,16 +454,20 @@ function Finish({ net }: { net: CustomNet }) {
                       onPointerLeave={() => setHover((h) => (h === k ? null : h))}
                       onPointerDown={() => toggleTab(e.face, e.edge)}
                     >
-                      <polygon points={pts(tab)} fill={on ? (has ? DEL_FILL : ADD_FILL) : "#FFFFFF"} />
-                      <polyline
-                        points={pts(tabSides(tab))}
-                        fill="none"
-                        stroke={on ? (has ? DEL : ADD) : INK}
-                        strokeDasharray={has ? undefined : "5 4"}
-                        strokeLinejoin="round"
-                        strokeLinecap="round"
-                        {...line}
-                      />
+                      {pieces.map((tab, i) => (
+                        <g key={i}>
+                          <polygon points={pts(tab)} fill={on ? (has ? DEL_FILL : ADD_FILL) : "#FFFFFF"} />
+                          <polyline
+                            points={pts(tabSides(tab))}
+                            fill="none"
+                            stroke={on ? (has ? DEL : ADD) : INK}
+                            strokeDasharray={has ? undefined : "5 4"}
+                            strokeLinejoin="round"
+                            strokeLinecap="round"
+                            {...line}
+                          />
+                        </g>
+                      ))}
                     </g>
                   );
                 })}
@@ -562,7 +568,7 @@ function Finish({ net }: { net: CustomNet }) {
                   const on = hover === k;
                   const has = e.kind === "tab";
                   const xy = { x1: e.a[0], y1: e.a[1], x2: e.b[0], y2: e.b[1] };
-                  const tab = on ? (has ? flapPolygon(faces.get(e.face)!, tabOf(template, e), e.a, e.b) : tabPolygon(faces.get(e.face)!, e.a, e.b)) : null;
+                  const tab = on ? (has ? flapPolygons(faces.get(e.face)!, tabOf(template, e), e.a, e.b)[0] : tabPolygon(faces.get(e.face)!, e.a, e.b)) : null;
                   const flip = () => toggleTab(e.face, e.edge);
                   const choose = () => pickEdge(e.face, e.edge);
                   const run = !has ? shaped.get(e.face)?.runs[e.edge] : undefined;
@@ -584,7 +590,21 @@ function Finish({ net }: { net: CustomNet }) {
                             : // Added, the edge is picked too: its bar offers the other flaps and the depth.
                               knob(centroid(tab), PLUS, "Add flap", () => (flip(), choose()), "add"),
                         )}
-                      {has ? (
+                      {has && tabOf(template, e).kind === "lock" ? (
+                        (() => {
+                          // Folded along the lock tab's nubs only; cut between them.
+                          const len = Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]);
+                          const at = (t: number) => [e.a[0] + ((e.b[0] - e.a[0]) * t) / len, e.a[1] + ((e.b[1] - e.a[1]) * t) / len];
+                          const seg = (t0: number, t1: number) => ({ x1: at(t0)[0], y1: at(t0)[1], x2: at(t1)[0], y2: at(t1)[1] });
+                          return edgeParts(tabOf(template, e), len).map((x) =>
+                            x.fold ? (
+                              <line key={x.from} {...seg(x.from, x.to)} stroke={on ? DEL : DUSK} strokeDasharray="5 4" strokeLinecap="round" {...line} />
+                            ) : (
+                              <line key={x.from} {...seg(x.from, x.to)} stroke={on ? DEL : INK} strokeLinecap="round" {...line} />
+                            ),
+                          );
+                        })()
+                      ) : has ? (
                         <line {...xy} stroke={on ? DEL : DUSK} strokeDasharray="5 4" strokeLinecap="round" {...line} />
                       ) : run && run.length > 2 ? (
                         <polyline points={pts(run)} fill="none" stroke={on || chosen ? ADD : INK} strokeLinejoin="round" strokeLinecap="round" {...line} />
@@ -654,6 +674,11 @@ function Finish({ net }: { net: CustomNet }) {
                 });
               })}
 
+              {/* Slots for lock tabs, where each comes to rest: cut, as slits are. */}
+              {template.locks.map((l, i) => (
+                <polygon key={`lock-${i}`} data-lock={l.face} points={pts(slotOutline(l))} fill="#F8F4EF" stroke={INK} strokeLinejoin="round" className="pointer-events-none" {...line} />
+              ))}
+
               {/* The page picked, outlined in blue. */}
               {page && faces.get(page) && (
                 <polygon points={pts(shaped.get(page)?.outline ?? faces.get(page)!.points)} fill="none" stroke={DUSK} strokeLinejoin="round" className="pointer-events-none" strokeWidth={LINE * 1.4} vectorEffect="non-scaling-stroke" />
@@ -676,10 +701,12 @@ function Finish({ net }: { net: CustomNet }) {
                     return tab ? (
                       <FlapBar
                         flap={tab.kind ?? "glue"}
-                        depth={flapDepth(tab, len)}
+                        depth={flapDepth(tab, len, pageHeight(faces.get(f)!, at.a, at.b))}
                         onFlap={(kind) => setFlap(f, edge, kind)}
                         onDepth={(mm) => changeTab(f, edge, { depth: mm })}
                         onMirror={() => changeTab(f, edge, tab.mirror ? { mirror: undefined } : { mirror: true })}
+                        lock={tab.lock}
+                        onLock={() => changeTab(f, edge, tab.lock ? { lock: undefined } : { lock: true })}
                         onDelete={() => setFlap(f, edge, "none")}
                       />
                     ) : (

@@ -90,16 +90,18 @@ export function EdgeBar({ profile, cut, onProfile, children }: { profile: EdgePr
 }
 
 /** The flaps an outer edge can carry. */
-export const FLAP_KINDS = ["glue", "tuck", "dust"] as const;
+export const FLAP_KINDS = ["glue", "tuck", "dust", "lock", "wall"] as const;
 export type FlapChoice = (typeof FLAP_KINDS)[number];
 
-export const FLAP_NAME: Record<FlapChoice, string> = { glue: "Glue tab", tuck: "Tuck flap", dust: "Dust flap" };
+export const FLAP_NAME: Record<FlapChoice, string> = { glue: "Glue tab", tuck: "Tuck flap", dust: "Dust flap", lock: "Lock tab", wall: "Double wall" };
 
 /** Each flap standing off the top of a small page. */
 const FLAP_ICONS: Record<FlapChoice, string> = {
   glue: "M4 10H18V18H4ZM6 10L7.5 6H14.5L16 10",
   tuck: "M4 10H18V18H4ZM4.5 10V6.5Q4.5 3.5 8 3.5H14Q17.5 3.5 17.5 6.5V10",
   dust: "M4 10H18V18H4ZM4 10L5.5 5.5Q5.8 4.5 6.8 4.5H10L12.5 10",
+  lock: "M4 10H18V18H4ZM8.5 10V6.5H13.5V10",
+  wall: "M4 10H18V18H4ZM5 10V3.5H17V10",
 };
 
 export function FlapIcon({ flap, size = 22 }: { flap: FlapChoice; size?: number }) {
@@ -133,6 +135,8 @@ export function FlapBar({
   onFlap,
   onDepth,
   onMirror,
+  lock,
+  onLock,
   onDelete,
 }: {
   flap: FlapChoice;
@@ -141,6 +145,9 @@ export function FlapBar({
   onDepth: (mm: number) => void;
   /** Turns a dust flap's slant to its other side. */
   onMirror: () => void;
+  /** Whether a double wall has lock tabs on its far edge; turned on and off. */
+  lock?: boolean;
+  onLock?: () => void;
   onDelete: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -196,6 +203,20 @@ export function FlapBar({
         <button type="button" aria-label="Mirror flap" data-tip="Mirror flap" onClick={onMirror} className={round}>
           <svg width="24" height="24" viewBox="0 0 22 22" fill="none" aria-hidden>
             <path d="M11 3.5v15M8.5 6.5 4 16h4.5zM13.5 6.5 18 16h-4.5z" stroke="currentColor" strokeWidth={iconStroke(24, 22)} strokeLinejoin="round" strokeLinecap="round" />
+          </svg>
+        </button>
+      )}
+      {flap === "wall" && (
+        <button
+          type="button"
+          aria-label="Lock tabs"
+          data-tip="Lock tabs"
+          aria-pressed={!!lock}
+          onClick={onLock}
+          className={`${round} ${lock ? "bg-[#E7EDF3] text-dusk" : ""}`}
+        >
+          <svg width="24" height="24" viewBox="0 0 22 22" fill="none" aria-hidden>
+            <path d="M4 4H18V12H4ZM6.5 12 7.5 15.5H10.5L11.5 12M12.5 12 13.5 15.5H16.5L17.5 12M3 18.5H19" stroke="currentColor" strokeWidth={iconStroke(24, 22)} strokeLinejoin="round" strokeLinecap="round" />
           </svg>
         </button>
       )}
