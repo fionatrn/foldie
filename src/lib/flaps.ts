@@ -1,7 +1,9 @@
-// Flaps on outer edges: glue tabs, tuck flaps and dust flaps.
+// Flaps on outer edges: glue tabs, tuck flaps, dust flaps, lock tabs and double walls.
 // A glue tab is glued down and stays flat on the net; tuck and dust flaps fold into the box like pages.
 
-import { apply, classifyEdges, flapPolygons, foldTransforms, lockSpans, type Mat, type NetTemplate, type Slot, type Vec2, type Vec3 } from "./net";
+import { apply, centroid, classifyEdges, flapDepth, flapPolygons, foldTransforms, lockSpans, pageHeight, type Mat, type NetTemplate, type Slot, type Vec2, type Vec3 } from "./net";
+
+import { withWallGaps } from "./walls";
 
 export { flapDepth, flapPolygon, flapPolygons, SHOULDER } from "./net";
 
@@ -9,6 +11,10 @@ export { flapDepth, flapPolygon, flapPolygons, SHOULDER } from "./net";
 export const FLAP_FOLD = 92;
 /** A lock tab does not fold: it goes on straight from its page, through the slot its edge comes to rest on. */
 const LOCK_FOLD = 0;
+/** A double wall folds right back, down the inside of its page. */
+const WALL_FOLD = 180;
+/** The flaps that fold into the box as pages of their own; glue tabs stay tabs. */
+const FOLDING = new Set(["tuck", "dust", "lock", "wall"]);
 
 /** The id a flap goes by as a page of its own: its page and edge. */
 export const flapId = (face: string, edge: number) => `${face}~${edge}`;
@@ -21,7 +27,7 @@ export const isFlap = (id: string) => id.includes("~");
  * rest. Glue tabs stay tabs.
  */
 export function withFlaps(net: NetTemplate): NetTemplate {
-  const folding = net.tabs.filter((t) => t.kind === "tuck" || t.kind === "dust" || t.kind === "lock");
+  const folding = net.tabs.filter((t) => FOLDING.has(t.kind ?? "glue"));
   if (!folding.length) return net;
   const faces = new Map(net.faces.map((f) => [f.id, f]));
   const edges = classifyEdges(net);
@@ -35,7 +41,7 @@ export function withFlaps(net: NetTemplate): NetTemplate {
       name: `${face.name} flap`,
       points,
       upright: face.upright,
-      fold: t.kind === "lock" ? LOCK_FOLD : FLAP_FOLD,
+      fold: t.kind === "lock" ? LOCK_FOLD : t.kind === "wall" ? WALL_FOLD : FLAP_FOLD,
       // It folds about its own base: the whole edge for a tuck or dust flap, a nub's base for a lock tab.
       hinge: { parent: t.face, a: points[0], b: points[1] },
     }));
@@ -48,6 +54,8 @@ const REST = 0.5;
 const SLOT_PLAY = 0.5;
 /** How wide (mm) a lock tab's slot is cut: room for two layers of card. */
 export const SLOT_WIDTH = 1.5;
+/** How far (mm) a double wall stands off its page once made up, for its slots: a card's thickness and a little play. */
+const SLOT_GAP = 1;
 
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -78,32 +86,66 @@ const within = (p: Vec2, poly: Vec2[]) => {
  */
 export function lockSlots(net: NetTemplate): Slot[] {
   const locks = net.tabs.filter((t) => t.kind === "lock");
-  if (!locks.length) return [];
-  const t = foldTransforms(net, 1);
+  const walls = net.tabs.filter((t) => t.kind === "wall" && t.lock);
+  if (!locks.length && !walls.length) return [];
   const edges = classifyEdges(net);
-  return locks.flatMap((tab) => {
+  const own = locks.flatMap((tab) => {
     const e = edges.find((x) => x.kind === "tab" && x.face === tab.face && x.edge === tab.edge);
-    const m = t.get(tab.face);
-    if (!e || !m) return [];
+    return e ? [{ face: tab.face, a: e.a, b: e.b }] : [];
+  });
+  // A double wall's nubs stand on its far edge; it stands a card off its page, so its slots come just inside the fold.
+  const folded = walls.length ? withWallGaps(withFlaps(net), SLOT_GAP) : net;
+  const faces = new Map(net.faces.map((f) => [f.id, f]));
+  const far = walls.flatMap((tab) => {
+    const e = edges.find((x) => x.kind === "tab" && x.face === tab.face && x.edge === tab.edge);
+    const face = faces.get(tab.face);
+    if (!e || !face) return [];
+    const len = Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]);
+    const u: Vec2 = [(e.b[0] - e.a[0]) / len, (e.b[1] - e.a[1]) / len];
+    let n: Vec2 = [-u[1], u[0]];
+    const c = centroid(face.points);
+    if ((c[0] - e.a[0]) * n[0] + (c[1] - e.a[1]) * n[1] > 0) n = [-n[0], -n[1]];
+    const d = flapDepth(tab, len, pageHeight(face, e.a, e.b));
+    // Where the double wall's page went in `folded`: moved off its page by the gap.
+    const id = flapId(tab.face, tab.edge);
+    const moved = folded.faces.find((f) => f.id === id)?.points[0];
+    if (!moved) return [];
+    const [sx, sy] = [moved[0] - e.a[0], moved[1] - e.a[1]];
+    const by = (p: Vec2): Vec2 => [p[0] + n[0] * d + sx, p[1] + n[1] * d + sy];
+    return [{ face: id, a: by(e.a), b: by(e.b) }];
+  });
+  return [...slotsFor(net, own), ...slotsFor(folded, far)];
+}
+
+/**
+ * The slots for nubs on each edge a→b of a page of `net`, its nubs pointing on from the page: for each nub, where its base
+ * comes to rest on another page once folded, the nub pointing into that page rather than lying along it.
+ */
+function slotsFor(net: NetTemplate, edges: { face: string; a: Vec2; b: Vec2 }[]): Slot[] {
+  if (!edges.length) return [];
+  const t = foldTransforms(net, 1);
+  return edges.flatMap((e) => {
+    const m = t.get(e.face);
+    const page = net.faces.find((f) => f.id === e.face);
+    if (!m || !page) return [];
     const len = Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]);
     const u: Vec2 = [(e.b[0] - e.a[0]) / len, (e.b[1] - e.a[1]) / len];
     const at = (s: number): Vec3 => apply(m, [e.a[0] + u[0] * s, e.a[1] + u[1] * s, 0]);
-    // The way the tab points, in space: on from the page, square to its edge, in the page's plane.
+    // The way the nubs point, in space: on from the page, square to its edge, in the page's plane.
     const out = sub(apply(m, [e.a[0] - u[1], e.a[1] + u[0], 0]), apply(m, [e.a[0], e.a[1], 0]));
-    const c = net.faces.find((f) => f.id === tab.face)!.points;
     const mid: Vec2 = [(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2];
-    const centre: Vec2 = [c.reduce((s, x) => s + x[0], 0) / c.length, c.reduce((s, x) => s + x[1], 0) / c.length];
+    const centre = centroid(page.points);
     if ((centre[0] - mid[0]) * -u[1] + (centre[1] - mid[1]) * u[0] > 0) out.forEach((v, i) => (out[i] = -v));
     // A slot for each nub, on the first page its base comes to rest on.
     return lockSpans(len).flatMap(([from, to]) => {
       const [p, q] = [at(from - SLOT_PLAY), at(to + SLOT_PLAY)];
       for (const g of net.faces) {
         const k = t.get(g.id);
-        if (g.id === tab.face || !k) continue;
+        if (g.id === e.face || !k) continue;
         const n: Vec3 = [k[2], k[6], k[10]];
         const o: Vec3 = [k[3], k[7], k[11]];
         if (Math.abs(dot(n, sub(p, o))) > REST || Math.abs(dot(n, sub(q, o))) > REST) continue;
-        // Lying along the page, the tab only rests on it.
+        // Lying along the page, the nub only rests on it.
         if (Math.abs(dot(n, out)) < 0.5) continue;
         const [a, b] = [local(k, p), local(k, q)];
         if (within(a, g.points) && within(b, g.points)) return [{ face: g.id, a, b, width: SLOT_WIDTH }];

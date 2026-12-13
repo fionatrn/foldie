@@ -136,9 +136,9 @@ export function FoldedSvg({
   backs,
   measure,
 }: Props) {
-  // Tuck and dust flaps fold in as sides of their own.
+  // Tuck, dust and lock flaps and double walls fold in as sides of their own.
   // A wall folded back stands a card's thickness off the one before it, so the double wall shows.
-  const net = withFlaps(withWallGaps(flat));
+  const net = withWallGaps(withFlaps(flat));
   /** A side's design: a flap or rim is printed in its page's colour and pattern, and nothing more. */
   const ownerOf = (id: string) => (isFlap(id) ? id.slice(0, id.indexOf("~")) : id);
   const designOf = (id: string) => {

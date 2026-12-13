@@ -3,17 +3,20 @@
 
 import { centroid, foldTree, type NetTemplate, type Vec2 } from "./net";
 
-/** How far (mm) a page folded back stands off the one before it in the picture: about two layers of card. */
-export const WALL_GAP = 3;
+/**
+ * How far (mm) a page folded back along a fold `len` mm long stands off the one before it in the picture: wider than card
+ * is, so the two layers show, and more on a bigger wall.
+ */
+export const wallGap = (len: number) => Math.min(8, Math.max(3, len * 0.08));
 /** A fold this far or more is a fold back. */
 const BACK = 179;
 
 /**
- * The net as the folded preview draws it: each page folded back moved a WALL_GAP off the page before it, with every page
- * hanging off it, and a rim page (`parent~page`) put between the two, folding square to each. Its windows, lines and slots
+ * The net as the folded preview draws it: each page folded back moved `gap` (or a `wallGap`) off the page before it, with every
+ * page hanging off it, and a rim page (`parent~page`) put between the two, folding square to each. Its windows, lines and slots
  * go with it. A net with no page folded back is handed back as it is.
  */
-export function withWallGaps(net: NetTemplate): NetTemplate {
+export function withWallGaps(net: NetTemplate, gap?: number): NetTemplate {
   const tree = foldTree(net);
   const backs = net.faces.filter((f) => (f.fold ?? 90) >= BACK && tree.get(f.id));
   if (!backs.length) return net;
@@ -27,7 +30,8 @@ export function withWallGaps(net: NetTemplate): NetTemplate {
     let n: Vec2 = [-(b[1] - a[1]) / len, (b[0] - a[0]) / len];
     const c = centroid(f.points);
     if ((c[0] - a[0]) * n[0] + (c[1] - a[1]) * n[1] < 0) n = [-n[0], -n[1]];
-    const by: Vec2 = [n[0] * WALL_GAP, n[1] * WALL_GAP];
+    const g = gap ?? wallGap(len);
+    const by: Vec2 = [n[0] * g, n[1] * g];
     // Moved with what it already moves with, if a page before it was folded back too.
     const before = shift.get(link.parent) ?? [0, 0];
     const [pa, pb]: Vec2[] = [

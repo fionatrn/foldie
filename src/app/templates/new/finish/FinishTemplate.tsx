@@ -14,7 +14,7 @@ import { TurnHint } from "@/components/TurnHint";
 import { textOn, type Design } from "@/lib/design";
 import { finishFrom, innerCuts, keepCustomNet, loadCustomNet, savedSlug, slotsOf, type CutSides } from "@/lib/finish";
 import { ICON_LINE, LINE } from "@/lib/line";
-import { bounds, centroid, classifyEdges, edgeParts, flapDepth, flapPolygons, netBounds, tabOf, tabPolygon, tabSides, type NetTemplate, type Tab, type Vec2 } from "@/lib/net";
+import { bounds, centroid, classifyEdges, edgeParts, flapDepth, flapPolygons, netBounds, pageHeight, tabOf, tabPolygon, tabSides, type NetTemplate, type Tab, type Vec2 } from "@/lib/net";
 import { customToTemplate, newId, type CustomNet } from "@/lib/templates";
 import { newWindow, towards, windowPath, type Window } from "@/lib/windows";
 import { NUMBER } from "../NetStage";
@@ -701,10 +701,12 @@ function Finish({ net }: { net: CustomNet }) {
                     return tab ? (
                       <FlapBar
                         flap={tab.kind ?? "glue"}
-                        depth={flapDepth(tab, len)}
+                        depth={flapDepth(tab, len, pageHeight(faces.get(f)!, at.a, at.b))}
                         onFlap={(kind) => setFlap(f, edge, kind)}
                         onDepth={(mm) => changeTab(f, edge, { depth: mm })}
                         onMirror={() => changeTab(f, edge, tab.mirror ? { mirror: undefined } : { mirror: true })}
+                        lock={tab.lock}
+                        onLock={() => changeTab(f, edge, tab.lock ? { lock: undefined } : { lock: true })}
                         onDelete={() => setFlap(f, edge, "none")}
                       />
                     ) : (

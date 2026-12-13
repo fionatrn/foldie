@@ -342,3 +342,44 @@ describe("lock tabs on the finish screen", () => {
     expect(container.querySelector(`[data-lock="base"]`)).not.toBeNull();
   });
 });
+
+describe("double walls on the finish screen", () => {
+  /** A base and a front wall standing on it, 30 high (page 2): its free top edge is its edge 3. */
+  const box = {
+    name: "Tray",
+    root: "base",
+    points: { a: [0, 0], b: [50, 0], c: [50, 50], d: [0, 50], e: [50, 80], f: [0, 80] },
+    pages: { base: { corners: ["a", "b", "c", "d"], fold: 0 }, front: { corners: ["d", "c", "e", "f"], fold: 90 } },
+  };
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem(CUSTOM_NET_KEY, JSON.stringify(box));
+  });
+  const withWall = async () => {
+    const user = userEvent.setup();
+    const view = render(<FinishTemplate />);
+    await user.click(screen.getByRole("button", { name: "Page 2, edge 3" }));
+    await user.click(within(screen.getByRole("toolbar", { name: "Edge" })).getByRole("button", { name: "Add flap" }));
+    await user.click(screen.getByRole("button", { name: "Flap: Glue tab" }));
+    await user.click(within(screen.getByRole("group", { name: "Flap kinds" })).getByRole("button", { name: "Double wall" }));
+    return { user, ...view };
+  };
+
+  it("puts a double wall on a picked edge, as high as its page", async () => {
+    const { container } = await withWall();
+    expect(container.querySelector(`[data-flap="front:2"]`)).toHaveAttribute("data-kind", "wall");
+    expect(within(screen.getByRole("toolbar", { name: "Flap" })).getByRole("spinbutton", { name: "Flap depth in mm" })).toHaveValue(30);
+  });
+
+  it("gives it lock tabs, their slots cut in the base, and saves them", async () => {
+    const { user, container } = await withWall();
+    expect(container.querySelector("[data-lock]")).toBeNull();
+    const locks = within(screen.getByRole("toolbar", { name: "Flap" })).getByRole("button", { name: "Lock tabs" });
+    expect(locks).toHaveAttribute("aria-pressed", "false");
+    await user.click(locks);
+    expect(locks).toHaveAttribute("aria-pressed", "true");
+    expect(container.querySelectorAll(`[data-lock="base"]`)).toHaveLength(2);
+    await user.click(screen.getByRole("button", { name: "Save & design later" }));
+    expect(loadSaved()[0].tabs).toContainEqual({ face: "front", edge: 2, kind: "wall", lock: true });
+  });
+});

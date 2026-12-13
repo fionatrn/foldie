@@ -57,3 +57,25 @@ describe("double walls and lock tabs on the folded shape", () => {
     expect(container.querySelector(`[data-side="front~inner"]`)).not.toBeNull();
   });
 });
+
+describe("a double wall flap on the folded shape", () => {
+  const box: CustomNet = {
+    name: "Tray",
+    root: "base",
+    points: { a: [0, 0], b: [50, 0], c: [50, 50], d: [0, 50], e: [50, 80], f: [0, 80] },
+    pages: { base: { corners: ["a", "b", "c", "d"], fold: 0 }, front: { corners: ["d", "c", "e", "f"], fold: 90 } },
+  };
+  const walled = finishedTemplate(box, { tabs: [{ face: "front", edge: 2, kind: "wall", lock: true }], sides: {} });
+
+  it("shows the wall folded back inside its page, a rim across the top between them", () => {
+    const { container } = render(<FoldedSvg net={walled} design={{}} idPrefix="f" />);
+    expect(container.querySelector(`[data-side="front~2"]`)).not.toBeNull();
+    expect(container.querySelector(`[data-side="front~front~2"]`)).not.toBeNull();
+  });
+
+  it("cuts its slots in the base on the print sheet, and draws it, nubs and all, as one flap", () => {
+    const { container } = render(<NetSvg net={walled} design={{}} idPrefix="t" print />);
+    expect(container.querySelectorAll(`[data-lock="base"]`)).toHaveLength(2);
+    expect(container.querySelector(`[data-flap="front:2"]`)).toHaveAttribute("data-kind", "wall");
+  });
+});

@@ -367,20 +367,6 @@ export function NetEditor() {
                             </BarIcon>
                           </button>
                         )}
-                        {one !== net.root && (
-                          <button
-                            type="button"
-                            aria-label="Fold back"
-                            data-tip="Fold back · double wall"
-                            disabled={net.pages[one].fold === 180}
-                            onClick={() => updatePages([one], { fold: 180 })}
-                            className={`${toggle(false)} disabled:pointer-events-none disabled:opacity-35`}
-                          >
-                            <BarIcon>
-                              <path d="M4.5 17.5V8a3.5 3.5 0 0 1 7 0v9.5M3.5 17.5h15M8.5 14l3 3.5 3-3.5" />
-                            </BarIcon>
-                          </button>
-                        )}
                         <Divider />
                       </>
                     )}

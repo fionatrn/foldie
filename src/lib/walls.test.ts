@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { apply, foldTransforms, type NetTemplate } from "./net";
-import { WALL_GAP, withWallGaps } from "./walls";
+import { wallGap, withWallGaps } from "./walls";
 
 /** A base, a front wall standing on it, and an inner wall folded back (180°) down the inside of the front. */
 const tray = (back = 180): NetTemplate => ({
@@ -29,9 +29,17 @@ describe("withWallGaps", () => {
     const y = (id: string) => net.faces.find((f) => f.id === id)!.points.map((p) => apply(t.get(id)!, [p[0], p[1], 0])[1]);
     // The front wall stands at y 50; the inner wall parallel to it, the gap inside the box.
     for (const v of y("front")) expect(v).toBeCloseTo(50);
-    for (const v of y("inner")) expect(v).toBeCloseTo(50 - WALL_GAP);
+    for (const v of y("inner")) expect(v).toBeCloseTo(50 - wallGap(50));
     // The rim across the top, from the one to the other.
-    expect(Math.min(...y("front~inner"))).toBeCloseTo(50 - WALL_GAP);
+    expect(Math.min(...y("front~inner"))).toBeCloseTo(50 - wallGap(50));
     expect(Math.max(...y("front~inner"))).toBeCloseTo(50);
+  });
+});
+
+describe("wallGap", () => {
+  it("is wide enough to see on a big box, at least a card's few layers on a small one", () => {
+    expect(wallGap(20)).toBe(3);
+    expect(wallGap(60)).toBeCloseTo(4.8);
+    expect(wallGap(250)).toBe(8);
   });
 });
