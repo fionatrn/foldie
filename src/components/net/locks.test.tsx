@@ -41,6 +41,11 @@ describe("lock tabs on the print sheet", () => {
     for (const f of folds) expect(Math.abs(Number(f.getAttribute("x1")) - Number(f.getAttribute("x2")))).toBeCloseTo(11);
   });
 
+  it("print both nubs in their page's background", () => {
+    const { container } = render(<NetSvg net={net} design={{ inner: { fill: "#F6C1CC", pattern: "none", elements: [] } }} idPrefix="t" print />);
+    expect(container.querySelectorAll(`[data-flap="inner:2"] polygon[fill="#F6C1CC"]`)).toHaveLength(2);
+  });
+
   it("draw both nubs, each cut round its sides", () => {
     const { container } = render(<NetSvg net={net} design={{}} idPrefix="t" print />);
     expect(container.querySelectorAll(`[data-flap="inner:2"] polyline`)).toHaveLength(2);
