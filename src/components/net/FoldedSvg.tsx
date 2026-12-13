@@ -7,6 +7,7 @@ import { elementAt } from "@/lib/elements";
 import { flattenPath } from "@/lib/flatten";
 import { apply, artFrame, camera, foldTransforms, mul, type Mat, type NetTemplate, type Vec2, type Vec3 } from "@/lib/net";
 import { LINE } from "@/lib/line";
+import { shapedPages } from "@/lib/edges";
 import { LINE_STYLE } from "@/lib/lines";
 import { cm } from "@/lib/paper";
 import { windowOutline, windowPath } from "@/lib/windows";
@@ -163,6 +164,7 @@ export function FoldedSvg({
   const toPx: Mat3 = [k, 0, (w - box * k) / 2 - (c[0] - pad) * k, 0, k, (h - box * k) / 2 - (c[1] - pad) * k, 0, 0, 1];
   const flipY: Mat3 = [1, 0, 0, 0, -1, 0, 0, 0, 1];
 
+  const shaped = shapedPages(net);
   const drawn = net.faces.map((face) => {
     const m = mul(cam, transforms.get(face.id)!);
     const pts = face.points.map((p) => apply(m, [p[0], p[1], 0]));
@@ -176,7 +178,9 @@ export function FoldedSvg({
     const holes = (net.windows ?? []).filter((w) => w.face === face.id).map((w) => ({ id: w.id, screen: windowOutline(w).map((p) => toScreen(apply(m, [p[0], p[1], 0]))) }));
     // Its lines inside, on screen: slits, perforations, half cuts and creases.
     const inner = (net.lines ?? []).filter((l) => l.face === face.id).map((l) => ({ id: l.id, kind: l.kind, a: toScreen(apply(m, [l.a[0], l.a[1], 0])), b: toScreen(apply(m, [l.b[0], l.b[1], 0])) }));
-    return { face, m, pts, screen: pts.map(toScreen), front, light, holes, inner };
+    // Its outline as cut, where its edges are shaped: notches and rounded corners left open.
+    const outline = shaped.get(face.id)?.outline.map((p) => toScreen(apply(m, [p[0], p[1], 0])));
+    return { face, m, pts, screen: pts.map(toScreen), front, light, holes, inner, outline };
   });
   // A side another goes through is drawn in parts, each in front of what it covers.
   const { pieces, crossings } = depthOrder(
@@ -263,14 +267,16 @@ export function FoldedSvg({
   return (
     <div className={className}>
       <div ref={stage} className="relative isolate size-full">
-        {layers.map(({ piece, k, id, d: { face, m, screen, front, light, holes, inner } }) => {
+        {layers.map(({ piece, k, id, d: { face, m, screen, front, light, holes, inner, outline: shape } }) => {
           const poly = screen.map((p) => p.join(",")).join(" ");
           const art = front ? artPlace(face, m) : null;
           const whole = piece.edges.every(Boolean);
           const faded = selected && selected !== face.id;
           // A side's window outlines go with its first part.
           const firstPart = pieces.findIndex((p) => p.side === piece.side) === k;
-          const cut = holes.length ? clipPath(piece.clip ?? [screen], holes.map((hh) => hh.screen)) : piece.clip ? clipPath(piece.clip) : null;
+          // The part of the side, and within it the side as cut: its shaped outline, its windows left open.
+          const part = piece.clip ? clipPath(piece.clip) : null;
+          const cut = holes.length || shape ? clipPath([shape ?? screen], holes.map((hh) => hh.screen)) : null;
           return (
             <div
               key={id}
@@ -278,60 +284,62 @@ export function FoldedSvg({
               className="pointer-events-none absolute inset-0"
               style={{ zIndex: k + 1 }}
             >
-              <div className="absolute inset-0" style={cut ? { clipPath: cut } : undefined}>
-                {art && (
+              <div className="absolute inset-0" style={part ? { clipPath: part } : undefined}>
+                <div className="absolute inset-0" style={cut ? { clipPath: cut } : undefined}>
+                  {art && (
+                    <svg
+                      aria-hidden
+                      viewBox={`${art.x0} ${art.y0} ${art.bw} ${art.bh}`}
+                      width={art.bw * art.px}
+                      height={art.bh * art.px}
+                      overflow="visible"
+                      className="absolute top-0 left-0 origin-top-left will-change-transform"
+                      style={{ transform: art.transform }}
+                      xmlns="http://www.w3.org/2000/svg"
+                    >
+                      <FaceArt
+                        face={face}
+                        design={design[face.id] ?? BLANK_FACE}
+                        clipId={`${idPrefix}-${id}`}
+                        lines={false}
+                        holes={net.windows?.filter((w) => w.face === face.id).map(windowPath)}
+                      />
+                    </svg>
+                  )}
                   <svg
-                    aria-hidden
-                    viewBox={`${art.x0} ${art.y0} ${art.bw} ${art.bh}`}
-                    width={art.bw * art.px}
-                    height={art.bh * art.px}
+                    viewBox={`${c[0] - pad} ${c[1] - pad} ${box} ${box}`}
                     overflow="visible"
-                    className="absolute top-0 left-0 origin-top-left will-change-transform"
-                    style={{ transform: art.transform }}
+                    className="absolute inset-0 size-full"
                     xmlns="http://www.w3.org/2000/svg"
                   >
-                    <FaceArt
-                      face={face}
-                      design={design[face.id] ?? BLANK_FACE}
-                      clipId={`${idPrefix}-${id}`}
-                      lines={false}
-                      holes={net.windows?.filter((w) => w.face === face.id).map(windowPath)}
-                    />
+                    <g
+                      onClick={onSelect ? (e) => onSelect(face.id, front ? elementUnder(face, m, e) : undefined) : undefined}
+                      className={onSelect ? "pointer-events-auto cursor-pointer" : undefined}
+                    >
+                      {!front && <polygon points={poly} fill={backs?.[face.id] ?? "#F3F1EE"} />}
+                      {art && (
+                        <>
+                          <clipPath id={`${idPrefix}-${id}-lines`}>
+                            <polygon points={poly} />
+                          </clipPath>
+                          <g clipPath={`url(#${idPrefix}-${id}-lines)`} fill="none" strokeLinecap="round" strokeLinejoin="round">
+                            {linesOn(face, m).map((l, i) => (
+                              <path key={i} d={l.d} stroke={l.color} strokeWidth={l.width} />
+                            ))}
+                          </g>
+                        </>
+                      )}
+                      <polygon points={poly} fill="#3A3836" fillOpacity={(1 - light) * (front ? 0.26 : 0.16)} />
+                      {/* The page being worked on stays clear; the rest fades back. */}
+                      <polygon
+                        points={poly}
+                        fill="#F8F4EF"
+                        className="pointer-events-none transition-opacity duration-200"
+                        opacity={faded ? 0.55 : 0}
+                      />
+                    </g>
                   </svg>
-                )}
-                <svg
-                  viewBox={`${c[0] - pad} ${c[1] - pad} ${box} ${box}`}
-                  overflow="visible"
-                  className="absolute inset-0 size-full"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <g
-                    onClick={onSelect ? (e) => onSelect(face.id, front ? elementUnder(face, m, e) : undefined) : undefined}
-                    className={onSelect ? "pointer-events-auto cursor-pointer" : undefined}
-                  >
-                    {!front && <polygon points={poly} fill={backs?.[face.id] ?? "#F3F1EE"} />}
-                    {art && (
-                      <>
-                        <clipPath id={`${idPrefix}-${id}-lines`}>
-                          <polygon points={poly} />
-                        </clipPath>
-                        <g clipPath={`url(#${idPrefix}-${id}-lines)`} fill="none" strokeLinecap="round" strokeLinejoin="round">
-                          {linesOn(face, m).map((l, i) => (
-                            <path key={i} d={l.d} stroke={l.color} strokeWidth={l.width} />
-                          ))}
-                        </g>
-                      </>
-                    )}
-                    <polygon points={poly} fill="#3A3836" fillOpacity={(1 - light) * (front ? 0.26 : 0.16)} />
-                    {/* The page being worked on stays clear; the rest fades back. */}
-                    <polygon
-                      points={poly}
-                      fill="#F8F4EF"
-                      className="pointer-events-none transition-opacity duration-200"
-                      opacity={faded ? 0.55 : 0}
-                    />
-                  </g>
-                </svg>
+                </div>
               </div>
               <svg
                 aria-hidden
@@ -350,7 +358,9 @@ export function FoldedSvg({
                   className="transition-opacity duration-200"
                   opacity={faded ? 0.45 : 1}
                 >
-                  {whole ? (
+                  {whole && shape ? (
+                    <polygon data-outline points={shape.map((p) => p.join(",")).join(" ")} vectorEffect="non-scaling-stroke" />
+                  ) : whole ? (
                     <polygon points={piece.screen.map((p) => p.join(",")).join(" ")} vectorEffect="non-scaling-stroke" />
                   ) : (
                     <path d={outline(piece.screen, piece.edges)} vectorEffect="non-scaling-stroke" />

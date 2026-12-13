@@ -1,7 +1,7 @@
 import { accentOn, fontOf, inkOn, PHOTO_COVER, type FaceDesign, type LabelElement, type StickerElement, type TextElement } from "@/lib/design";
 import { labelText, photoBox, textBox } from "@/lib/elements";
 import { labelOf } from "@/lib/labels";
-import { artFrame, type Face } from "@/lib/net";
+import { artFrame, type Face, type Vec2 } from "@/lib/net";
 import { STICKER_LINE, stickerOf, stretchPath } from "@/lib/stickers";
 
 const SPARKLE = "M0,-1 C0.12,-0.12 0.12,-0.12 1,0 C0.12,0.12 0.12,0.12 0,1 C-0.12,0.12 -0.12,0.12 -1,0 C-0.12,-0.12 -0.12,-0.12 0,-1Z";
@@ -140,6 +140,7 @@ export function FaceArt({
   clipId,
   lines = true,
   holes = [],
+  outline,
 }: {
   face: Face;
   design: FaceDesign;
@@ -147,9 +148,11 @@ export function FaceArt({
   lines?: boolean;
   /** Windows cut out of the face, as paths in net coordinates: the art leaves them open. */
   holes?: string[];
+  /** The face's outline as cut, where its edges are shaped: the art keeps inside it. */
+  outline?: Vec2[];
 }) {
   const { cx, cy, rot, w, h } = artFrame(face);
-  const poly = face.points.map((p) => p.join(",")).join(" ");
+  const poly = (outline ?? face.points).map((p) => p.join(",")).join(" ");
   const ink = design.image ? "#FFFFFF" : inkOn(design.fill);
   const place = design.photo ?? PHOTO_COVER;
   const photo = photoBox(place, { w, h });

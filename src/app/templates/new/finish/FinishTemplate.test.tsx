@@ -165,3 +165,41 @@ describe("lines on the finish screen", () => {
     expect(saved.lines[0]).toMatchObject({ face: "c2_2", kind: "slit" });
   });
 });
+
+describe("edge shapes on the finish screen", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem(CUSTOM_NET_KEY, JSON.stringify(cubeCustomNet()));
+  });
+
+  // The bottom edge of page 4: cut, with no glue tab on it (its tab is on page 1, the page it meets).
+  const bottom = () => screen.getByRole("button", { name: "Page 4, edge 3" });
+
+  it("a cut edge clicked offers its shapes, straight to start with; a thumb notch picked is cut into it", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<FinishTemplate />);
+    await user.click(bottom());
+    const bar = screen.getByRole("toolbar", { name: "Edge" });
+    expect(within(bar).getByRole("button", { name: "Straight" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(within(bar).getByRole("button", { name: "Thumb notch" }));
+    expect(within(bar).getByRole("button", { name: "Thumb notch" })).toHaveAttribute("aria-pressed", "true");
+    expect(container.querySelector(`[data-edge="c2_4:2"]`)).toHaveAttribute("data-profile", "thumb");
+  });
+
+  it("offers no shape on an edge with a glue tab: the tab's fold is not cut", async () => {
+    const user = userEvent.setup();
+    render(<FinishTemplate />);
+    await user.click(screen.getByRole("button", { name: "Page 1, edge 1" }));
+    const bar = screen.getByRole("toolbar", { name: "Edge" });
+    expect(within(bar).getByRole("button", { name: "Rounded corners" })).toBeDisabled();
+  });
+
+  it("saves the edge shapes with the template", async () => {
+    const user = userEvent.setup();
+    render(<FinishTemplate />);
+    await user.click(bottom());
+    await user.click(within(screen.getByRole("toolbar", { name: "Edge" })).getByRole("button", { name: "Wave" }));
+    await user.click(screen.getByRole("button", { name: "Save & design later" }));
+    expect(loadSaved()[0].profiles).toEqual([{ face: "c2_4", edge: 2, profile: "wave" }]);
+  });
+});

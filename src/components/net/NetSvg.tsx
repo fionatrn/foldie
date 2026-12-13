@@ -1,6 +1,7 @@
 import { BLANK_FACE, type Design } from "@/lib/design";
 import { classifyEdges, netBounds, tabPolygon, tabSides, type NetTemplate } from "@/lib/net";
 import { LINE } from "@/lib/line";
+import { shapedPages } from "@/lib/edges";
 import { LINE_STYLE } from "@/lib/lines";
 import { windowPath } from "@/lib/windows";
 import { FaceArt } from "./FaceArt";
@@ -34,6 +35,8 @@ export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSe
   const b = netBounds(net);
   const faces = new Map(net.faces.map((f) => [f.id, f]));
   const edges = classifyEdges(net);
+  const shaped = shapedPages(net);
+  const profileOf = (face: string, edge: number) => net.profiles?.find((p) => p.face === face && p.edge === edge)?.profile ?? "straight";
   const vb = [b.minX - margin, b.minY - margin, b.w + margin * 2, b.h + margin * 2];
   const line = print
     ? { strokeWidth: 0.3 / scale }
@@ -110,6 +113,7 @@ export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSe
             design={design[face.id] ?? BLANK_FACE}
             clipId={`${idPrefix}-${face.id}`}
             holes={net.windows?.filter((w) => w.face === face.id).map(windowPath)}
+            outline={shaped.get(face.id)?.outline}
           />
           {veil(face.points.map((p) => p.join(",")).join(" "), !!focus && face.id !== focus)}
           {onSelect && (
@@ -122,20 +126,39 @@ export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSe
         </g>
       ))}
 
-      {edges.map((e) => (
-        <line
-          key={`${e.face}-${e.edge}`}
-          {...(e.kind !== "cut" && { "data-fold": "" })}
-          x1={e.a[0]}
-          y1={e.a[1]}
-          x2={e.b[0]}
-          y2={e.b[1]}
-          stroke={e.kind === "cut" ? INK : FOLD}
-          strokeDasharray={e.kind === "cut" ? undefined : foldDash}
-          strokeLinecap="round"
-          {...line}
-        />
-      ))}
+      {edges.map((e) => {
+        const run = e.kind === "cut" ? shaped.get(e.face)?.runs[e.edge] : undefined;
+        // A shaped cut edge: cut along its shape, solid.
+        if (run && run.length > 2)
+          return (
+            <polyline
+              key={`${e.face}-${e.edge}`}
+              data-edge={`${e.face}:${e.edge}`}
+              data-profile={profileOf(e.face, e.edge)}
+              points={run.map((p) => p.join(",")).join(" ")}
+              fill="none"
+              stroke={INK}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              {...line}
+            />
+          );
+        return (
+          <line
+            key={`${e.face}-${e.edge}`}
+            data-edge={`${e.face}:${e.edge}`}
+            {...(e.kind !== "cut" && { "data-fold": "" })}
+            x1={e.a[0]}
+            y1={e.a[1]}
+            x2={e.b[0]}
+            y2={e.b[1]}
+            stroke={e.kind === "cut" ? INK : FOLD}
+            strokeDasharray={e.kind === "cut" ? undefined : foldDash}
+            strokeLinecap="round"
+            {...line}
+          />
+        );
+      })}
 
       {/* Lines inside pages: slits, perforations and half cuts in the cut's ink, creases as folds. */}
       {net.lines?.map((l) => {
