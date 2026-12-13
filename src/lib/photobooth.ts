@@ -31,36 +31,10 @@ const onFront = (x: number, y: number): Vec2 => [FRONT[0] + x, FRONT[1] + y];
 const SLOT = { x: -18, y: 8, w: 26 };
 /** The grey band round the top. */
 const BAND = 7;
-/** The cabin: an opening in the right of the front down to the floor (art frame), as deep, and its seat at the back. */
-const CABIN = { left: 6, right: 36, top: -H / 2 + BAND + 1, depth: 24, seat: { h: 16, d: 13 } };
-const OPEN = { w: CABIN.right - CABIN.left, h: H / 2 - CABIN.top };
-/** The curtain glued over the top of the opening, a little wider than it, so the seat shows under it. */
-const CURTAIN = { x: (CABIN.left + CABIN.right) / 2, top: CABIN.top - 1, bottom: 6, w: OPEN.w + 2 };
-/** Where the cabin is laid out on the flat net: its back's top left corner. */
-const CABIN_AT: Vec2 = [270, 24];
+/** The curtain over the right of the front, down to the darker panel under it. */
+const CURTAIN = { x: 22, top: -H / 2 + BAND + 1, bottom: 14, w: 32 };
 const STRIP = { w: 22, segments: [16, 20, 22] };
 const STRIP_AT: Vec2 = [200, 100];
-
-/**
- * The cabin set in behind the opening: a back down to the seat, a ceiling, sides down to the floor, and the seat, its top and
- * front. Seen from inside, so everything folds towards its printed side (the front), not away from it.
- */
-function cabin(): Face[] {
-  const [x, y] = CABIN_AT;
-  const { w } = OPEN;
-  const back = OPEN.h - CABIN.seat.h;
-  const d = CABIN.depth;
-  const floor = y + back + CABIN.seat.h;
-  return [
-    { id: "cabin-back", name: "Cabin back", points: rect(x, y, w, back) },
-    { id: "cabin-top", name: "Cabin ceiling", points: rect(x, y - d, w, d), fold: -90 },
-    { id: "seat-top", name: "Seat", points: rect(x, y + back, w, CABIN.seat.d), fold: -90 },
-    { id: "seat-front", name: "Seat front", points: rect(x, y + back + CABIN.seat.d, w, CABIN.seat.h), fold: 90 },
-    // The sides hang off the back and run on down past it to the floor, beside the seat.
-    { id: "cabin-left", name: "Cabin left", points: [[x - d, y], [x, y], [x, y + back], [x, floor], [x - d, floor]], fold: -90 },
-    { id: "cabin-right", name: "Cabin right", points: [[x + w, y], [x + w + d, y], [x + w + d, floor], [x + w, floor], [x + w, y + back]], fold: -90 },
-  ];
-}
 
 function photoBooth(): NetTemplate {
   const curtainH = CURTAIN.bottom - CURTAIN.top;
@@ -89,39 +63,19 @@ function photoBooth(): NetTemplate {
       { id: "sign-front", name: "Sign", points: rect(D, SIGN.h + SIGN.d, W, SIGN.h), fold: 0 },
       { id: "sign-left", name: "Sign left", points: rect(D - SIGN.d, SIGN.h + SIGN.d, SIGN.d, SIGN.h) },
       { id: "sign-right", name: "Sign right", points: rect(D + W, SIGN.h + SIGN.d, SIGN.d, SIGN.h) },
-      // The front, its opening cut away up from the floor.
-      {
-        id: "front",
-        name: "Front",
-        points: [
-          [D, Y],
-          [D + W, Y],
-          [D + W, Y + H],
-          onFront(CABIN.right, H / 2),
-          onFront(CABIN.right, CABIN.top),
-          onFront(CABIN.left, CABIN.top),
-          onFront(CABIN.left, H / 2),
-          [D, Y + H],
-        ],
-      },
+      { id: "front", name: "Front", points: rect(D, Y, W, H) },
       { id: "left", name: "Left", points: rect(0, Y, D, H) },
       { id: "right", name: "Right", points: rect(D + W, Y, D, H) },
-      // The base, its front edge in three: under the front, the opening (the cabin's floor), under the front again.
-      {
-        id: "base",
-        name: "Base",
-        points: [[D, Y + H], onFront(CABIN.left, H / 2), onFront(CABIN.right, H / 2), [D + W, Y + H], [D + W, Y + H + D], [D, Y + H + D]],
-      },
+      { id: "base", name: "Base", points: rect(D, Y + H, W, D) },
       { id: "back", name: "Back", points: rect(D, Y + H + D, W, H), upright: 180 },
       // The roof, off the back's top: the sign stands on it.
       { id: "lid", name: "Roof", points: rect(D, Y + 2 * H + D, W, D), upright: 180 },
-      ...cabin(),
       { id: "curtain", name: "Curtain", points: rect(STRIP_AT[0] + 30, STRIP_AT[1], CURTAIN.w, curtainH) },
       ...strip,
     ],
     tabs: [
+      { face: "base", edge: 1 },
       { face: "base", edge: 3 },
-      { face: "base", edge: 5 },
       { face: "back", edge: 1 },
       { face: "back", edge: 3 },
       { face: "lid", edge: 1 },
@@ -133,22 +87,10 @@ function photoBooth(): NetTemplate {
       { face: "sign-back", edge: 3 },
       { face: "sign-top", edge: 1 },
       { face: "sign-top", edge: 3 },
-      // The cabin: its ceiling and sides glued to the front round the opening, the ceiling and seat onto the sides.
-      { face: "cabin-top", edge: 0, depth: 5 },
-      { face: "cabin-top", edge: 1 },
-      { face: "cabin-top", edge: 3 },
-      { face: "cabin-left", edge: 4, depth: 5 },
-      { face: "cabin-right", edge: 1, depth: 5 },
-      { face: "seat-top", edge: 1 },
-      { face: "seat-top", edge: 3 },
-      { face: "seat-front", edge: 1 },
-      { face: "seat-front", edge: 3 },
     ],
     lines: [{ id: "slot", face: "front", kind: "slit", a: onFront(SLOT.x - SLOT.w / 2, SLOT.y), b: onFront(SLOT.x + SLOT.w / 2, SLOT.y) }],
     pieces: [
       { root: "base", name: "Booth" },
-      // Set in behind the opening, its back as deep as the cabin.
-      { root: "cabin-back", name: "Cabin", on: { face: "front", at: onFront((CABIN.left + CABIN.right) / 2, CABIN.top + (OPEN.h - CABIN.seat.h) / 2), inset: CABIN.depth } },
       { root: "curtain", name: "Curtain", on: { face: "front", at: onFront(CURTAIN.x, CURTAIN.top + curtainH / 2) } },
       // Its top in the slot, coming out nearly level, then curling down.
       { root: "strip", name: "Photo strip", on: { face: "front", at: onFront(SLOT.x, SLOT.y), from: [STRIP_AT[0] + STRIP.w / 2, STRIP_AT[1]], tilt: 72 } },
@@ -166,7 +108,6 @@ const BODY = "#E3E2DF";
 const ROOF = "#ECEBE8";
 const BAND_GREY = "#A9A8A4";
 const LOWER_GREY = "#9C9B97";
-const CABIN_WALL = "#D3D1CC";
 const GREEN = "#5E8B62";
 const DEEP_GREEN = "#46704B";
 const PAPER = "#FFFFFF";
@@ -208,6 +149,7 @@ export function photoBoothDesign(): Design {
   return {
     front: page(BODY, [
       band(W, H),
+      sticker("panel", CURTAIN.x, (CURTAIN.bottom + H / 2) / 2, CURTAIN.w, H / 2 - CURTAIN.bottom, 0, LOWER_GREY),
       text("YOU LOOK SO CUTE", -8, -22.8, 1.7, { font: "round", bold: true }),
       // The instructions card.
       sticker("panel", -32, -14.5, 11, 15, -2, PAPER),
@@ -226,13 +168,6 @@ export function photoBoothDesign(): Design {
     back: page(BODY, [band(W, H)]),
     base: page(BODY),
     lid: page(ROOF),
-    // Inside the cabin: pale walls, a darker ceiling, the grey seat.
-    "cabin-back": page(CABIN_WALL),
-    "cabin-left": page(CABIN_WALL),
-    "cabin-right": page(CABIN_WALL),
-    "cabin-top": page(BAND_GREY),
-    "seat-top": page(LOWER_GREY),
-    "seat-front": page(LOWER_GREY),
     "sign-front": page(INK, [sticker("panel", 0, 0.4, W - 6, SIGN.h - 5, 0, PAPER), text("PHOTO BOOTH", 0, 0.6, 7.4, { font: "round", bold: true })]),
     "sign-back": page(INK),
     "sign-top": page(INK),
