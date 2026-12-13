@@ -2,7 +2,7 @@ import { accentOn, fontOf, inkOn, PHOTO_COVER, type FaceDesign, type LabelElemen
 import { labelText, photoBox, textBox } from "@/lib/elements";
 import { labelOf } from "@/lib/labels";
 import { artFrame, type Face, type Vec2 } from "@/lib/net";
-import { STICKER_LINE, stickerOf, stretchPath } from "@/lib/stickers";
+import { solidParts, STICKER_LINE, stickerOf, stretchPath } from "@/lib/stickers";
 
 const SPARKLE = "M0,-1 C0.12,-0.12 0.12,-0.12 1,0 C0.12,0.12 0.12,0.12 0,1 C-0.12,0.12 -0.12,0.12 -1,0 C-0.12,-0.12 -0.12,-0.12 0,-1Z";
 
@@ -83,9 +83,10 @@ export function StickerArt({ el, color }: { el: Pick<StickerElement, "sticker" |
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      {stickerOf(el.sticker).paths.map((d) => (
-        <path key={d} d={stretchPath(d, el.w, el.h)} />
-      ))}
+      {stickerOf(el.sticker).paths.map((d, i) =>
+        // A solid part is filled in the ink instead.
+        solidParts(el.sticker).includes(i) ? <path key={d} d={stretchPath(d, el.w, el.h)} fill={el.color ?? color} stroke="none" /> : <path key={d} d={stretchPath(d, el.w, el.h)} />,
+      )}
     </g>
   );
 }
@@ -113,7 +114,7 @@ export function LabelArt({ el, color, lines = true }: { el: LabelElement; color:
 }
 
 /** A sticker's or label's line on a face: its path, ink and width (mm), and where it sits. */
-export type InkLine = { d: string; color: string; width: number; x: number; y: number; rotate: number };
+export type InkLine = { d: string; color: string; width: number; x: number; y: number; rotate: number; /** Filled in the ink, not stroked. */ solid?: boolean };
 
 /**
  * The lines of a face's stickers and labels, for drawing apart from the rest of its art
@@ -125,7 +126,8 @@ export function inkLines(design: FaceDesign): InkLine[] {
     if (el.kind === "text") return [];
     const paths = el.kind === "sticker" ? stickerOf(el.sticker).paths.map((d) => stretchPath(d, el.w, el.h)) : [labelOf(el.label).path(el.w, el.h)];
     const width = STICKER_LINE * Math.min(el.w, el.h);
-    return paths.map((d) => ({ d, color: el.color ?? ink, width, x: el.x, y: el.y, rotate: el.rotate }));
+    const solid = el.kind === "sticker" ? solidParts(el.sticker) : [];
+    return paths.map((d, i) => ({ d, color: el.color ?? ink, width, x: el.x, y: el.y, rotate: el.rotate, ...(solid.includes(i) && { solid: true }) }));
   });
 }
 

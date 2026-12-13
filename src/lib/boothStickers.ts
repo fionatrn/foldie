@@ -1,4 +1,5 @@
-// Stickers for the photo booth: in the hand of the other stickers, fine ink lines on the 32 grid, nothing filled.
+// Stickers for the photo booth and the ticket dispenser: in the hand of the other stickers, fine ink lines on the 32 grid.
+// A few have solid parts (`solid`, by path), filled in the ink: the photos on a sample strip, the shine on a mirror.
 
 export const BOOTH_STICKERS = [
   {
@@ -58,5 +59,65 @@ export const BOOTH_STICKERS = [
       "M11.5 12.5L11.6 12.6M20.4 12.5L20.5 12.6",
       "M10.5 18.5C12 21.5 14 22.5 16 22.5C18 22.5 20 21.5 21.5 18.5",
     ],
+  },
+  {
+    id: "photo-squares",
+    name: "Photos",
+    paths: ["M5 3L27 3L27 10.5L5 10.5ZM5 12.3L27 12.3L27 19.7L5 19.7ZM5 21.5L27 21.5L27 29L5 29Z"],
+    solid: [0],
+  },
+  {
+    id: "photo",
+    name: "Snapshot",
+    paths: ["M3 3L29 3L29 29L3 29Z"],
+    solid: [0],
+  },
+  {
+    id: "shine",
+    name: "Shine",
+    paths: ["M2 22L14 2L21 2L9 22L2 30ZM13 30L25 10L30 10L30 14L20 30Z"],
+    solid: [0],
+  },
+  {
+    id: "steps",
+    name: "Steps",
+    paths: [
+      "M4 5L28 5",
+      "M4 10L9.5 10L9.5 15.5L4 15.5ZM4 17.5L9.5 17.5L9.5 23L4 23ZM4 25L9.5 25L9.5 30.5L4 30.5Z",
+      "M12.5 12.8L28 12.8M12.5 20.3L28 20.3M12.5 27.8L25 27.8",
+    ],
+  },
+  {
+    id: "handle",
+    name: "Handle",
+    paths: ["M12 4L20 4L20 28L12 28Z", "M16 9L16 17M14 13L18 13", "M14.5 22.5L17.5 22.5"],
+  },
+  {
+    id: "browser",
+    name: "Window",
+    paths: [
+      "M5 4L27 4C28.1 4 29 4.9 29 6L29 26C29 27.1 28.1 28 27 28L5 28C3.9 28 3 27.1 3 26L3 6C3 4.9 3.9 4 5 4Z",
+      "M3 9.5L29 9.5",
+      "M6 6.8L6.1 6.9M8.6 6.8L8.7 6.9M11.2 6.8L11.3 6.9",
+      "M14 6.8L26 6.8",
+    ],
+  },
+  {
+    id: "bar",
+    name: "Bar",
+    paths: ["M5 12L27 12C29.2 12 31 13.8 31 16C31 18.2 29.2 20 27 20L5 20C2.8 20 1 18.2 1 16C1 13.8 2.8 12 5 12Z"],
+    solid: [0],
+  },
+  {
+    id: "heart-fill",
+    name: "Heart, filled",
+    paths: ["M16 26.6C11.2 23.1 5.3 19 5.2 12.7C5.1 9.2 7.6 6.6 10.7 6.6C13.1 6.6 14.8 8 16 10.1C17.2 8 18.9 6.6 21.3 6.6C24.4 6.6 26.9 9.2 26.8 12.7C26.7 19 20.8 23.1 16 26.6Z"],
+    solid: [0],
+  },
+  {
+    id: "slider",
+    name: "Slider",
+    paths: ["M2 16L30 16", "M13 12L19 12L19 20L13 20Z"],
+    solid: [1],
   },
 ] as const;

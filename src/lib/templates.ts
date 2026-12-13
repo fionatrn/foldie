@@ -1,5 +1,6 @@
 import { textOn, type Design, type FaceDesign } from "./design";
 import { PHOTO_BOOTH, photoBoothDesign } from "./photobooth";
+import { TICKET_DISPENSER, ticketDispenserDesign } from "./tickets";
 import { apply, autoTabs, classifyEdges, foldTransforms, seamEdges, type Face, type Mat, type NetTemplate, type Vec2, type Vec3 } from "./net";
 
 const rect = (x: number, y: number, w: number, h: number): Vec2[] => [
@@ -131,6 +132,7 @@ export const TEMPLATES: NetTemplate[] = [
   pyramid(60, 58),
   prism(96, 42),
   PHOTO_BOOTH,
+  TICKET_DISPENSER,
 ];
 
 export function getTemplate(slug: string) {
@@ -205,6 +207,7 @@ function fromSketch(faces: Face[], sketch: Record<string, Sketch>): Design {
 export const EXAMPLE_DESIGNS: Record<string, Design> = {
   ...Object.fromEntries(Object.entries(EXAMPLE_SKETCHES).map(([slug, sketch]) => [slug, fromSketch(getTemplate(slug)?.faces ?? [], sketch)])),
   [PHOTO_BOOTH.slug]: photoBoothDesign(),
+  [TICKET_DISPENSER.slug]: ticketDispenserDesign(),
 };
 
 export function exampleDesign(slug: string): Design {

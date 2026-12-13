@@ -90,3 +90,9 @@ export type StickerId = (typeof STICKERS)[number]["id"];
 export const stickerOf = (id: string) => STICKERS.find((s) => s.id === id) ?? STICKERS[0];
 
 export const isSticker = (id: unknown): id is StickerId => STICKERS.some((s) => s.id === id);
+
+/** Which of a sticker's paths are filled in its ink, not stroked: none for most. */
+export function solidParts(id: string): readonly number[] {
+  const s = stickerOf(id);
+  return "solid" in s ? s.solid : [];
+}

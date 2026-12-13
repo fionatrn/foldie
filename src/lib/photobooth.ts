@@ -1,8 +1,8 @@
-// The photo booth: a box with a slot for a photo strip, a curtain glued on its front and a sign standing on its roof.
-// Four pieces, each cut out on its own (see pieces.ts), the smaller three glued onto the booth.
+// The photo booth: a box with a slot for a photo strip, a sign standing on its roof, and the parts glued onto it as on a
+// paper booth: the grey band, the curtain and the panel under it, the instructions, sample strips, the mirror and a latch.
+// Each piece is cut out on its own (see pieces.ts).
 
-import type { Design, FaceElement, FontId, LabelElement, StickerElement, TextElement } from "./design";
-import type { LabelId } from "./labels";
+import type { Design, FaceElement, FontId, StickerElement, TextElement } from "./design";
 import type { Face, NetTemplate, Tab, Vec2 } from "./net";
 import type { StickerId } from "./stickers";
 
@@ -49,34 +49,78 @@ const FRONT: Vec2 = [D + W / 2, D + H / 2];
 const onFront = (x: number, y: number): Vec2 => [FRONT[0] + x, FRONT[1] + y];
 
 /** Where the photo strip comes out: a slit on the front, its middle and width. */
-const SLOT = { x: -22, y: 19, w: 26 };
-const CURTAIN = { x: 24, y: -5, w: 36, h: 50 };
-const STRIP = { w: 20, h: 52 };
-const SIGN = { w: 86, d: 10, h: 20 };
+const SLOT = { x: -21, y: 9, w: 28 };
+/** The grey band round the top. */
+const BAND = 8;
+/** The curtain over the right of the front, and the darker panel under it, down to the floor. */
+const CURTAIN = { x: 24, top: -40 + BAND + 1, bottom: 18, w: 36 };
+const SIGN = { w: 88, d: 12, h: 20 };
+const STRIP = { w: 22, segments: [16, 20, 22] };
+
+/** A card w × h with its top left corner at (x, y): a piece of one page. */
+const card = (id: string, name: string, x: number, y: number, w: number, h: number): Face => ({ id, name, points: rect(x, y, w, h) });
+
+/** An oval w × h about (cx, cy), as a ring of corners. */
+const oval = (cx: number, cy: number, w: number, h: number, n = 28): Vec2[] =>
+  Array.from({ length: n }, (_, i) => {
+    const a = (i / n) * Math.PI * 2;
+    return [Math.round((cx + (Math.sin(a) * w) / 2) * 100) / 100, Math.round((cy - (Math.cos(a) * h) / 2) * 100) / 100] as Vec2;
+  });
 
 function photoBooth(): NetTemplate {
   const body = boxPiece("", "", 0, 0, W, D, H);
   // The pieces glued on, laid out beside the booth on the flat net (print lays them out afresh).
   const sign = boxPiece("sign-", "Sign", 200, 0, SIGN.w, SIGN.d, SIGN.h);
-  const curtain: Face = { id: "curtain", name: "Curtain", points: rect(200, 80, CURTAIN.w, CURTAIN.h) };
-  const strip: Face = { id: "strip", name: "Photo strip", points: rect(250, 80, STRIP.w, STRIP.h) };
+  const signFront: Vec2 = [200 + SIGN.d + SIGN.w / 2, SIGN.d + SIGN.h / 2];
+  const curtainH = CURTAIN.bottom - CURTAIN.top;
+  const lowerH = 40 - CURTAIN.bottom;
+  // The photo strip in segments, one above the next, each folding down a little more as it comes out.
+  let y = 200;
+  const strip: Face[] = STRIP.segments.map((h, i) => {
+    const f: Face = { ...card(i ? `strip-${i + 1}` : "strip", i ? `Photo strip ${i + 1}` : "Photo strip", 200, y, STRIP.w, h), ...(i && { fold: 30 }) };
+    y += h;
+    return f;
+  });
   return {
     slug: "photo-booth",
     name: "Photo booth",
     blurb: "A little booth with a curtain, a sign on top and a photo strip.",
     root: "base",
-    faces: [...body.faces, ...sign.faces, curtain, strip],
+    faces: [
+      ...body.faces,
+      ...sign.faces,
+      card("sign-panel", "Sign panel", 200, 80, SIGN.w - 8, SIGN.h - 6),
+      // The band: along the front, folded round onto both sides.
+      card("band-left", "Band left", 200, 100, D, BAND),
+      card("band", "Band", 200 + D, 100, W, BAND),
+      card("band-right", "Band right", 200 + D + W, 100, D, BAND),
+      card("curtain", "Curtain", 200, 120, CURTAIN.w, curtainH),
+      card("lower", "Lower panel", 240, 120, CURTAIN.w, lowerH),
+      card("instructions", "Instructions", 280, 120, 13, 17),
+      ...[0, 1, 2].map((i) => card(`sample-${i + 1}`, `Sample strip ${i + 1}`, 300 + i * 8, 120, 5, 16)),
+      { id: "mirror", name: "Mirror", points: oval(335, 128, 10, 13) },
+      ...strip,
+      card("latch", "Latch", 240, 200, 7, 18),
+    ],
     tabs: [...body.tabs, ...sign.tabs],
     lines: [{ id: "slot", face: "front", kind: "slit", a: onFront(SLOT.x - SLOT.w / 2, SLOT.y), b: onFront(SLOT.x + SLOT.w / 2, SLOT.y) }],
-    // The curtain's hem hangs in soft waves.
-    profiles: [{ face: "curtain", edge: 2, profile: "wave" }],
     pieces: [
       { root: "base", name: "Booth" },
       // Standing on the roof, along its front edge.
-      { root: "sign-base", name: "Sign", on: { face: "lid", at: [D + W / 2, D - SIGN.d / 2 - 2], stand: true } },
-      { root: "curtain", name: "Curtain", on: { face: "front", at: onFront(CURTAIN.x, CURTAIN.y) } },
-      // Its top edge in the slot, leaning out as it comes out.
-      { root: "strip", name: "Photo strip", on: { face: "front", at: onFront(SLOT.x, SLOT.y), from: [250 + STRIP.w / 2, 80], tilt: 28 } },
+      { root: "sign-base", name: "Sign", on: { face: "lid", at: [D + W / 2, D - SIGN.d / 2 - 1.5], stand: true } },
+      { root: "sign-panel", name: "Sign panel", on: { face: "sign-front", at: signFront } },
+      { root: "band", name: "Band", on: { face: "front", at: onFront(0, -40 + BAND / 2) } },
+      { root: "curtain", name: "Curtain", on: { face: "front", at: onFront(CURTAIN.x, CURTAIN.top + curtainH / 2) } },
+      { root: "lower", name: "Lower panel", on: { face: "front", at: onFront(CURTAIN.x, CURTAIN.bottom + lowerH / 2) } },
+      { root: "instructions", name: "Instructions", on: { face: "front", at: onFront(-35.5, -18), turn: -2 } },
+      { root: "sample-1", name: "Sample strip 1", on: { face: "front", at: onFront(-24, -18), turn: -14 } },
+      { root: "sample-2", name: "Sample strip 2", on: { face: "front", at: onFront(-17, -19) } },
+      { root: "sample-3", name: "Sample strip 3", on: { face: "front", at: onFront(-10.5, -18.5), turn: 5 } },
+      { root: "mirror", name: "Mirror", on: { face: "front", at: onFront(-1.5, -18.5) } },
+      // Its top in the slot, coming out nearly level, then curling down.
+      { root: "strip", name: "Photo strip", on: { face: "front", at: onFront(SLOT.x, SLOT.y), from: [200 + STRIP.w / 2, 200], tilt: 72 } },
+      // On the right side, by its front edge.
+      { root: "latch", name: "Latch", on: { face: "right", at: [D + W + 9, D + H / 2 + 14] } },
     ],
   };
 }
@@ -84,14 +128,17 @@ function photoBooth(): NetTemplate {
 export const PHOTO_BOOTH = photoBooth();
 
 // ---------------------------------------------------------------------------
-// Its example design: a pale grey booth, a green curtain, a black and white sign.
+// Its example design, as the booth in the picture: pale grey, a grey band, a black sign with a white panel, a green curtain.
 
-const INK = "#3A3836";
-const BODY = "#ECE8E2";
-const STEEL = "#B9B4AC";
+const INK = "#2F2E2C";
+const BODY = "#E3E2DF";
+const ROOF = "#ECEBE8";
+const BAND_GREY = "#A9A8A4";
+const LOWER_GREY = "#9C9B97";
 const GREEN = "#5E8B62";
-const DEEP_GREEN = "#3E6645";
+const DEEP_GREEN = "#46704B";
 const PAPER = "#FFFFFF";
+const PHOTO_GREY = "#8E8D89";
 
 let n = 0;
 const sticker = (sticker: StickerId, x: number, y: number, w: number, h: number, rotate = 0, color = INK): StickerElement => ({
@@ -117,55 +164,45 @@ const text = (words: string, x: number, y: number, size: number, look: { font?: 
   ...(look.font && { font: look.font }),
   ...(look.bold && { bold: true }),
 });
-const label = (id: LabelId, words: string, x: number, y: number, w: number, h: number, rotate = 0): LabelElement => ({
-  id: `booth-${n++}`,
-  kind: "label",
-  label: id,
-  text: words,
-  x,
-  y,
-  w,
-  h,
-  rotate,
-  color: INK,
-});
 const page = (fill: string, elements: FaceElement[] = [], pattern: Design[string]["pattern"] = "none") => ({ fill, pattern, elements });
 
 export function photoBoothDesign(): Design {
   n = 0;
+  const sample = () => page(PAPER, [sticker("photo-squares", 0, 0, 4, 15, 0, GREEN)]);
   return {
     front: page(BODY, [
-      text("you look so cute", -21, -33, 3, { font: "typewriter" }),
-      sticker("sparkle", -40, -34, 5, 5, 0, GREEN),
-      // The instructions, sample strips and the mirror, as on a real booth.
-      sticker("notes", -37, -14, 13, 17, -3),
-      sticker("photo-strip", -26, -13, 5.5, 16, -10, DEEP_GREEN),
-      sticker("photo-strip", -19.5, -15, 5.5, 16, 0, DEEP_GREEN),
-      sticker("photo-strip", -13, -13, 5.5, 16, 9, DEEP_GREEN),
-      sticker("mirror", -1, -14, 9.5, 13, 0, INK),
-      text("PICK UP PHOTOS", SLOT.x, SLOT.y - 5, 3.2, { font: "typewriter", bold: true }),
-      text("say cheese!", CURTAIN.x, 32, 4.5, { font: "script", color: DEEP_GREEN }),
+      text("YOU LOOK SO CUTE", -10, -29.5, 1.9, { font: "round", bold: true }),
+      text("PICK UP PHOTOS", SLOT.x, SLOT.y - 4.5, 3, { font: "round", bold: true }),
     ]),
-    lid: page(STEEL),
-    base: page(STEEL),
-    back: page(BODY, [sticker("smile", 0, -8, 22, 22, 0, INK), text("strike a pose", 0, 16, 6, { font: "hand" })], "dots"),
-    left: page(BODY, [sticker("camera", 0, -10, 24, 24), text("snap!", 0, 16, 7, { font: "hand", rotate: -6 })]),
-    right: page(BODY, [label("ticket", "4 pics", 0, -22, 30, 15), sticker("coin-slot", 0, 10, 12, 22)]),
-    "sign-front": page(PAPER, [
-      text("PHOTO BOOTH", 0, 0, 8.5, { font: "round", bold: true }),
-      sticker("sparkle", -38, -4, 5, 5, 0, GREEN),
-      sticker("sparkle", 38, 4, 5, 5, 0, GREEN),
-    ]),
-    "sign-back": page(INK, [text("say cheese", 0, 0, 7, { font: "script", color: PAPER })]),
+    lid: page(ROOF),
+    base: page(BODY),
+    back: page(BODY),
+    left: page(BODY),
+    right: page(BODY),
+    "sign-front": page(INK),
+    "sign-back": page(INK),
     "sign-lid": page(INK),
     "sign-base": page(INK),
     "sign-left": page(INK),
     "sign-right": page(INK),
-    // Folds down the curtain, from its rod to its hem.
+    "sign-panel": page(PAPER, [text("PHOTO BOOTH", 0, 0.3, 8.6, { font: "round", bold: true })]),
+    band: page(BAND_GREY),
+    "band-left": page(BAND_GREY),
+    "band-right": page(BAND_GREY),
+    // Pleats down the curtain, from its rod to its hem.
     curtain: page(
       GREEN,
-      [-13.5, -4.5, 4.5, 13.5].map((x) => sticker("drape", x, 0, 9, CURTAIN.h, 0, DEEP_GREEN)),
+      [-13.5, -4.5, 4.5, 13.5].map((x) => sticker("drape", x, 0, 9, CURTAIN.bottom - CURTAIN.top, 0, DEEP_GREEN)),
     ),
-    strip: page(PAPER, [sticker("photo-strip", 0, -3, 16, 42, 0, "#6E6B67"), text("xoxo", 0, 22, 3.2, { font: "typewriter" })]),
+    lower: page(LOWER_GREY),
+    instructions: page(PAPER, [text("INSTRUCTIONS", 0, -6.2, 1.5, { font: "round", bold: true }), sticker("steps", 0, 1.4, 10, 12)]),
+    "sample-1": sample(),
+    "sample-2": sample(),
+    "sample-3": sample(),
+    mirror: page(PAPER, [sticker("shine", 0, 0, 10, 13, 0, "#D5D4D0")]),
+    strip: page(PAPER),
+    "strip-2": page(PAPER, [sticker("photo", 0, 0, 17, 16, 0, PHOTO_GREY), sticker("smile", 0, 0, 9, 9, 0, PAPER)]),
+    "strip-3": page(PAPER, [sticker("photo", 0, -2.5, 17, 15, 0, PHOTO_GREY), sticker("heart", 0, -2.5, 8, 8, 0, PAPER), text("xoxo", 0, 8.2, 2.8, { font: "typewriter" })]),
+    latch: page(PAPER, [sticker("handle", 0, 0, 7, 18, 0, "#6E6B67")]),
   };
 }
