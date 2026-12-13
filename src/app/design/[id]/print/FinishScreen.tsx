@@ -124,7 +124,7 @@ export function FinishScreen({ id }: { id: string }) {
       <main className={`${appGrid} lg:grid-cols-[minmax(0,1fr)_max(340px,25%)]! max-sm:px-5 max-sm:pb-[96px]`}>
         {/* Same frame as the net card on the design page: the shape sits in the middle, the slider on the
             card's bottom line, where the caption sits there. */}
-        <div className="flex flex-col gap-5 max-lg:contents lg:min-h-0">
+        <div className="flex flex-col gap-5 max-lg:contents lg:min-h-0 lg:gap-(--edge)">
         <section aria-label={`${net.name}, folded`} className={`${panel} flex flex-1 flex-col px-5 pb-5 pt-4 sm:px-6 lg:min-h-0`}>
           <FoldViewer
             net={net}

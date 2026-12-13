@@ -169,7 +169,7 @@ export function SheetColumn({ label, peek, actions, children }: { label: string;
       ref={sheet}
       {...follow}
       style={height !== null ? ({ "--sheet-h": `${height}px` } as CSSProperties) : undefined}
-      className={`flex flex-col justify-between gap-5 lg:min-h-0 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-30 max-sm:gap-3 max-sm:rounded-t-[22px] max-sm:bg-white max-sm:px-5 max-sm:pt-1.5 max-sm:pb-[max(16px,env(safe-area-inset-bottom))] max-sm:shadow-[0_-18px_40px_-20px_rgba(58,56,54,0.4)] ${height !== null ? "max-sm:h-(--sheet-h)" : ""} ${dragging ? "" : "max-sm:transition-[height,translate] max-sm:duration-300 max-sm:ease-out"} ${shown ? "" : "max-sm:pointer-events-none max-sm:translate-y-[calc(100%+24px)]"}`}
+      className={`flex flex-col justify-between gap-5 lg:min-h-0 lg:gap-(--edge) max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-30 max-sm:gap-3 max-sm:rounded-t-[22px] max-sm:bg-white max-sm:px-5 max-sm:pt-1.5 max-sm:pb-[max(16px,env(safe-area-inset-bottom))] max-sm:shadow-[0_-18px_40px_-20px_rgba(58,56,54,0.4)] ${height !== null ? "max-sm:h-(--sheet-h)" : ""} ${dragging ? "" : "max-sm:transition-[height,translate] max-sm:duration-300 max-sm:ease-out"} ${shown ? "" : "max-sm:pointer-events-none max-sm:translate-y-[calc(100%+24px)]"}`}
     >
       <button
         type="button"

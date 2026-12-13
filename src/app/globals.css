@@ -17,6 +17,9 @@
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.23 0 0 0 0 0.22 0 0 0 0 0.21 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   /* The one line width (issue 6); mirrors LINE in src/lib/line.ts. */
   --line: 2.4px;
+  /* On a laptop, desktop or landscape iPad, the one vertical spacing of a page that fills the screen: screen edge to logo,
+     logo to the cards, cards to the buttons along the bottom, those buttons to the screen edge. Tighter on a short screen. */
+  --edge: clamp(24px, 3.5vh, 40px);
   --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='6' viewBox='0 0 24 6'%3E%3Cpath d='M0 3 Q6 0 12 3 T24 3' fill='none' stroke='%236A83A3' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 
@@ -127,9 +130,6 @@ body {
   @page {
     margin: 8mm;
   }
-  body {
-    background: #fff !important;
-  }
   /* Everything else leaves the page entirely: only hidden, the screen's page still took its room and
      printed a blank second sheet after the template. */
   body *:not(.print-only, .print-only *, :has(.print-only)) {
@@ -149,6 +149,9 @@ body {
     padding: 0 !important;
     overflow: visible !important;
     transform: none !important;
+    /* The cream paper and the white cards stay on screen: the sheet prints on the bare paper. */
+    background: none !important;
+    box-shadow: none !important;
   }
   .print-only {
     display: block;
