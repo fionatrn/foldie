@@ -19,7 +19,7 @@ import { customToTemplate, newId, type CustomNet } from "@/lib/templates";
 import { newWindow, towards, windowPath, type Window } from "@/lib/windows";
 import { NUMBER } from "../NetStage";
 import { AddWindowIcon, WindowBar, WindowHandles, type WindowDrag } from "./WindowTools";
-import { EdgeBar, FlapChoices, type FlapChoice } from "./EdgeTools";
+import { AddFlapButton, EdgeBar, FlapBar, type FlapChoice } from "./EdgeTools";
 import { AddLineIcon, KIND_NAME, LineBar, LineHandles, type LineDrag } from "./LineTools";
 import { shapedPages, type EdgeProfile, type EdgeShape } from "@/lib/edges";
 import { keepOn, LINE_STYLE, moveOn, newLine, type InnerLine } from "@/lib/lines";
@@ -112,7 +112,7 @@ function Finish({ net }: { net: CustomNet }) {
     setPickedLine(null);
   };
   /** Puts flap `kind` on edge `edge` of page `face`, or takes its flap away; a depth of its own only where given. */
-  const setFlap = (face: string, edge: number, kind: FlapChoice, depth?: number) =>
+  const setFlap = (face: string, edge: number, kind: FlapChoice | "none", depth?: number) =>
     setTabs((ts) => {
       const rest = ts.filter((t) => !(t.face === face && t.edge === edge));
       if (kind === "none") return rest;
@@ -582,7 +582,7 @@ function Finish({ net }: { net: CustomNet }) {
                           has
                             ? knob(centroid(tab), BIN, "Delete flap", flip, "delete")
                             : // Added, the edge is picked too: its bar offers the other flaps and the depth.
-                              knob(centroid(tab), PLUS, "Add glue tab", () => (flip(), choose()), "add"),
+                              knob(centroid(tab), PLUS, "Add flap", () => (flip(), choose()), "add"),
                         )}
                       {has ? (
                         <line {...xy} stroke={on ? DEL : DUSK} strokeDasharray="5 4" strokeLinecap="round" {...line} />
@@ -673,15 +673,18 @@ function Finish({ net }: { net: CustomNet }) {
                     if (!at) return null;
                     const tab = at.kind === "tab" ? tabOf(template, at) : null;
                     const len = Math.hypot(at.b[0] - at.a[0], at.b[1] - at.a[1]);
-                    return (
+                    return tab ? (
+                      <FlapBar
+                        flap={tab.kind ?? "glue"}
+                        depth={flapDepth(tab, len)}
+                        onFlap={(kind) => setFlap(f, edge, kind)}
+                        onDepth={(mm) => changeTab(f, edge, { depth: mm })}
+                        onMirror={() => changeTab(f, edge, tab.mirror ? { mirror: undefined } : { mirror: true })}
+                        onDelete={() => setFlap(f, edge, "none")}
+                      />
+                    ) : (
                       <EdgeBar profile={profileOf(f, edge)} cut={at.kind === "cut"} onProfile={(p) => setProfile(f, edge, p)}>
-                        <FlapChoices
-                          flap={tab ? (tab.kind ?? "glue") : "none"}
-                          depth={tab ? flapDepth(tab, len) : 0}
-                          onFlap={(kind) => setFlap(f, edge, kind)}
-                          onDepth={(mm) => tab && changeTab(f, edge, { depth: mm })}
-                          onMirror={() => tab && changeTab(f, edge, tab.mirror ? { mirror: undefined } : { mirror: true })}
-                        />
+                        {at.kind === "cut" && <AddFlapButton onAdd={() => setFlap(f, edge, "glue")} />}
                       </EdgeBar>
                     );
                   })()
