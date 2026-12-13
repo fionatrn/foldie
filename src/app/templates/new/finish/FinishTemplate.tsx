@@ -19,7 +19,9 @@ import { customToTemplate, newId, type CustomNet } from "@/lib/templates";
 import { newWindow, towards, windowPath, type Window } from "@/lib/windows";
 import { NUMBER } from "../NetStage";
 import { AddWindowIcon, WindowBar, WindowHandles, type WindowDrag } from "./WindowTools";
+import { EdgeBar } from "./EdgeTools";
 import { AddLineIcon, KIND_NAME, LineBar, LineHandles, type LineDrag } from "./LineTools";
+import { shapedPages, type EdgeProfile, type EdgeShape } from "@/lib/edges";
 import { keepOn, LINE_STYLE, moveOn, newLine, type InnerLine } from "@/lib/lines";
 
 const INK = "#3A3836";
@@ -76,6 +78,9 @@ function Finish({ net }: { net: CustomNet }) {
   const [lines, setLines] = useState<InnerLine[]>(start.lines);
   /** The line picked: its bar and end handles show. */
   const [pickedLineId, setPickedLine] = useState<string | null>(null);
+  const [profiles, setProfiles] = useState<EdgeShape[]>(start.profiles);
+  /** The edge picked, as "face:edge": its bar shows. */
+  const [pickedEdge, setPickedEdge] = useState<string | null>(null);
   /** The page picked: a window can be added to it. */
   const [page, setPage] = useState<string | null>(null);
   /** The window picked: its bar and handles show. */
@@ -88,19 +93,30 @@ function Finish({ net }: { net: CustomNet }) {
   const stage = useRef<SVGSVGElement>(null);
 
   const cuts = innerCuts(shapeOnly);
-  const template: NetTemplate = { ...shapeOnly, tabs, slots: slotsOf(cuts, sides), windows, lines };
+  const template: NetTemplate = { ...shapeOnly, tabs, slots: slotsOf(cuts, sides), windows, lines, profiles };
+  const shaped = shapedPages(template);
   const edges = classifyEdges(template);
   const faces = new Map(template.faces.map((f) => [f.id, f]));
   const sideOf = (key: string) => {
     const c = cuts.find((x) => x.key === key)!;
     return key in sides ? sides[key] : c.side;
   };
+  const profileOf = (face: string, edge: number): EdgeProfile => profiles.find((p) => p.face === face && p.edge === edge)?.profile ?? "straight";
+  const setProfile = (face: string, edge: number, profile: EdgeProfile) =>
+    setProfiles((ps) => [...ps.filter((p) => !(p.face === face && p.edge === edge)), ...(profile === "straight" ? [] : [{ face, edge, profile }])]);
+  /** Picks edge `edge` of page `face` on its own, its page let go: its bar shows over it. */
+  const pickEdge = (face: string, edge: number) => {
+    setPickedEdge(`${face}:${edge}`);
+    setPage(null);
+    setPicked(null);
+    setPickedLine(null);
+  };
   const toggleTab = (face: string, edge: number) =>
     setTabs((ts) => (ts.some((t) => t.face === face && t.edge === edge) ? ts.filter((t) => !(t.face === face && t.edge === edge)) : [...ts, { face, edge }]));
 
   /** Keeps the template among the user's own; hands back its slug, or null where storage is full. */
   const save = () => {
-    const kept = keepCustomNet(net, { tabs, sides, windows, lines });
+    const kept = keepCustomNet(net, { tabs, sides, windows, lines, profiles });
     if (!kept) {
       setToast("No room left to save it in this browser");
       window.setTimeout(() => setToast(null), 2600);
@@ -192,6 +208,7 @@ function Finish({ net }: { net: CustomNet }) {
     if (w) {
       setPage(w.face);
       setPickedLine(null);
+      setPickedEdge(null);
     }
   };
 
@@ -202,6 +219,7 @@ function Finish({ net }: { net: CustomNet }) {
     if (l) {
       setPage(l.face);
       setPicked(null);
+      setPickedEdge(null);
     }
   };
   const changeLine = (id: string, next: (l: InnerLine) => InnerLine) => setLines((ls) => ls.map((l) => (l.id === id ? next(l) : l)));
@@ -328,9 +346,10 @@ function Finish({ net }: { net: CustomNet }) {
       const [dx, dy] = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key] ?? [0, 0];
       reshape(pickedWin.id, (w) => ({ ...w, x: w.x + dx, y: w.y + dy }));
       e.preventDefault();
-    } else if (e.key === "Escape" && (picked || pickedLineId || page)) {
+    } else if (e.key === "Escape" && (picked || pickedLineId || pickedEdge || page)) {
       setPicked(null);
       setPickedLine(null);
+      setPickedEdge(null);
       setPage(null);
     }
   };
@@ -340,15 +359,22 @@ function Finish({ net }: { net: CustomNet }) {
     return () => document.removeEventListener("keydown", onKey);
   });
 
-  /** Where the bars over the page picked sit on the stage, in px: centred over the page, above the whole net, as in Figma. */
+  /**
+   * Where the bars over the page or edge picked sit on the stage, in px: centred over the page, or the edge's middle,
+   * above the whole net, as in Figma.
+   */
   const barAt = (() => {
+    const edge = pickedEdge ? edges.find((e) => `${e.face}:${e.edge}` === pickedEdge) : null;
     const f = page ? faces.get(page) : null;
-    if (!f) return null;
+    if (!f && !edge) return null;
     // Not measured yet: over the middle of the stage.
     if (!size[0]) return { left: "50%", top: 0 };
-    const fb = bounds(f.points);
+    const x = edge ? (edge.a[0] + edge.b[0]) / 2 : (() => {
+      const fb = bounds(f!.points);
+      return fb.minX + fb.w / 2;
+    })();
     const [ox, oy] = [(size[0] - vb[2] * px) / 2, (size[1] - vb[3] * px) / 2];
-    return { left: ox + (fb.minX + fb.w / 2 - vb[0]) * px, top: Math.max(0, oy + (b.minY - vb[1]) * px - 58) };
+    return { left: ox + (x - vb[0]) * px, top: Math.max(0, oy + (b.minY - vb[1]) * px - 58) };
   })();
 
   const previewDesign: Design = Object.fromEntries(
@@ -386,6 +412,7 @@ function Finish({ net }: { net: CustomNet }) {
                   setPage(null);
                   setPicked(null);
                   setPickedLine(null);
+                  setPickedEdge(null);
                 }
               }}
             >
@@ -429,6 +456,7 @@ function Finish({ net }: { net: CustomNet }) {
                   setPage(face.id);
                   setPicked(null);
                   setPickedLine(null);
+                  setPickedEdge(null);
                 };
                 return (
                   <g
@@ -445,7 +473,7 @@ function Finish({ net }: { net: CustomNet }) {
                       choose();
                     }}
                   >
-                    <polygon points={pts(face.points)} fill={on ? ADD_FILL : "#FFFFFF"} />
+                    <polygon points={pts(shaped.get(face.id)?.outline ?? face.points)} fill={on ? ADD_FILL : "#FFFFFF"} />
                     <text x={c[0]} y={c[1]} fontSize={Math.min(fb.w, fb.h) * 0.28} textAnchor="middle" dominantBaseline="central" fill={NUMBER} className="pointer-events-none font-display" opacity={0.5}>
                       {i + 1}
                     </text>
@@ -507,7 +535,7 @@ function Finish({ net }: { net: CustomNet }) {
                   <line key={edgeKey(e.face, e.edge)} x1={e.a[0]} y1={e.a[1]} x2={e.b[0]} y2={e.b[1]} stroke={DUSK} strokeDasharray="5 4" strokeLinecap="round" {...line} />
                 ))}
 
-              {/* Cut edges, over the pages: on hover, a button to add the glue tab or take it away; a click either way. */}
+              {/* Cut edges, over the pages: a click picks the edge, its bar showing its shapes; on hover, a button to add the glue tab or take it away. */}
               {edges
                 .filter((e) => e.kind !== "fold")
                 .map((e) => {
@@ -517,18 +545,39 @@ function Finish({ net }: { net: CustomNet }) {
                   const xy = { x1: e.a[0], y1: e.a[1], x2: e.b[0], y2: e.b[1] };
                   const tab = on ? tabPolygon(faces.get(e.face)!, e.a, e.b) : null;
                   const flip = () => toggleTab(e.face, e.edge);
+                  const choose = () => pickEdge(e.face, e.edge);
+                  const run = !has ? shaped.get(e.face)?.runs[e.edge] : undefined;
+                  const chosen = pickedEdge === `${e.face}:${e.edge}`;
                   return (
                     <g
                       key={k}
                       data-edge={`${e.face}:${e.edge}`}
-                      {...live(k, has ? `Delete glue tab, page ${pageNo(e.face)}` : `Add glue tab, page ${pageNo(e.face)}`, flip, has ? flip : undefined)}
-                      onPointerDown={flip}
+                      data-profile={has ? undefined : profileOf(e.face, e.edge)}
+                      aria-pressed={chosen}
+                      {...live(k, `Page ${pageNo(e.face)}, edge ${e.edge + 1}`, choose, has ? flip : undefined)}
+                      onPointerDown={choose}
                     >
                       {tab && float(k, has ? knob(centroid(tab), BIN, "Delete glue tab", flip, "delete") : knob(centroid(tab), PLUS, "Add glue tab", flip, "add"))}
                       {has ? (
                         <line {...xy} stroke={on ? DEL : DUSK} strokeDasharray="5 4" strokeLinecap="round" {...line} />
+                      ) : run && run.length > 2 ? (
+                        <polyline points={pts(run)} fill="none" stroke={on || chosen ? ADD : INK} strokeLinejoin="round" strokeLinecap="round" {...line} />
                       ) : (
-                        <line {...xy} stroke={on ? ADD : INK} strokeLinecap="round" {...line} />
+                        <line {...xy} stroke={on || chosen ? ADD : INK} strokeLinecap="round" {...line} />
+                      )}
+                      {/* The edge picked, marked on its own: a broad blue band along it. */}
+                      {chosen && (
+                        <polyline
+                          points={pts(run && run.length > 2 ? run : [e.a, e.b])}
+                          fill="none"
+                          stroke={ADD}
+                          strokeOpacity={0.45}
+                          strokeWidth={LINE * 4}
+                          vectorEffect="non-scaling-stroke"
+                          strokeLinejoin="round"
+                          strokeLinecap="round"
+                          className="pointer-events-none"
+                        />
                       )}
                       <line {...xy} {...hit} />
                     </g>
@@ -581,20 +630,27 @@ function Finish({ net }: { net: CustomNet }) {
 
               {/* The page picked, outlined in blue. */}
               {page && faces.get(page) && (
-                <polygon points={pts(faces.get(page)!.points)} fill="none" stroke={DUSK} strokeLinejoin="round" className="pointer-events-none" strokeWidth={LINE * 1.4} vectorEffect="non-scaling-stroke" />
+                <polygon points={pts(shaped.get(page)?.outline ?? faces.get(page)!.points)} fill="none" stroke={DUSK} strokeLinejoin="round" className="pointer-events-none" strokeWidth={LINE * 1.4} vectorEffect="non-scaling-stroke" />
               )}
 
               {top}
               {pickedWin && <WindowHandles win={pickedWin} px={px} onDrag={(e, mode) => startDrag(e, pickedWin, mode)} />}
               {pickedLine && <LineHandles line={pickedLine} px={px} onDrag={(e, mode) => dragLine(e, pickedLine, mode)} />}
             </svg>
-            {page && barAt && (
+            {(page || pickedEdge) && barAt && (
               <div className="pointer-events-none absolute z-10 -translate-x-1/2" style={barAt}>
-                {pickedWin ? (
+                {pickedEdge ? (
+                  (() => {
+                    const [f, n] = pickedEdge.split(":");
+                    const edge = Number(n);
+                    const cutHere = edges.some((e) => e.face === f && e.edge === edge && e.kind === "cut");
+                    return <EdgeBar profile={profileOf(f, edge)} cut={cutHere} onProfile={(p) => setProfile(f, edge, p)} />;
+                  })()
+                ) : pickedWin ? (
                   <WindowBar win={pickedWin} onShape={(shape) => reshape(pickedWin.id, (w) => ({ ...w, shape }))} onDelete={() => deleteWindow(pickedWin.id)} />
                 ) : pickedLine ? (
                   <LineBar line={pickedLine} onKind={(kind) => changeLine(pickedLine.id, (l) => ({ ...l, kind }))} onDelete={() => deleteLine(pickedLine.id)} />
-                ) : (
+                ) : page ? (
                   <div className="flex gap-2">
                     <button type="button" aria-label="Add window" data-tip="Add window" onPointerDown={(e) => e.stopPropagation()} onClick={() => addWindow(page)} className={addButton}>
                       <AddWindowIcon />
@@ -603,7 +659,7 @@ function Finish({ net }: { net: CustomNet }) {
                       <AddLineIcon />
                     </button>
                   </div>
-                )}
+                ) : null}
               </div>
             )}
           </div>

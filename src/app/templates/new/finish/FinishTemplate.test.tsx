@@ -165,3 +165,66 @@ describe("lines on the finish screen", () => {
     expect(saved.lines[0]).toMatchObject({ face: "c2_2", kind: "slit" });
   });
 });
+
+describe("edge shapes on the finish screen", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem(CUSTOM_NET_KEY, JSON.stringify(cubeCustomNet()));
+  });
+
+  // The bottom edge of page 4: cut, with no glue tab on it (its tab is on page 1, the page it meets).
+  const bottom = () => screen.getByRole("button", { name: "Page 4, edge 3" });
+  /** Picks the shape named from the picked edge's shape menu. */
+  const shape = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+    await user.click(within(screen.getByRole("toolbar", { name: "Edge" })).getByRole("button", { name: /^Edge shape:/ }));
+    await user.click(within(screen.getByRole("group", { name: "Edge shapes" })).getByRole("button", { name }));
+  };
+
+  it("a cut edge clicked is picked on its own, not its page", async () => {
+    const user = userEvent.setup();
+    render(<FinishTemplate />);
+    await user.click(bottom());
+    expect(bottom()).toHaveAttribute("aria-pressed", "true");
+    expect(page(4)).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("toolbar", { name: "Edge" })).toBeInTheDocument();
+  });
+
+  it("opens the shapes from the edge's bar, straight to start with; a thumb notch picked is cut into it", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<FinishTemplate />);
+    await user.click(bottom());
+    const bar = screen.getByRole("toolbar", { name: "Edge" });
+    await user.click(within(bar).getByRole("button", { name: "Edge shape: Straight" }));
+    const shapes = screen.getByRole("group", { name: "Edge shapes" });
+    expect(within(shapes).getByRole("button", { name: "Straight" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(within(shapes).getByRole("button", { name: "Thumb notch" }));
+    expect(container.querySelector(`[data-edge="c2_4:2"]`)).toHaveAttribute("data-profile", "thumb");
+    expect(within(bar).getByRole("button", { name: "Edge shape: Thumb notch" })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Edge shapes" })).toBeNull();
+  });
+
+  it("offers no shape on an edge with a glue tab: the tab's fold is not cut", async () => {
+    const user = userEvent.setup();
+    render(<FinishTemplate />);
+    await user.click(screen.getByRole("button", { name: "Page 1, edge 1" }));
+    expect(within(screen.getByRole("toolbar", { name: "Edge" })).getByRole("button", { name: /^Edge shape:/ })).toBeDisabled();
+  });
+
+  it("lets go of the edge when a page is clicked", async () => {
+    const user = userEvent.setup();
+    render(<FinishTemplate />);
+    await user.click(bottom());
+    await user.click(page(2));
+    expect(bottom()).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByRole("toolbar", { name: "Edge" })).toBeNull();
+  });
+
+  it("saves the edge shapes with the template", async () => {
+    const user = userEvent.setup();
+    render(<FinishTemplate />);
+    await user.click(bottom());
+    await shape(user, "Wave");
+    await user.click(screen.getByRole("button", { name: "Save & design later" }));
+    expect(loadSaved()[0].profiles).toEqual([{ face: "c2_4", edge: 2, profile: "wave" }]);
+  });
+});

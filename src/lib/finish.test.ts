@@ -131,3 +131,19 @@ describe("lines kept with a template", () => {
     expect(savedToTemplate(getSaved(kept.id!)!).lines).toEqual([]);
   });
 });
+
+describe("edge shapes kept with a template", () => {
+  beforeEach(() => localStorage.clear());
+  const thumb = { face: "c2_4", edge: 2, profile: "thumb" as const };
+
+  it("are saved with it and cut in the template it is designed and printed from", () => {
+    const kept = keepCustomNet(cubeCustomNet(), { tabs: [], sides: {}, profiles: [thumb] })!;
+    expect(savedToTemplate(getSaved(kept.id!)!).profiles).toEqual([thumb]);
+    expect(finishFrom(kept).profiles).toEqual([thumb]);
+  });
+
+  it("are dropped when the net's shape changes, as its tabs are: the edges are numbered afresh", () => {
+    const kept = keepCustomNet(cubeCustomNet(), { tabs: [], sides: {}, profiles: [thumb] })!;
+    expect(finishFrom(removePages(kept, ["c2_1"])).profiles).toEqual([]);
+  });
+});
