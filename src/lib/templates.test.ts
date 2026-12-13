@@ -1,0 +1,289 @@
+import { describe, expect, it } from "vitest";
+import { flapId, flapPolygons, isFlap, withFlaps } from "./flaps";
+import { elementBox } from "./elements";
+import { apply, artFrame, classifyEdges, foldTransforms, netBounds, tabOf, type Vec3 } from "./net";
+import { fitsOn } from "./windows";
+import { AWNING_STRIPE } from "./design";
+import { EXAMPLE_DESIGNS, getTemplate, overlap, TEMPLATES } from "./templates";
+
+/** Every page of the template `slug`, flaps included, folded up: its corners in space, by page. */
+function folded(slug: string) {
+  const net = withFlaps(getTemplate(slug)!);
+  const t = foldTransforms(net, 1);
+  return new Map(net.faces.map((f) => [f.id, f.points.map(([x, y]) => apply(t.get(f.id)!, [x, y, 0]))]));
+}
+
+/** The box the pages that are not flaps make, folded: lowest and highest x, y and z. */
+function hull(pages: Map<string, Vec3[]>, outside: string[] = []) {
+  const pts = [...pages].filter(([id]) => !isFlap(id) && !outside.includes(id)).flatMap(([, p]) => p);
+  return [0, 1, 2].map((i) => [Math.min(...pts.map((p) => p[i])), Math.max(...pts.map((p) => p[i]))]);
+}
+
+/**
+ * Checks the template `slug` folds into a closed box, lid opposite base and every flap inside; its width, depth and height.
+ * The pages in `outside` (an awning, a hang tab) stand out of the box and are left out of it.
+ */
+function foldsShut(slug: string, outside: string[] = []) {
+  const pages = folded(slug);
+  const box = hull(pages, outside);
+  const size = box.map(([lo, hi]) => hi - lo);
+  const zs = (id: string) => pages.get(id)!.map((p) => p[2]);
+  for (const z of zs("base")) expect(z).toBeCloseTo(0);
+  for (const z of zs("lid")) expect(Math.abs(z)).toBeCloseTo(size[2]);
+  // Lock nubs go on through their slots in the base, no further than they are deep.
+  const through = (id: string) =>
+    getTemplate(slug)!.tabs.some((t) => t.lock && id === flapId(t.face, t.edge)) ? 4 : 0;
+  for (const [id, pts] of pages)
+    if (isFlap(id))
+      for (const p of pts)
+        for (const i of [0, 1, 2]) {
+          const play = i === 2 ? 0.5 + through(id) : 0.5;
+          expect(p[i], id).toBeGreaterThan(box[i][0] - play);
+          expect(p[i], id).toBeLessThan(box[i][1] + play);
+        }
+  return size;
+}
+
+/** Whether the template `slug`, flaps and all, fits on an A4 sheet inside a printer's margins. */
+function fitsA4(slug: string) {
+  const b = netBounds(getTemplate(slug)!);
+  return Math.max(b.w, b.h) < 277 && Math.min(b.w, b.h) < 190;
+}
+
+describe("the tea box", () => {
+  it("is a tall box closed with a tuck flap at each end, dust flaps under them, and a glue tab down one side", () => {
+    const tea = getTemplate("tea-box")!;
+    expect(tea).toBeDefined();
+    const kinds = tea.tabs.map((t) => t.kind ?? "glue").sort();
+    expect(kinds).toEqual(TUCK_END);
+  });
+
+  it("folds shut: the lid opposite the base, every flap inside the box", () => {
+    const [w, d, h] = foldsShut("tea-box");
+    // Taller than it is wide or deep, as tea boxes are.
+    expect(h).toBeGreaterThan(Math.max(w, d));
+  });
+
+  it("lies flat on an A4 sheet", () => {
+    expect(fitsA4("tea-box")).toBe(true);
+  });
+});
+
+/** The tea box's flaps, by kind: a tuck flap at each end, dust flaps under them, a glue tab down one side. */
+const TUCK_END = ["dust", "dust", "dust", "dust", "glue", "tuck", "tuck"];
+const kinds = (slug: string) =>
+  getTemplate(slug)!
+    .tabs.map((t) => t.kind ?? "glue")
+    .sort();
+
+describe("the heart box", () => {
+  it("is made as the tea box is, with an upright heart cut out of its front", () => {
+    const heart = getTemplate("heart-box")!;
+    expect(kinds("heart-box")).toEqual(TUCK_END);
+    const front = heart.faces.find((f) => f.id === "front")!;
+    expect(heart.windows?.map((w) => [w.face, w.shape, w.rotate])).toEqual([["front", "heart", front.upright ?? 0]]);
+  });
+
+  it("folds shut", () => {
+    foldsShut("heart-box");
+  });
+
+  it("lies flat on an A4 sheet", () => {
+    expect(fitsA4("heart-box")).toBe(true);
+  });
+});
+
+describe("the display box", () => {
+  it("is made as the tea box is, with an arched window in its front", () => {
+    expect(kinds("display-box")).toEqual(TUCK_END);
+    expect(getTemplate("display-box")!.windows?.map((w) => [w.face, w.shape])).toEqual([["front", "arch"]]);
+  });
+
+  it("folds shut, taller than it is wide", () => {
+    const [w, , h] = foldsShut("display-box");
+    expect(h).toBeGreaterThan(w);
+  });
+
+  it("lies flat on an A4 sheet", () => {
+    expect(fitsA4("display-box")).toBe(true);
+  });
+});
+
+describe("the cake slice", () => {
+  const slice = () => getTemplate("cake-slice")!;
+
+  it("is a wedge: a triangle top and bottom, a wall down each long side and across the back", () => {
+    const tri = slice()
+      .faces.filter((f) => f.points.length === 3)
+      .map((f) => f.id);
+    expect(tri.sort()).toEqual(["base", "lid"]);
+    expect(slice().faces).toHaveLength(5);
+  });
+
+  it("opens at the back: the back wall closes with a tuck flap under the lid", () => {
+    expect(slice().tabs.find((t) => t.face === "back" && t.kind === "tuck")).toBeDefined();
+  });
+
+  it("folds shut, its walls standing straight up round the wedge", () => {
+    const [, , h] = foldsShut("cake-slice");
+    expect(h).toBeGreaterThan(20);
+  });
+
+  it("lies flat on an A4 sheet", () => {
+    expect(fitsA4("cake-slice")).toBe(true);
+  });
+});
+
+describe("the cake box", () => {
+  const cake = () => getTemplate("cake-box")!;
+
+  it("has a window in its lid, which hangs off the back wall and tucks in at the front", () => {
+    expect(cake().windows?.map((w) => [w.face, w.shape])).toEqual([["lid", "rounded"]]);
+    const lid = cake().faces.find((f) => f.id === "lid")!;
+    const back = cake().faces.find((f) => f.id === "back")!;
+    const shared = lid.points.filter(([x, y]) => back.points.some(([u, v]) => u === x && v === y));
+    expect(shared).toHaveLength(2);
+    expect(cake().tabs.find((t) => t.face === "lid" && t.kind === "tuck")).toBeDefined();
+  });
+
+  it("folds shut, square and low", () => {
+    const [w, d, h] = foldsShut("cake-box");
+    expect(w).toBeCloseTo(d);
+    expect(h).toBeLessThan(w);
+  });
+
+  it("lies flat on an A4 sheet", () => {
+    expect(fitsA4("cake-box")).toBe(true);
+  });
+});
+
+describe("the built-in templates", () => {
+  it("cut each window out of its own page, clear of the page's edges", () => {
+    for (const t of TEMPLATES)
+      for (const w of t.windows ?? [])
+        expect(fitsOn(w, t.faces.find((f) => f.id === w.face)!), `${t.slug} ${w.id}`).toBe(true);
+  });
+});
+
+describe("the example designs", () => {
+  it("dress every page of every built-in template", () => {
+    for (const t of TEMPLATES)
+      expect(Object.keys(EXAMPLE_DESIGNS[t.slug] ?? {}).sort(), t.slug).toEqual(t.faces.map((f) => f.id).sort());
+  });
+
+  it("decorate the boxes with the stickers drawn for them", () => {
+    const stickers = (slug: string) =>
+      Object.values(EXAMPLE_DESIGNS[slug]).flatMap((f) =>
+        f.elements.flatMap((e) => (e.kind === "sticker" ? [e.sticker] : [])),
+      );
+    expect(stickers("tea-box")).toEqual(expect.arrayContaining(["teacup", "blossom", "sprig", "fern"]));
+    expect(stickers("heart-box")).toEqual(expect.arrayContaining(["bow", "moon", "sparkle", "wreath"]));
+    expect(stickers("cake-box")).toEqual(expect.arrayContaining(["cake", "cherries"]));
+    expect(stickers("cake-slice")).toEqual(expect.arrayContaining(["layers", "frame", "wreath"]));
+    expect(stickers("display-box")).toEqual(expect.arrayContaining(["moon", "bow", "sparkle"]));
+    expect(stickers("shop-box")).toEqual(expect.arrayContaining(["cherries", "cake"]));
+  });
+
+  it("stretch the cake layers along the slice's side walls", () => {
+    for (const side of ["left", "right"]) {
+      const [layers] = EXAMPLE_DESIGNS["cake-slice"][side].elements.filter(
+        (e) => e.kind === "sticker" && e.sticker === "layers",
+      );
+      const face = getTemplate("cake-slice")!.faces.find((f) => f.id === side)!;
+      expect(elementBox(layers).w).toBeGreaterThan(artFrame(face).w * 0.9);
+    }
+  });
+
+  it("keep every sticker and text within its page", () => {
+    for (const t of TEMPLATES)
+      for (const face of t.faces) {
+        const { w, h } = artFrame(face);
+        for (const el of EXAMPLE_DESIGNS[t.slug]?.[face.id]?.elements ?? []) {
+          const box = elementBox(el);
+          expect(Math.abs(el.x) + box.w / 2, `${t.slug} ${face.id}`).toBeLessThanOrEqual(w / 2);
+          expect(Math.abs(el.y) + box.h / 2, `${t.slug} ${face.id}`).toBeLessThanOrEqual(h / 2);
+        }
+      }
+  });
+});
+
+/** The awning and its side walls: they stand out of the box. */
+const AWNING = ["awning", "awning-left", "awning-right"];
+
+describe("the shop box", () => {
+  const shop = () => getTemplate("shop-box")!;
+
+  it("has a window in its front and an awning with a hem of scallops bulging out, edge to edge, one per stripe", () => {
+    expect(shop().windows?.map((w) => w.face)).toEqual(["front"]);
+    const awning = shop().faces.find((f) => f.id === "awning")!;
+    const lid = shop().faces.find((f) => f.id === "lid")!;
+    // The hem is the awning's far side from the lid: on the flat net, above it.
+    const top = Math.min(...lid.points.map((p) => p[1]));
+    const xs = lid.points.map((p) => p[0]);
+    const [left, right] = [Math.min(...xs), Math.max(...xs)];
+    const hem = awning.points.filter((p) => p[1] < top - 1);
+    const rim = Math.max(...hem.map((p) => p[1]));
+    // Bulging out: past the line its scallops meet on, never cut in from it.
+    expect(Math.min(...hem.map((p) => p[1]))).toBeLessThan(rim - AWNING_STRIPE * 0.3);
+    // The points where scallops meet: on that line, from edge to edge, one stripe apart.
+    const meets = hem.filter((p) => Math.abs(p[1] - rim) < 1e-6).map((p) => p[0]);
+    expect(Math.min(...meets)).toBeCloseTo(left);
+    expect(Math.max(...meets)).toBeCloseTo(right);
+    const sorted = [...new Set(meets.map((x) => Math.round(x * 1000) / 1000))].sort((a, b) => a - b);
+    for (let i = 1; i < sorted.length; i++) expect(sorted[i] - sorted[i - 1]).toBeCloseTo(AWNING_STRIPE);
+    // With a stripe in the middle, as the awning pattern draws one.
+    expect((sorted.length - 1) % 2).toBe(1);
+  });
+
+  it("folds shut, the awning sloping out and down over the front from the lid's edge, its printed side up", () => {
+    const [, , h] = foldsShut("shop-box", AWNING);
+    const pages = folded("shop-box");
+    const box = hull(pages, AWNING);
+    // The front faces you along y: its corners share the box's least y.
+    const front = box[1][0];
+    const awning = pages.get("awning")!;
+    expect(Math.min(...awning.map((p) => p[1]))).toBeLessThan(front - 5);
+    const zs = awning.map((p) => Math.abs(p[2]));
+    expect(Math.max(...zs)).toBeCloseTo(h);
+    expect(Math.min(...zs)).toBeLessThan(h - 5);
+    // The printed side faces +z on the flat net; folded, the awning's faces up (less z) and out (less y).
+    const t = foldTransforms(withFlaps(shop()), 1).get("awning")!;
+    const [o, n] = [apply(t, [0, 0, 0]), apply(t, [0, 0, 1])];
+    expect(n[2] - o[2]).toBeLessThan(0);
+    expect(n[1] - o[1]).toBeLessThan(0);
+  });
+
+  it("closes the awning's sides with a wall each, glued to the front by a tab", () => {
+    const cheeks = shop().faces.filter((f) => f.id.startsWith("awning-"));
+    expect(cheeks.map((f) => f.id).sort()).toEqual(["awning-left", "awning-right"]);
+    for (const c of cheeks) expect(shop().tabs.filter((t) => t.face === c.id).map((t) => t.kind ?? "glue"), c.id).toEqual(["glue"]);
+    // Folded, each wall stands under the awning's side, its glued edge down the front's corner.
+    const pages = folded("shop-box");
+    const box = hull(pages, ["awning", "awning-left", "awning-right"]);
+    const awning = pages.get("awning")!;
+    for (const c of cheeks) {
+      const pts = pages.get(c.id)!;
+      const xs = pts.map((p) => p[0]);
+      expect(Math.max(...xs) - Math.min(...xs), c.id).toBeLessThan(0.01);
+      expect([box[0][0], box[0][1]].some((x) => Math.abs(x - xs[0]) < 0.01), c.id).toBe(true);
+      // Its corner off the awning lies on the front's plane, below the awning's edge.
+      const off = pts.find((p) => !awning.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 0.01))!;
+      expect(off[1], c.id).toBeCloseTo(box[1][0]);
+    }
+  });
+
+  it("lays every piece out on the flat net without one over another", () => {
+    const net = shop();
+    const edges = classifyEdges(net);
+    const faces = new Map(net.faces.map((f) => [f.id, f]));
+    const pieces = [
+      ...net.faces.map((f) => f.points),
+      ...edges.filter((e) => e.kind === "tab").flatMap((e) => flapPolygons(faces.get(e.face)!, tabOf(net, e), e.a, e.b)),
+    ];
+    pieces.forEach((a, i) => pieces.slice(i + 1).forEach((b) => expect(overlap(a, b)).toBe(false)));
+  });
+
+  it("lies flat on an A4 sheet", () => {
+    expect(fitsA4("shop-box")).toBe(true);
+  });
+});

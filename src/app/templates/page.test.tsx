@@ -23,11 +23,11 @@ describe("templates page", () => {
     window.location.hash = "";
   });
 
-  it("shows the five templates, in Figma order, on the first shelf", () => {
+  it("shows the templates, in Figma order and then the boxes, on the first shelf", () => {
     render(<TemplatesPage />);
     expect(screen.getByRole("tab", { name: "Templates" })).toHaveAttribute("aria-selected", "true");
     const choices = within(screen.getByRole("tabpanel")).getAllByRole("button");
-    const names = ["Cube", "Gift box", "Little house", "Pyramid", "Tent card"];
+    const names = ["Cube", "Gift box", "Little house", "Pyramid", "Tent card", "Tea box", "Heart box", "Cake box", "Cake slice", "Display box", "Shop box"];
     expect(choices).toHaveLength(names.length);
     names.forEach((name, i) => expect(choices[i]).toHaveAccessibleName(name));
     expect(screen.queryByRole("link", { name: /create your own/i })).toBeNull();
@@ -131,6 +131,15 @@ describe("templates page", () => {
     expect(info).toHaveTextContent("Six equal squares. The classic photo cube.");
     expect(within(info).getByText("Pages").nextSibling).toHaveTextContent("6");
     expect(within(info).getByText("Glue tabs").nextSibling).toHaveTextContent("7");
+  });
+
+  it("counts a box's glue tabs apart from its other flaps", async () => {
+    const user = userEvent.setup();
+    render(<TemplatesPage />);
+    await user.click(within(grid()).getByRole("button", { name: "Tea box" }));
+    const info = screen.getByRole("complementary", { name: "Selected template" });
+    expect(within(info).getByText("Glue tabs").nextSibling).toHaveTextContent("1");
+    expect(within(info).getByText("Flaps").nextSibling).toHaveTextContent("6");
   });
 
   it("selects another template on click and designs on that one", async () => {

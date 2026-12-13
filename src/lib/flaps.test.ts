@@ -74,6 +74,39 @@ const tray = (): NetTemplate => ({
   ],
 });
 
+describe("flap shapes", () => {
+  /** The flap's width at `y`, between its sides, read off its outline by walking its edges. */
+  const across = (pts: Vec2[], y: number) => {
+    const xs: number[] = [];
+    pts.forEach((p, i) => {
+      const q = pts[(i + 1) % pts.length];
+      if ((p[1] - y) * (q[1] - y) <= 0 && p[1] !== q[1]) xs.push(p[0] + ((q[0] - p[0]) * (y - p[1])) / (q[1] - p[1]));
+    });
+    return [Math.min(...xs), Math.max(...xs)];
+  };
+  const span = (pts: Vec2[], y: number) => across(pts, y)[1] - across(pts, y)[0];
+
+  it("makes a square dust flap: as wide as its edge all the way out, as an ear on a tray's side wall", () => {
+    const ear = flapPolygon(page, { face: "p", edge: 0, kind: "dust", shape: "square", depth: 20 }, a, b);
+    expect(above(ear)).toBe(true);
+    expect(height(ear)).toBeCloseTo(20);
+    expect(span(ear, 90)).toBeCloseTo(50);
+  });
+
+  it("makes a tapered flap: both sides slanting in alike to a narrower, rounded tip", () => {
+    for (const kind of ["dust", "tuck"] as const) {
+      const flap = flapPolygon(page, { face: "p", edge: 0, kind, shape: "taper", depth: 20 }, a, b);
+      expect(above(flap), kind).toBe(true);
+      expect(height(flap), kind).toBeCloseTo(20);
+      expect(span(flap, 90), kind).toBeLessThan(50);
+      expect(span(flap, 90), kind).toBeGreaterThan(span(flap, 82));
+      // Alike on both sides: its middle stays over the edge's middle.
+      const [l, r] = across(flap, 85);
+      expect((l + r) / 2, kind).toBeCloseTo(125);
+    }
+  });
+});
+
 describe("withFlaps", () => {
   it("adds each tuck and dust flap as a page of its own, hanging off its edge, so it folds with the rest; glue tabs stay tabs", () => {
     const net = withFlaps(tray());

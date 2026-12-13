@@ -34,7 +34,10 @@ export const DEFAULT_FONT: FontId = "hand";
 /** The font a text is set in; unknown or missing ids read as the default. */
 export const fontOf = (el: { font?: string }) => FONTS.find((f) => f.id === el.font) ?? FONTS[0];
 
-export const PATTERNS = ["none", "dots", "stars", "stripes", "checks", "ribbon", "ribbon-cross"] as const;
+export const PATTERNS = ["none", "dots", "stars", "stripes", "checks", "ribbon", "ribbon-cross", "leaves", "hearts", "awning"] as const;
+/** How wide (mm) each of an awning's stripes is: a shop box's awning has one scallop to a stripe. */
+export const AWNING_STRIPE = 8;
+
 export type PatternId = (typeof PATTERNS)[number];
 
 /**
