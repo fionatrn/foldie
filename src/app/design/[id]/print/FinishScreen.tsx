@@ -86,15 +86,18 @@ export function FinishScreen({ id }: { id: string }) {
     if (Number.isFinite(next) && next >= MIN_SCALE && next <= ceiling) setScale(next);
   };
 
+  /** The sheet as an SVG file; a net printed on several sheets, a file for each. */
   const downloadSvg = () => {
-    const svg = document.querySelector("#print-sheet svg");
-    if (!svg) return;
-    const blob = new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `foldie-${slug}.svg`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    const pages = [...document.querySelectorAll("#print-sheet svg[data-sheet]")];
+    const svgs = pages.length ? pages : [document.querySelector("#print-sheet svg")].filter((x) => x !== null);
+    svgs.forEach((svg, i) => {
+      const blob = new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = svgs.length > 1 ? `foldie-${slug}-${i + 1}.svg` : `foldie-${slug}.svg`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
   };
 
 
@@ -156,7 +159,10 @@ export function FinishScreen({ id }: { id: string }) {
             <p className="mt-2">{net.name}</p>
 
             <label className="mt-6 flex items-center justify-between gap-4">
-              Paper
+              <span>
+                Paper
+                {info.sheets > 1 && <span className="ml-2 text-ink-soft">· {info.sheets} sheets</span>}
+              </span>
               <select
                 value={paper.id}
                 onChange={(e) => {

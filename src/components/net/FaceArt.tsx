@@ -3,7 +3,7 @@ import { labelText, photoBox, textBox } from "@/lib/elements";
 import { labelOf } from "@/lib/labels";
 import { artFrame, type Face, type Vec2 } from "@/lib/net";
 import { shapeOf } from "@/lib/shapes";
-import { STICKER_LINE, stickerOf, stretchPath } from "@/lib/stickers";
+import { paperParts, solidParts, stickerLine, stickerOf, stretchPath } from "@/lib/stickers";
 
 /** A little sprig, 1 long, its stem's foot at the origin, pointing up: two leaves off a short stem, the leaves pattern's mark. */
 const LEAF = "M0,0.5 L0,-0.55 M0,0.18 C-0.18,0.1 -0.5,-0.05 -0.5,-0.3 C-0.26,-0.32 -0.06,-0.12 0,0.18Z M0,-0.12 C0.18,-0.2 0.5,-0.35 0.5,-0.6 C0.26,-0.62 0.06,-0.42 0,-0.12Z";
@@ -112,19 +112,31 @@ function TextArt({ el, color }: { el: TextElement; color: string }) {
  * One sticker, its box centred on its own (x, y) in the face's upright frame. Stretched by moving
  * its points, never by scaling the drawing, so its line is one width all round.
  */
-export function StickerArt({ el, color }: { el: Pick<StickerElement, "sticker" | "x" | "y" | "w" | "h" | "rotate" | "color">; color: string }) {
+/** One sticker; `solidOnly`, only its paper and solid parts (the folded view draws its lines apart, over the picture). */
+export function StickerArt({ el, color, solidOnly }: { el: Pick<StickerElement, "sticker" | "x" | "y" | "w" | "h" | "rotate" | "color">; color: string; solidOnly?: boolean }) {
   return (
     <g
       transform={`translate(${el.x} ${el.y}) rotate(${el.rotate})`}
       fill="none"
       stroke={el.color ?? color}
-      strokeWidth={STICKER_LINE * Math.min(el.w, el.h)}
+      strokeWidth={stickerLine(el.w, el.h)}
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      {stickerOf(el.sticker).paths.map((d) => (
-        <path key={d} d={stretchPath(d, el.w, el.h)} />
-      ))}
+      {stickerOf(el.sticker).paths.map((d, i) =>
+        // A paper part is filled white and a solid part in the ink, in the drawing's order.
+        paperParts(el.sticker).includes(i) || solidParts(el.sticker).includes(i) ? (
+          <path
+            key={d}
+            d={stretchPath(d, el.w, el.h)}
+            fill={paperParts(el.sticker).includes(i) ? "#FFFFFF" : (el.color ?? color)}
+            fillRule="evenodd"
+            stroke="none"
+          />
+        ) : (
+          !solidOnly && <path key={d} d={stretchPath(d, el.w, el.h)} />
+        ),
+      )}
     </g>
   );
 }
@@ -142,7 +154,7 @@ export function LabelArt({ el, color, lines = true }: { el: LabelElement; color:
         transform={`translate(${el.x} ${el.y}) rotate(${el.rotate})`}
         fill="none"
         stroke={ink}
-        strokeWidth={STICKER_LINE * Math.min(el.w, el.h)}
+        strokeWidth={stickerLine(el.w, el.h)}
         strokeLinecap="round"
         strokeLinejoin="round"
       />}
@@ -195,8 +207,10 @@ export function inkLines(design: FaceDesign): InkLine[] {
     // Shapes are drawn with the page's art, outlines and all.
     if (el.kind === "text" || el.kind === "shape") return [];
     const paths = el.kind === "sticker" ? stickerOf(el.sticker).paths.map((d) => stretchPath(d, el.w, el.h)) : [labelOf(el.label).path(el.w, el.h)];
-    const width = STICKER_LINE * Math.min(el.w, el.h);
-    return paths.map((d) => ({ d, color: el.color ?? ink, width, x: el.x, y: el.y, rotate: el.rotate }));
+    const width = stickerLine(el.w, el.h);
+    // Solid parts are painted with the picture, under what goes on after them.
+    const solid = el.kind === "sticker" ? [...solidParts(el.sticker), ...paperParts(el.sticker)] : [];
+    return paths.flatMap((d, i) => (solid.includes(i) ? [] : [{ d, color: el.color ?? ink, width, x: el.x, y: el.y, rotate: el.rotate }]));
   });
 }
 
@@ -255,7 +269,7 @@ export function FaceArt({
           )}
           {design.elements.map((el) =>
             el.kind === "sticker" ? (
-              lines && <StickerArt key={el.id} el={el} color={ink} />
+              <StickerArt key={el.id} el={el} color={ink} solidOnly={!lines} />
             ) : el.kind === "shape" ? (
               <ShapeArt key={el.id} el={el} color={ink} />
             ) : el.kind === "label" ? (

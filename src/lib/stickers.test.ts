@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { STICKERS, stretchPath } from "./stickers";
+import { paperParts, solidParts, STICKER_LINE, STICKERS, stickerLine, stretchPath } from "./stickers";
 
 describe("stretchPath", () => {
   it("moves the points to fill w × h about the middle, leaving the commands as they are", () => {
@@ -15,6 +15,17 @@ describe("stretchPath", () => {
   });
 });
 
+describe("stickerLine", () => {
+  it("draws a small sticker's line in proportion to it, as fine as the app's icons", () => {
+    expect(stickerLine(8, 10)).toBeCloseTo(8 * STICKER_LINE, 6);
+  });
+
+  it("keeps a big sticker's line fine: it never grows past 0.7 mm", () => {
+    expect(stickerLine(60, 40)).toBe(0.7);
+    expect(stickerLine(200, 200)).toBe(0.7);
+  });
+});
+
 describe("the stickers", () => {
   it("include drawings for the boxes: a blossom, a sprig, a teacup, a slice of cake and cherries", () => {
     const ids = STICKERS.map((s) => s.id as string);
@@ -26,11 +37,20 @@ describe("the stickers", () => {
     for (const id of ["fern", "mushroom", "clover", "berries", "leaf", "wreath", "frame", "layers"]) expect(ids).toContain(id);
   });
 
-  it("are each drawn within the 32 grid, a little in from its edge so the line is not cut off", () => {
+  it("are each drawn within the 32 grid, their lines a little in from its edge so they are not cut off", () => {
     for (const s of STICKERS)
-      for (const d of s.paths) for (const n of d.match(/-?\d*\.?\d+/g)!.map(Number)) {
-        expect(n, s.id).toBeGreaterThanOrEqual(1);
-        expect(n, s.id).toBeLessThanOrEqual(31);
+      for (const [i, d] of s.paths.entries()) {
+        // A filled part has no line to cut off: it may reach the edge.
+        const filled = solidParts(s.id).includes(i) || paperParts(s.id).includes(i);
+        for (const n of d.match(/-?\d*\.?\d+/g)!.map(Number)) {
+          if (filled) {
+            expect(n, s.id).toBeGreaterThanOrEqual(0);
+            expect(n, s.id).toBeLessThanOrEqual(32);
+            continue;
+          }
+          expect(n, s.id).toBeGreaterThanOrEqual(1);
+          expect(n, s.id).toBeLessThanOrEqual(31);
+        }
       }
   });
 });

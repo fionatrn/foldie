@@ -1,0 +1,92 @@
+import { describe, expect, it } from "vitest";
+import { photoBox } from "./elements";
+import { apply, artFrame, foldTransforms, type Vec2, type Vec3 } from "./net";
+import { DEFAULT_PAPER, fitsOn } from "./paper";
+import { netPieces } from "./pieces";
+import { printSheets } from "./sheets";
+import { exampleDesign, getTemplate } from "./templates";
+
+const booth = getTemplate("photo-booth")!;
+const folded = foldTransforms(booth, 1);
+/** Where corner p of page `face` lies once folded. */
+const world = (face: string, p: Vec2): Vec3 => apply(folded.get(face)!, [p[0], p[1], 0]);
+const corners = (face: string) => booth.faces.find((f) => f.id === face)!.points.map((p) => world(face, p));
+/** The highest (z) any corner of the page reaches; the body's walls rise towards −z from its base. */
+const top = (face: string) => Math.max(...corners(face).map((p) => -p[2]));
+
+describe("photo booth", () => {
+  it("is a built-in template in three pieces: the booth with its sign, the curtain and the photo strip", () => {
+    expect(booth.name).toBe("Photo booth");
+    expect(netPieces(booth).map((p) => p.name)).toEqual(["Booth", "Curtain", "Photo strip"]);
+  });
+
+  it("grows the sign straight out of the booth: its front the front wall carried on up, with no bottom of its own", () => {
+    const [main] = netPieces(booth);
+    for (const id of ["sign-front", "sign-top", "sign-back", "sign-left", "sign-right"]) expect(main.faces).toContain(id);
+    expect(booth.faces.some((f) => f.id === "sign-base")).toBe(false);
+    // Flush with the front, standing above the roof.
+    const n = (face: string) => {
+      const m = folded.get(face)!;
+      return [m[2], m[6], m[10]].map((v) => Math.round(v * 1000) / 1000 + 0);
+    };
+    expect(n("sign-front")).toEqual(n("front"));
+    expect(top("sign-front")).toBeGreaterThan(top("lid") + 10);
+    expect(Math.min(...corners("sign-back").map((p) => -p[2]))).toBeCloseTo(top("lid"), 5);
+  });
+
+  it("curls the photo strip down as it comes out of the slot", () => {
+    const slope = (face: string) => Math.abs(folded.get(face)![9]);
+    expect(slope("strip-3")).toBeGreaterThan(slope("strip"));
+  });
+
+  it("hangs the curtain flat on the front, and leans the strip out of the slot on it", () => {
+    const frontY = corners("front")[0][1];
+    for (const p of corners("curtain")) expect(Math.abs(p[1] - frontY)).toBeLessThan(0.7);
+    const slot = booth.lines!.find((l) => l.face === "front" && l.kind === "slit")!;
+    const mid = world("front", [(slot.a[0] + slot.b[0]) / 2, (slot.a[1] + slot.b[1]) / 2]);
+    const strip = ["strip", "strip-2", "strip-3"].flatMap(corners);
+    expect(Math.min(...strip.map((p) => Math.hypot(p[0] - mid[0], p[1] - mid[1], p[2] - mid[2])))).toBeLessThan(15);
+    const base = corners("base");
+    const outward = Math.sign(frontY - base.reduce((sum, p) => sum + p[1], 0) / base.length);
+    expect(Math.max(...strip.map((p) => (p[1] - frontY) * outward))).toBeGreaterThan(15);
+  });
+
+  it("prints at its own size on A4, on two sheets at most", () => {
+    expect(fitsOn(booth, 1, DEFAULT_PAPER)).toBe(true);
+    expect(printSheets(booth, 1, DEFAULT_PAPER).length).toBeLessThanOrEqual(2);
+  });
+
+  it("prints the rest as design: the grey band, the sign's white panel, the instructions, sample strips and mirror", () => {
+    const design = exampleDesign("photo-booth");
+    const stickers = (face: string) => design[face].elements.flatMap((e) => (e.kind === "sticker" ? [e.sticker] : []));
+    const words = (face: string) => design[face].elements.flatMap((e) => (e.kind === "text" ? [e.text] : []));
+    const shapes = (face: string) => design[face].elements.flatMap((e) => (e.kind === "shape" ? [e.shape] : []));
+    // Plain areas are shapes: a grey band along the top of the front and both sides.
+    for (const face of ["front", "left", "right"]) expect(shapes(face)).toContain("square");
+    expect(design["sign-front"].fill).toBe("#2F2E2C");
+    expect(shapes("sign-front")).toEqual(["square"]);
+    expect(words("sign-front").join(" ")).toMatch(/photo booth/i);
+    // Each a sticker of its own, not shapes stacked on one another.
+    expect(stickers("front").filter((s) => s === "sample-strip")).toHaveLength(3);
+    expect(stickers("front")).toEqual(expect.arrayContaining(["instructions", "mirror-shine"]));
+    // The band and the grey panel under the curtain.
+    expect(shapes("front")).toEqual(["square", "square"]);
+    expect(stickers("right")).toEqual(["latch"]);
+    expect(words("front").join(" ")).toMatch(/pick up photos/i);
+    expect(stickers("curtain").filter((s) => s === "drape").length).toBeGreaterThan(1);
+  });
+
+  it("puts a grey placeholder photo in each of the strip's three frames, all the same size, to swap for a photo of your own", () => {
+    const design = exampleDesign("photo-booth");
+    const frames = booth.faces.filter((f) => f.id.startsWith("strip"));
+    expect(frames).toHaveLength(3);
+    const heights = frames.map((f) => {
+      const page = design[f.id];
+      expect(page.image).toMatch(/^data:image\//);
+      expect(page.photo!.scale).toBeLessThan(1);
+      expect(page.elements).toEqual([]);
+      return photoBox(page.photo!, artFrame(f)).h;
+    });
+    expect(new Set(heights).size).toBe(1);
+  });
+});

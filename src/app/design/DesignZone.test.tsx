@@ -450,7 +450,8 @@ describe("design page: stickers", () => {
     const side = Number(box().getAttribute("width"));
     const line = () => surface().querySelector('[data-face] g[stroke-linejoin="round"][stroke-width]');
     const width = line()?.getAttribute("stroke-width");
-    expect(Number(width)).toBeCloseTo((1.9 / 32) * side);
+    // Fine, as the app's icons, and never thicker than 0.7 mm however big the sticker.
+    expect(Number(width)).toBeCloseTo(Math.min((1.9 / 32) * side, 0.7));
 
     drag(within(surface()).getByRole("button", { name: "Width of sticker" }), [side / 2, 0], [side, 0]);
     expect(Number(box().getAttribute("width"))).toBeCloseTo(side * 2);

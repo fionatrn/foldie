@@ -1,10 +1,18 @@
 // The stickers a page can carry: little drawings in the hand of the app's own icons, fine ink lines
 // with soft corners and round ends, on a 32 grid. Stroked in one ink; nothing is filled.
 
+import { BOOTH_STICKERS } from "./boothStickers";
+
 export const STICKER_GRID = 32;
 
 /** A sticker's line, as a share of its shorter side: as fine as the app's own icons. */
 export const STICKER_LINE = 1.9 / STICKER_GRID;
+
+/** The widest a sticker's line gets (mm): a big sticker keeps a fine line, not a thick one. */
+export const STICKER_LINE_MAX = 0.7;
+
+/** A w × h sticker's line width (mm): in proportion to its shorter side, up to STICKER_LINE_MAX. */
+export const stickerLine = (w: number, h: number) => Math.min(STICKER_LINE * Math.min(w, h), STICKER_LINE_MAX);
 
 /**
  * A drawing's path on the 32 grid, stretched to w × h and centred on the origin. The points move,
@@ -196,6 +204,7 @@ export const STICKERS = [
       "M5 25L5.1 25.1M10 27L10.1 27.1M14.5 24.6L14.6 24.7M19 26.8L19.1 26.9M24 25L24.1 25.1M27.6 27.4L27.7 27.5M7.6 17.4L7.7 17.5M21.6 17.2L21.7 17.3M12.4 16.8L12.5 16.9",
     ],
   },
+  ...BOOTH_STICKERS,
 ] as const;
 
 export type StickerId = (typeof STICKERS)[number]["id"];
@@ -204,3 +213,15 @@ export type StickerId = (typeof STICKERS)[number]["id"];
 export const stickerOf = (id: string) => STICKERS.find((s) => s.id === id) ?? STICKERS[0];
 
 export const isSticker = (id: unknown): id is StickerId => STICKERS.some((s) => s.id === id);
+
+/** Which of a sticker's paths are filled in its ink, not stroked: none for most. */
+export function solidParts(id: string): readonly number[] {
+  const s = stickerOf(id);
+  return "solid" in s ? s.solid : [];
+}
+
+/** Which of a sticker's paths are its paper: filled white, under its ink, so it reads as one sticker on any page. */
+export function paperParts(id: string): readonly number[] {
+  const s = stickerOf(id);
+  return "paper" in s ? s.paper : [];
+}

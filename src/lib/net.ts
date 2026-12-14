@@ -41,6 +41,16 @@ export type FlapShape = "square" | "taper";
 /** A cut inside a page, from a to b on the flat net, where another page passes through it once folded. */
 export type Slot = { face: string; a: Vec2; b: Vec2; /** Cut as a narrow rectangle this wide (mm), not a single line: a lock tab's slot. */ width?: number };
 
+/**
+ * Where a piece of its own is glued once folded: its point `from` (flat net, mm; left out, the middle of its root page) put on
+ * point `at` of page `face`, turned `turn`° in that page's plane. `stand`: it stands on the page (a box glued down by its base),
+ * else it lies on it (a card glued flat). `tilt`: it leans out of the page that far, about the line across it through `from`.
+ */
+export type Mount = { face: string; at: Vec2; from?: Vec2; turn?: number; stand?: boolean; tilt?: number };
+
+/** A piece cut out on its own: named by its root page (the one the rest of it folds around), and where it is glued, if anywhere. */
+export type PieceInfo = { root: string; name?: string; on?: Mount };
+
 export type NetTemplate = {
   slug: string;
   name: string;
@@ -59,6 +69,8 @@ export type NetTemplate = {
   profiles?: EdgeShape[];
   /** Slots cut for lock tabs, where each comes to rest once folded: cut solid, as slits are. */
   locks?: Slot[];
+  /** Pieces cut out on their own, beside the one with the root: their names, and where each is glued once folded. */
+  pieces?: PieceInfo[];
 };
 
 export type EdgeRef = { face: string; edge: number; a: Vec2; b: Vec2 };
@@ -361,27 +373,36 @@ function hinge(p: Vec2, u: Vec2, th: number): Mat {
 export type FoldTree = Map<string, { parent: string; a: Vec2; b: Vec2 } | null>;
 
 /** Breadth-first spanning tree over shared edges, starting at the root face. */
-export function foldTree(net: Pick<NetTemplate, "faces" | "tabs" | "root">): FoldTree {
+export function foldTree(net: Pick<NetTemplate, "faces" | "tabs" | "root" | "pieces">): FoldTree {
   const folds = classifyEdges(net).filter((e) => e.kind === "fold");
   const tree: FoldTree = new Map();
   if (!net.faces.some((f) => f.id === net.root)) return tree;
-  tree.set(net.root, null);
-  const queue = [net.root];
-  while (queue.length) {
-    const id = queue.shift()!;
-    for (const f of net.faces) {
-      if (f.hinge?.parent !== id || tree.has(f.id)) continue;
-      tree.set(f.id, { parent: id, a: f.hinge.a, b: f.hinge.b });
-      queue.push(f.id);
-    }
-    for (const e of folds) {
-      const other = e.face === id ? e.other! : e.other!.face === id ? e : null;
-      if (!other || tree.has(other.face)) continue;
-      tree.set(other.face, { parent: id, a: e.a, b: e.b });
-      queue.push(other.face);
-    }
+  // Each piece from its own root: the net's root first, then the roots it names, then the first page of any piece left.
+  const roots = [net.root, ...(net.pieces ?? []).map((p) => p.root), ...net.faces.map((f) => f.id)];
+  for (const root of roots) {
+    if (tree.has(root) || !net.faces.some((f) => f.id === root)) continue;
+    tree.set(root, null);
+    grow(root);
   }
   return tree;
+
+  function grow(root: string) {
+    const queue = [root];
+    while (queue.length) {
+      const id = queue.shift()!;
+      for (const f of net.faces) {
+        if (f.hinge?.parent !== id || tree.has(f.id)) continue;
+        tree.set(f.id, { parent: id, a: f.hinge.a, b: f.hinge.b });
+        queue.push(f.id);
+      }
+      for (const e of folds) {
+        const other = e.face === id ? e.other! : e.other!.face === id ? e : null;
+        if (!other || tree.has(other.face)) continue;
+        tree.set(other.face, { parent: id, a: e.a, b: e.b });
+        queue.push(other.face);
+      }
+    }
+  }
 }
 
 /**
@@ -389,7 +410,7 @@ export function foldTree(net: Pick<NetTemplate, "faces" | "tabs" | "root">): Fol
  * Printed side faces +z when flat; faces fold away from the viewer (−z), so the
  * print ends up outside.
  */
-export function foldTransforms(net: Pick<NetTemplate, "faces" | "tabs" | "root">, progress: number): Map<string, Mat> {
+export function foldTransforms(net: Pick<NetTemplate, "faces" | "tabs" | "root" | "pieces">, progress: number): Map<string, Mat> {
   const tree = foldTree(net);
   const faces = new Map(net.faces.map((f) => [f.id, f]));
   const out = new Map<string, Mat>();
@@ -398,8 +419,11 @@ export function foldTransforms(net: Pick<NetTemplate, "faces" | "tabs" | "root">
     if (cached) return cached;
     const link = tree.get(id);
     if (!link) {
-      out.set(id, IDENTITY);
-      return IDENTITY;
+      // A piece's root: where it is glued, on the page it is glued to, or where it lies on the flat net.
+      const on = net.pieces?.find((p) => p.root === id)?.on;
+      const m = on && faces.has(on.face) && on.face !== id ? mul(visit(on.face), mountOf(faces.get(id)!, on)) : IDENTITY;
+      out.set(id, m);
+      return m;
     }
     const parent = visit(link.parent);
     const face = faces.get(id)!;
@@ -415,6 +439,27 @@ export function foldTransforms(net: Pick<NetTemplate, "faces" | "tabs" | "root">
   };
   for (const f of net.faces) visit(f.id);
   return out;
+}
+
+/** How far (mm) a glued-on piece stands off its page's printed side, so it shows in front of it. */
+export const MOUNT_LIFT = 0.3;
+
+/**
+ * A mounted piece's root page, from the flat net into the plane of the page it is glued to (still in flat net terms): its
+ * point `from` leant out by `tilt`, turned over if it stands there, turned by `turn` and put on `at`, a hair out from the page.
+ */
+function mountOf(root: Face, on: Mount): Mat {
+  const [fx, fy] = on.from ?? centroid(root.points);
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const t = rad(on.tilt ?? 0);
+  const r = rad(on.turn ?? 0);
+  const move = (x: number, y: number, z: number): Mat => [1, 0, 0, x, 0, 1, 0, y, 0, 0, 1, z];
+  // Leaning out about the line across it: what lies further down (+y) comes off the page (+z).
+  const tilt: Mat = [1, 0, 0, 0, 0, Math.cos(t), -Math.sin(t), 0, 0, Math.sin(t), Math.cos(t), 0];
+  // Standing: turned over about that line, its printed side against the page and its walls rising away from it.
+  const over: Mat = on.stand ? [1, 0, 0, 0, 0, -1, 0, 0, 0, 0, -1, 0] : IDENTITY;
+  const turn: Mat = [Math.cos(r), -Math.sin(r), 0, 0, Math.sin(r), Math.cos(r), 0, 0, 0, 0, 1, 0];
+  return [move(on.at[0], on.at[1], MOUNT_LIFT), turn, over, tilt, move(-fx, -fy, 0)].reduce(mul);
 }
 
 /** Camera: root face becomes the floor, then yaw around the vertical and tilt to look down. */

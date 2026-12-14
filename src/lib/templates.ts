@@ -1,5 +1,7 @@
 import { AWNING_STRIPE, labelOn, stickerOn, textOn, type Design, type FaceDesign, type FaceElement, type FontId } from "./design";
 import type { LabelId } from "./labels";
+import { PHOTO_BOOTH, photoBoothDesign } from "./photobooth";
+import { TICKET_DISPENSER, ticketDispenserDesign } from "./tickets";
 import { apply, artFrame, autoTabs, classifyEdges, foldTransforms, seamEdges, type Face, type Mat, type NetTemplate, type Vec2, type Vec3 } from "./net";
 import type { StickerId } from "./stickers";
 import type { Window, WindowShape } from "./windows";
@@ -325,6 +327,8 @@ export const TEMPLATES: NetTemplate[] = [
   cakeSlice(95, 40, 40),
   tuckBox("display-box", "Display box", "A tall carton with an arched window.", [54, 34, 100], { shape: "arch", size: 0.6, y: 0.5 }),
   shopBox(7 * AWNING_STRIPE, 34, 80),
+  PHOTO_BOOTH,
+  TICKET_DISPENSER,
 ];
 
 export function getTemplate(slug: string) {
@@ -555,9 +559,11 @@ function fromSketch(faces: Face[], sketch: Record<string, Sketch>): Design {
   );
 }
 
-export const EXAMPLE_DESIGNS: Record<string, Design> = Object.fromEntries(
-  Object.entries(EXAMPLE_SKETCHES).map(([slug, sketch]) => [slug, fromSketch(getTemplate(slug)?.faces ?? [], sketch)]),
-);
+export const EXAMPLE_DESIGNS: Record<string, Design> = {
+  ...Object.fromEntries(Object.entries(EXAMPLE_SKETCHES).map(([slug, sketch]) => [slug, fromSketch(getTemplate(slug)?.faces ?? [], sketch)])),
+  [PHOTO_BOOTH.slug]: photoBoothDesign(),
+  [TICKET_DISPENSER.slug]: ticketDispenserDesign(),
+};
 
 export function exampleDesign(slug: string): Design {
   return structuredClone(EXAMPLE_DESIGNS[slug] ?? {});
