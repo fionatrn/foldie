@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState, type MouseEvent } from "react";
-import { BLANK_FACE, type Design } from "@/lib/design";
+import { BLANK_FACE, shapeLine, type Design, type FaceDesign, type FaceElement, type ShapeElement } from "@/lib/design";
 import { depthOrder } from "@/lib/depthOrder";
 import { elementAt } from "@/lib/elements";
 import { flattenPath } from "@/lib/flatten";
@@ -14,7 +14,8 @@ import { LINE_STYLE } from "@/lib/lines";
 import { cm } from "@/lib/paper";
 import { windowOutline, windowPath } from "@/lib/windows";
 import { EYE_DISTANCE, perspective, type Mat3 } from "@/lib/perspective";
-import { FaceArt, inkLines } from "./FaceArt";
+import { shapeOf } from "@/lib/shapes";
+import { FaceArt, inkLines, pageInk } from "./FaceArt";
 
 type Props = {
   net: NetTemplate;
@@ -162,6 +163,8 @@ export function FoldedSvg({
   // What is nearer than the middle shows bigger, so room is made for it.
   const half = frame?.half ?? radius * 1.08;
   const pad = half * eyeAt.scale(centre[2]);
+  /** The room the folded shape would get in this framing: unfolding grows the net, not its pages. */
+  const artHalf = half * (folded / radius);
   // Unfolding grows the net, so the picture zooms out. Lines shrink with it, so they
   // keep the same weight against the shape instead of looking heavier as it opens.
   const zoom = progress >= 1 ? 1 : folded / radius;
@@ -228,8 +231,9 @@ export function FoldedSvg({
     const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
     const [bw, bh] = [Math.max(...xs) - x0, Math.max(...ys) - y0];
     // px of the picture per net unit: as many as it can cover on screen, so it stays sharp. Kept the
-    // same as the shape turns, so the picture is not drawn afresh each frame with its lines flickering.
-    const px = Math.min((Math.min(w, h) / (half * 2)) * NEAREST, MAX_ART_PX / Math.max(bw, bh, 1e-6));
+    // same as the shape turns and as it folds (sized for the folded shape, which shows biggest), so the
+    // picture is not drawn afresh each frame with its lines flickering between widths.
+    const px = Math.min((Math.min(w, h) / (artHalf * 2)) * NEAREST, MAX_ART_PX / Math.max(bw, bh, 1e-6));
     const fromArt: Mat3 = [1 / px, 0, x0, 0, 1 / px, y0, 0, 0, 1];
     const plane: Mat3 = [m[0], m[1], m[3], m[4], m[5], m[7], m[8], m[9], m[11]];
     const map = mul3(toPx, mul3(flipY, mul3(eyeAt.homography(plane), fromArt)));
@@ -239,23 +243,54 @@ export function FoldedSvg({
   };
 
   /**
-   * A side's sticker and label lines, set in perspective but one width all the way along: laid
-   * on with the picture, a line across the slant would show thin and one along it thick.
+   * A path in a side's upright frame, sitting at (x, y) turned `rotate`, set in perspective on the
+   * screen; and how much the side is drawn bigger or smaller where it sits, the same every way.
    */
-  const linesOn = (face: NetTemplate["faces"][number], m: Mat) => {
+  const project = (face: NetTemplate["faces"][number], m: Mat, path: string, x: number, y: number, rotate: number) => {
     const plane: Mat3 = [m[0], m[1], m[3], m[4], m[5], m[7], m[8], m[9], m[11]];
     const map = mul3(flipY, eyeAt.homography(plane));
     const { cx, cy, rot } = artFrame(face);
-    return inkLines(designOf(face.id)).map((l) => {
-      const toNet = (p: Vec2) => place(place(p, l.x, l.y, l.rotate), cx, cy, rot);
-      const d = flattenPath(l.d)
-        .map((r) => r.points.map((p, i) => `${i ? "L" : "M"}${through(map, toNet(p)).join(",")}`).join("") + (r.closed ? "Z" : ""))
-        .join("");
-      // How much the side is drawn bigger or smaller where the sticker sits, the same every way.
-      const [o, ox, oy] = [[0, 0], [1, 0], [0, 1]].map((p) => through(map, toNet(p as Vec2)));
-      const grow = Math.sqrt(Math.abs((ox[0] - o[0]) * (oy[1] - o[1]) - (ox[1] - o[1]) * (oy[0] - o[0])));
+    const toNet = (p: Vec2) => place(place(p, x, y, rotate), cx, cy, rot);
+    const d = flattenPath(path)
+      .map((r) => r.points.map((p, i) => `${i ? "L" : "M"}${through(map, toNet(p)).join(",")}`).join("") + (r.closed ? "Z" : ""))
+      .join("");
+    const [o, ox, oy] = [[0, 0], [1, 0], [0, 1]].map((p) => through(map, toNet(p as Vec2)));
+    const grow = Math.sqrt(Math.abs((ox[0] - o[0]) * (oy[1] - o[1]) - (ox[1] - o[1]) * (oy[0] - o[0])));
+    return { d, grow };
+  };
+
+  /**
+   * A side's sticker and label lines, set in perspective but one width all the way along: laid
+   * on with the picture, a line across the slant would show thin and one along it thick.
+   */
+  const linesOn = (face: NetTemplate["faces"][number], m: Mat) =>
+    inkLines(designOf(face.id)).map((l) => {
+      const { d, grow } = project(face, m, l.d, l.x, l.y, l.rotate);
       return { d, color: l.color, width: l.width * grow };
     });
+
+  /**
+   * A side's art bottom up, in layers: the page and the elements on it, drawn as the side's picture,
+   * broken at each shape, which is set in perspective on its own as the stickers' lines are. Laid on
+   * with the picture, a shape's outline flickered between widths as the shape folded; this way the
+   * shapes keep one width and still lie between the rest exactly as they do on the page.
+   */
+  const layersOf = (design: FaceDesign) => {
+    const layers: ({ kind: "art"; ground: boolean; elements: FaceElement[] } | { kind: "shape"; el: ShapeElement })[] = [];
+    let run: FaceElement[] = [];
+    const flush = () => {
+      if (!layers.length || run.length) layers.push({ kind: "art", ground: !layers.length, elements: run });
+      run = [];
+    };
+    for (const el of design.elements) {
+      if (el.kind !== "shape") run.push(el);
+      else {
+        flush();
+        layers.push({ kind: "shape", el });
+      }
+    }
+    flush();
+    return layers;
   };
 
   /** The text or sticker under a click on a side: the click taken back through the perspective onto the face's upright frame. */
@@ -297,26 +332,62 @@ export function FoldedSvg({
             >
               <div className="absolute inset-0" style={part ? { clipPath: part } : undefined}>
                 <div className="absolute inset-0" style={cut ? { clipPath: cut } : undefined}>
-                  {art && (
-                    <svg
-                      aria-hidden
-                      viewBox={`${art.x0} ${art.y0} ${art.bw} ${art.bh}`}
-                      width={art.bw * art.px}
-                      height={art.bh * art.px}
-                      overflow="visible"
-                      className="absolute top-0 left-0 origin-top-left will-change-transform"
-                      style={{ transform: art.transform }}
-                      xmlns="http://www.w3.org/2000/svg"
-                    >
-                      <FaceArt
-                        face={face}
-                        design={designOf(face.id)}
-                        clipId={`${idPrefix}-${id}`}
-                        lines={false}
-                        holes={net.windows?.filter((w) => w.face === face.id).map(windowPath)}
-                      />
-                    </svg>
-                  )}
+                  {art &&
+                    layersOf(designOf(face.id)).map((layer, i) => {
+                      if (layer.kind === "art")
+                        return (
+                          <svg
+                            key={i}
+                            aria-hidden
+                            viewBox={`${art.x0} ${art.y0} ${art.bw} ${art.bh}`}
+                            width={art.bw * art.px}
+                            height={art.bh * art.px}
+                            overflow="visible"
+                            className="absolute top-0 left-0 origin-top-left will-change-transform"
+                            style={{ transform: art.transform }}
+                            xmlns="http://www.w3.org/2000/svg"
+                          >
+                            <FaceArt
+                              face={face}
+                              design={{ ...designOf(face.id), elements: layer.elements }}
+                              clipId={`${idPrefix}-${id}-${i}`}
+                              lines={false}
+                              ground={layer.ground}
+                              holes={net.windows?.filter((w) => w.face === face.id).map(windowPath)}
+                            />
+                          </svg>
+                        );
+                      const { el } = layer;
+                      const { d, grow } = project(face, m, shapeOf(el.shape).path(el.w, el.h, el.radius), el.x, el.y, el.rotate);
+                      const ink = pageInk(designOf(face.id));
+                      const width = shapeLine(el) * grow;
+                      return (
+                        <svg
+                          key={i}
+                          aria-hidden
+                          viewBox={`${c[0] - pad} ${c[1] - pad} ${box} ${box}`}
+                          overflow="visible"
+                          className="absolute inset-0 size-full"
+                          xmlns="http://www.w3.org/2000/svg"
+                        >
+                          <clipPath id={`${idPrefix}-${id}-${i}`}>
+                            <polygon points={poly} />
+                          </clipPath>
+                          {(el.filled || width > 0) && (
+                            <path
+                              data-shape={el.shape}
+                              d={d}
+                              clipPath={`url(#${idPrefix}-${id}-${i})`}
+                              fill={el.filled ? (el.fill ?? ink) : "none"}
+                              stroke={width ? (el.color ?? ink) : undefined}
+                              strokeWidth={width || undefined}
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          )}
+                        </svg>
+                      );
+                    })}
                   <svg
                     viewBox={`${c[0] - pad} ${c[1] - pad} ${box} ${box}`}
                     overflow="visible"

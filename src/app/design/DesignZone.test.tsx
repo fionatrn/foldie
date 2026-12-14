@@ -500,6 +500,151 @@ describe("design page: stickers", () => {
   });
 });
 
+describe("design page: shapes", () => {
+  async function addShape(user: User, name: string) {
+    await openTool(user, "Shapes");
+    await user.click(within(within(tools()).getByRole("group", { name: "Shapes" })).getByRole("button", { name }));
+  }
+  const shape = (name: string) => within(surface()).getByRole("button", { name: `Shape: ${name}` });
+  const shapeBar = () => screen.getByRole("toolbar", { name: "Shape" });
+
+  it("sits under Text in the rail, with shapes to pick from", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    const rail = within(within(tools()).getByRole("navigation", { name: "Tools" })).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
+    expect(rail.indexOf("Shapes")).toBe(rail.indexOf("Text") + 1);
+    await openTool(user, "Shapes");
+    expect(heading()).toHaveTextContent("Shapes");
+    const names = within(within(tools()).getByRole("group", { name: "Shapes" })).getAllByRole("button").map((b) => b.textContent);
+    expect(names).toEqual(["Square", "Circle", "Triangle", "Diamond", "Hexagon", "Star", "Heart"]);
+  });
+
+  it("puts a shape in the middle of the page, picked, outlined as finely as a sticker, with the page close up", async () => {
+    const user = userEvent.setup();
+    render(<DesignZone at={NEW_CUBE} />);
+    const start = zoom();
+    fireEvent.click(page("Lid"));
+    await addShape(user, "Circle");
+
+    expect(shape("Circle")).toHaveAttribute("aria-pressed", "true");
+    expect(shape("Circle")).toHaveAttribute("transform", "translate(0 0) rotate(0)");
+    await vi.waitFor(() => expect(foldSlider()).toHaveValue("0"));
+    expect(zoom()).toBeGreaterThan(start);
+    expect(shapeBar()).toBeInTheDocument();
+    const drawn = surface().querySelector("[data-face] path[data-shape]")!;
+    expect(drawn).toHaveAttribute("fill", "none");
+    expect(drawn).toHaveAttribute("stroke-width", "0.7");
+  });
+
+  it("fills a shape, outlines it or both from the bar, each in a colour of its own, never neither", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addShape(user, "Heart");
+    const drawn = () => surface().querySelector("[data-face] path[data-shape]")!;
+    const button = (name: string) => within(shapeBar()).queryByRole("button", { name });
+    expect(button("Font")).not.toBeInTheDocument();
+    expect(button("Filled")).toHaveAttribute("aria-pressed", "false");
+    expect(button("Outline")).toHaveAttribute("aria-pressed", "true");
+    expect(button("Fill colour")).not.toBeInTheDocument();
+
+    await user.click(button("Filled")!);
+    expect(drawn().getAttribute("fill")).not.toBe("none");
+    await user.click(button("Fill colour")!);
+    await user.click(within(within(shapeBar()).getByRole("group", { name: "Fill colours" })).getByRole("button", { name: "Blush fill" }));
+    expect(drawn()).toHaveAttribute("fill", "#F4B6C4");
+
+    await user.click(button("Outline colour")!);
+    await user.click(within(within(shapeBar()).getByRole("group", { name: "Outline colours" })).getByRole("button", { name: "Dusk ink" }));
+    expect(drawn()).toHaveAttribute("stroke", "#6A83A3");
+
+    await user.click(button("Outline")!);
+    expect(drawn()).not.toHaveAttribute("stroke-width");
+    expect(button("Outline colour")).not.toBeInTheDocument();
+    expect(button("Outline width")).not.toBeInTheDocument();
+    // The fill is all that is left of it: it can't be taken off too.
+    expect(button("Filled")).toBeDisabled();
+
+    await user.click(button("Outline")!);
+    expect(drawn()).toHaveAttribute("stroke", "#6A83A3");
+    expect(drawn()).toHaveAttribute("stroke-width", "0.7");
+  });
+
+  it("sets the outline's width from the bar, and keeps it as the shape is sized and stretched", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addShape(user, "Square");
+    const drawn = () => surface().querySelector("[data-face] path[data-shape]")!;
+    const box = () => shape("Square").querySelector("rect")!;
+    await user.click(within(shapeBar()).getByRole("button", { name: "Outline width" }));
+    const field = within(shapeBar()).getByRole("spinbutton", { name: "Outline width in mm" });
+    const slider = within(shapeBar()).getByRole("slider", { name: "Outline width" });
+    expect(field).toHaveValue(0.7);
+    expect(slider).toHaveValue("0.7");
+    await user.clear(field);
+    await user.type(field, "2.5");
+    expect(drawn()).toHaveAttribute("stroke-width", "2.5");
+    expect(slider).toHaveValue("2.5");
+    fireEvent.change(slider, { target: { value: "0.1" } });
+    expect(drawn()).toHaveAttribute("stroke-width", "0.1");
+    expect(field).toHaveValue(0.1);
+    // Past the ends it stops at them: 5 mm at most.
+    await user.clear(field);
+    await user.type(field, "9");
+    expect(drawn()).toHaveAttribute("stroke-width", "5");
+    fireEvent.change(slider, { target: { value: "2" } });
+    expect(drawn()).toHaveAttribute("stroke-width", "2");
+
+    const side = Number(box().getAttribute("width"));
+    drag(within(surface()).getByRole("button", { name: "Resize shape" }), [side / 2, side / 2], [side, side]);
+    expect(Number(box().getAttribute("width"))).toBeCloseTo(side * 2);
+    drag(within(surface()).getByRole("button", { name: "Width of shape" }), [side, 0], [side * 2, 0]);
+    expect(Number(box().getAttribute("width"))).toBeCloseTo(side * 4);
+    expect(Number(box().getAttribute("height"))).toBeCloseTo(side * 2);
+    expect(drawn()).toHaveAttribute("stroke-width", "2");
+  });
+
+  it("rounds the corners of a shape that has corners, by a radius in mm written or slid", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addShape(user, "Square");
+    const d = () => surface().querySelector("[data-face] path[data-shape]")!.getAttribute("d")!;
+    expect(d()).not.toMatch(/C/);
+    await user.click(within(shapeBar()).getByRole("button", { name: "Corners" }));
+    const field = within(shapeBar()).getByRole("spinbutton", { name: "Corner radius in mm" });
+    expect(field).toHaveValue(0);
+    await user.clear(field);
+    await user.type(field, "3");
+    expect(d()).toMatch(/C/);
+    expect(within(shapeBar()).getByRole("slider", { name: "Corner radius" })).toHaveValue("3");
+
+    await addShape(user, "Circle");
+    expect(within(shapeBar()).queryByRole("button", { name: "Corners" })).not.toBeInTheDocument();
+  });
+
+  it("keeps shapes after a reload, filled and outlined as they were set", async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderOnLid();
+    await addShape(user, "Star");
+    await user.click(within(shapeBar()).getByRole("button", { name: "Filled" }));
+    await user.click(within(shapeBar()).getByRole("button", { name: "Outline width" }));
+    fireEvent.change(within(shapeBar()).getByRole("slider", { name: "Outline width" }), { target: { value: "1.2" } });
+    unmount();
+    renderOnLid({ id: loadDesigns()[0].id });
+    expect(shape("Star")).toBeInTheDocument();
+    const drawn = surface().querySelector("[data-face] path[data-shape]")!;
+    expect(drawn.getAttribute("fill")).not.toBe("none");
+    expect(drawn).toHaveAttribute("stroke-width", "1.2");
+  });
+
+  it("drops a stored shape it doesn't know, keeping the rest of the page", () => {
+    renderOnLid(kept({ lid: { fill: "#FFFFFF", pattern: "none", elements: [
+      { id: "a", kind: "shape", shape: "blob", x: 0, y: 0, w: 10, h: 10, rotate: 0 },
+      { id: "b", kind: "shape", shape: "diamond", x: 0, y: 0, w: 10, h: 12, rotate: 0 },
+    ] } }));
+    expect(within(surface()).getAllByRole("button", { name: /^Shape:/ }).map((b) => b.getAttribute("aria-label"))).toEqual(["Shape: Diamond"]);
+  });
+});
+
 describe("design page: text stickers", () => {
   async function addLabel(user: User, name: string) {
     await openTool(user, "Text stickers");

@@ -2,6 +2,7 @@
 
 import { artFrame, type Face } from "./net";
 import { isLabel, LABELS, type LabelId } from "./labels";
+import { isShape, SHAPE_LINE, SHAPES, type ShapeId } from "./shapes";
 import { isSticker, type StickerId } from "./stickers";
 
 export type Swatch = { id: string; name: string; hex: string; dark: boolean };
@@ -111,7 +112,43 @@ export type LabelElement = {
   font?: FontId;
 };
 
-export type FaceElement = TextElement | StickerElement | LabelElement;
+/**
+ * A shape: one of `SHAPES`, drawn for a box `w` × `h` mm, centred on (x, y). Filled, outlined or
+ * both; never neither. Its outline keeps its width however the shape is sized or stretched.
+ */
+export type ShapeElement = {
+  id: string;
+  kind: "shape";
+  shape: ShapeId;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  rotate: number;
+  /** Ink for the outline; left out, one that reads on the face. */
+  color?: string;
+  /** Filled inside; left out, not. */
+  filled?: boolean;
+  /** Colour inside, when filled; left out, the ink that reads on the face. */
+  fill?: string;
+  /** `false` leaves the outline off, for a filled shape; left out, it is drawn. */
+  outline?: false;
+  /** Width of the outline in mm; left out, `SHAPE_LINE`. */
+  line?: number;
+  /** How round its corners are, in mm, where it has corners; left out, sharp. */
+  radius?: number;
+};
+
+/** How a shape is drawn, apart from its kind, place, size and turn: what the bar over the stage sets. */
+export type ShapeLook = Pick<ShapeElement, "color" | "filled" | "fill" | "outline" | "line" | "radius">;
+
+/** What the bar over the stage sets on the picked element: a text's look, or a shape's. */
+export type ElementStyle = TextLook & Partial<ShapeLook>;
+
+export type FaceElement = TextElement | StickerElement | LabelElement | ShapeElement;
+
+/** Elements with words in them, to write in: texts and text stickers. */
+export const hasWords = (el: FaceElement): el is TextElement | LabelElement => el.kind === "text" || el.kind === "label";
 
 /**
  * Where a page's photo sits, in the face's upright frame: its middle (mm from
@@ -186,6 +223,18 @@ export function labelOn(face: Face, label: LabelId, text = "your text", id = new
   return { id, kind: "label", label, text, x: 0, y: triangle && rot === 0 ? h * 0.12 : 0, w: across, h: across * aspect, rotate: 0 };
 }
 
+/** A shape in the middle of a face, outlined, a third of its shorter side across; nudged down on an upright triangle, as text is. */
+export function shapeOn(face: Face, shape: ShapeId, id = newElementId()): ShapeElement {
+  const { w, h, rot } = artFrame(face);
+  const triangle = face.points.length === 3;
+  const across = Math.max(6, Math.min(w, h) * (triangle ? 0.28 : 0.34));
+  const aspect = SHAPES.find((s) => s.id === shape)?.aspect ?? 1;
+  return { id, kind: "shape", shape, x: 0, y: triangle && rot === 0 ? h * 0.12 : 0, w: across, h: across * aspect, rotate: 0 };
+}
+
+/** How wide a shape's outline is drawn, in mm: none when it is left off. */
+export const shapeLine = (el: Pick<ShapeElement, "outline" | "line">) => (el.outline === false ? 0 : (el.line ?? SHAPE_LINE));
+
 /**
  * Bring a stored design up to the current shape. Designs saved before
  * elements existed carry a plain `text` string per face; it becomes one text
@@ -230,6 +279,10 @@ function isElement(e: unknown): e is FaceElement {
   if (t.kind === "text") return typeof t.text === "string" && num(t.size);
   const boxed = num(t.w, t.h) && t.w! > 0 && t.h! > 0;
   if (t.kind === "label") return boxed && isLabel((e as Partial<LabelElement>).label) && typeof t.text === "string";
+  if (t.kind === "shape") {
+    const sh = e as Partial<ShapeElement>;
+    return boxed && isShape(sh.shape) && (sh.line === undefined || (num(sh.line) && sh.line > 0)) && (sh.radius === undefined || (num(sh.radius) && sh.radius >= 0));
+  }
   return t.kind === "sticker" && isSticker(t.sticker) && boxed;
 }
 

@@ -25,6 +25,7 @@ import {
   BLANK_FACE,
   fontOf,
   inkOn,
+  hasWords,
   markFor,
   PHOTO_COVER,
   PHOTO_ID,
@@ -38,6 +39,7 @@ import { elementBox, labelText, photoBox, resizeElement, resizePhoto, rotateText
 import { LINE } from "@/lib/line";
 import { artFrame, type Face, type NetTemplate, type Vec2 } from "@/lib/net";
 import { labelOf } from "@/lib/labels";
+import { shapeOf } from "@/lib/shapes";
 import { stickerOf } from "@/lib/stickers";
 import type { Room } from "@/lib/room";
 import { ViewControls } from "./ViewControls";
@@ -422,7 +424,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
     if (!pointers.current.size) setPanning(false);
     // Touch screens send no double-click: two taps on the same text, close together, write in it.
     const tapped = pressed.current;
-    if (e.pointerType !== "mouse" && tapped && !draft && elements.some((x) => x.id === tapped && x.kind !== "sticker")) {
+    if (e.pointerType !== "mouse" && tapped && !draft && elements.some((x) => x.id === tapped && hasWords(x))) {
       const last = lastTap.current;
       if (last && last.id === tapped && e.timeStamp - last.at < DOUBLE_TAP) {
         lastTap.current = null;
@@ -442,7 +444,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
 
   /** New words for a text or a text sticker. */
   const rewrite = (id: string, text: string, group?: string) =>
-    onChange({ ...page, elements: page.elements.map((e) => (e.id === id && e.kind !== "sticker" ? { ...e, text } : e)) }, group);
+    onChange({ ...page, elements: page.elements.map((e) => (e.id === id && hasWords(e) ? { ...e, text } : e)) }, group);
   const finishEditing = () => {
     const el = elements.find((e) => e.id === editing);
     setEditing(null);
@@ -496,7 +498,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
         }}
         onDoubleClick={(e) => {
           // A text is written in on a double-click; a sticker or the photo has no words to write.
-          if (pressed.current) return elements.some((x) => x.id === pressed.current && x.kind !== "sticker") && setEditing(pressed.current);
+          if (pressed.current) return elements.some((x) => x.id === pressed.current && hasWords(x)) && setEditing(pressed.current);
           const id = pageOf(e.target);
           const f = id ? net.faces.find((x) => x.id === id)! : null;
           if (f) glideTo(pageFit(f, size), f);
@@ -550,7 +552,9 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
                     ? `Text: ${el.text}`
                     : el.kind === "label"
                       ? `Text sticker: ${labelOf(el.label).name}${el.text.trim() ? `, ${el.text}` : ""}`
-                      : `Sticker: ${stickerOf(el.sticker).name}`
+                      : el.kind === "shape"
+                        ? `Shape: ${shapeOf(el.shape).name}`
+                        : `Sticker: ${stickerOf(el.sticker).name}`
                 }
                 what={el.kind === "label" ? "text sticker" : el.kind}
                 stretch={el.kind !== "text"}

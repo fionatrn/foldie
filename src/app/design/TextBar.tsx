@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { panel, text } from "@/components/appStyles";
-import { FONTS, fontOf, TEXT_ALIGNS, type FaceElement, type Swatch, type TextLook } from "@/lib/design";
+import { FONTS, fontOf, hasWords, shapeLine, TEXT_ALIGNS, type ElementStyle, type FaceElement, type Swatch } from "@/lib/design";
+import { maxRadius, SHAPE_LINE_MAX, SHAPE_LINE_MIN, shapeOf } from "@/lib/shapes";
 import { iconStroke } from "@/lib/line";
 import { ColourRow } from "./ColourRow";
 import { AUTO_INK } from "./SwatchButton";
@@ -35,6 +36,53 @@ const ALIGN_ICON = {
   right: <path d="M4 6h14M9 10h9M4 14h14M9 18h9" />,
 };
 const ALIGN_NAME = { left: "Left", center: "Centre", right: "Right" };
+
+/**
+ * A length in mm, in a popup: written in a field, or slid along from `min` to `max` (the slider not
+ * on a phone, where the field is easier to hit). Kept between the two. An outline's width, a corner's radius.
+ */
+function MillimetresPopup({ name, mm, min, max, onMm }: { name: string; mm: number; min: number; max: number; onMm: (mm: number) => void }) {
+  // What is written stays as written while it is being written ("1." on the way to "1.5").
+  const [draft, setDraft] = useState<string | null>(null);
+  const clamp = (v: number) => Math.round(Math.min(max, Math.max(min, v)) * 100) / 100;
+  return (
+    <div className={`${popover} flex w-max items-center gap-3`}>
+      <input
+        type="range"
+        aria-label={name}
+        min={min}
+        max={max}
+        step={0.1}
+        value={mm}
+        onChange={(e) => {
+          setDraft(null);
+          onMm(clamp(Number(e.target.value)));
+        }}
+        className="foldie-range w-[160px] max-sm:hidden"
+      />
+      <label className="flex items-center gap-1.5 whitespace-nowrap">
+        <input
+          type="number"
+          aria-label={`${name} in mm`}
+          min={min}
+          max={max}
+          step={0.1}
+          inputMode="decimal"
+          value={draft ?? mm}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            const v = Number(e.target.value.replace(",", "."));
+            if (e.target.value.trim() && Number.isFinite(v) && v >= 0) onMm(clamp(v));
+          }}
+          onBlur={() => setDraft(null)}
+          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+          className="w-[64px] rounded-[10px] border-[length:var(--line)] border-ink-soft/30 bg-[#FFFCFA] px-2 py-1 text-center outline-none focus:border-dusk"
+        />
+        mm
+      </label>
+    </div>
+  );
+}
 
 export function Divider() {
   return <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-ink-soft/25 max-sm:mx-px max-sm:h-5" />;
@@ -70,13 +118,14 @@ export function TextBar({
   swatches: Swatch[];
   /** Keeps a newly mixed colour with the saved ones. */
   onMix: (hex: string) => void;
-  onStyle: (patch: TextLook) => void;
+  /** Sets the look; changes in the same `group` one after another (a slider slid) undo as one. */
+  onStyle: (patch: ElementStyle, group?: string) => void;
   onCopy?: () => void;
   onPaste?: () => void;
   onDuplicate?: () => void;
   onDelete?: () => void;
 }) {
-  const [open, setOpen] = useState<"font" | "ink" | null>(null);
+  const [open, setOpen] = useState<"font" | "ink" | "fill" | "line" | "corners" | null>(null);
   const root = useRef<HTMLDivElement>(null);
 
   // A press outside or Escape closes the open list; Escape goes no further, so the text stays picked.
@@ -96,7 +145,7 @@ export function TextBar({
     };
   }, [open]);
 
-  const what = !el ? (photo ? "Photo" : "Page") : el.kind === "text" ? "Text" : el.kind === "label" ? "Text sticker" : "Sticker";
+  const what = !el ? (photo ? "Photo" : "Page") : el.kind === "text" ? "Text" : el.kind === "label" ? "Text sticker" : el.kind === "shape" ? "Shape" : "Sticker";
   const edit = (
     <>
       {onCopy && (
@@ -146,13 +195,65 @@ export function TextBar({
   }
 
   const isText = el.kind === "text";
-  const font = fontOf(el.kind === "sticker" ? {} : el);
+  const font = fontOf(hasWords(el) ? el : {});
   const align = (isText && el.align) || "center";
   const nextAlign = TEXT_ALIGNS[(TEXT_ALIGNS.indexOf(align) + 1) % TEXT_ALIGNS.length];
-  const pick = (patch: TextLook) => {
+  const pick = (patch: ElementStyle) => {
     onStyle(patch);
     setOpen(null);
   };
+
+  /** A colour button and its popup of colours; `value` left out is the colour that suits the page. */
+  const colour = (
+    key: "ink" | "fill",
+    name: string,
+    list: string,
+    value: string | undefined,
+    onPick: (hex: string | undefined) => void,
+    nameOf: (s: Swatch) => string,
+    auto: string,
+  ) => (
+    <div className="relative">
+      <button
+        type="button"
+        aria-label={name}
+        data-tip={name}
+        aria-haspopup="true"
+        aria-expanded={open === key}
+        onClick={() => setOpen(open === key ? null : key)}
+        className={`${toggle(false)} ${open === key ? "bg-[#E7EDF3]" : ""}`}
+      >
+        <span
+          className={`block size-6 max-sm:size-5 rounded-full border-[length:var(--line)] border-ink-soft/30 ${value ? "" : AUTO_INK}`}
+          style={value ? { background: value } : undefined}
+        />
+      </button>
+      {open === key && (
+        <div className={`${popover} w-[248px]`}>
+          <ColourRow
+            label={list}
+            swatches={swatches}
+            value={value}
+            onPick={onPick}
+            onMix={onMix}
+            nameOf={nameOf}
+            lead={
+              <button
+                type="button"
+                aria-label={auto}
+                data-tip={auto}
+                aria-pressed={!value}
+                onClick={() => onPick(undefined)}
+                className={`grid size-[34px] place-items-center rounded-full border-[length:var(--line)] border-ink-soft/30 ${AUTO_INK} outline-offset-2 transition-transform hover:scale-110 ${
+                  !value ? "outline-[length:var(--line)] outline-dusk outline-solid" : ""
+                }`}
+              />
+            }
+          />
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <div
@@ -162,7 +263,7 @@ export function TextBar({
       onMouseDown={(e) => e.target instanceof HTMLInputElement || e.preventDefault()}
       className={`${panel} pointer-events-auto flex w-max max-w-full flex-wrap items-center justify-center gap-0.5 min-h-[46px] rounded-[23px] px-3 py-0 max-sm:min-h-[38px] max-sm:gap-0 max-sm:px-1.5 max-sm:py-[5px] lg:max-w-[calc(100vw-576px)] motion-safe:animate-[pop_160ms_ease-out]`}
     >
-      {el.kind !== "sticker" && (
+      {hasWords(el) && (
       <div className="relative">
         <button
           type="button"
@@ -207,46 +308,91 @@ export function TextBar({
       </div>
       )}
 
-      <div className="relative">
-        <button
-          type="button"
-          aria-label={`${what} colour`}
-          data-tip={`${what} colour`}
-          aria-haspopup="true"
-          aria-expanded={open === "ink"}
-          onClick={() => setOpen(open === "ink" ? null : "ink")}
-          className={`${toggle(false)} ${open === "ink" ? "bg-[#E7EDF3]" : ""}`}
-        >
-          <span
-            className={`block size-6 max-sm:size-5 rounded-full border-[length:var(--line)] border-ink-soft/30 ${el.color ? "" : AUTO_INK}`}
-            style={el.color ? { background: el.color } : undefined}
-          />
-        </button>
-        {open === "ink" && (
-          <div className={`${popover} w-[248px]`}>
-            <ColourRow
-              label={`${what} colours`}
-              swatches={swatches}
-              value={el.color}
-              onPick={(color) => pick({ color })}
-              onMix={onMix}
-              nameOf={(s) => `${s.name} ink`}
-              lead={
+      {el.kind === "shape" ? (
+        <>
+          <button
+            type="button"
+            aria-label="Filled"
+            data-tip="Filled"
+            aria-pressed={!!el.filled}
+            // The fill is all there is of a shape without its outline: it stays.
+            disabled={!!el.filled && el.outline === false}
+            onClick={() => onStyle({ filled: el.filled ? undefined : true })}
+            className={`${toggle(!!el.filled)} disabled:pointer-events-none`}
+          >
+            <Icon>
+              <path d="M11 4.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13Z" fill="currentColor" />
+            </Icon>
+          </button>
+          {el.filled &&
+            colour("fill", "Fill colour", "Fill colours", el.fill, (fill) => pick({ fill }), (s) => `${s.name} fill`, "Fill that suits the page")}
+          <Divider />
+          <button
+            type="button"
+            aria-label="Outline"
+            data-tip="Outline"
+            aria-pressed={el.outline !== false}
+            // So is the outline of a shape left unfilled.
+            disabled={el.outline !== false && !el.filled}
+            onClick={() => onStyle({ outline: el.outline === false ? undefined : false })}
+            className={`${toggle(el.outline !== false)} disabled:pointer-events-none`}
+          >
+            <Icon>
+              <path d="M11 4.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13Z" />
+            </Icon>
+          </button>
+          {el.outline !== false && (
+            <>
+              {colour("ink", "Outline colour", "Outline colours", el.color, (color) => pick({ color }), (s) => `${s.name} ink`, "Ink that suits the page")}
+              <div className="relative">
                 <button
                   type="button"
-                  aria-label="Ink that suits the page"
-                  data-tip="Ink that suits the page"
-                  aria-pressed={!el.color}
-                  onClick={() => pick({ color: undefined })}
-                  className={`grid size-[34px] place-items-center rounded-full border-[length:var(--line)] border-ink-soft/30 ${AUTO_INK} outline-offset-2 transition-transform hover:scale-110 ${
-                    !el.color ? "outline-[length:var(--line)] outline-dusk outline-solid" : ""
-                  }`}
-                />
-              }
-            />
-          </div>
-        )}
-      </div>
+                  aria-label="Outline width"
+                  data-tip="Outline width"
+                  aria-haspopup="true"
+                  aria-expanded={open === "line"}
+                  onClick={() => setOpen(open === "line" ? null : "line")}
+                  className={`${toggle(false)} ${open === "line" ? "bg-[#E7EDF3]" : ""}`}
+                >
+                  <Icon>
+                    <path d="M4.5 6.5h13" strokeWidth={0.8} />
+                    <path d="M4.5 11h13" strokeWidth={1.6} />
+                    <path d="M4.5 16h13" strokeWidth={2.6} />
+                  </Icon>
+                </button>
+                {open === "line" && (
+                  <MillimetresPopup name="Outline width" mm={shapeLine(el)} min={SHAPE_LINE_MIN} max={SHAPE_LINE_MAX} onMm={(line) => onStyle({ line }, "line")} />
+                )}
+              </div>
+            </>
+          )}
+          {shapeOf(el.shape).corners && (
+            <>
+              <Divider />
+              <div className="relative">
+                <button
+                  type="button"
+                  aria-label="Corners"
+                  data-tip="Corners"
+                  aria-haspopup="true"
+                  aria-expanded={open === "corners"}
+                  onClick={() => setOpen(open === "corners" ? null : "corners")}
+                  className={`${toggle(false)} ${open === "corners" ? "bg-[#E7EDF3]" : ""}`}
+                >
+                  <Icon>
+                    <path d="M4.5 17.5V11a6.5 6.5 0 0 1 6.5-6.5h6.5" />
+                  </Icon>
+                </button>
+                {open === "corners" && (
+                  <MillimetresPopup name="Corner radius" mm={el.radius ?? 0} min={0} max={maxRadius(el.w, el.h)} onMm={(radius) => onStyle({ radius: radius || undefined }, "radius")} />
+                )}
+              </div>
+            </>
+          )}
+        </>
+      ) : (
+        colour("ink", `${what} colour`, `${what} colours`, el.color, (color) => pick({ color }), (s) => `${s.name} ink`, "Ink that suits the page")
+      )}
 
       {isText && (
         <>
