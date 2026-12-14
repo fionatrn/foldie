@@ -107,8 +107,6 @@ function ticketDispenser(): NetTemplate {
       return { id: `${s.id}-tear-${k + 1}`, face: s.id, kind: "perforation" as const, a: [x + NOTCH + 0.5, y] as Vec2, b: [x + TICKET.w - NOTCH - 0.5, y] as Vec2 };
     }),
   );
-  // Tickets on the table in front of it, in rows across: the base's near edge is its front.
-  const table = (i: number): Vec2 => [D + W / 2 + (i % 2 ? 8 : -8), Y.base - 16 - i * (TICKET.w + 6)];
   return {
     slug: "ticket-dispenser",
     name: "Ticket dispenser",
@@ -119,7 +117,8 @@ function ticketDispenser(): NetTemplate {
     lines: [{ id: "slot", face: "front", kind: "slit", a: onFront(-SLOT.w / 2, SLOT.y), b: onFront(SLOT.w / 2, SLOT.y) }, ...perforations],
     pieces: [
       { root: "base", name: "Dispenser" },
-      ...strips.map((s, i) => ({ root: s.id, name: s.name, on: { face: "base", at: table(i), stand: true, turn: 90 } })),
+      // Torn off and handed out, not kept on the machine: they show on the flat net and the print only.
+      ...strips.map((s) => ({ root: s.id, name: s.name, flatOnly: true })),
     ],
   };
 }

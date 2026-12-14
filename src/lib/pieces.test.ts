@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { apply, foldTransforms, type NetTemplate, type Vec2 } from "./net";
 import { DEFAULT_PAPER, fitScale, PAGE_MARGIN, SHEET_FOOT, smallestPaper } from "./paper";
-import { addPiece, netPieces, pieceNet } from "./pieces";
+import { addPiece, inView, netPieces, pieceNet } from "./pieces";
 import { printSheets } from "./sheets";
 import { cubeCustomNet, customToTemplate } from "./templates";
 
@@ -185,5 +185,31 @@ describe("addPiece", () => {
     expect(Math.min(...next.pages[id].corners.map((c) => next.points[c][0]))).toBeGreaterThan(right);
     // It gets no glue tabs from the other piece.
     expect(template.tabs.filter((t) => t.face === id)).toEqual([]);
+  });
+});
+
+describe("inView", () => {
+  const net: NetTemplate = {
+    slug: "t",
+    name: "T",
+    blurb: "",
+    root: "a",
+    faces: [
+      { id: "a", name: "A", points: square(0, 0) },
+      { id: "b", name: "B", points: square(10, 0) },
+      { id: "c", name: "C", points: square(40, 0) },
+    ],
+    tabs: [{ face: "c", edge: 0 }],
+    pieces: [{ root: "c", name: "Loose", flatOnly: true }],
+  };
+
+  it("shows every piece while the net lies flat", () => {
+    expect(inView(net, 0)).toBe(net);
+  });
+
+  it("leaves a flat-only piece out once folding starts, with its flaps", () => {
+    const shown = inView(net, 0.3);
+    expect(shown.faces.map((f) => f.id)).toEqual(["a", "b"]);
+    expect(shown.tabs).toEqual([]);
   });
 });

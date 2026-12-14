@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { apply, foldTransforms, type Vec2, type Vec3 } from "./net";
 import { DEFAULT_PAPER, fitsOn } from "./paper";
-import { netPieces } from "./pieces";
+import { inView, netPieces } from "./pieces";
 import { printSheets } from "./sheets";
 import { exampleDesign, getTemplate } from "./templates";
 
@@ -49,20 +49,18 @@ describe("ticket dispenser", () => {
     }
   });
 
-  it("has a slot in its front to pull them from; the strips lie on the table in front of it, printed side up", () => {
+  it("has a slot in its front to pull them from; its ticket strips show on the flat net only, not standing folded", () => {
     expect(dispenser.lines!.some((l) => l.face === "front" && l.kind === "slit")).toBe(true);
-    const base = corners("base");
-    const frontY = corners("front")[0][1];
-    const middle = base.reduce((s, p) => s + p[1], 0) / base.length;
-    for (const id of ["tickets-1", "tickets-2", "tickets-3", "tickets-4"]) {
-      // The base faces down; a strip on the table faces up.
-      expect(normal(id).map((v) => Math.round(v * 1000) / 1000 + 0)).toEqual(normal("base").map((v) => -Math.round(v * 1000) / 1000 + 0));
-      for (const p of corners(id)) {
-        expect(Math.abs(p[2])).toBeLessThan(1);
-        expect((p[1] - frontY) * Math.sign(frontY - middle)).toBeGreaterThan(0);
-      }
+    const strips = ["tickets-1", "tickets-2", "tickets-3", "tickets-4"];
+    const ids = (progress: number) => inView(dispenser, progress).faces.map((f) => f.id);
+    expect(ids(0)).toEqual(expect.arrayContaining(strips));
+    for (const progress of [0.5, 1]) {
+      expect(ids(progress).filter((id) => strips.includes(id))).toEqual([]);
+      expect(ids(progress)).toEqual(expect.arrayContaining(["base", "front", "panel", "top", "back", "left", "right"]));
+      expect(inView(dispenser, progress).lines!.every((l) => !strips.includes(l.face))).toBe(true);
     }
   });
+
 
   it("prints at its own size on A4, on two sheets at most", () => {
     expect(fitsOn(dispenser, 1, DEFAULT_PAPER)).toBe(true);

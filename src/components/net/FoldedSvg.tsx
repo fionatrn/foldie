@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { BLANK_FACE, shapeLine, type Design, type FaceDesign, type FaceElement, type ShapeElement } from "@/lib/design";
 import { depthOrder } from "@/lib/depthOrder";
 import { pickAt } from "@/lib/elements";
+import { inView } from "@/lib/pieces";
 import { flattenPath } from "@/lib/flatten";
 import { apply, artFrame, camera, foldTransforms, mul, type Mat, type NetTemplate, type Vec2, type Vec3 } from "@/lib/net";
 import { LINE } from "@/lib/line";
@@ -59,7 +60,8 @@ function boundingSphere(net: NetTemplate, transforms: ReturnType<typeof foldTran
 
 /** The whole shape, folded as far as `progress`, centred and with a little room around it. */
 export function wholeShape(net: NetTemplate, progress: number): Framing {
-  const { mid, radius } = boundingSphere(net, foldTransforms(net, progress));
+  const shown = inView(net, progress);
+  const { mid, radius } = boundingSphere(shown, foldTransforms(shown, progress));
   return { centre: mid, half: radius * 1.08 };
 }
 
@@ -139,7 +141,8 @@ export function FoldedSvg({
 }: Props) {
   // Tuck, dust and lock flaps and double walls fold in as sides of their own.
   // A wall folded back stands a card's thickness off the one before it, so the double wall shows.
-  const net = withWallGaps(withFlaps(flat));
+  // Pieces that would only lie loose about the folded shape are left out once it folds.
+  const net = withWallGaps(withFlaps(inView(flat, progress)));
   /** A side's design: a flap or rim is printed in its page's colour and pattern, and nothing more. */
   const ownerOf = (id: string) => (isFlap(id) ? id.slice(0, id.indexOf("~")) : id);
   const designOf = (id: string) => {
