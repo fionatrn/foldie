@@ -91,7 +91,7 @@ function cursor(body: string, x: number, y: number, fallback: string): string {
 export const CURSORS = {
   /** The plain arrow, everywhere nothing else is asked for. */
   default: cursor(
-    draw([blob([[6.2, 4.2], [6.2, 24.6], [10.8, 20.6], [14, 27.4], [16.9, 26.1], [13.8, 19.6], [19.8, 19.6]], 0.5)]),
+    draw([blob([[6.2, 4.2], [6.2, 24.6], [11, 20.4], [14, 26.9], [15.8, 26.1], [13, 19.6], [19.8, 19.6]], 0.5)]),
     5, 3, "default",
   ),
   /** Something to click. */
