@@ -78,14 +78,14 @@ export function ColourPicker({
       ref={root}
       role="dialog"
       aria-label={onDelete ? "Change a colour" : "Mix a colour"}
-      className={`${panel} absolute left-0 top-full z-20 mt-2 w-[248px] p-3.5 pt-10 ${text} motion-safe:animate-[pop_160ms_ease-out] origin-top-left`}
+      className={`${panel} absolute left-0 top-full z-20 mt-2 w-[248px] p-3.5 pt-11 ${text} motion-safe:animate-[pop_160ms_ease-out] origin-top-left`}
     >
       <button
         type="button"
         aria-label="Close"
         data-tip="Close"
         onClick={onClose}
-        className="absolute right-2 top-2 grid size-7 place-items-center rounded-full text-ink-soft transition-colors hover:bg-[#E7EDF3] hover:text-dusk"
+        className="absolute right-3.5 top-2.5 grid size-7 place-items-center rounded-full text-ink-soft transition-colors hover:bg-[#E7EDF3] hover:text-dusk"
       >
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={iconStroke(16, 16)} strokeLinecap="round" aria-hidden>
           <path d="M4 4l8 8M12 4l-8 8" />
