@@ -6,6 +6,7 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import { StartOverDialog } from "@/app/design/StartOverDialog";
 import { appGrid, appPage, foldViewer, nextPill, outlinePill, scrollBody, scrollPanel, text, title } from "@/components/appStyles";
 import { DrawnArrow } from "@/components/DrawnArrow";
+import { OpenFileTile } from "@/components/OpenFileTile";
 import { FoldedSvg } from "@/components/net/FoldedSvg";
 import { FoldViewer } from "@/components/net/FoldViewer";
 import { NetSvg } from "@/components/net/NetSvg";
@@ -24,6 +25,7 @@ import {
   templateName,
   type DesignInfo,
 } from "@/lib/designs";
+import { designFile, saveFile } from "@/lib/designFile";
 import { savedServerSnapshot, savedSnapshot, subscribeSaved } from "@/lib/finish";
 import { ICON_LINE, smallLine } from "@/lib/line";
 import { netBounds } from "@/lib/net";
@@ -46,6 +48,7 @@ export function DesignShelf() {
   const [picked, setPicked] = useState<string | null>(null);
   const [turned, setTurned] = useState(false);
   const [deleting, setDeleting] = useState<DesignInfo | null>(null);
+
 
   /** Each design with the net it is drawn on and its pages; one whose template is gone is left out. */
   const shelf = useMemo(() => {
@@ -124,6 +127,9 @@ export function DesignShelf() {
                   <span className={`mt-2.5 block ${text}`}>New design</span>
                 </Link>
               </li>
+              <li>
+                <OpenFileTile onOpened={setPicked} />
+              </li>
               {shelf.map(tile)}
             </ul>
           </div>
@@ -162,6 +168,17 @@ export function DesignShelf() {
                 <div className="flex items-start justify-between gap-3">
                   <h2 className={`${title} min-w-0 break-words`}>{selected.info.name}</h2>
                   <div className="-mr-1 mt-0.5 flex shrink-0 items-center">
+                    <button
+                      type="button"
+                      aria-label={`Download ${selected.info.name}`}
+                      data-tip="Download as a file"
+                      onClick={() => saveFile(designFile(selected.info.id))}
+                      className={round}
+                    >
+                      <svg width={24} height={24} viewBox="0 0 22 22" aria-hidden fill="none" stroke="currentColor" strokeWidth={ICON_LINE} strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M11 3.5V14 M7.5 10.5L11 14l3.5-3.5 M4 15.5V18a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5" vectorEffect="non-scaling-stroke" />
+                      </svg>
+                    </button>
                     <button
                       type="button"
                       aria-label={`Copy ${selected.info.name}`}

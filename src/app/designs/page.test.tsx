@@ -74,4 +74,39 @@ describe("designs page", () => {
     expect(loadDesigns().map((d) => d.id)).toEqual(["a"]);
     expect(tiles().map((t) => t.getAttribute("aria-label"))).toEqual(["My Cube Design"]);
   });
+
+  it("downloads the picked design as a file of its own", async () => {
+    const user = userEvent.setup();
+    storeDesign("a", "cube", {}, "Sweet cube");
+    const blobs: Blob[] = [];
+    URL.createObjectURL = vi.fn((b: Blob) => (blobs.push(b), "blob:x"));
+    URL.revokeObjectURL = vi.fn();
+    const clicked: HTMLAnchorElement[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      clicked.push(this);
+    });
+    render(<DesignsPage />);
+    await user.click(within(card()).getByRole("button", { name: "Download Sweet cube" }));
+    click.mockRestore();
+    expect(clicked.map((a) => a.download)).toEqual(["Sweet cube.foldie.json"]);
+    expect(JSON.parse(await blobs[0].text())).toMatchObject({ foldie: "design", name: "Sweet cube", template: "cube" });
+  });
+
+  it("opens a design file as a new design, picked", async () => {
+    const user = userEvent.setup();
+    const file = JSON.stringify({ foldie: "design", version: 1, name: "From Mia", template: "cube", pages: {} });
+    render(<DesignsPage />);
+    await user.upload(within(shelf()).getByLabelText("Open a design file"), new File([file], "mia.foldie.json", { type: "application/json" }));
+    expect(await within(shelf()).findByRole("button", { name: "From Mia" })).toHaveAttribute("aria-pressed", "true");
+    expect(loadDesigns()).toHaveLength(1);
+  });
+
+  it("says so where a file can't be opened, and keeps the designs as they were", async () => {
+    const user = userEvent.setup();
+    storeDesign("a", "cube", {});
+    render(<DesignsPage />);
+    await user.upload(within(shelf()).getByLabelText("Open a design file"), new File(["hello"], "notes.json", { type: "application/json" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("That file isn't a foldie design.");
+    expect(loadDesigns().map((d) => d.id)).toEqual(["a"]);
+  });
 });

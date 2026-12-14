@@ -1,5 +1,7 @@
 "use client";
 
+import { saveFile, templateFile } from "@/lib/designFile";
+import { OpenFileTile } from "@/components/OpenFileTile";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -15,7 +17,7 @@ import { TurnHint } from "@/components/TurnHint";
 import { ICON_LINE, smallLine } from "@/lib/line";
 import { netBounds, type NetTemplate } from "@/lib/net";
 import type { Design } from "@/lib/design";
-import { deleteDesignsOn, designsOn, designsServerSnapshot, designsSnapshot, loadDesignPages, subscribeDesigns } from "@/lib/designs";
+import { deleteDesignsOn, designsOn, getDesignInfo, designsServerSnapshot, designsSnapshot, loadDesignPages, subscribeDesigns } from "@/lib/designs";
 import { deleteSaved, editSaved, renameSaved, savedId, savedServerSnapshot, savedSnapshot, savedToTemplate, startNewNet, subscribeSaved } from "@/lib/finish";
 import { StartOverDialog } from "@/app/design/StartOverDialog";
 import { EXAMPLE_DESIGNS, TEMPLATES } from "@/lib/templates";
@@ -198,6 +200,19 @@ export function TemplatePicker() {
                   </Link>
                 </li>
               )}
+              {shelf === "mine" && (
+                <li>
+                  <OpenFileTile
+                    onOpened={(id) => {
+                      // The design's template picked, on its shelf: the design shows under it.
+                      const on = getDesignInfo(id)?.template;
+                      if (!on) return;
+                      setSlug(on);
+                      setShelf(savedId(on) ? "mine" : "ours");
+                    }}
+                  />
+                </li>
+              )}
               {(shelf === "mine" ? mine : TEMPLATES).map(tile)}
             </ul>
           </div>
@@ -234,7 +249,20 @@ export function TemplatePicker() {
         >
           <aside aria-label="Selected template" className={`${scrollPanel} lg:flex-1 max-sm:rounded-none max-sm:shadow-none`}>
             <div className={`px-5 pb-6 pt-4 ${text} max-sm:px-0 max-sm:pt-0 lg:pt-1 ${scrollBody} sm:max-lg:grid sm:max-lg:grid-flow-row-dense sm:max-lg:grid-cols-2 sm:max-lg:content-start sm:max-lg:gap-x-8 sm:max-lg:[&>*]:col-start-2`}>
-              <h2 className={`${title} break-words`}>{selected.name}</h2>
+              <div className="flex items-start justify-between gap-3">
+                <h2 className={`${title} min-w-0 break-words`}>{selected.name}</h2>
+                <button
+                  type="button"
+                  aria-label={`Download ${selected.name}`}
+                  data-tip="Download as a file"
+                  onClick={() => saveFile(templateFile(selected.slug))}
+                  className="-mr-1 mt-0.5 grid size-[42px] shrink-0 cursor-pointer place-items-center rounded-full text-ink transition-colors duration-150 hover:bg-[#E7EDF3] hover:text-dusk"
+                >
+                  <svg width={24} height={24} viewBox="0 0 22 22" aria-hidden fill="none" stroke="currentColor" strokeWidth={ICON_LINE} strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M11 3.5V14 M7.5 10.5L11 14l3.5-3.5 M4 15.5V18a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5" vectorEffect="non-scaling-stroke" />
+                  </svg>
+                </button>
+              </div>
               <div
                 className="relative sm:max-lg:col-start-1! sm:max-lg:row-span-5 sm:max-lg:row-start-1"
                 onPointerDownCapture={(e) => {
