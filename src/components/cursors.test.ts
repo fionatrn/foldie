@@ -6,6 +6,7 @@ const svgOf = (value: string) => decodeURIComponent(value.match(/^url\("data:ima
 
 describe("foldie's own cursors", () => {
   it("shows each one 24 pixels square, like the system's own, points it at its hot spot and falls back to the system's", () => {
+    expect(CURSORS.default).toMatch(/"\) 4 2, default$/);
     expect(CURSORS.pointer).toMatch(/"\) 10 2, pointer$/);
     expect(CURSORS.grab).toMatch(/"\) 12 12, grab$/);
     expect(CURSORS.grabbing).toMatch(/"\) 12 14, grabbing$/);
@@ -40,6 +41,7 @@ describe("foldie's own cursors", () => {
   it("hands every cursor to the page's styles as a CSS variable", () => {
     const css = cursorVariables();
     expect(css.startsWith(":root{")).toBe(true);
+    expect(css).toContain(`--cursor-default:${CURSORS.default};`);
     expect(css).toContain(`--cursor-pointer:${CURSORS.pointer};`);
     expect(css).toContain(`--cursor-grabbing:${CURSORS.grabbing};`);
     expect(css).toContain(`--cursor-not-allowed:${CURSORS.notAllowed};`);

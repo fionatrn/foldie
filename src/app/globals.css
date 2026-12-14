@@ -28,7 +28,8 @@ html {
 }
 
 /* foldie's own cursors (components/cursors.ts, set on :root by the layout) in place of the system's,
-   so they look the same everywhere; each falls back to the system's own. The plain arrow stays the system's. */
+   so they look the same everywhere; each falls back to the system's own. */
+@utility cursor-default { cursor: var(--cursor-default, default); }
 @utility cursor-pointer { cursor: var(--cursor-pointer, pointer); }
 @utility cursor-grab { cursor: var(--cursor-grab, grab); }
 @utility cursor-grabbing { cursor: var(--cursor-grabbing, grabbing); }
@@ -42,6 +43,9 @@ html {
 @utility cursor-nesw-resize { cursor: var(--cursor-nesw-resize, nesw-resize); }
 
 @layer base {
+  html {
+    cursor: var(--cursor-default, default);
+  }
   a[href],
   summary {
     cursor: var(--cursor-pointer, pointer);

@@ -1,6 +1,6 @@
 /**
  * foldie's own cursors, so they look the same on every computer: white with a graphite outline
- * (the ink of the page's text), arrow heads in blush. The plain arrow stays the system's own.
+ * (the ink of the page's text), arrow heads in blush; the plain arrow too.
  *
  * Each is drawn on a 32 unit square, shown 24 px square (the size of the system's own), from a few parts: strokes (round-ended lines), and blobs and heads
  * (polygons rounded by `r`). Every part is drawn first a little fatter in graphite, then all of them
