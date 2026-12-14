@@ -442,6 +442,31 @@ describe("design page: stickers", () => {
     expect(y).toBeCloseTo(-3);
   });
 
+  it("turns the width, height and resize cursors with the sticker", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addSticker(user, "Star");
+    const cursor = (name: string) => (within(surface()).getByRole("button", { name }) as unknown as SVGElement).style.cursor;
+    // Each cursor ends in the system arrow closest to its own, for browsers that can't draw the turned one.
+    expect(cursor("Width of sticker")).toMatch(/ew-resize$/);
+    expect(cursor("Height of sticker")).toMatch(/ns-resize$/);
+    expect(cursor("Resize sticker")).toMatch(/nwse-resize$/);
+
+    const side = Number(within(surface()).getByRole("button", { name: "Sticker: Star" }).querySelector("rect")!.getAttribute("width"));
+    drag(within(surface()).getByRole("button", { name: "Turn sticker" }), [0, -side], [30, 0]);
+    expect(cursor("Width of sticker")).toMatch(/ns-resize$/);
+    expect(cursor("Height of sticker")).toMatch(/ew-resize$/);
+    expect(cursor("Resize sticker")).toMatch(/nesw-resize$/);
+    // The arrow drawn is turned all the way, not only to the nearest system one.
+    expect(decodeURIComponent(cursor("Width of sticker"))).toMatch(/rotate\(90 /);
+
+    // Dragging keeps the turned cursor over the whole view.
+    const [x, y] = onScreen([side / 2, 0]);
+    fireEvent.pointerDown(within(surface()).getByRole("button", { name: "Height of sticker" }), { clientX: x, clientY: y, pointerId: 1, button: 0 });
+    expect(surface().style.cursor).toMatch(/ew-resize$/);
+    fireEvent.pointerUp(surface(), { clientX: x, clientY: y, pointerId: 1 });
+  });
+
   it("makes a sticker wider or taller alone from its sides, without stretching its line", async () => {
     const user = userEvent.setup();
     renderOnLid();
