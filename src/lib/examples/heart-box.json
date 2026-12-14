@@ -7,7 +7,7 @@
     ]
   },
   "front": {
-    "fill": "#F8F4EF",
+    "fill": "#FFFFFF",
     "pattern": "none",
     "elements": [
       {"id": "front-0", "kind": "shape", "shape": "square", "x": 0.04, "y": -29.23, "w": 46.79, "h": 33.43, "rotate": 0, "filled": true, "fill": "#D21C32", "color": "#D21C32"},
@@ -21,7 +21,7 @@
     ]
   },
   "back": {
-    "fill": "#F8F4EF",
+    "fill": "#FFFFFF",
     "pattern": "none",
     "elements": [
       {"id": "back-0", "kind": "shape", "shape": "square", "x": 0.04, "y": -29.23, "w": 46.79, "h": 33.43, "rotate": 0, "filled": true, "fill": "#D21C32", "color": "#D21C32"},
