@@ -593,7 +593,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
     setConfirming(false);
     startOverButton.current?.focus();
   };
-  /** Every page blank and light beige, once the dialog has been answered with yes. */
+  /** Every page blank, plain white paper, once the dialog has been answered with yes. */
   const startOver = () => {
     setDesign(blankDesign(net.faces));
     setActive(null);
