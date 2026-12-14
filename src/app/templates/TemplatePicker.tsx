@@ -1,6 +1,7 @@
 "use client";
 
 import { saveFile, templateFile } from "@/lib/designFile";
+import { OpenFileTile } from "@/components/OpenFileTile";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -16,7 +17,7 @@ import { TurnHint } from "@/components/TurnHint";
 import { ICON_LINE, smallLine } from "@/lib/line";
 import { netBounds, type NetTemplate } from "@/lib/net";
 import type { Design } from "@/lib/design";
-import { deleteDesignsOn, designsOn, designsServerSnapshot, designsSnapshot, loadDesignPages, subscribeDesigns } from "@/lib/designs";
+import { deleteDesignsOn, designsOn, getDesignInfo, designsServerSnapshot, designsSnapshot, loadDesignPages, subscribeDesigns } from "@/lib/designs";
 import { deleteSaved, editSaved, renameSaved, savedId, savedServerSnapshot, savedSnapshot, savedToTemplate, startNewNet, subscribeSaved } from "@/lib/finish";
 import { StartOverDialog } from "@/app/design/StartOverDialog";
 import { EXAMPLE_DESIGNS, TEMPLATES } from "@/lib/templates";
@@ -197,6 +198,19 @@ export function TemplatePicker() {
                     </span>
                     <span className={`mt-2.5 block ${text}`}>Create your own</span>
                   </Link>
+                </li>
+              )}
+              {shelf === "mine" && (
+                <li>
+                  <OpenFileTile
+                    onOpened={(id) => {
+                      // The design's template picked, on its shelf: the design shows under it.
+                      const on = getDesignInfo(id)?.template;
+                      if (!on) return;
+                      setSlug(on);
+                      setShelf(savedId(on) ? "mine" : "ours");
+                    }}
+                  />
                 </li>
               )}
               {(shelf === "mine" ? mine : TEMPLATES).map(tile)}

@@ -6,6 +6,7 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import { StartOverDialog } from "@/app/design/StartOverDialog";
 import { appGrid, appPage, foldViewer, nextPill, outlinePill, scrollBody, scrollPanel, text, title } from "@/components/appStyles";
 import { DrawnArrow } from "@/components/DrawnArrow";
+import { OpenFileTile } from "@/components/OpenFileTile";
 import { FoldedSvg } from "@/components/net/FoldedSvg";
 import { FoldViewer } from "@/components/net/FoldViewer";
 import { NetSvg } from "@/components/net/NetSvg";
@@ -24,7 +25,7 @@ import {
   templateName,
   type DesignInfo,
 } from "@/lib/designs";
-import { designFile, openDesignFile, saveFile, type OpenFailure } from "@/lib/designFile";
+import { designFile, saveFile } from "@/lib/designFile";
 import { savedServerSnapshot, savedSnapshot, subscribeSaved } from "@/lib/finish";
 import { ICON_LINE, smallLine } from "@/lib/line";
 import { netBounds } from "@/lib/net";
@@ -38,13 +39,6 @@ const day = new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year
 const round =
   "grid size-[42px] cursor-pointer place-items-center rounded-full text-ink transition-colors duration-150 hover:bg-[#E7EDF3] hover:text-dusk";
 
-/** What to say where a design file can't be opened. */
-const WHY: Record<OpenFailure, string> = {
-  broken: "That file isn't a foldie design.",
-  template: "That design is on a template this site doesn't know.",
-  full: "There's no room left in this browser for that design.",
-};
-
 /** Designs: every design kept in this browser, the one picked described and folded on the right. */
 export function DesignShelf() {
   const designs = useSyncExternalStore(subscribeDesigns, designsSnapshot, designsServerSnapshot);
@@ -54,14 +48,7 @@ export function DesignShelf() {
   const [picked, setPicked] = useState<string | null>(null);
   const [turned, setTurned] = useState(false);
   const [deleting, setDeleting] = useState<DesignInfo | null>(null);
-  /** Why the design file last chosen could not be opened. */
-  const [failed, setFailed] = useState<OpenFailure | null>(null);
-  const openFile = async (file: File | undefined) => {
-    if (!file) return;
-    const opened = openDesignFile(await file.text());
-    setFailed(opened.ok ? null : opened.why);
-    if (opened.ok) setPicked(opened.id);
-  };
+
 
   /** Each design with the net it is drawn on and its pages; one whose template is gone is left out. */
   const shelf = useMemo(() => {
@@ -141,32 +128,7 @@ export function DesignShelf() {
                 </Link>
               </li>
               <li>
-                <label className="group block cursor-pointer text-center">
-                  <input
-                    type="file"
-                    accept=".json,application/json"
-                    aria-label="Open a design file"
-                    className="sr-only"
-                    onChange={(e) => {
-                      void openFile(e.target.files?.[0]);
-                      e.target.value = "";
-                    }}
-                  />
-                  <span className="relative block aspect-square overflow-hidden rounded-[12px] border-[length:var(--line)] border-dashed border-ink-soft/45 bg-[#FFFCFA] transition-colors duration-200 ease-out group-hover:border-dusk group-has-focus-visible:border-dusk">
-                    <span className="absolute inset-0 grid place-items-center text-ink-soft transition-colors group-hover:text-dusk">
-                      {/* A sheet with an arrow coming up out of it. */}
-                      <svg width={47} height={47} viewBox="0 0 22 22" aria-hidden fill="none" stroke="currentColor" strokeWidth={ICON_LINE} strokeLinecap="round" strokeLinejoin="round" className="h-auto w-[34%]">
-                        <path d="M6.5 9.5H5a1 1 0 0 0-1 1V18a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7.5a1 1 0 0 0-1-1h-1.5 M11 14V3.5 M7.5 7L11 3.5 14.5 7" vectorEffect="non-scaling-stroke" />
-                      </svg>
-                    </span>
-                  </span>
-                  <span className={`mt-2.5 block ${text}`}>Open file</span>
-                  {failed && (
-                    <span role="alert" className="mt-1 block text-[15px] leading-[20px] text-[#C9557A]">
-                      {WHY[failed]}
-                    </span>
-                  )}
-                </label>
+                <OpenFileTile onOpened={setPicked} />
               </li>
               {shelf.map(tile)}
             </ul>

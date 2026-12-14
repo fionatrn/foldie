@@ -227,4 +227,15 @@ describe("templates page", () => {
     click.mockRestore();
     expect(names).toEqual(["Cube.foldie.json", "Mine 0.foldie.json"]);
   });
+
+  it("opens a design file on Your templates too: its template comes onto the shelf, picked, the design on it", async () => {
+    const user = userEvent.setup();
+    const own = { id: "t9", net: { ...cubeCustomNet(), id: "t9", name: "Lantern" }, tabs: [], sides: {}, windows: [], lines: [], profiles: [], saved: 1 };
+    const file = JSON.stringify({ foldie: "design", version: 1, template: "my-t9", pages: {}, own });
+    render(<TemplatesPage />);
+    await user.click(screen.getByRole("tab", { name: "Your templates" }));
+    await user.upload(within(screen.getByRole("tabpanel")).getByLabelText("Open a design file"), new File([file], "lantern.foldie.json", { type: "application/json" }));
+    expect(await within(screen.getByRole("tabpanel")).findByRole("button", { name: "Lantern" })).toHaveAttribute("aria-pressed", "true");
+    expect(loadDesigns().map((d) => d.template)).toEqual(["my-t9"]);
+  });
 });
