@@ -1084,6 +1084,54 @@ describe("design page: tool rows", () => {
     expect(within(within(tools()).getByRole("group", { name: "Colours" })).getByRole("button", { name: "#2E7D5B" })).toBeInTheDocument();
   });
 
+  it("keeps up to 20 mixed colours: a 21st pushes the oldest out", async () => {
+    const twenty = Array.from({ length: 20 }, (_, i) => `#1010${(10 + i).toString()}`);
+    localStorage.setItem("foldie:colours", JSON.stringify(twenty));
+    const user = userEvent.setup();
+    renderOnLid();
+    await user.click(within(tools()).getByRole("button", { name: "Mix your own colour" }));
+    const hex = within(screen.getByRole("dialog", { name: "Mix a colour" })).getByRole("textbox", { name: "Hex code" });
+    await user.clear(hex);
+    await user.type(hex, "#2E7D5B");
+    await user.click(screen.getByRole("button", { name: "Save colour" }));
+    const kept = JSON.parse(localStorage.getItem("foldie:colours")!);
+    expect(kept).toHaveLength(20);
+    expect(kept[0]).toBe("#2E7D5B");
+    expect(kept).not.toContain("#101029");
+  });
+
+  it("changes a saved colour where it is: picked, it opens again to mix it anew", async () => {
+    localStorage.setItem("foldie:colours", JSON.stringify(["#2E7D5B", "#112233"]));
+    const user = userEvent.setup();
+    renderOnLid();
+    const colours = within(tools()).getByRole("group", { name: "Colours" });
+    await user.click(within(colours).getByRole("button", { name: "#112233" }));
+    await user.click(within(colours).getByRole("button", { name: "Change #112233" }));
+    const popup = screen.getByRole("dialog", { name: "Change a colour" });
+    const hex = within(popup).getByRole("textbox", { name: "Hex code" });
+    expect(hex).toHaveValue("#112233");
+    await user.clear(hex);
+    await user.type(hex, "#C0FFEE");
+    await user.click(within(popup).getByRole("button", { name: "Save colour" }));
+    expect(JSON.parse(localStorage.getItem("foldie:colours")!)).toEqual(["#2E7D5B", "#C0FFEE"]);
+    expect(within(colours).getByRole("button", { name: "#C0FFEE" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("deletes a saved colour; the palette's own colours cannot be", async () => {
+    localStorage.setItem("foldie:colours", JSON.stringify(["#2E7D5B", "#112233"]));
+    const user = userEvent.setup();
+    renderOnLid();
+    const colours = within(tools()).getByRole("group", { name: "Colours" });
+    await user.click(within(colours).getByRole("button", { name: "#2E7D5B" }));
+    await user.click(within(colours).getByRole("button", { name: "Change #2E7D5B" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Change a colour" })).getByRole("button", { name: "Delete colour" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem("foldie:colours")!)).toEqual(["#112233"]);
+    expect(within(colours).queryByRole("button", { name: "#2E7D5B" })).not.toBeInTheDocument();
+    await user.click(within(colours).getByRole("button", { name: "Blush" }));
+    expect(within(colours).queryByRole("button", { name: "Change Blush" })).not.toBeInTheDocument();
+  });
+
   it("closes the colour popup on Escape without saving", async () => {
     const user = userEvent.setup();
     renderOnLid();

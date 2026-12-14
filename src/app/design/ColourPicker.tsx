@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { outlinePill, panel, text } from "@/components/appStyles";
 import { isHex } from "@/lib/design";
+import { iconStroke } from "@/lib/line";
 
 type Hsv = { h: number; s: number; v: number };
 
@@ -27,12 +28,14 @@ const clamp = (n: number) => Math.min(1, Math.max(0, n));
 
 /**
  * The popup under the "+" swatch: mix a colour on a saturation/brightness
- * field and a hue strip (or type its hex), then save it to the colour row.
+ * field and a hue strip (or type its hex), then save it to the colour row. Opened on a saved colour
+ * (with `onDelete`), it changes that colour, or deletes it.
  */
 export function ColourPicker({
   start,
   onSave,
   onClose,
+  onDelete,
   trigger,
 }: {
   start: string;
@@ -40,6 +43,8 @@ export function ColourPicker({
   trigger: RefObject<HTMLElement | null>;
   onSave: (hex: string) => void;
   onClose: () => void;
+  /** Deletes the saved colour being changed. */
+  onDelete?: () => void;
 }) {
   const [hsv, setHsv] = useState<Hsv>(() => hexToHsv(isHex(start) ? start : "#6A83A3"));
   const hex = hsvToHex(hsv);
@@ -72,7 +77,7 @@ export function ColourPicker({
     <div
       ref={root}
       role="dialog"
-      aria-label="Mix a colour"
+      aria-label={onDelete ? "Change a colour" : "Mix a colour"}
       className={`${panel} absolute left-0 top-full z-20 mt-2 w-[248px] p-3.5 ${text} motion-safe:animate-[pop_160ms_ease-out] origin-top-left`}
     >
       <div
@@ -127,11 +132,24 @@ export function ColourPicker({
         />
       </div>
 
-      <div className="mt-3.5 flex items-center justify-end gap-4">
+      <div className="mt-3.5 flex items-center justify-end gap-3">
+        {onDelete && (
+          <button
+            type="button"
+            aria-label="Delete colour"
+            data-tip="Delete colour"
+            onClick={onDelete}
+            className="-ml-1 mr-auto grid size-[28px] shrink-0 place-items-center rounded-full text-ink-soft transition-colors hover:text-[#C9557A]"
+          >
+            <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth={iconStroke(22, 22)} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M4.5 6.5h13M9 6.5V4.5h4v2M6.5 6.5l.8 11h7.4l.8-11" />
+            </svg>
+          </button>
+        )}
         <button type="button" onClick={onClose} className="text-ink-soft hover:text-dusk">
           Cancel
         </button>
-        <button type="button" onClick={() => onSave(hex)} className={`${outlinePill} border-dusk text-dusk`}>
+        <button type="button" onClick={() => onSave(hex)} className={`${outlinePill} whitespace-nowrap border-dusk text-dusk`}>
           Save colour
         </button>
       </div>

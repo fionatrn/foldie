@@ -105,6 +105,7 @@ export function TextBar({
   photo = false,
   swatches,
   onMix,
+  onEdit,
   onStyle,
   onCopy,
   onPaste,
@@ -118,6 +119,8 @@ export function TextBar({
   swatches: Swatch[];
   /** Keeps a newly mixed colour with the saved ones. */
   onMix: (hex: string) => void;
+  /** Changes a saved colour, or (null) deletes it. */
+  onEdit?: (old: string, hex: string | null) => void;
   /** Sets the look; changes in the same `group` one after another (a slider slid) undo as one. */
   onStyle: (patch: ElementStyle, group?: string) => void;
   onCopy?: () => void;
@@ -236,6 +239,7 @@ export function TextBar({
             value={value}
             onPick={onPick}
             onMix={onMix}
+            onEdit={onEdit}
             nameOf={nameOf}
             lead={
               <button
