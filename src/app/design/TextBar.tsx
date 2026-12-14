@@ -110,6 +110,7 @@ export function TextBar({
   onPaste,
   onDuplicate,
   onDelete,
+  layer,
 }: {
   /** The picked text or sticker; none for the photo or the page. */
   el: FaceElement | null;
@@ -124,6 +125,8 @@ export function TextBar({
   onPaste?: () => void;
   onDuplicate?: () => void;
   onDelete?: () => void;
+  /** Moves the picked thing a layer up or down among the page's things; one left out is at the top or bottom already. */
+  layer?: { forward?: () => void; backward?: () => void };
 }) {
   const [open, setOpen] = useState<"font" | "ink" | "fill" | "line" | "corners" | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -434,6 +437,25 @@ export function TextBar({
       )}
 
       <Divider />
+      {layer && (
+        <>
+          <button type="button" aria-label="Bring forward" data-tip="Bring forward" disabled={!layer.forward} onClick={layer.forward} className={`${toggle(false)} disabled:pointer-events-none disabled:opacity-35`}>
+            <Icon>
+              {/* The top one of two layers, filled. */}
+              <path d="M4 13.5l7 3.5 7-3.5" />
+              <path d="M11 4.5l7 3.5-7 3.5-7-3.5z" fill="currentColor" />
+            </Icon>
+          </button>
+          <button type="button" aria-label="Send backward" data-tip="Send backward" disabled={!layer.backward} onClick={layer.backward} className={`${toggle(false)} disabled:pointer-events-none disabled:opacity-35`}>
+            <Icon>
+              {/* The bottom one of two layers, filled. */}
+              <path d="M11 10.5l7 3.5-7 3.5-7-3.5z" fill="currentColor" />
+              <path d="M4 8l7-3.5 7 3.5" />
+            </Icon>
+          </button>
+          <Divider />
+        </>
+      )}
       {edit}
     </div>
   );

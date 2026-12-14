@@ -36,6 +36,16 @@ export function elementBox(el: FaceElement) {
 }
 
 /** The element drawn on top at `at`, if any: the last one whose turned box holds the point. Empty text is not there to hit. */
+/** The elements with `id` moved `by` places up (1, drawn later, over more) or down (-1); as they are at the top or bottom. */
+export function restack<T extends { id: string }>(elements: T[], id: string, by: 1 | -1): T[] {
+  const i = elements.findIndex((e) => e.id === id);
+  const j = i + by;
+  if (i < 0 || j < 0 || j >= elements.length) return elements;
+  const next = [...elements];
+  [next[i], next[j]] = [next[j], next[i]];
+  return next;
+}
+
 export function elementAt(elements: FaceElement[], at: Vec2): FaceElement | null {
   for (const el of [...elements].reverse()) {
     if (el.kind === "text" && !el.text) continue;
