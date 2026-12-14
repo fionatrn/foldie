@@ -9,7 +9,7 @@ import { DrawnArrow } from "@/components/DrawnArrow";
 import { CubeIcon } from "@/components/CubeIcon";
 import { EraserIcon } from "@/components/EraserIcon";
 import { SaveIcon } from "@/components/SaveIcon";
-import { FaceArt, LabelArt, StickerArt } from "@/components/net/FaceArt";
+import { FaceArt, LabelArt, ShapeArt, StickerArt } from "@/components/net/FaceArt";
 import { PrintSheet } from "@/components/PrintSheet";
 import { SiteHeader } from "@/components/SiteNav";
 import { Steps } from "@/components/Steps";
@@ -17,6 +17,7 @@ import { Warning } from "@/components/Warning";
 import {
   BLANK_FACE,
   blankDesign,
+  hasWords,
   loadColours,
   PALETTE,
   PATTERNS,
@@ -24,6 +25,7 @@ import {
   readImage,
   labelOn,
   saveColours,
+  shapeOn,
   stickerOn,
   swatchFor,
   textOn,
@@ -31,6 +33,7 @@ import {
   type FaceElement,
   type PatternId,
   type PhotoPlace,
+  type ElementStyle,
   type TextLook,
 } from "@/lib/design";
 import { pasteElement } from "@/lib/elements";
@@ -39,6 +42,7 @@ import { roomAround, sameRoom, type Room } from "@/lib/room";
 import type { Face } from "@/lib/net";
 import { iconStroke } from "@/lib/line";
 import { LABELS, type LabelId } from "@/lib/labels";
+import { SHAPES, type ShapeId } from "@/lib/shapes";
 import { STICKERS, type StickerId } from "@/lib/stickers";
 import { useDesign, type DesignAt } from "@/lib/useDesign";
 import { defaultName } from "@/lib/designs";
@@ -109,6 +113,17 @@ const TOOLS = [
     ),
   },
   {
+    id: "shapes",
+    name: "Shapes",
+    icon: (
+      <>
+        {/* A square with a circle over its corner */}
+        <path d="M6.8 13.6C9.6 13.5 12.6 13.8 16.9 13.5C17.8 13.5 18.3 13.9 18.3 14.8C18.2 17.8 18.4 21 18.2 25.1C18.2 26 17.8 26.4 16.9 26.4C13.7 26.3 10.4 26.5 6.9 26.4C6 26.4 5.6 26 5.6 25.1C5.8 21.7 5.5 18.4 5.6 14.9C5.6 14 6 13.6 6.8 13.6Z" />
+        <path d="M18.3 18.5C22.6 18.4 26.4 15.6 26.4 11.6C26.5 7.6 23.4 5.5 19.9 5.5C16.2 5.6 13.4 8.3 13.5 12.1C13.5 12.6 13.5 13.1 13.6 13.5" />
+      </>
+    ),
+  },
+  {
     id: "stickers",
     name: "Stickers",
     icon: (
@@ -133,7 +148,7 @@ const TOOLS = [
 ] as const;
 type ToolId = (typeof TOOLS)[number]["id"];
 /** The tool whose card works on each kind of element. */
-const TOOL_OF: Record<FaceElement["kind"], ToolId> = { text: "text", sticker: "stickers", label: "labels" };
+const TOOL_OF: Record<FaceElement["kind"], ToolId> = { text: "text", sticker: "stickers", label: "labels", shape: "shapes" };
 
 /** What was copied: a text or sticker kept whole (font, size, turn, colour), or a page's photo with its place. */
 type Clip = { kind: "element"; el: FaceElement } | { kind: "photo"; image: string; photo?: PhotoPlace };
@@ -146,7 +161,7 @@ function clipOf(onPage: FaceDesign, active: string | null): Clip | null {
 }
 
 /** The words a copy puts on the system clipboard: a text's own, none for a sticker or photo. */
-const clipText = (clip: Clip) => (clip.kind === "element" && clip.el.kind !== "sticker" ? clip.el.text : "");
+const clipText = (clip: Clip) => (clip.kind === "element" && hasWords(clip.el) ? clip.el.text : "");
 
 /** `onPage` with the picked text, sticker or photo taken off. */
 function without(onPage: FaceDesign, active: string): FaceDesign {
@@ -498,6 +513,15 @@ export function DesignZone({ at }: { at: DesignAt }) {
     foldTo(0);
     workspace.current?.zoomToPage(face.id);
   };
+  /** A shape put on the page sits in its middle, picked, with the net laid flat and the page close up. */
+  const addShape = (shape: ShapeId) => {
+    if (!face) return;
+    const el = shapeOn(face, shape);
+    update({ elements: [...current.elements, el] });
+    setActive(el.id);
+    foldTo(0);
+    workspace.current?.zoomToPage(face.id);
+  };
   /** A text sticker put on the page sits in its middle, picked, ready to be written in, with the page close up. */
   const addLabel = (label: LabelId) => {
     if (!face) return;
@@ -509,18 +533,21 @@ export function DesignZone({ at }: { at: DesignAt }) {
   };
   /**
    * Sets the picked text in a new look (font, ink, weight, alignment), and new text after it.
-   * A picked sticker takes the ink alone, a text sticker the ink and the font; neither changes the look of new text.
+   * A picked sticker takes the ink alone, a text sticker the ink and the font, a shape its fill, outline, their
+   * colours and the outline's width; none of them changes the look of new text.
    */
-  const styleElement = (patch: TextLook) => {
+  const styleElement = (patch: ElementStyle) => {
     if (!activeEl) return;
-    if (activeEl.kind === "text") setLook((l) => ({ ...l, ...patch }));
-    const only = <K extends keyof TextLook>(...keys: K[]) => Object.fromEntries(keys.filter((k) => k in patch).map((k) => [k, patch[k]]));
+    if (activeEl.kind === "text") setLook((l) => ({ ...l, ...(patch as TextLook) }));
+    const only = <K extends keyof ElementStyle>(...keys: K[]) => Object.fromEntries(keys.filter((k) => k in patch).map((k) => [k, patch[k]]));
     const next =
       activeEl.kind === "text"
         ? { ...activeEl, ...patch }
         : activeEl.kind === "label"
           ? { ...activeEl, ...only("color", "font") }
-          : { ...activeEl, ...only("color") };
+          : activeEl.kind === "shape"
+            ? { ...activeEl, ...only("color", "filled", "fill", "outline", "line") }
+            : { ...activeEl, ...only("color") };
     update({ elements: current.elements.map((e) => (e.id === activeEl.id ? next : e)) });
   };
   /** A copy of the picked text or sticker beside it, picked in its place. */
@@ -897,6 +924,24 @@ export function DesignZone({ at }: { at: DesignAt }) {
                     <Plus />
                     Add text
                   </button>
+                )}
+
+                {/* Shapes go on the page one click each, outlined in the ink that suits it; the bar over the stage fills them. */}
+                {tool === "shapes" && (
+                  <div role="group" aria-label="Shapes" className="grid grid-cols-4 gap-3">
+                    {SHAPES.map((s) => (
+                      <button key={s.id} type="button" onClick={() => addShape(s.id)} className="group block min-w-0 text-center">
+                        <svg
+                          viewBox="-20 -20 40 40"
+                          aria-hidden
+                          className="block aspect-square w-full rounded-[12px] bg-[#FFFCFA] transition-[scale] group-hover:scale-110"
+                        >
+                          <ShapeArt el={{ shape: s.id, x: 0, y: 0, w: 24 / Math.max(1, s.aspect), h: (24 / Math.max(1, s.aspect)) * s.aspect, rotate: 0, line: 1.6 }} color="#3A3836" />
+                        </svg>
+                        <span className="mt-1.5 block">{s.name}</span>
+                      </button>
+                    ))}
+                  </div>
                 )}
 
                 {/* Stickers go on the page one click each, in the ink that suits it; the bar over the stage sets another. */}

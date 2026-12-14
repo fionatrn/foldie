@@ -1,7 +1,8 @@
-import { accentOn, AWNING_STRIPE, fontOf, inkOn, PHOTO_COVER, type FaceDesign, type LabelElement, type StickerElement, type TextElement } from "@/lib/design";
+import { accentOn, AWNING_STRIPE, fontOf, inkOn, PHOTO_COVER, shapeLine, type FaceDesign, type LabelElement, type ShapeElement, type StickerElement, type TextElement } from "@/lib/design";
 import { labelText, photoBox, textBox } from "@/lib/elements";
 import { labelOf } from "@/lib/labels";
 import { artFrame, type Face, type Vec2 } from "@/lib/net";
+import { shapeOf } from "@/lib/shapes";
 import { STICKER_LINE, stickerOf, stretchPath } from "@/lib/stickers";
 
 /** A little sprig, 1 long, its stem's foot at the origin, pointing up: two leaves off a short stem, the leaves pattern's mark. */
@@ -150,6 +151,34 @@ export function LabelArt({ el, color, lines = true }: { el: LabelElement; color:
   );
 }
 
+/**
+ * One shape, drawn for its own width and height about its (x, y), so its outline is the width it
+ * was given all round however it is sized; its fill under its outline. Drawn with the rest of the
+ * page's art everywhere, the 3D view too, so shapes lie on one another as they do on the page.
+ */
+export function ShapeArt({
+  el,
+  color,
+}: {
+  el: Pick<ShapeElement, "shape" | "x" | "y" | "w" | "h" | "rotate" | "color" | "filled" | "fill" | "outline" | "line">;
+  color: string;
+}) {
+  const width = shapeLine(el);
+  if (!el.filled && !width) return null;
+  return (
+    <path
+      data-shape={el.shape}
+      d={shapeOf(el.shape).path(el.w, el.h)}
+      transform={`translate(${el.x} ${el.y}) rotate(${el.rotate})`}
+      fill={el.filled ? (el.fill ?? color) : "none"}
+      stroke={width ? (el.color ?? color) : undefined}
+      strokeWidth={width || undefined}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  );
+}
+
 /** A sticker's or label's line on a face: its path, ink and width (mm), and where it sits. */
 export type InkLine = { d: string; color: string; width: number; x: number; y: number; rotate: number };
 
@@ -160,7 +189,8 @@ export type InkLine = { d: string; color: string; width: number; x: number; y: n
 export function inkLines(design: FaceDesign): InkLine[] {
   const ink = design.image ? "#FFFFFF" : inkOn(design.fill);
   return design.elements.flatMap((el): InkLine[] => {
-    if (el.kind === "text") return [];
+    // Shapes are drawn with the page's art, outlines and all.
+    if (el.kind === "text" || el.kind === "shape") return [];
     const paths = el.kind === "sticker" ? stickerOf(el.sticker).paths.map((d) => stretchPath(d, el.w, el.h)) : [labelOf(el.label).path(el.w, el.h)];
     const width = STICKER_LINE * Math.min(el.w, el.h);
     return paths.map((d) => ({ d, color: el.color ?? ink, width, x: el.x, y: el.y, rotate: el.rotate }));
@@ -220,6 +250,8 @@ export function FaceArt({
           {design.elements.map((el) =>
             el.kind === "sticker" ? (
               lines && <StickerArt key={el.id} el={el} color={ink} />
+            ) : el.kind === "shape" ? (
+              <ShapeArt key={el.id} el={el} color={ink} />
             ) : el.kind === "label" ? (
               <LabelArt key={el.id} el={el} color={ink} lines={lines} />
             ) : (
