@@ -2,7 +2,7 @@
 // (mm from the face's middle), the same frame the elements are stored in.
 
 import { artFrame, type Face, type Vec2 } from "./net";
-import { fontOf, newElementId, type FaceElement, type LabelElement, type PhotoPlace, type TextElement } from "./design";
+import { fontOf, newElementId, PHOTO_COVER, PHOTO_ID, type FaceDesign, type FaceElement, type LabelElement, type PhotoPlace, type TextElement } from "./design";
 import { labelOf } from "./labels";
 
 /** Smallest font size a resize can reach, in mm: still legible once printed. */
@@ -47,6 +47,22 @@ export function elementAt(elements: FaceElement[], at: Vec2): FaceElement | null
     if (Math.abs(x) <= w / 2 && Math.abs(y) <= h / 2) return el;
   }
   return null;
+}
+
+/**
+ * What a click at `at` picks on a page `size` across: the topmost element there, else the page's
+ * photo (`PHOTO_ID`) where it shows, else nothing.
+ */
+export function pickAt(page: Pick<FaceDesign, "elements" | "image" | "photo">, size: { w: number; h: number }, at: Vec2): string | null {
+  const el = elementAt(page.elements, at);
+  if (el) return el.id;
+  if (!page.image) return null;
+  const place = page.photo ?? PHOTO_COVER;
+  const { w, h } = photoBox(place, size);
+  const a = (-place.rotate * Math.PI) / 180;
+  const [dx, dy] = [at[0] - place.x, at[1] - place.y];
+  const [x, y] = [dx * Math.cos(a) - dy * Math.sin(a), dx * Math.sin(a) + dy * Math.cos(a)];
+  return Math.abs(x) <= w / 2 && Math.abs(y) <= h / 2 ? PHOTO_ID : null;
 }
 
 /** `text` broken into `lines` lines of about even length, at spaces. */

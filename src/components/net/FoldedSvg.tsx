@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { BLANK_FACE, shapeLine, type Design, type FaceDesign, type FaceElement, type ShapeElement } from "@/lib/design";
 import { depthOrder } from "@/lib/depthOrder";
-import { elementAt } from "@/lib/elements";
+import { pickAt } from "@/lib/elements";
 import { flattenPath } from "@/lib/flatten";
 import { apply, artFrame, camera, foldTransforms, mul, type Mat, type NetTemplate, type Vec2, type Vec3 } from "@/lib/net";
 import { LINE } from "@/lib/line";
@@ -293,15 +293,16 @@ export function FoldedSvg({
     return layers;
   };
 
-  /** The text or sticker under a click on a side: the click taken back through the perspective onto the face's upright frame. */
+  /** The element or photo under a click on a side: the click taken back through the perspective onto the face's upright frame. */
   const elementUnder = (face: NetTemplate["faces"][number], m: Mat, e: MouseEvent) => {
-    const elements = designOf(face.id).elements;
+    const page = designOf(face.id);
     const r = stage.current?.getBoundingClientRect();
-    if (!elements.length || !r) return undefined;
+    if ((!page.elements.length && !page.image) || !r) return undefined;
     const plane: Mat3 = [m[0], m[1], m[3], m[4], m[5], m[7], m[8], m[9], m[11]];
     const [x, y] = through(invert3(mul3(toPx, mul3(flipY, eyeAt.homography(plane)))), [e.clientX - r.left, e.clientY - r.top]);
-    const { cx, cy, rot } = artFrame(face);
-    return elementAt(elements, place([x - cx, y - cy], 0, 0, -rot))?.id;
+    const { cx, cy, rot, w, h } = artFrame(face);
+    // Its texts, stickers and shapes, or its photo: what shows there.
+    return pickAt(page, { w, h }, place([x - cx, y - cy], 0, 0, -rot)) ?? undefined;
   };
 
   /** Drawing units per px, so the measures keep one size on screen. */

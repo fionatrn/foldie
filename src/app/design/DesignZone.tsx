@@ -481,7 +481,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
     const kind = id === PHOTO_ID ? "photo" : onPage.elements.find((e) => e.id === id)?.kind;
     if (kind) setTool(kind === "photo" ? "photo" : TOOL_OF[kind]);
   };
-  /** A text or sticker clicked on the folded shape: the net lays flat, the page close up, with it picked to move or write in. */
+  /** A text, sticker or photo clicked on the folded shape: the net lays flat, the page close up, with it picked to move, write in or change. */
   const pickOnShape = (faceId: string, elementId: string) => {
     pickPage(faceId);
     pickElement(elementId, design[faceId] ?? BLANK_FACE);
