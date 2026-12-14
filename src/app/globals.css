@@ -20,6 +20,8 @@
   /* On a laptop, desktop or landscape iPad, the one vertical spacing of a page that fills the screen: screen edge to logo,
      logo to the cards, cards to the buttons along the bottom, those buttons to the screen edge. Tighter on a short screen. */
   --edge: clamp(24px, 3.5vh, 40px);
+  /* The margin left and right of such a page: the same as at the top on an iPad, a half more on a laptop. */
+  --side: var(--edge);
   --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='6' viewBox='0 0 24 6'%3E%3Cpath d='M0 3 Q6 0 12 3 T24 3' fill='none' stroke='%236A83A3' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 
@@ -36,6 +38,11 @@ html {
      (the layout's head script sets --vh-zoom: 1 where it does not). */
   --svh: calc(1svh / var(--vh-zoom, var(--zoom)));
   --vw: calc(1vw / var(--vh-zoom, var(--zoom)));
+}
+@media (min-width: 1280px) {
+  :root {
+    --side: calc(1.5 * var(--edge));
+  }
 }
 @media (min-width: 640px) {
   :root {

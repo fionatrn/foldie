@@ -29,7 +29,7 @@ export function SiteFooter() {
       </span>
 
       {/* Phone and tablet as drawn in Figma ("Footer · Phone", "Footer · iPad") */}
-      <div className="flex min-h-[calc(94px+0.687*var(--fs)+28px)] flex-col items-start px-6 pb-10 pt-14 max-lg:pb-6 max-sm:min-h-[299px] max-sm:pt-[26px] sm:px-16 lg:px-(--edge) sm:max-lg:min-h-[303px] sm:max-lg:px-10 sm:max-lg:pt-[30px]">
+      <div className="flex min-h-[calc(94px+0.687*var(--fs)+28px)] flex-col items-start px-6 pb-10 pt-14 max-lg:pb-6 max-sm:min-h-[299px] max-sm:pt-[26px] sm:px-16 lg:px-(--side) sm:max-lg:min-h-[303px] sm:max-lg:px-10 sm:max-lg:pt-[30px]">
         <div className="flex text-[20px] leading-[26px] max-sm:text-[18px] max-sm:leading-[24px] lg:gap-24">
           <ul className="space-y-3 max-sm:w-[178px] sm:max-lg:w-[226px]">
             {SITE.map((l) => (

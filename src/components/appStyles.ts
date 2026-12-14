@@ -6,7 +6,7 @@ export const appPage = "relative flex min-h-page flex-1 flex-col bg-[#F8F4EF] te
 
 /** The three-column grid under the top bar: tools left, the work in the middle, the folded shape right. */
 export const appGrid =
-  "grid w-full flex-1 gap-5 px-6 pb-6 pt-2 sm:px-10 lg:px-(--edge) sm:pb-[38px] sm:pt-[22px] lg:min-h-0 lg:pb-(--edge) lg:pt-[calc(var(--edge)-16px)] lg:grid-cols-[300px_minmax(0,1fr)_340px] lg:grid-rows-[minmax(0,1fr)]";
+  "grid w-full flex-1 gap-5 px-6 pb-6 pt-2 sm:px-10 lg:px-(--side) sm:pb-[38px] sm:pt-[22px] lg:min-h-0 lg:pb-(--edge) lg:pt-[calc(var(--edge)-16px)] lg:grid-cols-[300px_minmax(0,1fr)_340px] lg:grid-rows-[minmax(0,1fr)]";
 
 export const panel = "rounded-[16px] bg-white shadow-[0_18px_40px_-24px_rgba(58,56,54,0.35)]";
 
