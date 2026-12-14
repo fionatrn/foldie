@@ -24,6 +24,9 @@ function hexToHsv(hex: string): Hsv {
   return { h: (h * 60 + 360) % 360, s: max ? d / max : 0, v: max };
 }
 
+/** How wide the mixer is, in px. */
+export const PICKER_W = 248;
+
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
 
 /**
@@ -37,6 +40,7 @@ export function ColourPicker({
   onClose,
   onDelete,
   trigger,
+  at,
 }: {
   start: string;
   /** The button that opens the popup: pressing it is not a press outside. */
@@ -45,6 +49,8 @@ export function ColourPicker({
   onClose: () => void;
   /** Deletes the saved colour being changed. */
   onDelete?: () => void;
+  /** Where it opens in its row (px from the row's top left); left out, under the whole row. */
+  at?: { top: number; left: number } | null;
 }) {
   const [hsv, setHsv] = useState<Hsv>(() => hexToHsv(isHex(start) ? start : "#6A83A3"));
   const hex = hsvToHex(hsv);
@@ -78,7 +84,8 @@ export function ColourPicker({
       ref={root}
       role="dialog"
       aria-label={onDelete ? "Change a colour" : "Mix a colour"}
-      className={`${panel} absolute left-0 top-full z-20 mt-2 w-[248px] p-3.5 pt-11 ${text} motion-safe:animate-[pop_160ms_ease-out] origin-top-left`}
+      style={at ? { top: at.top, left: at.left, width: PICKER_W } : { width: PICKER_W }}
+      className={`${panel} absolute left-0 top-full z-20 mt-2 p-3.5 pt-11 ${text} motion-safe:animate-[pop_160ms_ease-out] origin-top-left`}
     >
       <button
         type="button"
