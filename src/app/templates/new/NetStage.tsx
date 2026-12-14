@@ -20,6 +20,7 @@ import {
   type Vec2,
   type Vec3,
 } from "@/lib/net";
+import { netPieces } from "@/lib/pieces";
 import { EYE_DISTANCE, perspective, type Mat3 } from "@/lib/perspective";
 import { cssBox } from "@/lib/zoom";
 
@@ -61,6 +62,11 @@ type Props = {
     corners: { at: Vec2; page: string }[];
     edges: { a: Vec2; b: Vec2; page: string }[];
   };
+  /** The whole piece that `page` is on moved `by` mm over the table; one drag undoes as one. */
+  onMovePiece: (page: string, by: Vec2, group: string) => void;
+  /** A piece just added, hanging on the pointer until a click sets it down (`onPlaced`). */
+  placing: string | null;
+  onPlaced: () => void;
 };
 
 /** Where the view starts: turned a little, looking down onto the base. */
@@ -85,6 +91,8 @@ const EDGE_SIDEWAYS = 24;
 const CORNER_SNAP = 10;
 /** Ctrl/⌘ or Alt held: a drag goes exactly where the pointer is, settling nowhere. */
 const freeHand = (e: { ctrlKey: boolean; metaKey: boolean; altKey: boolean }) => e.ctrlKey || e.metaKey || e.altKey;
+/** The table a loose piece stands on: the flat net's own plane. */
+const TABLE: Mat = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
 
 const LIGHT: Vec3 = (() => {
   const v: Vec3 = [0.35, 0.65, 0.75];
@@ -121,6 +129,8 @@ export function snapFold(deg: number, free = false) {
 /** An edge of a page, in mm on that page: what a dragged corner has settled against, lit up while it stays there. */
 type Glow = { page: string; a: Vec2; b: Vec2 };
 type Guide = { a: Vec2; b: Vec2; kind: "edge" | "line" | "grid"; glow?: Glow };
+/** A piece being moved over the table: where it stood when the drag began, on the ground (mm). */
+type PieceDrag = { piece: string; from: Vec2[] };
 /** A corner being dragged: whether it settled, on which page's plane, the grid there and the guides it settled on. */
 type CornerDrag = { snapped: boolean; page: string; at: Vec2; step: number; guides: Guide[]; free: boolean; glow: Glow[] };
 
@@ -170,7 +180,7 @@ type Press = {
   x: number;
   y: number;
   moved: boolean;
-  kind: "fold" | "turn" | "move" | "corner" | "edge";
+  kind: "fold" | "turn" | "move" | "corner" | "edge" | "piece";
   id?: string;
   spot?: Spot;
   /** The corner pressed, the page whose plane it is dragged in, and the new corner's edge when it is yet to be made. */
@@ -192,7 +202,34 @@ type Press = {
   /** The edges already glued to another when the fold drag began: the ones a fold brings together are the rest. */
   seams?: Set<string>;
   group: string;
+  /** A piece being moved: where the pointer was on the ground when the drag began, and how far it has moved the piece. */
+  ground?: { pointer: Vec2; moved: Vec2 };
 };
+
+/** The outline round `pts`, the way round they go. */
+function hull(pts: Vec2[]): Vec2[] {
+  const s = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (s.length < 3) return s;
+  const cross = (o: Vec2, a: Vec2, b: Vec2) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const half = (list: Vec2[]) => {
+    const out: Vec2[] = [];
+    for (const q of list) {
+      while (out.length >= 2 && cross(out[out.length - 2], out[out.length - 1], q) <= 0) out.pop();
+      out.push(q);
+    }
+    return out.slice(0, -1);
+  };
+  return [...half(s), ...half([...s].reverse())];
+}
+
+/** How far (px) the move handle floats above its piece, at its left. */
+const HANDLE_LIFT = 30;
+/** The table under every piece, as far as this many times the shape's size from its middle (short of the eye, at EYE_DISTANCE), fading out at its rim. */
+const TABLE_REACH = 3;
+/** The table's grid: its lines at least this many px apart, at most this many each way, each drawn in this many parts to fade. */
+const TABLE_PX = 28;
+const TABLE_LINES = 60;
+const TABLE_SEGS = 14;
 
 /**
  * The shape being built, folded, in the middle of the page. Click a page to pick it, drag it to fold it
@@ -219,6 +256,9 @@ export function NetStage(props: Props) {
     onMoveEdge,
     onInsertCorner,
     snapTargets,
+    onMovePiece,
+    placing,
+    onPlaced,
   } = props;
   const [view, setView] = useState(START);
   const svg = useRef<SVGSVGElement>(null);
@@ -229,7 +269,11 @@ export function NetStage(props: Props) {
   const live = sphere(net, transforms);
   /** While something is dragged, the framing holds still, so the shape does not swim under the pointer. */
   const [held, setHeld] = useState<{ mid: Vec3; radius: number } | null>(null);
-  const { mid, radius } = held ?? live;
+  /** While a new piece hangs on the pointer, the framing holds still too: as it was when the piece was added. */
+  const [frozen, setFrozen] = useState<{ id: string; mid: Vec3; radius: number } | null>(null);
+  if (placing && frozen?.id !== placing) setFrozen({ id: placing, ...live });
+  if (!placing && frozen) setFrozen(null);
+  const { mid, radius } = held ?? (placing && frozen?.id === placing ? frozen : live);
 
   const cam = camera(view.yaw, view.pitch);
   const eye = perspective(apply(cam, mid), radius * EYE_DISTANCE);
@@ -245,6 +289,21 @@ export function NetStage(props: Props) {
     const plane: Mat3 = [r[0], r[1], r[3], r[4], r[5], r[7], r[8], r[9], r[11]];
     return through(invert3(mul3(FLIP_Y, eye.homography(plane))), at);
   };
+  /** Where a piece stands on the table: its folded corners straight down onto the ground, the outline round them. */
+  const allPieces = netPieces(net);
+  const pieceOf = (page: string) => allPieces.find((p) => p.faces.includes(page));
+  const footprint = (page: string): Vec2[] =>
+    hull(
+      (pieceOf(page)?.faces ?? []).flatMap((id) => {
+        const face = net.faces.find((f) => f.id === id);
+        const m = transforms.get(id);
+        if (!face || !m) return [];
+        return face.points.map((p): Vec2 => {
+          const q = apply(m, [p[0], p[1], 0]);
+          return [q[0], q[1]];
+        });
+      }),
+    );
   /** The grid size on page `m` near `at`: the finest whose lines show at least GRID_PX apart. */
   const gridStep = (m: Mat, at: Vec2) => {
     const [a, b] = [project(m, at), project(m, [at[0] + 1, at[1]])];
@@ -267,12 +326,16 @@ export function NetStage(props: Props) {
   const box = [c[0] - half - view.pan[0], -c[1] - half - view.pan[1] - lower, half * 2, half * 2];
   /** Drawing units per px, for lines and handles that keep one size on screen. */
   const [unit, setUnit] = useState(1);
+  /** The stage's width over its height: the drawing shows that much more than `box` across (or down). */
+  const [aspect, setAspect] = useState(1);
   useEffect(() => {
     const el = svg.current;
     if (!el) return;
     const measure = () => {
       const r = cssBox(el);
-      if (r.width && r.height) setUnit((half * 2) / Math.min(r.width, r.height));
+      if (!r.width || !r.height) return;
+      setUnit((half * 2) / Math.min(r.width, r.height));
+      setAspect(r.width / r.height);
     };
     measure();
     if (typeof ResizeObserver === "undefined") return;
@@ -355,7 +418,18 @@ export function NetStage(props: Props) {
     const [cx, cy] = project(transforms.get(id)!, centroid(face.points));
     return [(at[0] - cx) / unit, (at[1] - cy) / unit];
   };
-  const [dragging, setDragging] = useState<{ deg: number; at: Vec2; meets: boolean; seams: Set<string> } | CornerDrag | null>(null);
+  const [dragging, setDragging] = useState<{ deg: number; at: Vec2; meets: boolean; seams: Set<string> } | CornerDrag | PieceDrag | null>(null);
+
+  /** A piece just added follows the pointer over the table, its middle under it. */
+  const follow = (x: number, y: number) => {
+    if (!placing) return;
+    const ring = footprint(placing);
+    if (!ring.length) return;
+    const [cx, cy] = centroid(ring);
+    const [px, py] = unproject(TABLE, toDrawing(x, y));
+    const by: Vec2 = [Math.round(px - cx), Math.round(py - cy)];
+    if (by[0] || by[1]) onMovePiece(placing, by, `place:${placing}`);
+  };
 
   const toDrawing = (x: number, y: number): Vec2 => {
     const m = svg.current?.getScreenCTM();
@@ -402,6 +476,12 @@ export function NetStage(props: Props) {
     if (e.pointerType === "mouse" && e.button !== 0 && e.button !== 1 && e.button !== 2) return;
     const el = e.target as Element;
     if (el.closest("[data-angle]")) return;
+    // A piece hanging on the pointer: a press sets it down there.
+    if (placing) {
+      follow(e.clientX, e.clientY);
+      onPlaced();
+      return;
+    }
     const base = {
       x: e.clientX,
       y: e.clientY,
@@ -411,6 +491,16 @@ export function NetStage(props: Props) {
       pan: view.pan,
       group: `${e.clientX},${e.clientY},${e.timeStamp}`,
     };
+    const handle = el.closest("[data-piece]");
+    if (handle) {
+      press.current = {
+        ...base,
+        kind: "piece",
+        id: handle.getAttribute("data-piece")!,
+        ground: { pointer: unproject(TABLE, toDrawing(e.clientX, e.clientY)), moved: [0, 0] },
+      };
+      return;
+    }
     const cornerEl = el.closest("[data-corner]");
     if (cornerEl) {
       press.current = {
@@ -469,7 +559,7 @@ export function NetStage(props: Props) {
 
   const onPointerMove = (e: PointerEvent<SVGSVGElement>) => {
     const p = press.current;
-    if (!p) return;
+    if (!p) return follow(e.clientX, e.clientY);
     const dx = e.clientX - p.x;
     const dy = e.clientY - p.y;
     if (!p.moved && Math.hypot(dx, dy) < SLOP) return;
@@ -477,7 +567,8 @@ export function NetStage(props: Props) {
       p.moved = true;
       e.currentTarget.setPointerCapture(e.pointerId);
       setHover(null);
-      if (p.kind === "fold" || p.kind === "corner" || p.kind === "edge") setHeld({ mid, radius });
+      if (p.kind === "fold" || p.kind === "corner" || p.kind === "edge" || p.kind === "piece") setHeld({ mid, radius });
+      if (p.kind === "piece" && p.id) setDragging({ piece: p.id, from: footprint(p.id) });
       // A corner or edge of a page not picked yet: grabbing it picks the page, so its grid and outline show.
       if ((p.kind === "corner" || p.kind === "edge") && p.page && !picked.includes(p.page)) onPick(p.page, false);
       if (p.kind === "corner" && p.insert !== undefined) p.point = onInsertCorner(p.page!, p.insert, `corner:${p.group}`);
@@ -490,6 +581,19 @@ export function NetStage(props: Props) {
           ? [(half[0][0] + half[1][0]) / 2, (half[0][1] + half[1][1]) / 2]
           : corners.find((c) => c.point === p.point && c.page === p.page)?.at;
       }
+    }
+    if (p.kind === "piece" && p.id && p.ground) {
+      // Over the table, a grid step at a time; Ctrl/⌘ for anywhere.
+      const now = unproject(TABLE, toDrawing(e.clientX, e.clientY));
+      const { pointer, moved } = p.ground;
+      const step = Math.min(10, gridStep(TABLE, now));
+      const snap = (v: number) => (freeHand(e) ? Math.round(v * 100) / 100 : Math.round(v / step) * step);
+      const to: Vec2 = [snap(now[0] - pointer[0]), snap(now[1] - pointer[1])];
+      if (to[0] !== moved[0] || to[1] !== moved[1]) {
+        p.ground.moved = to;
+        onMovePiece(p.id, [to[0] - moved[0], to[1] - moved[1]], `piece:${p.group}`);
+      }
+      return;
     }
     if (p.kind === "edge" && p.edge && p.page) {
       // Straight out from the edge, forwards or back, a grid step at a time; sideways only when pulled well off that line.
@@ -666,7 +770,7 @@ export function NetStage(props: Props) {
       });
     if (!p || p.moved) return;
     const add = e.shiftKey || e.ctrlKey || e.metaKey;
-    if (p.kind !== "corner" && !p.spot && p.id && !add && p.id !== net.root)
+    if (p.kind !== "corner" && p.kind !== "piece" && !p.spot && p.id && !add && p.id !== net.root)
       setAngle({
         id: p.id,
         off: offFrom(p.id, toDrawing(e.clientX, e.clientY)),
@@ -774,7 +878,7 @@ export function NetStage(props: Props) {
           ref={svg}
           viewBox={box.join(" ")}
           aria-label={`${net.name}, folded`}
-          className={`absolute inset-0 size-full touch-none select-none ${!dragging ? "cursor-grab" : "deg" in dragging ? "" : "cursor-move"}`}
+          className={`absolute inset-0 size-full touch-none select-none ${placing ? "cursor-default" : !dragging ? "cursor-grab" : "deg" in dragging ? "" : "cursor-move"}`}
           style={dragging && "deg" in dragging ? { cursor: CURSORS.turn } : undefined}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
@@ -782,6 +886,69 @@ export function NetStage(props: Props) {
           onPointerCancel={() => ((press.current = null), setHeld(null), setDragging(null))}
           onContextMenu={(e) => e.preventDefault()}
         >
+          {/* The table under everything: a grid of lines, fading out towards its rim and before the stage's edges. While a
+              page is picked or something on it is dragged, it all but goes, so that page's own grid is the one that shows. */}
+          {(() => {
+            const [bx, by, bw, bh] = box;
+            const [w, h] = [bw * Math.max(1, aspect), bh * Math.max(1, 1 / aspect)];
+            const [cx, cy] = [bx + bw / 2, by + bh / 2];
+            const reach = radius * TABLE_REACH;
+            const [ox, oy] = [mid[0], mid[1]];
+            // The finest step that shows at least TABLE_PX apart, and no more than TABLE_LINES lines each way.
+            const o0 = project(TABLE, [ox, oy]);
+            const [o1, o2] = [project(TABLE, [ox + 1, oy]), project(TABLE, [ox, oy + 1])];
+            const pxPerMm = Math.min(Math.hypot(o1[0] - o0[0], o1[1] - o0[1]), Math.hypot(o2[0] - o0[0], o2[1] - o0[1])) / unit;
+            const first = GRID_STEPS.find((g) => g * pxPerMm >= TABLE_PX) ?? GRID_STEPS.at(-1)!;
+            let step = first;
+            while ((reach * 2) / step > TABLE_LINES) step *= 2;
+            const segs: { a: Vec3; b: Vec3; o: number }[] = [];
+            const fade = (d: number) => Math.max(0, 1 - (d / reach) ** 2);
+            for (const axis of [0, 1]) {
+              for (let v = Math.ceil(((axis ? oy : ox) - reach) / step); v * step <= (axis ? oy : ox) + reach; v++) {
+                const at = v * step - (axis ? oy : ox);
+                const len = Math.sqrt(Math.max(0, reach * reach - at * at));
+                if (!len) continue;
+                for (let i = 0; i < TABLE_SEGS; i++) {
+                  const [t0, t1] = [-len + (2 * len * i) / TABLE_SEGS, -len + (2 * len * (i + 1)) / TABLE_SEGS];
+                  const along = (t: number): Vec2 => (axis ? [ox + t, oy + at] : [ox + at, oy + t]);
+                  segs.push({ a: project(TABLE, along(t0)), b: project(TABLE, along(t1)), o: fade(Math.hypot(at, (t0 + t1) / 2)) });
+                }
+              }
+            }
+            const editing = picked.length > 0 || (!!dragging && !("piece" in dragging));
+            return (
+              <>
+                <defs>
+                  <radialGradient
+                    id={`${clipKey}-stage`}
+                    gradientUnits="userSpaceOnUse"
+                    cx={cx}
+                    cy={cy}
+                    r={w / 2}
+                    gradientTransform={`translate(${cx} ${cy}) scale(1 ${h / w}) translate(${-cx} ${-cy})`}
+                  >
+                    <stop offset="0.7" stopColor="#FFFFFF" />
+                    <stop offset="1" stopColor="#000000" />
+                  </radialGradient>
+                  <mask id={`${clipKey}-stage-mask`} maskUnits="userSpaceOnUse" x={cx - w / 2} y={cy - h / 2} width={w} height={h}>
+                    <rect x={cx - w / 2} y={cy - h / 2} width={w} height={h} fill={`url(#${clipKey}-stage)`} />
+                  </mask>
+                </defs>
+                <g
+                  mask={`url(#${clipKey}-stage-mask)`}
+                  stroke="#6E6B67"
+                  strokeWidth={line * 0.6}
+                  pointerEvents="none"
+                  className="transition-opacity duration-200"
+                  opacity={editing ? 0.2 : 1}
+                >
+                  {segs.map((g, i) => (
+                    <line key={i} x1={g.a[0]} y1={g.a[1]} x2={g.b[0]} y2={g.b[1]} strokeOpacity={0.2 * g.o} />
+                  ))}
+                </g>
+              </>
+            );
+          })()}
           {layers.map(({ face, pts: p, front, light, label, piece, k, key, labelled, top }) => {
             const on = picked.includes(face.id);
             const root = face.id === net.root;
@@ -801,7 +968,7 @@ export function NetStage(props: Props) {
                   role="button"
                   aria-label={`Page ${labels.get(face.id)}`}
                   aria-pressed={on}
-                  data-tip={!on || root || dragging ? undefined : "Drag to fold · Ctrl for no snap"}
+                  data-tip={!on || root || dragging || placing ? undefined : "Drag to fold · Ctrl for no snap"}
                   className={!on || root ? "cursor-pointer" : undefined}
                   style={on && !root ? { cursor: CURSORS.turn } : undefined}
                 >
@@ -925,6 +1092,31 @@ export function NetStage(props: Props) {
             });
             return <g pointerEvents="none">{lines}</g>;
           })()}
+
+          {/* Where a moved piece stood when the drag began, and where a new one will be set down. */}
+          {dragging && "piece" in dragging && dragging.from.length > 2 && (
+            <polygon
+              points={pts(dragging.from.map((q) => project(TABLE, q)))}
+              fill="none"
+              stroke="#B5AFA7"
+              strokeWidth={line}
+              strokeDasharray={`${5 * unit} ${4 * unit}`}
+              strokeLinejoin="round"
+              pointerEvents="none"
+            />
+          )}
+          {placing && (
+            <polygon
+              points={pts(footprint(placing).map((q) => project(TABLE, q)))}
+              fill="#CFD9E4"
+              fillOpacity={0.35}
+              stroke="#6A83A3"
+              strokeWidth={line}
+              strokeDasharray={`${5 * unit} ${4 * unit}`}
+              strokeLinejoin="round"
+              pointerEvents="none"
+            />
+          )}
 
           {/* The picked edge, on top like a picked page's outline. */}
           {spots
@@ -1135,6 +1327,42 @@ export function NetStage(props: Props) {
                       °
                     </label>
                   </foreignObject>
+                </g>
+              );
+            })()}
+          {/* The picked page's piece, to move over the table: a handle floating above it, at its left. */}
+          {!placing &&
+            (!dragging || "piece" in dragging) &&
+            picked.length > 0 &&
+            (() => {
+              const page = dragging && "piece" in dragging ? dragging.piece : picked.at(-1)!;
+              const drawn = (pieceOf(page)?.faces ?? []).flatMap((id) => {
+                const face = net.faces.find((f) => f.id === id);
+                const m = transforms.get(id);
+                return face && m ? face.points.map((q) => project(m, q)) : [];
+              });
+              if (!drawn.length) return null;
+              const left = Math.min(...drawn.map((q) => q[0]));
+              const right = Math.max(...drawn.map((q) => q[0]));
+              const topY = Math.min(...drawn.map((q) => q[1]));
+              const [x, y] = [left + (right - left) * 0.2, topY - HANDLE_LIFT * unit];
+              const r = 15 * unit;
+              const moving = !!dragging;
+              return (
+                <g data-piece={page} role="button" aria-label="Move piece" data-tip={moving ? undefined : "Drag to move the piece"} className="cursor-move">
+                  <circle cx={x} cy={y + 2 * unit} r={r} fill="#3A3836" fillOpacity={0.08} pointerEvents="none" />
+                  <circle cx={x} cy={y} r={r} fill={moving ? "#6A83A3" : "#FFFFFF"} stroke={moving ? "#6A83A3" : "#D9D4CE"} strokeWidth={line} />
+                  <g
+                    transform={`translate(${x} ${y}) scale(${unit * 0.62})`}
+                    fill="none"
+                    stroke={moving ? "#FFFFFF" : "#3A3836"}
+                    strokeWidth={2.2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    pointerEvents="none"
+                  >
+                    <path d="M0 -11V11M-11 0H11M-3.5 -7.5L0 -11L3.5 -7.5M-3.5 7.5L0 11L3.5 7.5M-7.5 -3.5L-11 0L-7.5 3.5M7.5 -3.5L11 0L7.5 3.5" />
+                  </g>
                 </g>
               );
             })()}

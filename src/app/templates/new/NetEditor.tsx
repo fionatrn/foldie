@@ -16,7 +16,7 @@ import { TurnHint } from "@/components/TurnHint";
 import { iconStroke } from "@/lib/line";
 import { CUSTOM_NET_KEY, textOn, type Design } from "@/lib/design";
 import { classifyEdges, samePlane, seamEdges } from "@/lib/net";
-import { addPiece, netPieces } from "@/lib/pieces";
+import { addPiece, movePiece, netPieces } from "@/lib/pieces";
 import {
   cubeCustomNet,
   customToTemplate,
@@ -124,6 +124,20 @@ export function NetEditor() {
   };
   const setNet = (next: CustomNet, group?: string) => change(() => next, group);
 
+  /** A piece just added, hanging on the pointer until a click sets it down; Escape takes it away again. */
+  const [placing, setPlacing] = useState<string | null>(null);
+  const cancelPlacing = () => {
+    const h = history.current;
+    const was = h.past.at(-1);
+    if (was) {
+      h.past = h.past.slice(0, -1);
+      h.group = null;
+      keep(was);
+    }
+    setPlacing(null);
+    setPicked([]);
+  };
+
   const flash = (msg: string) => {
     if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
     setToast(msg);
@@ -207,7 +221,8 @@ export function NetEditor() {
         return;
       }
       if (e.key === "Escape") {
-        if (corner) setCorner(null);
+        if (placing) cancelPlacing();
+        else if (corner) setCorner(null);
         else if (edge) setEdge(null);
         else setPicked([]);
       } else if ((e.key === "Delete" || e.key === "Backspace") && (corner || cells.length)) {
@@ -416,6 +431,9 @@ export function NetEditor() {
             }}
             onMoveCorner={(point, to, group) => change((n) => ({ ...n, points: { ...n.points, [point]: to } }), group)}
             onMoveEdge={(a, b, toA, toB, group) => change((n) => ({ ...n, points: { ...n.points, [a]: toA, [b]: toB } }), group)}
+            onMovePiece={(page, by, group) => change((n) => movePiece(n, page, by), group)}
+            placing={placing}
+            onPlaced={() => setPlacing(null)}
             onInsertCorner={(page, edge, group) => {
               let point = "";
               change((n) => {
@@ -535,8 +553,9 @@ export function NetEditor() {
               data-tip="Add piece"
               onClick={() => {
                 const made = addPiece(net);
-                setNet(made.net);
+                setNet(made.net, `place:${made.id}`);
                 setPicked([made.id]);
+                setPlacing(made.id);
                 setCorner(null);
                 setEdge(null);
               }}

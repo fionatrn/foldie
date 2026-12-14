@@ -1,7 +1,7 @@
 // Nets of more than one piece: each piece is cut out on its own and folded around its own root page.
 
 import { foldTree, type NetTemplate, type Vec2 } from "./net";
-import { newId, type CustomNet } from "./templates";
+import { customToTemplate, newId, type CustomNet } from "./templates";
 
 export type Piece = { root: string; name: string; faces: string[] };
 
@@ -86,4 +86,13 @@ export function addPiece(net: CustomNet): { net: CustomNet; id: string } {
   });
   const id = newId("g");
   return { net: { ...net, points, pages: { ...net.pages, [id]: { corners, fold: 90 } } }, id };
+}
+
+/** A custom net with the whole piece that page `page` is on moved `by` mm: its corners, and no one else's. */
+export function movePiece(net: CustomNet, page: string, by: Vec2): CustomNet {
+  const piece = netPieces(customToTemplate(net)).find((p) => p.faces.includes(page));
+  const corners = new Set((piece?.faces ?? []).flatMap((f) => net.pages[f]?.corners ?? []));
+  const points = { ...net.points };
+  for (const c of corners) points[c] = [points[c][0] + by[0], points[c][1] + by[1]];
+  return { ...net, points };
 }

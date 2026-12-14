@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { apply, foldTransforms, type NetTemplate, type Vec2 } from "./net";
 import { DEFAULT_PAPER, fitScale, PAGE_MARGIN, SHEET_FOOT, smallestPaper } from "./paper";
-import { addPiece, inView, netPieces, pieceNet } from "./pieces";
+import { addPiece, inView, movePiece, netPieces, pieceNet } from "./pieces";
 import { printSheets } from "./sheets";
 import { cubeCustomNet, customToTemplate } from "./templates";
 
@@ -237,5 +237,24 @@ describe("inView", () => {
     const shown = inView(net, 0.3);
     expect(shown.faces.map((f) => f.id)).toEqual(["a", "b"]);
     expect(shown.tabs).toEqual([]);
+  });
+});
+
+describe("movePiece", () => {
+  it("moves every corner of one piece by the given mm, and nothing of the others", () => {
+    const { net, id } = addPiece(cubeCustomNet());
+    const moved = movePiece(net, id, [5, -3]);
+    for (const c of net.pages[id].corners) {
+      expect(moved.points[c]).toEqual([net.points[c][0] + 5, net.points[c][1] - 3]);
+    }
+    const others = Object.entries(net.pages).filter(([page]) => page !== id).flatMap(([, p]) => p.corners);
+    for (const c of others) expect(moved.points[c]).toEqual(net.points[c]);
+  });
+
+  it("moves the whole piece when given any page of it", () => {
+    const net = cubeCustomNet();
+    const [a, b] = Object.keys(net.pages);
+    const moved = movePiece(net, b, [10, 0]);
+    for (const c of net.pages[a].corners) expect(moved.points[c]).toEqual([net.points[c][0] + 10, net.points[c][1]]);
   });
 });
