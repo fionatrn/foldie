@@ -455,16 +455,16 @@ export function TextBar({
         <>
           <button type="button" aria-label="Bring forward" data-tip="Bring forward" disabled={!layer.forward} onClick={layer.forward} className={`${toggle(false)} disabled:pointer-events-none disabled:opacity-35`}>
             <Icon>
-              {/* The top one of two layers, filled. */}
-              <path d="M4 13.5l7 3.5 7-3.5" />
-              <path d="M11 4.5l7 3.5-7 3.5-7-3.5z" fill="currentColor" />
+              {/* Two cards, as Copy draws them: the front one filled. */}
+              <path d="M8.5 13.5h-2a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v2" />
+              <rect x="8.5" y="8.5" width="9" height="9" rx="2" fill="currentColor" />
             </Icon>
           </button>
           <button type="button" aria-label="Send backward" data-tip="Send backward" disabled={!layer.backward} onClick={layer.backward} className={`${toggle(false)} disabled:pointer-events-none disabled:opacity-35`}>
             <Icon>
-              {/* The bottom one of two layers, filled. */}
-              <path d="M11 10.5l7 3.5-7 3.5-7-3.5z" fill="currentColor" />
-              <path d="M4 8l7-3.5 7 3.5" />
+              {/* Two cards, as Copy draws them: the one behind filled, where it shows. */}
+              <path d="M6.5 4.5h5a2 2 0 0 1 2 2v2h-3a2 2 0 0 0-2 2v3h-2a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2z" fill="currentColor" />
+              <rect x="8.5" y="8.5" width="9" height="9" rx="2" />
             </Icon>
           </button>
           <Divider />
