@@ -321,7 +321,14 @@ export function TextBar({
             className={`${toggle(!!el.filled)} disabled:pointer-events-none`}
           >
             <Icon>
-              <path d="M11 4.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13Z" fill="currentColor" />
+              {/* A paint bucket, tipped, a drop running off its lip. */}
+              <g data-icon="bucket">
+                <path d="M10.5 4.5l6 6-5.8 5.8a1.6 1.6 0 0 1-2.3 0l-3.7-3.7a1.6 1.6 0 0 1 0-2.3z" />
+                <path d="M4.8 11.2h11.7" />
+                <path d="M8.5 2.5l2 2" />
+                <path d="M18.3 13.6s1.4 1.6 1.4 2.6a1.4 1.4 0 0 1-2.8 0c0-1 1.4-2.6 1.4-2.6z" fill="currentColor" />
+              </g>
+              {!el.filled && <path data-icon="off" d="M3.5 18.5l15-15" />}
             </Icon>
           </button>
           {el.filled &&
@@ -338,7 +345,8 @@ export function TextBar({
             className={`${toggle(el.outline !== false)} disabled:pointer-events-none`}
           >
             <Icon>
-              <path d="M11 4.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13Z" />
+              <rect data-icon="square" x="4.5" y="4.5" width="13" height="13" rx="2.5" />
+              {el.outline === false && <path data-icon="off" d="M3.5 18.5l15-15" />}
             </Icon>
           </button>
           {el.outline !== false && (
