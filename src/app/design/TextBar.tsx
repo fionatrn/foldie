@@ -111,6 +111,7 @@ export function TextBar({
   onPaste,
   onDuplicate,
   onDelete,
+  layer,
 }: {
   /** The picked text or sticker; none for the photo or the page. */
   el: FaceElement | null;
@@ -127,6 +128,8 @@ export function TextBar({
   onPaste?: () => void;
   onDuplicate?: () => void;
   onDelete?: () => void;
+  /** Moves the picked thing a layer up or down among the page's things; one left out is at the top or bottom already. */
+  layer?: { forward?: () => void; backward?: () => void };
 }) {
   const [open, setOpen] = useState<"font" | "ink" | "fill" | "line" | "corners" | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -325,7 +328,16 @@ export function TextBar({
             className={`${toggle(!!el.filled)} disabled:pointer-events-none`}
           >
             <Icon>
-              <path d="M11 4.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13Z" fill="currentColor" />
+              {/* A paint bucket, tipped, a drop running off its lip. */}
+              <g data-icon="bucket">
+                {/* Paint in its bottom, solid, as the drop is. */}
+                <path data-icon="paint" d="M5 11.2h10.8l-5.1 5.1a1.6 1.6 0 0 1-2.3 0l-3.7-3.7a1.6 1.6 0 0 1-.3-1.4z" fill="currentColor" stroke="none" />
+                <path d="M10.5 4.5l6 6-5.8 5.8a1.6 1.6 0 0 1-2.3 0l-3.7-3.7a1.6 1.6 0 0 1 0-2.3z" />
+                <path d="M4.8 11.2h11.7" />
+                <path d="M8.5 2.5l2 2" />
+                <path d="M18.3 13.6s1.4 1.6 1.4 2.6a1.4 1.4 0 0 1-2.8 0c0-1 1.4-2.6 1.4-2.6z" fill="currentColor" />
+              </g>
+              {!el.filled && <path data-icon="off" d="M3.5 18.5l15-15" />}
             </Icon>
           </button>
           {el.filled &&
@@ -342,7 +354,9 @@ export function TextBar({
             className={`${toggle(el.outline !== false)} disabled:pointer-events-none`}
           >
             <Icon>
-              <path d="M11 4.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13Z" />
+              {/* One brush stroke, a wave leaning forward: up high, down, and up again not as high. */}
+              <path data-icon="stroke" d="M4.25 15.82C8.17 3.17 12 3.17 11.53 9.69C11.05 16.2 14.59 14.29 17.75 7.77" />
+              {el.outline === false && <path data-icon="off" d="M3.5 18.5l15-15" />}
             </Icon>
           </button>
           {el.outline !== false && (
@@ -438,6 +452,25 @@ export function TextBar({
       )}
 
       <Divider />
+      {layer && (
+        <>
+          <button type="button" aria-label="Bring forward" data-tip="Bring forward" disabled={!layer.forward} onClick={layer.forward} className={`${toggle(false)} disabled:pointer-events-none disabled:opacity-35`}>
+            <Icon>
+              {/* Two cards, as Copy draws them: the front one filled. */}
+              <path d="M8.5 13.5h-2a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v2" />
+              <rect x="8.5" y="8.5" width="9" height="9" rx="2" fill="currentColor" />
+            </Icon>
+          </button>
+          <button type="button" aria-label="Send backward" data-tip="Send backward" disabled={!layer.backward} onClick={layer.backward} className={`${toggle(false)} disabled:pointer-events-none disabled:opacity-35`}>
+            <Icon>
+              {/* Two cards, as Copy draws them: the one behind filled, where it shows. */}
+              <path d="M6.5 4.5h5a2 2 0 0 1 2 2v2h-3a2 2 0 0 0-2 2v3h-2a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2z" fill="currentColor" />
+              <rect x="8.5" y="8.5" width="9" height="9" rx="2" />
+            </Icon>
+          </button>
+          <Divider />
+        </>
+      )}
       {edit}
     </div>
   );

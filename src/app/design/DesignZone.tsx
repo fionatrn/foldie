@@ -37,7 +37,7 @@ import {
   type ElementStyle,
   type TextLook,
 } from "@/lib/design";
-import { pasteElement } from "@/lib/elements";
+import { pasteElement, restack } from "@/lib/elements";
 import { editSaved, savedId } from "@/lib/finish";
 import { roomAround, sameRoom, type Room } from "@/lib/room";
 import type { Face } from "@/lib/net";
@@ -565,6 +565,9 @@ export function DesignZone({ at }: { at: DesignAt }) {
     update({ elements: [...current.elements, el] });
     setActive(el.id);
   };
+  /** Where the picked thing is among the page's things, bottom up. */
+  const layerAt = activeEl ? current.elements.indexOf(activeEl) : -1;
+  const moveLayer = (by: 1 | -1) => activeEl && update({ elements: restack(current.elements, activeEl.id, by) });
   /** Keeps the picked text, sticker or photo to paste, here or on another page, and puts a text's words on the system clipboard too. */
   const copyPicked = () => {
     const c = clipOf(current, active);
@@ -590,7 +593,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
     setConfirming(false);
     startOverButton.current?.focus();
   };
-  /** Every page blank and light beige, once the dialog has been answered with yes. */
+  /** Every page blank, plain white paper, once the dialog has been answered with yes. */
   const startOver = () => {
     setDesign(blankDesign(net.faces));
     setActive(null);
@@ -747,6 +750,14 @@ export function DesignZone({ at }: { at: DesignAt }) {
                 onPaste={clip ? pasteClip : undefined}
                 onDuplicate={activeEl ? duplicateElement : undefined}
                 onDelete={activeEl || photoPicked ? deletePicked : undefined}
+                layer={
+                  activeEl && current.elements.length > 1
+                    ? {
+                        forward: layerAt < current.elements.length - 1 ? () => moveLayer(1) : undefined,
+                        backward: layerAt > 0 ? () => moveLayer(-1) : undefined,
+                      }
+                    : undefined
+                }
               />
             )}
           </div>

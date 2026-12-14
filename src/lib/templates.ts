@@ -1,5 +1,6 @@
-import { AWNING_STRIPE, labelOn, stickerOn, textOn, type Design, type FaceDesign, type FaceElement, type FontId } from "./design";
+import { AWNING_STRIPE, labelOn, normalizeDesign, stickerOn, textOn, type Design, type FaceDesign, type FaceElement, type FontId } from "./design";
 import type { LabelId } from "./labels";
+import heartBox from "./examples/heart-box.json";
 import { PHOTO_BOOTH, photoBoothDesign } from "./photobooth";
 import { TICKET_DISPENSER, ticketDispenserDesign } from "./tickets";
 import { apply, artFrame, autoTabs, classifyEdges, foldTransforms, seamEdges, type Face, type Mat, type NetTemplate, type Vec2, type Vec3 } from "./net";
@@ -369,9 +370,6 @@ const MOSS = "#55704C";
 /** The cake slice's sponge and cream, and the chocolate its layers are drawn in. */
 const CREAM = "#F6E7D2";
 const COCOA = "#7A4E2D";
-/** The display box's dusty rose, and the deeper rose its bows and moons are drawn in. */
-const ROSE = "#ECD4CC";
-const ROSEWOOD = "#9A615B";
 /** Deep cherry, for the shop box's awning and its words. */
 const CHERRY = "#B23A48";
 
@@ -437,32 +435,6 @@ const EXAMPLE_SKETCHES: Record<string, Record<string, Sketch>> = {
     left: f(SAGE, "none", undefined, { stickers: [dab("fern", 0, -0.14, 0.9, 0, MOSS), dab("berries", 0, 0.3, 0.55, 0, MOSS)] }),
     right: f(SAGE, "leaves", undefined, { stickers: [dab("blossom", 0, 0, 0.6, 20)] }),
     base: f(SAGE, "leaves"),
-  },
-  "heart-box": {
-    // After the cut-out box: dusty rose, a fine rosewood line, bows, sparkles and a moon round the heart.
-    front: f(ROSE, "none", undefined, {
-      words: [{ text: "with love", y: 0.31, size: 0.13, font: "script", ink: ROSEWOOD }],
-      stickers: [
-        dab("bow", 0, -0.36, 0.3, 0, ROSEWOOD),
-        dab("sparkle", -0.38, -0.14, 0.12, 0, ROSEWOOD),
-        dab("sparkle", 0.38, 0.04, 0.1, 0, ROSEWOOD),
-        dab("sparkle", 0.34, -0.3, 0.1, 0, ROSEWOOD),
-        dab("moon", -0.36, 0.14, 0.13, -20, ROSEWOOD),
-        dab("sparkle", 0.3, 0.43, 0.08, 0, ROSEWOOD),
-      ],
-    }),
-    back: f(ROSE, "none", undefined, {
-      words: [{ text: "for you", size: 0.14, font: "script", ink: ROSEWOOD }],
-      stickers: [dab("wreath", 0, 0, 0.85, 0, ROSEWOOD)],
-    }),
-    lid: f(ROSE, "hearts", undefined, { stickers: [dab("bow", 0, 0, 0.55, 0, ROSEWOOD)] }),
-    base: f(ROSE, "hearts"),
-    left: f(ROSE, "none", undefined, {
-      stickers: [dab("sparkle", 0, -0.3, 0.4, 0, ROSEWOOD), dab("moon", 0, 0, 0.5, -15, ROSEWOOD), dab("sparkle", 0, 0.3, 0.35, 0, ROSEWOOD)],
-    }),
-    right: f(ROSE, "none", undefined, {
-      stickers: [dab("sparkle", 0, -0.3, 0.35, 0, ROSEWOOD), dab("bow", 0, 0, 0.55, 0, ROSEWOOD), dab("sparkle", 0, 0.3, 0.4, 0, ROSEWOOD)],
-    }),
   },
   "cake-box": {
     lid: f(PAPER, "none", undefined, {
@@ -566,6 +538,8 @@ function fromSketch(faces: Face[], sketch: Record<string, Sketch>): Design {
 
 export const EXAMPLE_DESIGNS: Record<string, Design> = {
   ...Object.fromEntries(Object.entries(EXAMPLE_SKETCHES).map(([slug, sketch]) => [slug, fromSketch(getTemplate(slug)?.faces ?? [], sketch)])),
+  // Fiona's own design, made in the design zone and kept as it was drawn.
+  "heart-box": normalizeDesign(heartBox, getTemplate("heart-box")?.faces ?? []),
   [PHOTO_BOOTH.slug]: photoBoothDesign(),
   [TICKET_DISPENSER.slug]: ticketDispenserDesign(),
 };

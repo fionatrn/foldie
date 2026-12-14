@@ -509,6 +509,23 @@ describe("design page: shapes", () => {
   const shape = (name: string) => within(surface()).getByRole("button", { name: `Shape: ${name}` });
   const shapeBar = () => screen.getByRole("toolbar", { name: "Shape" });
 
+  it("brings the picked thing a layer forward or sends it a layer back, no further than the top or the bottom", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addShape(user, "Circle");
+    await addShape(user, "Heart");
+    const order = () => [...surface().querySelectorAll("[data-face] path[data-shape]")].map((p) => p.getAttribute("data-shape"));
+    const button = (name: string) => within(shapeBar()).getByRole("button", { name });
+    expect(order()).toEqual(["circle", "heart"]);
+    // The heart, picked, is on top already.
+    expect(button("Bring forward")).toBeDisabled();
+    await user.click(button("Send backward"));
+    expect(order()).toEqual(["heart", "circle"]);
+    expect(button("Send backward")).toBeDisabled();
+    await user.click(button("Bring forward"));
+    expect(order()).toEqual(["circle", "heart"]);
+  });
+
   it("sits under Text in the rail, with shapes to pick from", async () => {
     const user = userEvent.setup();
     renderOnLid();
@@ -568,6 +585,25 @@ describe("design page: shapes", () => {
     await user.click(button("Outline")!);
     expect(drawn()).toHaveAttribute("stroke", "#6A83A3");
     expect(drawn()).toHaveAttribute("stroke-width", "0.7");
+  });
+
+  it("shows fill as a paint bucket and the outline as a brush stroke, each struck through while off", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addShape(user, "Heart");
+    const icon = (name: string) => within(shapeBar()).getByRole("button", { name }).querySelector("svg")!;
+    expect(icon("Filled").querySelector("[data-icon='bucket']")).not.toBeNull();
+    expect(icon("Outline").querySelector("[data-icon='stroke']")).not.toBeNull();
+    expect(icon("Filled").querySelector("[data-icon='off']")).not.toBeNull();
+    expect(icon("Outline").querySelector("[data-icon='off']")).toBeNull();
+    await user.click(within(shapeBar()).getByRole("button", { name: "Filled" }));
+    await user.click(within(shapeBar()).getByRole("button", { name: "Outline" }));
+    expect(icon("Filled").querySelector("[data-icon='off']")).toBeNull();
+    expect(icon("Outline").querySelector("[data-icon='off']")).not.toBeNull();
+    // The paint in the bucket is the icon's own ink, whatever the fill's colour.
+    await user.click(within(shapeBar()).getByRole("button", { name: "Fill colour" }));
+    await user.click(within(within(shapeBar()).getByRole("group", { name: "Fill colours" })).getByRole("button", { name: "Blush fill" }));
+    expect(icon("Filled").querySelector("[data-icon='paint']")).toHaveAttribute("fill", "currentColor");
   });
 
   it("sets the outline's width from the bar, and keeps it as the shape is sized and stretched", async () => {
@@ -1359,7 +1395,7 @@ describe("design page: starting over", () => {
     expect(within(surface()).getByRole("button", { name: "Text: your text" })).toBeInTheDocument();
   });
 
-  it("turns every page blank and light beige once it is confirmed", async () => {
+  it("turns every page blank, plain white paper as the Paper colour, once it is confirmed", async () => {
     const user = userEvent.setup();
     renderOnLid();
     await addText(user);
@@ -1368,6 +1404,8 @@ describe("design page: starting over", () => {
 
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(within(surface()).queryByRole("button", { name: "Text: your text" })).not.toBeInTheDocument();
+    await openTool(user, "Background");
+    expect(within(within(tools()).getByRole("group", { name: "Colours" })).getByRole("button", { name: "Paper" })).toHaveAttribute("aria-pressed", "true");
   });
 });
 
