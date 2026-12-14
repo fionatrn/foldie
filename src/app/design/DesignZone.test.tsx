@@ -1240,6 +1240,52 @@ describe("design page: tool rows", () => {
     expect(localStorage.getItem("foldie:colours")).toBeNull();
   });
 
+  it("picks a colour from the screen with the pipette where the browser has one", async () => {
+    const open = vi.fn().mockResolvedValue({ sRGBHex: "#2e7d5b" });
+    vi.stubGlobal("EyeDropper", class { open = open; });
+    try {
+      const user = userEvent.setup();
+      renderOnLid();
+      await user.click(within(tools()).getByRole("button", { name: "Mix your own colour" }));
+      const popup = screen.getByRole("dialog", { name: "Mix a colour" });
+      await user.click(within(popup).getByRole("button", { name: "Pick a colour" }));
+      expect(open).toHaveBeenCalled();
+      expect(within(popup).getByRole("textbox", { name: "Hex code" })).toHaveValue("#2E7D5B");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("picks a colour off the design with the pipette where the browser has none, and stays open", async () => {
+    const user = userEvent.setup();
+    renderOnLid(kept({ front: { fill: "#2E7D5B", pattern: "none", elements: [] } }));
+    const lid = heading().textContent;
+    await user.click(within(tools()).getByRole("button", { name: "Mix your own colour" }));
+    const popup = screen.getByRole("dialog", { name: "Mix a colour" });
+    const pipette = within(popup).getByRole("button", { name: "Pick a colour" });
+    await user.click(pipette);
+    expect(pipette).toHaveAttribute("aria-pressed", "true");
+
+    await user.click(page("Front").querySelector('polygon[fill="#2E7D5B"]')!);
+
+    expect(screen.getByRole("dialog", { name: "Mix a colour" })).toBe(popup);
+    expect(within(popup).getByRole("textbox", { name: "Hex code" })).toHaveValue("#2E7D5B");
+    expect(pipette).toHaveAttribute("aria-pressed", "false");
+    expect(heading().textContent).toBe(lid);
+  });
+
+  it("puts the pipette away on Escape, keeping the popup open", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await user.click(within(tools()).getByRole("button", { name: "Mix your own colour" }));
+    const popup = screen.getByRole("dialog", { name: "Mix a colour" });
+    const pipette = within(popup).getByRole("button", { name: "Pick a colour" });
+    await user.click(pipette);
+    await user.keyboard("{Escape}");
+    expect(pipette).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("dialog", { name: "Mix a colour" })).toBe(popup);
+  });
+
   it("closes the colour popup on Escape without saving", async () => {
     const user = userEvent.setup();
     renderOnLid();
