@@ -570,6 +570,21 @@ describe("design page: shapes", () => {
     expect(drawn()).toHaveAttribute("stroke-width", "0.7");
   });
 
+  it("shows fill as a paint bucket and the outline as a drawn square, each struck through while off", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addShape(user, "Heart");
+    const icon = (name: string) => within(shapeBar()).getByRole("button", { name }).querySelector("svg")!;
+    expect(icon("Filled").querySelector("[data-icon='bucket']")).not.toBeNull();
+    expect(icon("Outline").querySelector("[data-icon='square']")).not.toBeNull();
+    expect(icon("Filled").querySelector("[data-icon='off']")).not.toBeNull();
+    expect(icon("Outline").querySelector("[data-icon='off']")).toBeNull();
+    await user.click(within(shapeBar()).getByRole("button", { name: "Filled" }));
+    await user.click(within(shapeBar()).getByRole("button", { name: "Outline" }));
+    expect(icon("Filled").querySelector("[data-icon='off']")).toBeNull();
+    expect(icon("Outline").querySelector("[data-icon='off']")).not.toBeNull();
+  });
+
   it("sets the outline's width from the bar, and keeps it as the shape is sized and stretched", async () => {
     const user = userEvent.setup();
     renderOnLid();
