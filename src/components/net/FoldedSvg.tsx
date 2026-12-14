@@ -17,7 +17,7 @@ import { cm } from "@/lib/paper";
 import { windowOutline, windowPath } from "@/lib/windows";
 import { EYE_DISTANCE, perspective, type Mat3 } from "@/lib/perspective";
 import { shapeOf } from "@/lib/shapes";
-import { FaceArt, inkLines, pageInk } from "./FaceArt";
+import { FaceArt, inkLinesOf, pageInk, type InkLine } from "./FaceArt";
 
 type Props = {
   net: NetTemplate;
@@ -266,33 +266,41 @@ export function FoldedSvg({
   };
 
   /**
-   * A side's sticker and label lines, set in perspective but one width all the way along: laid
+   * Sticker and label lines on a side, set in perspective but one width all the way along: laid
    * on with the picture, a line across the slant would show thin and one along it thick.
    */
-  const linesOn = (face: NetTemplate["faces"][number], m: Mat) =>
-    inkLines(designOf(face.id)).map((l) => {
+  const linesOn = (face: NetTemplate["faces"][number], m: Mat, lines: InkLine[]) =>
+    lines.map((l) => {
       const { d, grow } = project(face, m, l.d, l.x, l.y, l.rotate);
-      return { d, color: l.color, width: l.width * grow };
+      return { d, color: l.color, width: l.width * grow, name: l.name };
     });
 
   /**
    * A side's art bottom up, in layers: the page and the elements on it, drawn as the side's picture,
-   * broken at each shape, which is set in perspective on its own as the stickers' lines are. Laid on
-   * with the picture, a shape's outline flickered between widths as the shape folded; this way the
-   * shapes keep one width and still lie between the rest exactly as they do on the page.
+   * broken at each shape and after each sticker's or label's line, which are set in perspective on
+   * their own. Laid on with the picture, a shape's outline flickered between widths as the shape
+   * folded; this way shapes and lines keep one width and still lie between the rest exactly as they
+   * do on the page, whatever kind is over or under what.
    */
   const layersOf = (design: FaceDesign) => {
-    const layers: ({ kind: "art"; ground: boolean; elements: FaceElement[] } | { kind: "shape"; el: ShapeElement })[] = [];
+    const layers: ({ kind: "art"; ground: boolean; elements: FaceElement[] } | { kind: "shape"; el: ShapeElement } | { kind: "lines"; lines: InkLine[] })[] = [];
+    const ink = pageInk(design);
     let run: FaceElement[] = [];
     const flush = () => {
       if (!layers.length || run.length) layers.push({ kind: "art", ground: !layers.length, elements: run });
       run = [];
     };
     for (const el of design.elements) {
-      if (el.kind !== "shape") run.push(el);
-      else {
+      if (el.kind === "shape") {
         flush();
         layers.push({ kind: "shape", el });
+        continue;
+      }
+      run.push(el);
+      const lines = inkLinesOf(el, ink);
+      if (lines.length) {
+        flush();
+        layers.push({ kind: "lines", lines });
       }
     }
     flush();
@@ -366,6 +374,26 @@ export function FoldedSvg({
                             />
                           </svg>
                         );
+                      if (layer.kind === "lines")
+                        return (
+                          <svg
+                            key={i}
+                            aria-hidden
+                            viewBox={`${c[0] - pad} ${c[1] - pad} ${box} ${box}`}
+                            overflow="visible"
+                            className="absolute inset-0 size-full"
+                            xmlns="http://www.w3.org/2000/svg"
+                          >
+                            <clipPath id={`${idPrefix}-${id}-${i}`}>
+                              <polygon points={poly} />
+                            </clipPath>
+                            <g clipPath={`url(#${idPrefix}-${id}-${i})`} fill="none" strokeLinecap="round" strokeLinejoin="round">
+                              {linesOn(face, m, layer.lines).map((l, j) => (
+                                <path key={j} data-ink={l.name} d={l.d} stroke={l.color} strokeWidth={l.width} />
+                              ))}
+                            </g>
+                          </svg>
+                        );
                       const { el } = layer;
                       const { d, grow } = project(face, m, shapeOf(el.shape).path(el.w, el.h, el.radius), el.x, el.y, el.rotate);
                       const ink = pageInk(designOf(face.id));
@@ -410,18 +438,6 @@ export function FoldedSvg({
                       className={onSelect ? "pointer-events-auto cursor-pointer" : undefined}
                     >
                       {!front && <polygon points={poly} fill={backs?.[face.id] ?? "#F3F1EE"} />}
-                      {art && (
-                        <>
-                          <clipPath id={`${idPrefix}-${id}-lines`}>
-                            <polygon points={poly} />
-                          </clipPath>
-                          <g clipPath={`url(#${idPrefix}-${id}-lines)`} fill="none" strokeLinecap="round" strokeLinejoin="round" visibility={size ? undefined : "hidden"}>
-                            {linesOn(face, m).map((l, i) => (
-                              <path key={i} d={l.d} stroke={l.color} strokeWidth={l.width} />
-                            ))}
-                          </g>
-                        </>
-                      )}
                       <polygon points={poly} fill="#3A3836" fillOpacity={(1 - light) * (front ? 0.26 : 0.16)} />
                       {/* The page being worked on stays clear; the rest fades back. */}
                       <polygon

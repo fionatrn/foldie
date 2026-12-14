@@ -1,4 +1,4 @@
-import { accentOn, AWNING_STRIPE, fontOf, inkOn, PHOTO_COVER, shapeLine, type FaceDesign, type LabelElement, type ShapeElement, type StickerElement, type TextElement } from "@/lib/design";
+import { accentOn, AWNING_STRIPE, fontOf, inkOn, PHOTO_COVER, shapeLine, type FaceDesign, type FaceElement, type LabelElement, type ShapeElement, type StickerElement, type TextElement } from "@/lib/design";
 import { labelText, photoBox, textBox } from "@/lib/elements";
 import { labelOf } from "@/lib/labels";
 import { artFrame, type Face, type Vec2 } from "@/lib/net";
@@ -116,6 +116,7 @@ function TextArt({ el, color }: { el: TextElement; color: string }) {
 export function StickerArt({ el, color, solidOnly }: { el: Pick<StickerElement, "sticker" | "x" | "y" | "w" | "h" | "rotate" | "color">; color: string; solidOnly?: boolean }) {
   return (
     <g
+      data-sticker={el.sticker}
       transform={`translate(${el.x} ${el.y}) rotate(${el.rotate})`}
       fill="none"
       stroke={el.color ?? color}
@@ -194,24 +195,28 @@ export function ShapeArt({
 /** The ink that reads on a page: white over a photo, else the one that suits its colour. */
 export const pageInk = (design: FaceDesign) => (design.image ? "#FFFFFF" : inkOn(design.fill));
 
-/** A sticker's or label's line on a face: its path, ink and width (mm), and where it sits. */
-export type InkLine = { d: string; color: string; width: number; x: number; y: number; rotate: number };
+/** A sticker's or label's line on a face: its path, ink and width (mm), where it sits, and which sticker or label it is. */
+export type InkLine = { d: string; color: string; width: number; x: number; y: number; rotate: number; name: string };
 
 /**
- * The lines of a face's stickers and labels, for drawing apart from the rest of its art
- * (`FaceArt` with `lines={false}`). Each sits in the face's upright frame (`artFrame`).
+ * The lines of one sticker or label on a page inked `ink`, for drawing apart from the rest of its
+ * art (`FaceArt` with `lines={false}`), in its place among the page's elements. Each sits in the
+ * face's upright frame (`artFrame`). A text or shape has none: it is drawn with the page's art.
  */
+export function inkLinesOf(el: FaceElement, ink: string): InkLine[] {
+  if (el.kind === "text" || el.kind === "shape") return [];
+  const paths = el.kind === "sticker" ? stickerOf(el.sticker).paths.map((d) => stretchPath(d, el.w, el.h)) : [labelOf(el.label).path(el.w, el.h)];
+  const width = stickerLine(el.w, el.h);
+  const name = el.kind === "sticker" ? el.sticker : el.label;
+  // Solid parts are painted with the picture, under what goes on after them.
+  const solid = el.kind === "sticker" ? [...solidParts(el.sticker), ...paperParts(el.sticker)] : [];
+  return paths.flatMap((d, i) => (solid.includes(i) ? [] : [{ d, color: el.color ?? ink, width, x: el.x, y: el.y, rotate: el.rotate, name }]));
+}
+
+/** The lines of all a face's stickers and labels, bottom up. */
 export function inkLines(design: FaceDesign): InkLine[] {
   const ink = pageInk(design);
-  return design.elements.flatMap((el): InkLine[] => {
-    // Shapes are drawn with the page's art, outlines and all.
-    if (el.kind === "text" || el.kind === "shape") return [];
-    const paths = el.kind === "sticker" ? stickerOf(el.sticker).paths.map((d) => stretchPath(d, el.w, el.h)) : [labelOf(el.label).path(el.w, el.h)];
-    const width = stickerLine(el.w, el.h);
-    // Solid parts are painted with the picture, under what goes on after them.
-    const solid = el.kind === "sticker" ? [...solidParts(el.sticker), ...paperParts(el.sticker)] : [];
-    return paths.flatMap((d, i) => (solid.includes(i) ? [] : [{ d, color: el.color ?? ink, width, x: el.x, y: el.y, rotate: el.rotate }]));
-  });
+  return design.elements.flatMap((el) => inkLinesOf(el, ink));
 }
 
 /**
