@@ -354,7 +354,8 @@ export function TextBar({
             className={`${toggle(el.outline !== false)} disabled:pointer-events-none`}
           >
             <Icon>
-              <rect data-icon="square" x="4.5" y="4.5" width="13" height="13" rx="2.5" />
+              {/* One brush stroke, a wave leaning forward: up high, down, and up again not as high. */}
+              <path data-icon="stroke" d="M4.25 15.82C8.17 3.17 12 3.17 11.53 9.69C11.05 16.2 14.59 14.29 17.75 7.77" />
               {el.outline === false && <path data-icon="off" d="M3.5 18.5l15-15" />}
             </Icon>
           </button>
