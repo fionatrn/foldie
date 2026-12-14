@@ -150,14 +150,23 @@ export const SAVED_PREFIX = "my-";
 export const savedSlug = (id: string) => `${SAVED_PREFIX}${id}`;
 export const savedId = (slug: string) => (slug.startsWith(SAVED_PREFIX) ? slug.slice(SAVED_PREFIX.length) : null);
 
+/** A saved template as read from storage or a file; null where it is not one. */
+export function readSavedTemplate(s: unknown): SavedTemplate | null {
+  if (!s || typeof s !== "object") return null;
+  const t = s as Record<string, unknown>;
+  const net = readCustomNet(t.net);
+  if (!net || typeof t.id !== "string") return null;
+  const list = <T,>(v: unknown) => (Array.isArray(v) ? (v as T[]) : []);
+  return { id: t.id, net: { ...net, name: net.name.slice(0, NAME_MAX) }, tabs: list(t.tabs), sides: (t.sides as CutSides) ?? {}, windows: list(t.windows), lines: list(t.lines), profiles: list(t.profiles), saved: Number(t.saved) || 0 };
+}
+
 function readSaved(raw: string | null): SavedTemplate[] {
   try {
     const list = JSON.parse(raw ?? "[]");
     if (!Array.isArray(list)) return [];
     return list.flatMap((s) => {
-      const net = readCustomNet(s?.net);
-      if (!net || typeof s.id !== "string") return [];
-      return [{ id: s.id, net: { ...net, name: net.name.slice(0, NAME_MAX) }, tabs: Array.isArray(s.tabs) ? s.tabs : [], sides: s.sides ?? {}, windows: Array.isArray(s.windows) ? s.windows : [], lines: Array.isArray(s.lines) ? s.lines : [], profiles: Array.isArray(s.profiles) ? s.profiles : [], saved: Number(s.saved) || 0 }];
+      const t = readSavedTemplate(s);
+      return t ? [t] : [];
     });
   } catch {
     return [];
