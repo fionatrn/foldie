@@ -23,11 +23,11 @@ describe("templates page", () => {
     window.location.hash = "";
   });
 
-  it("shows the templates, in Figma order and then the boxes, on the first shelf", () => {
+  it("shows the templates on the first shelf: the cube, then the newest first", () => {
     render(<TemplatesPage />);
     expect(screen.getByRole("tab", { name: "Templates" })).toHaveAttribute("aria-selected", "true");
     const choices = within(screen.getByRole("tabpanel")).getAllByRole("button");
-    const names = ["Cube", "Gift box", "Little house", "Pyramid", "Tent card", "Tea box", "Heart box", "Cake box", "Cake slice", "Display box", "Shop box", "Photo booth", "Ticket dispenser"];
+    const names = ["Cube", "Ticket dispenser", "Photo booth", "Shop box", "Display box", "Cake slice", "Cake box", "Heart box", "Tea box", "Little house"];
     expect(choices).toHaveLength(names.length);
     names.forEach((name, i) => expect(choices[i]).toHaveAccessibleName(name));
     expect(screen.queryByRole("link", { name: /create your own/i })).toBeNull();
@@ -147,14 +147,14 @@ describe("templates page", () => {
     render(<TemplatesPage />);
     expect(screen.getByRole("link", { name: /design it/i })).toHaveAttribute("href", "/design/new/cube");
 
-    await user.click(within(grid()).getByRole("button", { name: "Gift box" }));
+    await user.click(within(grid()).getByRole("button", { name: "Tea box" }));
 
-    expect(within(grid()).getByRole("button", { name: "Gift box" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(grid()).getByRole("button", { name: "Tea box" })).toHaveAttribute("aria-pressed", "true");
     expect(within(grid()).getByRole("button", { name: "Cube" })).toHaveAttribute("aria-pressed", "false");
     const info = screen.getByRole("complementary", { name: "Selected template" });
-    expect(within(info).getByRole("heading", { level: 2 })).toHaveTextContent("Gift box");
+    expect(within(info).getByRole("heading", { level: 2 })).toHaveTextContent("Tea box");
     expect(within(info).queryByText("Size")).toBeNull();
-    expect(screen.getByRole("link", { name: /design it/i })).toHaveAttribute("href", "/design/new/gift-box");
+    expect(screen.getByRole("link", { name: /design it/i })).toHaveAttribute("href", "/design/new/tea-box");
   });
 
   it("starts a design on a template straight away on a double-click", async () => {
@@ -175,8 +175,8 @@ describe("templates page", () => {
     expect(within(progress).getByRole("link", { name: /design/i })).toHaveAttribute("href", "/design/new/cube");
     expect(within(progress).queryByRole("link", { name: /print/i })).toBeNull();
 
-    await user.click(within(grid()).getByRole("button", { name: "Pyramid" }));
-    expect(within(progress).getByRole("link", { name: /design/i })).toHaveAttribute("href", "/design/new/pyramid");
+    await user.click(within(grid()).getByRole("button", { name: "Heart box" }));
+    expect(within(progress).getByRole("link", { name: /design/i })).toHaveAttribute("href", "/design/new/heart-box");
   });
 
   it("shows the selected template folded, with a flat-to-folded slider", async () => {
@@ -186,8 +186,8 @@ describe("templates page", () => {
     expect(within(folded).getByRole("img", { name: "Cube, folded" })).toBeInTheDocument();
     expect(within(folded).getByRole("slider", { name: "Fold progress" })).toHaveValue("1");
 
-    await user.click(within(grid()).getByRole("button", { name: "Pyramid" }));
-    expect(within(folded).getByRole("img", { name: "Pyramid, folded" })).toBeInTheDocument();
+    await user.click(within(grid()).getByRole("button", { name: "Heart box" }));
+    expect(within(folded).getByRole("img", { name: "Heart box, folded" })).toBeInTheDocument();
   });
 
   it("hints that the folded shape can be turned until you turn it", async () => {

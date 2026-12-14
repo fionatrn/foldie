@@ -287,3 +287,12 @@ describe("the shop box", () => {
     expect(fitsA4("shop-box")).toBe(true);
   });
 });
+
+describe("templates taken off the shelf", () => {
+  it("still open designs made from them, but are not offered", () => {
+    for (const slug of ["gift-box", "pyramid", "tent-card"]) {
+      expect(getTemplate(slug)?.slug).toBe(slug);
+      expect(TEMPLATES.some((t) => t.slug === slug)).toBe(false);
+    }
+  });
+});

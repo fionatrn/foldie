@@ -315,24 +315,29 @@ function prism(len: number, a: number): NetTemplate {
   };
 }
 
+/** The templates on the shelf: the cube first, then the newest first. */
 export const TEMPLATES: NetTemplate[] = [
   box("cube", "Cube", "Six equal squares. The classic photo cube.", 50, 50, 50),
-  box("gift-box", "Gift box", "A flat rectangular box for small presents.", 70, 45, 30),
+  TICKET_DISPENSER,
+  PHOTO_BOOTH,
+  shopBox(7 * AWNING_STRIPE, 34, 80),
+  tuckBox("display-box", "Display box", "A tall carton with an arched window.", [54, 34, 100], { shape: "arch", size: 0.6, y: 0.5 }),
+  cakeSlice(95, 40, 40),
+  cakeBox(80, 40),
+  tuckBox("heart-box", "Heart box", "A tall carton with a heart window.", [54, 34, 100], { shape: "heart", size: 0.62, y: 0.46 }),
+  tuckBox("tea-box", "Tea box", "A tall carton with a tuck flap at each end.", [54, 34, 100]),
   house(56, 48, 40, 26),
+];
+
+/** Taken off the shelf, but still there for designs already made from them. */
+const RETIRED: NetTemplate[] = [
+  box("gift-box", "Gift box", "A flat rectangular box for small presents.", 70, 45, 30),
   pyramid(60, 58),
   prism(96, 42),
-  tuckBox("tea-box", "Tea box", "A tall carton with a tuck flap at each end.", [54, 34, 100]),
-  tuckBox("heart-box", "Heart box", "A tall carton with a heart window.", [54, 34, 100], { shape: "heart", size: 0.62, y: 0.46 }),
-  cakeBox(80, 40),
-  cakeSlice(95, 40, 40),
-  tuckBox("display-box", "Display box", "A tall carton with an arched window.", [54, 34, 100], { shape: "arch", size: 0.6, y: 0.5 }),
-  shopBox(7 * AWNING_STRIPE, 34, 80),
-  PHOTO_BOOTH,
-  TICKET_DISPENSER,
 ];
 
 export function getTemplate(slug: string) {
-  return TEMPLATES.find((t) => t.slug === slug);
+  return TEMPLATES.find((t) => t.slug === slug) ?? RETIRED.find((t) => t.slug === slug);
 }
 
 // ---------------------------------------------------------------------------
