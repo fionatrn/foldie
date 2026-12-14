@@ -78,9 +78,6 @@ export function newLine(face: Face, id: string): InnerLine {
   };
 }
 
-/** The second colour printers mark creases in, apart from the cuts. */
-export const CREASE_RED = "#E4002B";
-
 /**
  * How a kind of line is drawn: cut-like ones (slit, perforation, half cut) in the cut's ink, a crease as a fold.
  * `dash` is in mm on the print sheet; null is a solid line.
