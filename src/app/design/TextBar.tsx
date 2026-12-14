@@ -330,12 +330,12 @@ export function TextBar({
             <Icon>
               {/* A paint bucket, tipped, a drop running off its lip. */}
               <g data-icon="bucket">
-                {/* Filled, the paint in it and the drop are the fill's colour. */}
-                {el.filled && <path data-icon="paint" d="M5 11.2h10.8l-5.1 5.1a1.6 1.6 0 0 1-2.3 0l-3.7-3.7a1.6 1.6 0 0 1-.3-1.4z" fill={el.fill ?? "currentColor"} stroke="none" />}
+                {/* Paint in its bottom, solid, as the drop is. */}
+                <path data-icon="paint" d="M5 11.2h10.8l-5.1 5.1a1.6 1.6 0 0 1-2.3 0l-3.7-3.7a1.6 1.6 0 0 1-.3-1.4z" fill="currentColor" stroke="none" />
                 <path d="M10.5 4.5l6 6-5.8 5.8a1.6 1.6 0 0 1-2.3 0l-3.7-3.7a1.6 1.6 0 0 1 0-2.3z" />
                 <path d="M4.8 11.2h11.7" />
                 <path d="M8.5 2.5l2 2" />
-                <path d="M18.3 13.6s1.4 1.6 1.4 2.6a1.4 1.4 0 0 1-2.8 0c0-1 1.4-2.6 1.4-2.6z" fill={(el.filled && el.fill) || "currentColor"} />
+                <path d="M18.3 13.6s1.4 1.6 1.4 2.6a1.4 1.4 0 0 1-2.8 0c0-1 1.4-2.6 1.4-2.6z" fill="currentColor" />
               </g>
               {!el.filled && <path data-icon="off" d="M3.5 18.5l15-15" />}
             </Icon>
