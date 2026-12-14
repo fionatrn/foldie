@@ -28,7 +28,8 @@ html {
 }
 
 /* foldie's own cursors (components/cursors.ts, set on :root by the layout) in place of the system's,
-   so they look the same everywhere; each falls back to the system's own. The plain arrow stays the system's. */
+   so they look the same everywhere; each falls back to the system's own. */
+@utility cursor-default { cursor: var(--cursor-default, default); }
 @utility cursor-pointer { cursor: var(--cursor-pointer, pointer); }
 @utility cursor-grab { cursor: var(--cursor-grab, grab); }
 @utility cursor-grabbing { cursor: var(--cursor-grabbing, grabbing); }
@@ -42,9 +43,23 @@ html {
 @utility cursor-nesw-resize { cursor: var(--cursor-nesw-resize, nesw-resize); }
 
 @layer base {
+  html {
+    cursor: var(--cursor-default, default);
+  }
+  /* Browsers give buttons and other controls the system's arrow of their own: everything clickable shows the hand. */
   a[href],
-  summary {
+  summary,
+  button,
+  select,
+  [role="button"],
+  input:is([type="button"], [type="checkbox"], [type="color"], [type="file"], [type="image"], [type="radio"], [type="range"], [type="reset"], [type="submit"]) {
     cursor: var(--cursor-pointer, pointer);
+  }
+  label {
+    cursor: var(--cursor-default, default);
+  }
+  :is(button, select, input):disabled {
+    cursor: var(--cursor-default, default);
   }
   textarea,
   [contenteditable="true"],
@@ -123,7 +138,7 @@ body {
   border-radius: 999px;
   background: #fff;
   border: var(--line) solid var(--color-dusk);
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .foldie-range::-moz-range-thumb {
   width: 16px;
@@ -131,7 +146,7 @@ body {
   border-radius: 999px;
   background: #fff;
   border: var(--line) solid var(--color-dusk);
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 
 /* Highlighted text keeps its own colour on a blush-pink marker (from the Figma folded examples).
