@@ -189,7 +189,7 @@ describe("the example designs", () => {
     expect(["front", "back", "lid"].map((f) => texts(f).includes("Sweethearts"))).toEqual([true, true, true]);
     expect(texts("back")).toEqual(expect.arrayContaining([expect.stringMatching(/^To:/), expect.stringMatching(/^From:/)]));
     expect(texts("front")).toContain("LOVE \nYA");
-    expect([heart.lid.fill, heart.base.fill, heart.front.fill, heart.left.fill]).toEqual(["#D21C32", "#D21C32", "#F8F4EF", "#F4B6C4"]);
+    expect([heart.lid.fill, heart.base.fill, heart.front.fill, heart.back.fill, heart.left.fill]).toEqual(["#D21C32", "#D21C32", "#FFFFFF", "#FFFFFF", "#F4B6C4"]);
     expect(heart.front.elements.filter((e) => e.kind === "shape" && e.shape === "heart")).toHaveLength(4);
   });
 
