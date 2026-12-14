@@ -1,0 +1,54 @@
+{
+  "lid": {
+    "fill": "#D21C32",
+    "pattern": "none",
+    "elements": [
+      {"id": "lid-0", "kind": "text", "text": "Sweethearts", "x": -0.33, "y": 0.07, "size": 8.81, "rotate": 0, "font": "script", "color": "#FFFFFF"}
+    ]
+  },
+  "front": {
+    "fill": "#F8F4EF",
+    "pattern": "none",
+    "elements": [
+      {"id": "front-0", "kind": "shape", "shape": "square", "x": 0.04, "y": -29.23, "w": 46.79, "h": 33.43, "rotate": 0, "filled": true, "fill": "#D21C32", "color": "#D21C32"},
+      {"id": "front-1", "kind": "shape", "shape": "square", "x": -0.27, "y": 19.91, "w": 46.79, "h": 52.14, "rotate": 0, "filled": true, "fill": "#F4B6C4", "color": "#F4B6C4"},
+      {"id": "front-2", "kind": "shape", "shape": "heart", "x": -0.38, "y": -3.39, "w": 66.64, "h": 52.33, "rotate": 0, "color": "#FFFFFF", "filled": true, "fill": "#FFFFFF"},
+      {"id": "front-3", "kind": "shape", "shape": "heart", "x": -0.29, "y": -3.39, "w": 48.83, "h": 43.85, "rotate": 0, "color": "#D21C32", "filled": true, "fill": "#D21C32"},
+      {"id": "front-4", "kind": "text", "text": "Sweethearts", "x": -0.33, "y": -35.26, "size": 8.81, "rotate": 0, "font": "script", "color": "#FFFFFF"},
+      {"id": "front-5", "kind": "shape", "shape": "heart", "x": 11.14, "y": 38.31, "w": 9.26, "h": 9.43, "rotate": 12, "color": "#D21C32", "filled": true, "fill": "#D21C32", "outline": false},
+      {"id": "front-6", "kind": "shape", "shape": "heart", "x": 17.12, "y": 29.52, "w": 6.42, "h": 6.54, "rotate": -21, "color": "#D21C32", "filled": true, "fill": "#D21C32", "outline": false},
+      {"id": "front-7", "kind": "text", "text": "LOVE \nYA", "x": 11.39, "y": 38.26, "size": 2.81, "rotate": 10, "font": "round", "color": "#FFFFFF", "bold": true}
+    ]
+  },
+  "back": {
+    "fill": "#F8F4EF",
+    "pattern": "none",
+    "elements": [
+      {"id": "back-0", "kind": "shape", "shape": "square", "x": 0.04, "y": -29.23, "w": 46.79, "h": 33.43, "rotate": 0, "filled": true, "fill": "#D21C32", "color": "#D21C32"},
+      {"id": "back-1", "kind": "shape", "shape": "square", "x": -0.27, "y": 19.91, "w": 46.79, "h": 52.14, "rotate": 0, "filled": true, "fill": "#F4B6C4", "color": "#F4B6C4"},
+      {"id": "back-2", "kind": "shape", "shape": "heart", "x": -0.38, "y": -3.39, "w": 66.64, "h": 52.33, "rotate": 0, "color": "#FFFFFF", "filled": true, "fill": "#FFFFFF"},
+      {"id": "back-3", "kind": "shape", "shape": "heart", "x": -0.43, "y": -2.79, "w": 48.83, "h": 43.85, "rotate": 0, "color": "#D21C32", "filled": true, "fill": "#D21C32"},
+      {"id": "back-4", "kind": "text", "text": "Sweethearts", "x": -0.33, "y": -35.26, "size": 8.81, "rotate": 0, "font": "script", "color": "#FFFFFF"},
+      {"id": "back-5", "kind": "shape", "shape": "heart", "x": -0.57, "y": -2.19, "w": 34.18, "h": 33.5, "rotate": 0, "color": "#FFFFFF", "filled": true, "fill": "#FFFFFF"},
+      {"id": "back-6", "kind": "text", "text": "To: ________________", "x": -1.38, "y": -7.86, "size": 3.9, "rotate": 0, "font": "script", "color": "#D21C32"},
+      {"id": "back-7", "kind": "text", "text": "From: _____________", "x": -1.51, "y": -1.53, "size": 3.73, "rotate": 0, "font": "script", "color": "#D21C32"},
+      {"id": "back-8", "kind": "shape", "shape": "heart", "x": -9.05, "y": 37.08, "w": 9.26, "h": 9.43, "rotate": 12, "color": "#D21C32", "filled": true, "fill": "#D21C32", "outline": false},
+      {"id": "back-9", "kind": "shape", "shape": "heart", "x": -16.11, "y": 27.06, "w": 6.42, "h": 6.54, "rotate": -21, "color": "#D21C32", "filled": true, "fill": "#D21C32", "outline": false}
+    ]
+  },
+  "left": {
+    "fill": "#F4B6C4",
+    "pattern": "none",
+    "elements": []
+  },
+  "right": {
+    "fill": "#F4B6C4",
+    "pattern": "none",
+    "elements": []
+  },
+  "base": {
+    "fill": "#D21C32",
+    "pattern": "none",
+    "elements": []
+  }
+}
