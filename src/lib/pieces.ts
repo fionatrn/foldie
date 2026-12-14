@@ -42,6 +42,25 @@ export function pieceNet(net: NetTemplate, root: string): NetTemplate {
   };
 }
 
+/** What of `net` shows folded `progress` of the way: all of it flat; once folding, all but its flat-only pieces. */
+export function inView(net: NetTemplate, progress: number): NetTemplate {
+  const flat = new Set(net.pieces?.filter((p) => p.flatOnly).map((p) => p.root));
+  if (progress <= 0 || !flat.size) return net;
+  const gone = new Set(netPieces(net).flatMap((p) => (flat.has(p.root) ? p.faces : [])));
+  const kept = <T extends { face: string }>(list?: T[]) => list && list.filter((x) => !gone.has(x.face));
+  return {
+    ...net,
+    faces: net.faces.filter((f) => !gone.has(f.id)),
+    tabs: kept(net.tabs)!,
+    slots: kept(net.slots),
+    windows: kept(net.windows),
+    lines: kept(net.lines),
+    profiles: kept(net.profiles),
+    locks: kept(net.locks),
+    pieces: net.pieces?.filter((p) => !flat.has(p.root)),
+  };
+}
+
 /** Room (mm) between a custom net and a piece added beside it. */
 const BESIDE = 20;
 

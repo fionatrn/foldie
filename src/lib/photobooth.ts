@@ -15,8 +15,8 @@ const rect = (x: number, y: number, w: number, h: number): Vec2[] => [
 ];
 // rect edges: 0 top, 1 right, 2 bottom, 3 left
 
-// The booth: 8 cm wide, 3.8 deep, 6.4 tall, the sign 1.8 cm over the roof and 1 cm deep.
-const W = 80;
+// The booth: 7 cm wide, 3.8 deep, 6.4 tall, the sign 1.8 cm over the roof and 1 cm deep.
+const W = 70;
 const D = 38;
 const H = 64;
 const SIGN = { h: 18, d: 10 };
@@ -28,11 +28,11 @@ const FRONT: Vec2 = [D + W / 2, Y + H / 2];
 const onFront = (x: number, y: number): Vec2 => [FRONT[0] + x, FRONT[1] + y];
 
 /** Where the photo strip comes out: a slit on the front, its middle and width. */
-const SLOT = { x: -18, y: 8, w: 26 };
+const SLOT = { x: -13, y: 8, w: 26 };
 /** The grey band round the top. */
 const BAND = 7;
 /** The curtain over the right of the front, down to the darker panel under it. */
-const CURTAIN = { x: 22, top: -H / 2 + BAND + 1, bottom: 14, w: 32 };
+const CURTAIN = { x: 21, top: -H / 2 + BAND + 1, bottom: 14, w: 24 };
 /** The photo strip: three frames of one size, a photo in each. */
 const STRIP = { w: 22, segments: [21, 21, 21] };
 const STRIP_AT: Vec2 = [200, 100];
@@ -178,12 +178,12 @@ export function photoBoothDesign(): Design {
     front: page(BODY, [
       band(W, H),
       area(CURTAIN.x, (CURTAIN.bottom + H / 2) / 2, CURTAIN.w, H / 2 - CURTAIN.bottom, LOWER_GREY),
-      text("YOU LOOK SO CUTE", -8, -22.8, 1.7, { font: "round", bold: true }),
-      sticker("instructions", -32, -13.5, 11, 15, -2),
-      sample(-21, -13, -14),
-      sample(-15, -13.5, 0),
-      sample(-9.5, -13.2, 5),
-      sticker("mirror-shine", -2, -14, 8.5, 11, 0, MIRROR),
+      text("YOU LOOK SO CUTE", -3, -22.8, 1.7, { font: "round", bold: true }),
+      sticker("instructions", -27, -13.5, 11, 15, -2),
+      sample(-16, -13, -14),
+      sample(-10, -13.5, 0),
+      sample(-4.5, -13.2, 5),
+      sticker("mirror-shine", 3, -14, 8.5, 11, 0, MIRROR),
       text("PICK UP PHOTOS", SLOT.x, SLOT.y - 4, 2.7, { font: "round", bold: true }),
     ]),
     left: page(BODY, [band(D, H)]),
@@ -199,7 +199,7 @@ export function photoBoothDesign(): Design {
     // Pleats down the curtain, from its rod to its hem.
     curtain: page(
       GREEN,
-      [-12, -4, 4, 12].map((x) => sticker("drape", x, 0, 8, CURTAIN.bottom - CURTAIN.top, 0, DEEP_GREEN)),
+      [-8, 0, 8].map((x) => sticker("drape", x, 0, 8, CURTAIN.bottom - CURTAIN.top, 0, DEEP_GREEN)),
     ),
     strip: frame(),
     "strip-2": frame(),

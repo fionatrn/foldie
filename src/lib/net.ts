@@ -49,7 +49,13 @@ export type Slot = { face: string; a: Vec2; b: Vec2; /** Cut as a narrow rectang
 export type Mount = { face: string; at: Vec2; from?: Vec2; turn?: number; stand?: boolean; tilt?: number };
 
 /** A piece cut out on its own: named by its root page (the one the rest of it folds around), and where it is glued, if anywhere. */
-export type PieceInfo = { root: string; name?: string; on?: Mount };
+export type PieceInfo = {
+  root: string;
+  name?: string;
+  on?: Mount;
+  /** Shown only while the net lies flat (and printed): folded, it would just lie loose about the shape. */
+  flatOnly?: boolean;
+};
 
 export type NetTemplate = {
   slug: string;

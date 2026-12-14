@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { LabelElement, StickerElement, TextElement } from "./design";
-import { elementAt, elementBox, labelText, pasteElement, wrapWords, resizeElement, rotateText, stretchElement, textBox } from "./elements";
+import { PHOTO_ID, type LabelElement, type StickerElement, type TextElement } from "./design";
+import { elementAt, elementBox, labelText, pickAt, pasteElement, wrapWords, resizeElement, rotateText, stretchElement, textBox } from "./elements";
 import type { Face } from "./net";
 
 const hello: TextElement = { id: "a", kind: "text", text: "hello", x: 10, y: 5, size: 8, rotate: 0 };
@@ -181,5 +181,21 @@ describe("elementAt", () => {
     const below = { ...heart, id: "below" };
     expect(elementAt([below, heart], [0, 0])?.id).toBe("h");
     expect(elementAt([heart, { ...hello, x: 0, y: 0, text: "" }], [0, 0])?.id).toBe("h");
+  });
+});
+
+describe("pickAt", () => {
+  const sticker: StickerElement = { id: "s", kind: "sticker", sticker: "star", x: -6, y: 0, w: 4, h: 4, rotate: 0 };
+  const page = { fill: "#FFFFFF", pattern: "none" as const, elements: [sticker], image: "data:image/png;base64,", photo: { x: 4, y: 0, scale: 0.5, rotate: 0 } };
+  const size = { w: 20, h: 20 };
+
+  it("picks the element under a point, over the photo", () => {
+    expect(pickAt(page, size, [-6, 1])).toBe("s");
+  });
+
+  it("picks the page's photo where it shows and nothing is over it", () => {
+    expect(pickAt(page, size, [4, 4])).toBe(PHOTO_ID);
+    expect(pickAt(page, size, [4, 6])).toBeNull();
+    expect(pickAt({ ...page, image: undefined }, size, [4, 4])).toBeNull();
   });
 });
