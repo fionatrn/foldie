@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent } from "react";
-import { appPage, backPill, nextPill, outlinePill, panel, scrollBody, text, title } from "@/components/appStyles";
+import { deleteHover, appPage, backPill, nextPill, outlinePill, panel, scrollBody, text, title } from "@/components/appStyles";
 import { ButtonLink } from "@/components/Button";
 import { DrawnArrow } from "@/components/DrawnArrow";
 import { CubeIcon } from "@/components/CubeIcon";
@@ -1079,7 +1079,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
               data-tip="Start over"
               aria-haspopup="dialog"
               onClick={() => setConfirming(true)}
-              className="grid size-[42px] place-items-center rounded-full text-ink transition-colors hover:bg-[#E7EDF3] hover:text-dusk"
+              className={`grid size-[42px] place-items-center rounded-full text-ink transition-colors hover:bg-[#E7EDF3] hover:text-dusk ${deleteHover}`}
             >
               <EraserIcon />
             </button>

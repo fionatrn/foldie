@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
-import { outlinePill, panel, text } from "@/components/appStyles";
+import { deleteHover, outlinePill, panel, text } from "@/components/appStyles";
 import { isHex } from "@/lib/design";
 import { iconStroke } from "@/lib/line";
 
@@ -157,7 +157,7 @@ export function ColourPicker({
             aria-label="Delete colour"
             data-tip="Delete colour"
             onClick={onDelete}
-            className="mr-auto grid size-[34px] shrink-0 place-items-center rounded-full text-ink-soft transition-colors hover:bg-[#FCE4EA] hover:text-[#C9557A]"
+            className={`mr-auto grid size-[34px] shrink-0 place-items-center rounded-full text-ink-soft transition-colors ${deleteHover}`}
           >
             <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth={iconStroke(22, 22)} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M4.5 6.5h13M9 6.5V4.5h4v2M6.5 6.5l.8 11h7.4l.8-11" />
