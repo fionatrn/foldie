@@ -9,8 +9,9 @@ export const TURN_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(TURN_AR
 
 /** The system's resize arrows, a quarter turn apart in half turns: across, down-right, down, down-left. */
 const RESIZE_KEYWORDS = ["ew-resize", "nwse-resize", "ns-resize", "nesw-resize"] as const;
-/** A two-headed arrow across, drawn as the turn arrow is. */
-const RESIZE_ARROW = "M3 12L8 7V10H16V7L21 12L16 17V14H8V17Z";
+/** A two-headed arrow across, drawn as the turn arrow is: a fine line with a head at each end. */
+const RESIZE_LINE = "M6 12H18";
+const RESIZE_HEADS = "M2.5 12L7.5 8.8V15.2ZM21.5 12L16.5 8.8V15.2Z";
 
 /**
  * The cursor for sizing along a line turned `deg` (clockwise on screen) from across: a two-headed
@@ -19,6 +20,6 @@ const RESIZE_ARROW = "M3 12L8 7V10H16V7L21 12L16 17V14H8V17Z";
 export function resizeCursor(deg: number): string {
   const turn = ((Math.round(deg) % 180) + 180) % 180;
   const fallback = RESIZE_KEYWORDS[Math.round(turn / 45) % 4];
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-linejoin="round"><g transform="rotate(${turn} 12 12)"><path d="${RESIZE_ARROW}" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/></g></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke-linejoin="round"><g transform="rotate(${turn} 12 12)"><path d="${RESIZE_LINE}" fill="none" stroke="#000000" stroke-width="3.5"/><path d="${RESIZE_HEADS}" fill="#000000" stroke="#000000" stroke-width="1.5"/><path d="${RESIZE_LINE}" fill="none" stroke="#FFFFFF" stroke-width="2"/><path d="${RESIZE_HEADS}" fill="#FFFFFF"/></g></svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 12 12, ${fallback}`;
 }
