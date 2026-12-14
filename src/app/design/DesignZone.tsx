@@ -707,7 +707,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
             e.dataTransfer.dropEffect = pageAt(e.target) ? "copy" : "none";
           }}
           onDrop={dropOnStage}
-          className="relative min-h-[180px] flex-1 max-lg:order-1 lg:absolute lg:inset-0 lg:min-h-0">
+          className="relative min-h-[180px] flex-1 max-lg:order-1 max-sm:min-h-[120px] lg:absolute lg:inset-0 lg:min-h-0">
           {/* The flat net to work on, and the shape folding up from it: one shows at a time. */}
           <Workspace
             ref={workspace}
