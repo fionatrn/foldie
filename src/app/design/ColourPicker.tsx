@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { deleteHover, outlinePill, panel, text } from "@/components/appStyles";
 import { isHex } from "@/lib/design";
+import { colourAt, nativeDropper } from "@/lib/eyedropper";
+import { PIPETTE_CURSOR, PIPETTE_PATHS } from "@/components/cursors";
 import { iconStroke } from "@/lib/line";
 
 type Hsv = { h: number; s: number; v: number };
@@ -72,6 +74,66 @@ export function ColourPicker({
       document.removeEventListener("pointerdown", onDown);
     };
   }, [onClose, trigger]);
+
+  const takeHex = (v: string) => {
+    setHsv(hexToHsv(v));
+    setTyped(null);
+  };
+
+  // The pipette: the browser's own where there is one (any pixel on screen), else ours (a fill on the page).
+  const [picking, setPicking] = useState(false);
+  const pipette = async () => {
+    const native = nativeDropper();
+    if (!native) return setPicking((p) => !p);
+    setPicking(true);
+    try {
+      const { sRGBHex } = await native.open();
+      if (isHex(sRGBHex)) takeHex(sRGBHex.toUpperCase());
+    } catch {
+      // Escape in the browser's own pipette: nothing picked.
+    }
+    setPicking(false);
+  };
+
+  useEffect(() => {
+    if (!picking || nativeDropper()) return;
+    const swallow = (e: Event) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    const onDown = (e: PointerEvent) => {
+      if (root.current?.contains(e.target as Node)) return;
+      swallow(e);
+      // The rest of this press is the pipette's too: the page under it is not picked or moved.
+      const rest = ["mousedown", "pointerup", "mouseup", "click"] as const;
+      // Let go of them once the press is over (added first: the swallowed pointerup stops later listeners).
+      window.addEventListener(
+        "pointerup",
+        () => setTimeout(() => rest.forEach((t) => window.removeEventListener(t, swallow, { capture: true }))),
+        { capture: true, once: true },
+      );
+      rest.forEach((t) => window.addEventListener(t, swallow, { capture: true }));
+      const hex = colourAt(e.clientX, e.clientY, e.target as Element);
+      if (hex) takeHex(hex);
+      setPicking(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      swallow(e);
+      setPicking(false);
+    };
+    const cursor = document.createElement("style");
+    // Everything drawn answers the pipette, art that lets presses through to the page under it too.
+    cursor.textContent = `*, *::before, *::after { cursor: ${PIPETTE_CURSOR} !important; pointer-events: auto !important; }`;
+    document.head.append(cursor);
+    window.addEventListener("pointerdown", onDown, { capture: true });
+    window.addEventListener("keydown", onKey, { capture: true });
+    return () => {
+      cursor.remove();
+      window.removeEventListener("pointerdown", onDown, { capture: true });
+      window.removeEventListener("keydown", onKey, { capture: true });
+    };
+  }, [picking]);
 
   const pickAt = (e: ReactPointerEvent) => {
     const r = field.current!.getBoundingClientRect();
@@ -148,6 +210,16 @@ export function ColourPicker({
           onBlur={() => setTyped(null)}
           className="min-w-0 flex-1 rounded-[8px] border-[length:var(--line)] border-ink-soft/30 px-2.5 py-1 font-mono text-[16px] uppercase outline-none focus:border-dusk"
         />
+        <button
+          type="button"
+          aria-label="Pick a colour"
+          data-tip="Pick a colour"
+          aria-pressed={picking}
+          onClick={pipette}
+          className={`grid size-[34px] shrink-0 place-items-center rounded-full transition-colors hover:bg-[#E7EDF3] hover:text-dusk ${picking ? "bg-[#E7EDF3] text-dusk" : "text-ink-soft"}`}
+        >
+          <PipetteIcon />
+        </button>
       </div>
 
       <div className="mt-3.5 flex items-center justify-end gap-3">
@@ -169,5 +241,16 @@ export function ColourPicker({
         </button>
       </div>
     </div>
+  );
+}
+
+/** A pipette, tip at the bottom left, in the same line as the other icons. */
+function PipetteIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth={iconStroke(22, 22)} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      {PIPETTE_PATHS.map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </svg>
   );
 }
