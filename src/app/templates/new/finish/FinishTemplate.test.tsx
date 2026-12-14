@@ -49,6 +49,15 @@ describe("windows on the finish screen", () => {
   };
   const windows = () => screen.queryAllByRole("button", { name: /^Window on page/ });
 
+  it("shows foldie's own cursors on the window's handles: the turning arrow, and sizing arrows ending in the system's", async () => {
+    await withHeart();
+    const cursor = (name: string) => (screen.getByRole("button", { name }) as unknown as SVGElement).style.cursor;
+    expect(cursor("Turn window")).toMatch(/^url\(.*\) 16 16, alias$/);
+    expect(cursor("Width of window")).toMatch(/^url\(.*\) 16 16, ew-resize$/);
+    expect(cursor("Height of window")).toMatch(/^url\(.*\) 16 16, ns-resize$/);
+    expect(cursor("Resize window")).toMatch(/^url\(.*\) 16 16, nwse-resize$/);
+  });
+
   it("changes the window's shape from the shapes its bar opens to the right", async () => {
     const user = await withHeart();
     await user.click(screen.getByRole("button", { name: "Shape: Heart" }));

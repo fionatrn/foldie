@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type PointerEvent, type SVGProps } from "react";
 import { panel } from "@/components/appStyles";
-import { TURN_CURSOR } from "@/components/cursors";
+import { CURSORS, resizeCursor } from "@/components/cursors";
 import { ViewControls } from "@/app/design/ViewControls";
 import { depthOrder } from "@/lib/depthOrder";
 import { LINE } from "@/lib/line";
@@ -733,7 +733,7 @@ export function NetStage(props: Props) {
       const out = project(m, [mid2[0] - (next.at[1] - k.at[1]) / len, mid2[1] + (next.at[0] - k.at[0]) / len]);
       const q = project(m, mid2);
       const deg = ((Math.atan2(out[1] - q[1], out[0] - q[0]) * 180) / Math.PI + 180) % 180;
-      const cursor = deg < 22.5 || deg >= 157.5 ? "ew-resize" : deg < 67.5 ? "nwse-resize" : deg < 112.5 ? "ns-resize" : "nesw-resize";
+      const cursor = resizeCursor(deg);
       const spot = spots.find((s) => s.face === page && s.edge === i);
       const lit = !!spot && hover === spot;
       const blocked = lit && ghost === "blocked";
@@ -774,7 +774,7 @@ export function NetStage(props: Props) {
           viewBox={box.join(" ")}
           aria-label={`${net.name}, folded`}
           className={`absolute inset-0 size-full touch-none select-none ${!dragging ? "cursor-grab" : "deg" in dragging ? "" : "cursor-move"}`}
-          style={dragging && "deg" in dragging ? { cursor: TURN_CURSOR } : undefined}
+          style={dragging && "deg" in dragging ? { cursor: CURSORS.turn } : undefined}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
@@ -802,7 +802,7 @@ export function NetStage(props: Props) {
                   aria-pressed={on}
                   data-tip={!on || root || dragging ? undefined : "Drag to fold · Ctrl for no snap"}
                   className={!on || root ? "cursor-pointer" : undefined}
-                  style={on && !root ? { cursor: TURN_CURSOR } : undefined}
+                  style={on && !root ? { cursor: CURSORS.turn } : undefined}
                 >
                   <polygon points={pts(p)} fill={on ? PICKED : ground.has(face.id) ? GROUND : front ? "#FFFFFF" : "#F3F1EE"} />
                   <polygon points={pts(p)} fill="#3A3836" fillOpacity={(1 - light) * (front ? 0.2 : 0.12)} />

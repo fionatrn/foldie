@@ -1,6 +1,6 @@
 "use client";
 
-import { resizeCursor, TURN_CURSOR } from "@/components/cursors";
+import { CURSORS, resizeCursor } from "@/components/cursors";
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { NetSvg } from "@/components/net/NetSvg";
@@ -99,8 +99,8 @@ const CORNER: Grip = [1, 1];
  * degrees on screen and held by `grip`: its sizing arrows turn with it.
  */
 function dragCursor(mode: DragMode, turn: number, grip: Grip = CORNER): string {
-  if (mode === "move") return "move";
-  if (mode === "turn") return TURN_CURSOR;
+  if (mode === "move") return CURSORS.move;
+  if (mode === "turn") return CURSORS.turn;
   if (mode === "resize") return resizeCursor(turn + (grip[0] === grip[1] ? 45 : -45));
   return resizeCursor(turn + (mode === "width" ? 0 : 90));
 }

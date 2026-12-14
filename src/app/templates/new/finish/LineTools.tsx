@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { deleteHover, panel } from "@/components/appStyles";
+import { CURSORS } from "@/components/cursors";
 import { iconStroke, LINE } from "@/lib/line";
 import { LINE_KINDS, LINE_STYLE, type InnerLine, type LineKind } from "@/lib/lines";
 
@@ -120,7 +121,7 @@ export function LineHandles({ line, px, onDrag }: { line: InnerLine; px: number;
           stroke={DUSK}
           strokeWidth={LINE}
           vectorEffect="non-scaling-stroke"
-          style={{ cursor: "grab" }}
+          style={{ cursor: CURSORS.grab }}
           onPointerDown={(e) => onDrag(e, end)}
         />
       ))}

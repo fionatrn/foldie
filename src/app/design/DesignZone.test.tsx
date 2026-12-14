@@ -474,6 +474,17 @@ describe("design page: stickers", () => {
     fireEvent.pointerUp(surface(), { clientX: x, clientY: y, pointerId: 1 });
   });
 
+  it("shows foldie's own four-way arrow over the whole view while a sticker is moved", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addSticker(user, "Star");
+    const sticker = within(surface()).getByRole("button", { name: "Sticker: Star" });
+    const [x, y] = onScreen([0, 0]);
+    fireEvent.pointerDown(sticker, { clientX: x, clientY: y, pointerId: 1, button: 0 });
+    expect(surface().style.cursor).toMatch(/^url\(.*\) 16 16, move$/);
+    fireEvent.pointerUp(surface(), { clientX: x, clientY: y, pointerId: 1 });
+  });
+
   it("sizes a sticker from any corner or side, the opposite one staying put, with no more handles shown", async () => {
     const user = userEvent.setup();
     renderOnLid();

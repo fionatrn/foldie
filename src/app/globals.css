@@ -27,6 +27,32 @@ html {
   color-scheme: light;
 }
 
+/* foldie's own cursors (components/cursors.ts, set on :root by the layout) in place of the system's,
+   so they look the same everywhere; each falls back to the system's own. The plain arrow stays the system's. */
+@utility cursor-pointer { cursor: var(--cursor-pointer, pointer); }
+@utility cursor-grab { cursor: var(--cursor-grab, grab); }
+@utility cursor-grabbing { cursor: var(--cursor-grabbing, grabbing); }
+@utility cursor-move { cursor: var(--cursor-move, move); }
+@utility cursor-text { cursor: var(--cursor-text, text); }
+@utility cursor-crosshair { cursor: var(--cursor-crosshair, crosshair); }
+@utility cursor-not-allowed { cursor: var(--cursor-not-allowed, not-allowed); }
+@utility cursor-ew-resize { cursor: var(--cursor-ew-resize, ew-resize); }
+@utility cursor-ns-resize { cursor: var(--cursor-ns-resize, ns-resize); }
+@utility cursor-nwse-resize { cursor: var(--cursor-nwse-resize, nwse-resize); }
+@utility cursor-nesw-resize { cursor: var(--cursor-nesw-resize, nesw-resize); }
+
+@layer base {
+  a[href],
+  summary {
+    cursor: var(--cursor-pointer, pointer);
+  }
+  textarea,
+  [contenteditable="true"],
+  input:not([type="button"], [type="checkbox"], [type="color"], [type="file"], [type="image"], [type="radio"], [type="range"], [type="reset"], [type="submit"]) {
+    cursor: var(--cursor-text, text);
+  }
+}
+
 body {
   background: #dfe6ee;
   color: var(--color-ink);

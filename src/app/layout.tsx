@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Lora, Nunito, Pacifico, Special_Elite, Sunshiney, Swanky_and_Moo_Moo } from "next/font/google";
+import { cursorVariables } from "@/components/cursors";
 import { HoverTips } from "@/components/HoverTips";
 import "./globals.css";
 
@@ -21,6 +22,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${sunshiney.variable} ${swanky.variable} ${nunito.variable} ${lora.variable} ${typewriter.variable} ${pacifico.variable} h-full antialiased`}>
+      <head>
+        {/* foldie's own cursors, for the styles in globals.css. */}
+        <style dangerouslySetInnerHTML={{ __html: cursorVariables() }} />
+      </head>
       <body className="flex min-h-full flex-col">
         <div className="mist" aria-hidden />
         {children}

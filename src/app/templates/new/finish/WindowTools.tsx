@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { deleteHover, panel } from "@/components/appStyles";
+import { CURSORS, resizeCursor } from "@/components/cursors";
 import { iconStroke, LINE } from "@/lib/line";
 import { WINDOW_SHAPES, windowPath, type Window, type WindowShape } from "@/lib/windows";
 
@@ -101,6 +102,12 @@ export type WindowDrag = "move" | "turn" | "resize" | "width" | "height";
 /** Radius (px) of the handles on screen, as the design page's. */
 const HANDLE_PX = 11;
 
+/** The cursor on a window's handle: the turning arrow, or the sizing arrow turned with the window. */
+function handleCursor(mode: WindowDrag, rotate: number): string {
+  if (mode === "turn") return CURSORS.turn;
+  return resizeCursor(rotate + (mode === "width" ? 0 : mode === "height" ? 90 : 45));
+}
+
 /**
  * A picked window's frame, as a picked sticker's on the design page: dashed box, turn handle on a stem above,
  * size at the corner, width and height on the sides. `px` is screen pixels per mm, so the handles keep their size.
@@ -114,7 +121,7 @@ export function WindowHandles({ win, px, onDrag }: { win: Window; px: number; on
       aria-label={label}
       data-tip={label}
       transform={`translate(${cx} ${cy}) scale(${(r * scale) / HANDLE_PX})`}
-      style={{ cursor: mode === "turn" ? "grab" : mode === "width" ? "ew-resize" : mode === "height" ? "ns-resize" : "nwse-resize" }}
+      style={{ cursor: handleCursor(mode, win.rotate) }}
       onPointerDown={(e) => onDrag(e, mode)}
     >
       <circle r={HANDLE_PX} fill="#FFFFFF" stroke={DUSK} strokeWidth={LINE} vectorEffect="non-scaling-stroke" />
