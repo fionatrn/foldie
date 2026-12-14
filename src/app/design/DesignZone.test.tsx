@@ -1132,6 +1132,17 @@ describe("design page: tool rows", () => {
     expect(within(colours).queryByRole("button", { name: "Change Blush" })).not.toBeInTheDocument();
   });
 
+  it("closes the colour popup with the × at its top right, without saving, and has no Cancel", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await user.click(within(tools()).getByRole("button", { name: "Mix your own colour" }));
+    const popup = screen.getByRole("dialog", { name: "Mix a colour" });
+    expect(within(popup).queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
+    await user.click(within(popup).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(localStorage.getItem("foldie:colours")).toBeNull();
+  });
+
   it("closes the colour popup on Escape without saving", async () => {
     const user = userEvent.setup();
     renderOnLid();
