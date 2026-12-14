@@ -157,6 +157,32 @@ describe("printSheets", () => {
     expect(apart).toBe(true);
   });
 
+  it("nests a piece into the room an odd-shaped one leaves free, not only beside its outline's box", () => {
+    // An L: a bar along the top, a leg down the left. The card goes in the corner the L leaves free.
+    const net: NetTemplate = {
+      slug: "nest",
+      name: "Nest",
+      blurb: "",
+      root: "l",
+      tabs: [],
+      faces: [
+        { id: "l", name: "L", points: [[0, 0], [190, 0], [190, 60], [60, 60], [60, 270], [0, 270]] },
+        { id: "card", name: "Card", points: square(300, 0, 110).map(([x, y]) => [x, (y * 150) / 110] as Vec2) },
+      ],
+    };
+    const sheets = printSheets(net, 1, DEFAULT_PAPER);
+    expect(sheets).toHaveLength(1);
+    const card = sheets[0].pieces.find((p) => p.root === "card")!;
+    const [x0, y0, x1, y1] = [card.x, card.y, card.x + card.w, card.y + card.h];
+    // Clear of the L's bar and leg, with room to cut between, and on the sheet.
+    const l = sheets[0].pieces.find((p) => p.root === "l")!;
+    const bar = [l.x, l.y, l.x + 190, l.y + 60];
+    const leg = [l.x, l.y, l.x + 60, l.y + 270];
+    for (const [a0, b0, a1, b1] of [bar, leg]) expect(x0 >= a1 + 2 || y0 >= b1 + 2 || x1 <= a0 - 2 || y1 <= b0 - 2).toBe(true);
+    expect(x1).toBeLessThanOrEqual(A4[0]);
+    expect(y1).toBeLessThanOrEqual(A4[1] - SHEET_FOOT);
+  });
+
   it("prints at scale: the same pieces twice the size take more sheets", () => {
     const net = cards([80, 60], [80, 60], [60, 40]);
     expect(printSheets(net, 2, DEFAULT_PAPER).length).toBeGreaterThan(1);

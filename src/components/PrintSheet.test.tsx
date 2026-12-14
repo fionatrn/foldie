@@ -1,7 +1,6 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { finishedTemplate } from "@/lib/finish";
-import { CREASE_RED } from "@/lib/lines";
 import type { NetTemplate, Vec2 } from "@/lib/net";
 import { cubeCustomNet } from "@/lib/templates";
 import { PrintSheet } from "./PrintSheet";
@@ -9,14 +8,19 @@ import { PrintSheet } from "./PrintSheet";
 const cube = finishedTemplate(cubeCustomNet(), { tabs: [], sides: {} });
 
 describe("PrintSheet", () => {
-  it("prints the folds in the fold's blue", () => {
+  it("prints the folds faint and thin: black at 15 %, finer than the cuts", () => {
     const { container } = render(<PrintSheet net={cube} design={{}} />);
-    expect(container.querySelector("[data-fold]")).toHaveAttribute("stroke", "#6A83A3");
+    const fold = container.querySelector("[data-fold]")!;
+    const cut = container.querySelector("[data-edge]:not([data-fold])")!;
+    expect(fold).toHaveAttribute("stroke", "#000000");
+    expect(fold).toHaveAttribute("stroke-opacity", "0.15");
+    expect(Number(fold.getAttribute("stroke-width"))).toBeLessThan(Number(cut.getAttribute("stroke-width")));
   });
 
-  it("prints the folds in red when the creases are asked for apart", () => {
-    const { container } = render(<PrintSheet net={cube} design={{}} redCreases />);
-    expect(container.querySelector("[data-fold]")).toHaveAttribute("stroke", CREASE_RED);
+  it("prints no folds at all when no creases are asked for, the cuts staying", () => {
+    const { container } = render(<PrintSheet net={cube} design={{}} noCreases />);
+    expect(container.querySelector("[data-fold]")).toBeNull();
+    expect(container.querySelector("[data-edge]")).not.toBeNull();
   });
 });
 

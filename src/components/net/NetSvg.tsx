@@ -27,12 +27,12 @@ type Props = {
   nested?: boolean;
   /** Screen width of the lines (a CSS length), when not LINE: see `smallLine`. */
   line?: string;
-  /** Folds and creases in this colour instead of the fold's blue, as printers mark them apart from the cuts. */
-  creases?: string;
+  /** Folds and creases drawn (the default); false leaves them off, only the cuts printed. */
+  folds?: boolean;
 };
 
 /** The flat dieline: artwork, glue tabs, solid cut lines and dashed fold lines. */
-export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSelect, className, margin = 6, nested, line: width, creases }: Props) {
+export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSelect, className, margin = 6, nested, line: width, folds = true }: Props) {
   const b = netBounds(net);
   const faces = new Map(net.faces.map((f) => [f.id, f]));
   const edges = classifyEdges(net);
@@ -40,14 +40,15 @@ export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSe
   const profileOf = (face: string, edge: number) => net.profiles?.find((p) => p.face === face && p.edge === edge)?.profile ?? "straight";
   const vb = [b.minX - margin, b.minY - margin, b.w + margin * 2, b.h + margin * 2];
   const line = print
-    ? { strokeWidth: 0.3 / scale }
+    ? { strokeWidth: 0.25 / scale }
     : {
         strokeWidth: LINE,
         vectorEffect: "non-scaling-stroke" as const,
         ...(width && { style: { strokeWidth: width } }),
       };
   const INK = "#3A3836";
-  const FOLD = creases ?? "#6A83A3";
+  // Printed, folds are faint and fine: there to find, not to be seen on the folded shape.
+  const fold = print ? { stroke: "#000000", strokeOpacity: 0.15, strokeWidth: 0.15 / scale } : { stroke: "#6A83A3" };
   const foldDash = print ? `${2 / scale} ${1.4 / scale}` : "5 4";
   const focus = selected && faces.has(selected) ? selected : null;
   /** Paper-coloured veil over what is not being worked on. */
@@ -148,21 +149,23 @@ export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSe
         if (e.kind === "tab" && tabOf(net, e).kind === "lock") {
           const len = Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]);
           const at = (s: number) => [e.a[0] + ((e.b[0] - e.a[0]) * s) / len, e.a[1] + ((e.b[1] - e.a[1]) * s) / len];
-          const part = (s0: number, s1: number, fold: boolean) => {
+          const part = (s0: number, s1: number, isFold: boolean) => {
             const [p, q] = [at(s0), at(s1)];
+            if (isFold && !folds) return null;
             return (
               <line
                 key={`${e.face}-${e.edge}-${s0}`}
                 data-edge={`${e.face}:${e.edge}`}
-                {...(fold && { "data-fold": "" })}
+                {...(isFold && { "data-fold": "" })}
                 x1={p[0]}
                 y1={p[1]}
                 x2={q[0]}
                 y2={q[1]}
-                stroke={fold ? FOLD : INK}
-                strokeDasharray={fold ? foldDash : undefined}
+                stroke={INK}
+                strokeDasharray={isFold ? foldDash : undefined}
                 strokeLinecap="round"
                 {...line}
+                {...(isFold && fold)}
               />
             );
           };
@@ -183,6 +186,7 @@ export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSe
               {...line}
             />
           );
+        if (e.kind !== "cut" && !folds) return null;
         return (
           <line
             key={`${e.face}-${e.edge}`}
@@ -192,10 +196,11 @@ export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSe
             y1={e.a[1]}
             x2={e.b[0]}
             y2={e.b[1]}
-            stroke={e.kind === "cut" ? INK : FOLD}
+            stroke={INK}
             strokeDasharray={e.kind === "cut" ? undefined : foldDash}
             strokeLinecap="round"
             {...line}
+            {...(e.kind !== "cut" && fold)}
           />
         );
       })}
@@ -208,8 +213,9 @@ export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSe
       {/* Lines inside pages: slits, perforations and half cuts in the cut's ink, creases as folds. */}
       {net.lines?.map((l) => {
         const style = LINE_STYLE[l.kind];
-        const fold = style.like === "fold";
-        const dash = fold ? foldDash : print ? style.dash?.map((d) => d / scale).join(" ") : (style.screen ?? undefined);
+        const isFold = style.like === "fold";
+        if (isFold && !folds) return null;
+        const dash = isFold ? foldDash : print ? style.dash?.map((d) => d / scale).join(" ") : (style.screen ?? undefined);
         return (
           <line
             key={`line-${l.id}`}
@@ -219,10 +225,11 @@ export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSe
             y1={l.a[1]}
             x2={l.b[0]}
             y2={l.b[1]}
-            stroke={fold ? FOLD : INK}
+            stroke={INK}
             strokeDasharray={dash}
             strokeLinecap="round"
             {...line}
+            {...(isFold && fold)}
           />
         );
       })}
