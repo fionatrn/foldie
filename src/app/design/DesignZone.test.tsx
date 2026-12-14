@@ -570,6 +570,25 @@ describe("design page: shapes", () => {
     expect(drawn()).toHaveAttribute("stroke-width", "0.7");
   });
 
+  it("shows fill as a paint bucket and the outline as a brush stroke, each struck through while off", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addShape(user, "Heart");
+    const icon = (name: string) => within(shapeBar()).getByRole("button", { name }).querySelector("svg")!;
+    expect(icon("Filled").querySelector("[data-icon='bucket']")).not.toBeNull();
+    expect(icon("Outline").querySelector("[data-icon='stroke']")).not.toBeNull();
+    expect(icon("Filled").querySelector("[data-icon='off']")).not.toBeNull();
+    expect(icon("Outline").querySelector("[data-icon='off']")).toBeNull();
+    await user.click(within(shapeBar()).getByRole("button", { name: "Filled" }));
+    await user.click(within(shapeBar()).getByRole("button", { name: "Outline" }));
+    expect(icon("Filled").querySelector("[data-icon='off']")).toBeNull();
+    expect(icon("Outline").querySelector("[data-icon='off']")).not.toBeNull();
+    // The paint in the bucket is the icon's own ink, whatever the fill's colour.
+    await user.click(within(shapeBar()).getByRole("button", { name: "Fill colour" }));
+    await user.click(within(within(shapeBar()).getByRole("group", { name: "Fill colours" })).getByRole("button", { name: "Blush fill" }));
+    expect(icon("Filled").querySelector("[data-icon='paint']")).toHaveAttribute("fill", "currentColor");
+  });
+
   it("sets the outline's width from the bar, and keeps it as the shape is sized and stretched", async () => {
     const user = userEvent.setup();
     renderOnLid();
