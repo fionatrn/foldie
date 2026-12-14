@@ -208,4 +208,23 @@ describe("templates page", () => {
     expect(steps.map((s) => s.textContent)).toEqual(["1Templates", "2Design", "3Print"]);
     expect(steps[0]).toHaveAttribute("aria-current", "step");
   });
+
+  it("downloads the selected template as a file, ours and the user's own alike", async () => {
+    const user = userEvent.setup();
+    saveMine(1);
+    URL.createObjectURL = vi.fn(() => "blob:x");
+    URL.revokeObjectURL = vi.fn();
+    const names: string[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      names.push(this.download);
+    });
+    render(<TemplatesPage />);
+    const card = () => screen.getByRole("complementary", { name: "Selected template" });
+    await user.click(within(card()).getByRole("button", { name: "Download Cube" }));
+    await user.click(screen.getByRole("tab", { name: "Your templates" }));
+    await user.click(within(screen.getByRole("tabpanel")).getByRole("button", { name: "Mine 0" }));
+    await user.click(within(card()).getByRole("button", { name: "Download Mine 0" }));
+    click.mockRestore();
+    expect(names).toEqual(["Cube.foldie.json", "Mine 0.foldie.json"]);
+  });
 });

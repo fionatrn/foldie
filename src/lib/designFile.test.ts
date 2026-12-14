@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { designFile, openDesignFile } from "./designFile";
+import { normalizeDesign } from "./design";
+import { designFile, openDesignFile, templateFile } from "./designFile";
 import { getDesignInfo, loadDesignPages, loadDesigns, loadPrint, storeDesign, storePrint } from "./designs";
 import { loadSaved, SAVED_KEY } from "./finish";
 import { loadNet } from "./useDesign";
-import { cubeCustomNet, getTemplate } from "./templates";
+import { cubeCustomNet, EXAMPLE_DESIGNS, getTemplate } from "./templates";
 
 const cube = getTemplate("cube")!;
 const PHOTO = "data:image/png;base64,AAAA";
@@ -95,5 +96,26 @@ describe("design files", () => {
       Storage.prototype.setItem = set;
     }
     expect({ ...localStorage }).toEqual(before);
+  });
+
+  it("takes a template out as a file too, opened as a new design on it: ours with its example design, the user's own blank", () => {
+    const heart = templateFile("heart-box")!;
+    expect(heart.name).toBe("Heart box.foldie.json");
+    localStorage.setItem(SAVED_KEY, JSON.stringify([ownTemplate("t1")]));
+    const lantern = templateFile("my-t1")!;
+    expect(lantern.name).toBe("Lantern.foldie.json");
+    localStorage.clear();
+
+    const a = openDesignFile(heart.text);
+    const onHeart = getDesignInfo(a.ok ? a.id : "")!;
+    expect(onHeart).toMatchObject({ template: "heart-box", name: "My Heart box Design" });
+    const net = getTemplate("heart-box")!;
+    expect(loadDesignPages(onHeart.id, net.faces)).toEqual(normalizeDesign(EXAMPLE_DESIGNS["heart-box"], net.faces));
+
+    const b = openDesignFile(lantern.text);
+    const onLantern = getDesignInfo(b.ok ? b.id : "")!;
+    expect(loadSaved().map((t) => t.net.name)).toEqual(["Lantern"]);
+    expect(loadDesignPages(onLantern.id, loadNet(onLantern.template)!.faces)).toEqual({});
+    expect(templateFile("spaceship")).toBeNull();
   });
 });

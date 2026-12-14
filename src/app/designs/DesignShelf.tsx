@@ -24,7 +24,7 @@ import {
   templateName,
   type DesignInfo,
 } from "@/lib/designs";
-import { designFile, openDesignFile, type OpenFailure } from "@/lib/designFile";
+import { designFile, openDesignFile, saveFile, type OpenFailure } from "@/lib/designFile";
 import { savedServerSnapshot, savedSnapshot, subscribeSaved } from "@/lib/finish";
 import { ICON_LINE, smallLine } from "@/lib/line";
 import { netBounds } from "@/lib/net";
@@ -44,17 +44,6 @@ const WHY: Record<OpenFailure, string> = {
   template: "That design is on a template this site doesn't know.",
   full: "There's no room left in this browser for that design.",
 };
-
-/** Saves design `id` as a file, as the browser downloads one. */
-function download(id: string) {
-  const file = designFile(id);
-  if (!file) return;
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([file.text], { type: "application/json" }));
-  a.download = file.name;
-  a.click();
-  URL.revokeObjectURL(a.href);
-}
 
 /** Designs: every design kept in this browser, the one picked described and folded on the right. */
 export function DesignShelf() {
@@ -221,7 +210,7 @@ export function DesignShelf() {
                       type="button"
                       aria-label={`Download ${selected.info.name}`}
                       data-tip="Download as a file"
-                      onClick={() => download(selected.info.id)}
+                      onClick={() => saveFile(designFile(selected.info.id))}
                       className={round}
                     >
                       <svg width={24} height={24} viewBox="0 0 22 22" aria-hidden fill="none" stroke="currentColor" strokeWidth={ICON_LINE} strokeLinecap="round" strokeLinejoin="round">

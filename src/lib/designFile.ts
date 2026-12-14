@@ -3,10 +3,11 @@
 import { normalizeDesign } from "./design";
 import { designKey, getDesignInfo, loadPrint, newDesignId, storeDesign, storePrint, type PrintSettings } from "./designs";
 import { getSaved, loadSaved, newSavedId, readSavedTemplate, SAVED_EVENT, SAVED_KEY, savedId, savedSlug, storeSaved, type SavedTemplate } from "./finish";
+import { EXAMPLE_DESIGNS } from "./templates";
 import { loadNet } from "./useDesign";
 
 /** What a design file holds. `template` is the slug it is drawn on; `own`, that template where it is the user's own. */
-type DesignFileData = { foldie: "design"; version: 1; name: string; template: string; pages: unknown; print?: PrintSettings; own?: SavedTemplate };
+type DesignFileData = { foldie: "design"; version: 1; name?: string; template: string; pages: unknown; print?: PrintSettings; own?: SavedTemplate };
 
 /** Why a file could not be opened: not a design file, or one on a template this site doesn't know, or no room left. */
 export type OpenFailure = "broken" | "template" | "full";
@@ -27,6 +28,34 @@ export function designFile(id: string): { name: string; text: string } | null {
     ...(own && getSaved(own) && { own: getSaved(own)! }),
   };
   return { name: `${fileName(info.name)}.foldie.json`, text: JSON.stringify(data) };
+}
+
+/**
+ * Template `slug` as a design file, to open as a new design on it: one of ours with its example design, the user's own
+ * blank (and carried along). Null where there is no such template.
+ */
+export function templateFile(slug: string): { name: string; text: string } | null {
+  const net = loadNet(slug);
+  if (!net) return null;
+  const own = savedId(slug);
+  const data: DesignFileData = {
+    foldie: "design",
+    version: 1,
+    template: slug,
+    pages: own ? {} : (EXAMPLE_DESIGNS[slug] ?? {}),
+    ...(own && { own: getSaved(own)! }),
+  };
+  return { name: `${fileName(net.name)}.foldie.json`, text: JSON.stringify(data) };
+}
+
+/** Hands `file` to the browser to save, as a download. */
+export function saveFile(file: { name: string; text: string } | null) {
+  if (!file) return;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([file.text], { type: "application/json" }));
+  a.download = file.name;
+  a.click();
+  URL.revokeObjectURL(a.href);
 }
 
 /** A name a file can have on any system. */
