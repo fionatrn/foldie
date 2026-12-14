@@ -15,8 +15,8 @@ import { Steps } from "@/components/Steps";
 import { TurnHint } from "@/components/TurnHint";
 import { iconStroke } from "@/lib/line";
 import { CUSTOM_NET_KEY, textOn, type Design } from "@/lib/design";
-import { classifyEdges, samePlane, seamEdges } from "@/lib/net";
-import { addPiece, movePiece, netPieces } from "@/lib/pieces";
+import { classifyEdges, foldTree, seamEdges } from "@/lib/net";
+import { addPiece, holdStill, movePiece, netPieces } from "@/lib/pieces";
 import {
   cubeCustomNet,
   customToTemplate,
@@ -32,7 +32,7 @@ import {
   type Page,
 } from "@/lib/templates";
 import { keepCustomNet, loadCustomNet } from "@/lib/finish";
-import { GROUND, NetStage, NUMBER, NUMBER_ON_GROUND, PICKED, type Corner, type Spot } from "./NetStage";
+import { NetStage, NUMBER, PICKED, type Corner, type Spot } from "./NetStage";
 
 /** A field has the keys: the shortcuts here leave them to it. */
 function isTyping() {
@@ -283,14 +283,13 @@ export function NetEditor() {
     closeConfirm();
   };
 
-  const ground = samePlane(template, template.root);
-  /** Each page's colour, as in the middle: picked pages blue, the base and all in its plane grey. */
-  const tint = (id: string) => (cells.includes(id) ? PICKED : ground.has(id) ? GROUND : undefined);
+  /** Each page's colour, as in the middle: picked pages blue. */
+  const tint = (id: string) => (cells.includes(id) ? PICKED : undefined);
   const backs = Object.fromEntries(template.faces.flatMap((f) => (tint(f.id) ? [[f.id, tint(f.id)!]] : [])));
   const previewDesign: Design = Object.fromEntries(
     template.faces.map((face, i) => [
       face.id,
-      { fill: tint(face.id) ?? "#FFFFFF", pattern: "none", elements: [{ ...textOn(face, String(i + 1), `${face.id}-n`), color: tint(face.id) === GROUND ? NUMBER_ON_GROUND : NUMBER }] },
+      { fill: tint(face.id) ?? "#FFFFFF", pattern: "none", elements: [{ ...textOn(face, String(i + 1), `${face.id}-n`), color: NUMBER }] },
     ]),
   );
 
@@ -355,34 +354,20 @@ export function NetEditor() {
                 )}
                 {(bar === "Page" || bar === "Pages") && (
                   <>
-                    {one && (
+                    {one && foldTree(template).get(one) && (
                       <>
                         <button
                           type="button"
-                          aria-label="Base"
-                          data-tip={one === net.root ? "The base" : "Make it the base"}
-                          aria-pressed={one === net.root}
-                          onClick={() => one !== net.root && setNet({ ...net, root: one })}
-                          className={toggle(one === net.root)}
+                          aria-label="Lay flat"
+                          data-tip="Lay flat"
+                          disabled={net.pages[one].fold === 0}
+                          onClick={() => updatePages([one], { fold: 0 })}
+                          className={`${toggle(false)} disabled:pointer-events-none disabled:opacity-35`}
                         >
                           <BarIcon>
-                            <path d="M6.5 4.5h9v9h-9zM3.5 17.5h15" />
+                            <path d="M3.5 14.5h15M7 10.5l4-4 4 4" />
                           </BarIcon>
                         </button>
-                        {one !== net.root && (
-                          <button
-                            type="button"
-                            aria-label="Lay flat"
-                            data-tip="Lay flat"
-                            disabled={net.pages[one].fold === 0}
-                            onClick={() => updatePages([one], { fold: 0 })}
-                            className={`${toggle(false)} disabled:pointer-events-none disabled:opacity-35`}
-                          >
-                            <BarIcon>
-                              <path d="M3.5 14.5h15M7 10.5l4-4 4 4" />
-                            </BarIcon>
-                          </button>
-                        )}
                         <Divider />
                       </>
                     )}
@@ -402,6 +387,8 @@ export function NetEditor() {
             onFold={(id, deg, group) => {
               updatePages([id], { fold: deg }, group);
             }}
+            onHoldStill={(page, neighbour, group) => change((n) => holdStill(n, page, neighbour), group)}
+            onTurnPiece={(root, pose, group) => change((n) => ({ ...n, poses: { ...n.poses, [root]: pose } }), group)}
             spots={spots}
             edge={edge}
             onEdge={(spot) => (setEdge(`${spot.face}:${spot.edge}`), setPicked([]), setCorner(null))}

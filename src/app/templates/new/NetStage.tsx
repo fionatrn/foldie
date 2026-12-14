@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type PointerEvent, type SVGProps } from "react";
+import { useEffect, useId, useRef, useState, type PointerEvent, type SVGProps } from "react";
 import { panel } from "@/components/appStyles";
 import { CURSORS, resizeCursor } from "@/components/cursors";
 import { ViewControls } from "@/app/design/ViewControls";
@@ -10,17 +10,16 @@ import {
   apply,
   camera,
   centroid,
-  foldTransforms,
+  foldTree,
   meetingFolds,
   mul,
-  samePlane,
   seamEdges,
   type Mat,
   type NetTemplate,
   type Vec2,
   type Vec3,
 } from "@/lib/net";
-import { netPieces } from "@/lib/pieces";
+import { farEdge, foldsAgainst, netPieces, placed, turnedAbout, withPose } from "@/lib/pieces";
 import { EYE_DISTANCE, perspective, type Mat3 } from "@/lib/perspective";
 import { cssBox } from "@/lib/zoom";
 
@@ -38,6 +37,10 @@ type Props = {
   onPick: (id: string | null, add: boolean) => void;
   /** A page dragged round its fold to `deg`; one drag undoes as one. */
   onFold: (id: string, deg: number, group: string) => void;
+  /** A page on its own, stood up about one of its edges: the piece whose root is `root` is now where `pose` puts it. */
+  onTurnPiece: (root: string, pose: Mat, group: string) => void;
+  /** A page about to be dragged: it is to fold against `neighbour`, which keeps still, nothing moving. */
+  onHoldStill: (page: string, neighbour: string, group: string) => void;
   spots: Spot[];
   /** The open edge picked, as "page:edge", or null. */
   edge: string | null;
@@ -136,12 +139,10 @@ type CornerDrag = { snapped: boolean; page: string; at: Vec2; step: number; guid
 
 /** What has settled against something else glows in this pink, pulsing. */
 const GLOW = "#E58AA6";
-/** A picked page, and the base with all in its plane: the same here as on the net beside. */
+/** A picked page: the same here as on the net beside. */
 export const PICKED = "#9FB5D0";
-export const GROUND = "#7D7974";
-/** Page numbers: dark grey, and the beige of the page behind on the grey base. */
+/** Page numbers: dark grey. */
 export const NUMBER = "#55524E";
-export const NUMBER_ON_GROUND = "#F8F4EF";
 const GLOW_CLASS = "motion-safe:animate-[snap-glow_0.9s_ease-in-out_infinite]";
 
 /** The grid's sizes, in mm: the finest that still shows at least GRID_PX apart is used. */
@@ -180,7 +181,7 @@ type Press = {
   x: number;
   y: number;
   moved: boolean;
-  kind: "fold" | "turn" | "move" | "corner" | "edge" | "piece";
+  kind: "fold" | "tip" | "turn" | "move" | "corner" | "edge" | "piece";
   id?: string;
   spot?: Spot;
   /** The corner pressed, the page whose plane it is dragged in, and the new corner's edge when it is yet to be made. */
@@ -201,7 +202,11 @@ type Press = {
   meets?: number[];
   /** The edges already glued to another when the fold drag began: the ones a fold brings together are the rest. */
   seams?: Set<string>;
+  /** A fold drag on a page just hung on this neighbour: it takes up from there once the net shows it so. */
+  against?: string;
   group: string;
+  /** A page on its own being stood up: the edge it turns about, across from the grip, and the net as it was when gripped. */
+  tip?: { edge: number; from: NetTemplate; deg: number };
   /** A piece being moved: where the pointer was on the ground when the drag began, and how far it has moved the piece. */
   ground?: { pointer: Vec2; moved: Vec2 };
 };
@@ -222,6 +227,11 @@ function hull(pts: Vec2[]): Vec2[] {
   return [...half(s), ...half([...s].reverse())];
 }
 
+/** How near the table (mm) a corner counts as on it. */
+const ON_TABLE = 0.5;
+/** The framing is kept while the shape stays within this much of it, and until it shrinks under this part of it. */
+const FRAME_SLACK = 1.15;
+const FRAME_SHRINK = 0.6;
 /** How far (px) the move handle floats above its piece, at its left. */
 const HANDLE_LIFT = 30;
 /** The table under every piece, as far as this many times the shape's size from its middle (short of the eye, at EYE_DISTANCE), fading out at its rim. */
@@ -244,6 +254,8 @@ export function NetStage(props: Props) {
     picked,
     onPick,
     onFold,
+    onHoldStill,
+    onTurnPiece,
     spots,
     edge,
     onEdge,
@@ -265,7 +277,9 @@ export function NetStage(props: Props) {
   /** The spot under the pointer: its new page shows where it would fold to. */
   const [hover, setHover] = useState<Spot | null>(null);
 
-  const transforms = foldTransforms(net, 1);
+  const transforms = placed(net);
+  /** The pages that fold: every page joined to another, the one its piece folds round as well. */
+  const foldable = new Set([...foldTree(net)].flatMap(([id, l]) => (l ? [id, l.parent] : [])));
   const live = sphere(net, transforms);
   /** While something is dragged, the framing holds still, so the shape does not swim under the pointer. */
   const [held, setHeld] = useState<{ mid: Vec3; radius: number } | null>(null);
@@ -273,7 +287,15 @@ export function NetStage(props: Props) {
   const [frozen, setFrozen] = useState<{ id: string; mid: Vec3; radius: number } | null>(null);
   if (placing && frozen?.id !== placing) setFrozen({ id: placing, ...live });
   if (!placing && frozen) setFrozen(null);
-  const { mid, radius } = held ?? (placing && frozen?.id === placing ? frozen : live);
+  /**
+   * Otherwise the framing stays as it is while the shape still fits it well, so folding a page does not make the shape and the
+   * table bob up and down: it is taken anew only once the shape grows out of it or shrinks to well under it, or on Fit.
+   */
+  const [frame, setFrame] = useState(live);
+  const out = Math.hypot(live.mid[0] - frame.mid[0], live.mid[1] - frame.mid[1], live.mid[2] - frame.mid[2]) + live.radius > frame.radius * FRAME_SLACK;
+  const lost = live.radius < frame.radius * FRAME_SHRINK;
+  if (!held && !placing && (out || lost)) setFrame(live);
+  const { mid, radius } = held ?? (placing && frozen?.id === placing ? frozen : frame);
 
   const cam = camera(view.yaw, view.pitch);
   const eye = perspective(apply(cam, mid), radius * EYE_DISTANCE);
@@ -344,8 +366,6 @@ export function NetStage(props: Props) {
     return () => ro.disconnect();
   }, [half]);
 
-  /** The base and every page in its plane: what the shape stands on, in grey. */
-  const ground = useMemo(() => samePlane(net, net.root), [net]);
   const faces = net.faces
     .map((face) => {
       const m = transforms.get(face.id)!;
@@ -392,7 +412,7 @@ export function NetStage(props: Props) {
     const t = preview(hover);
     if (!t) return "blocked" as const;
     const f = t.faces.at(-1)!;
-    const m = foldTransforms(t, 1).get(f.id);
+    const m = placed(t).get(f.id);
     return m ? f.points.map((p) => project(m, p)) : null;
   })();
 
@@ -447,7 +467,7 @@ export function NetStage(props: Props) {
         ...net,
         faces: net.faces.map((f) => (f.id === id ? { ...f, fold: deg } : f)),
       };
-      const [x, y] = project(foldTransforms(t, 1).get(id)!, cen);
+      const [x, y] = project(placed(t).get(id)!, cen);
       return Math.hypot(x - target[0], y - target[1]);
     };
     // Where an edge would meet another page's edge cleanly, the page settles first, when the pointer comes near.
@@ -539,9 +559,16 @@ export function NetStage(props: Props) {
     const spotId = el.closest("[data-spot]")?.getAttribute("data-spot");
     const spot = spotId ? spots[Number(spotId)] : undefined;
     const moving = e.button === 1 || e.button === 2 || e.shiftKey;
-    // Only a picked page folds; dragging any other turns the view, as beside the shape.
-    const kind = moving && !id ? "move" : id && picked.includes(id) && id !== net.root && !spot ? "fold" : "turn";
-    if (kind === "fold" && id) {
+    // Only a picked page folds; dragging any other turns the view, as beside the shape. It folds about its edge across from
+    // where it is gripped, all that hangs on it going with it: where it hung on another, the page across that edge keeps
+    // still from now on, nothing moving.
+    // A page on its own has no neighbour to fold against: it stands up off the table, about its edge across from the grip.
+    const kind = moving && !id ? "move" : id && picked.includes(id) && !spot ? (foldable.has(id) ? "fold" : "tip") : "turn";
+    const against = kind === "fold" && id ? foldsAgainst(net, id, unproject(transforms.get(id)!, toDrawing(e.clientX, e.clientY))) : null;
+    if (kind === "fold" && id && against && foldTree(net).get(id)?.parent !== against) {
+      onHoldStill(id, against, `drag:${base.group}`);
+      press.current = { ...base, kind, id, against };
+    } else if (kind === "fold" && id) {
       const face = net.faces.find((f) => f.id === id)!;
       const [cx, cy] = project(transforms.get(id)!, centroid(face.points));
       const [px, py] = toDrawing(e.clientX, e.clientY);
@@ -554,6 +581,14 @@ export function NetStage(props: Props) {
         meets: meetingFolds(net, id),
         seams: seamEdges(net),
       };
+    } else if (kind === "tip" && id) {
+      // Lying flat, it turns about its edge across from the grip; standing on an edge, about that edge, wherever gripped.
+      const m = transforms.get(id)!;
+      const pts = net.faces.find((f) => f.id === id)!.points;
+      const z = pts.map((q) => apply(m, [q[0], q[1], 0])[2]);
+      const stands = z.some((h) => h < -ON_TABLE) ? z.findIndex((h, i) => Math.abs(h) < ON_TABLE && Math.abs(z[(i + 1) % z.length]) < ON_TABLE) : -1;
+      const edge = stands >= 0 ? stands : farEdge(net, id, unproject(m, toDrawing(e.clientX, e.clientY)));
+      press.current = { ...base, kind, id, tip: { edge, from: net, deg: 0 } };
     } else press.current = { ...base, kind, id, spot };
   };
 
@@ -567,7 +602,7 @@ export function NetStage(props: Props) {
       p.moved = true;
       e.currentTarget.setPointerCapture(e.pointerId);
       setHover(null);
-      if (p.kind === "fold" || p.kind === "corner" || p.kind === "edge" || p.kind === "piece") setHeld({ mid, radius });
+      if (p.kind === "fold" || p.kind === "tip" || p.kind === "corner" || p.kind === "edge" || p.kind === "piece") setHeld({ mid, radius });
       if (p.kind === "piece" && p.id) setDragging({ piece: p.id, from: footprint(p.id) });
       // A corner or edge of a page not picked yet: grabbing it picks the page, so its grid and outline show.
       if ((p.kind === "corner" || p.kind === "edge") && p.page && !picked.includes(p.page)) onPick(p.page, false);
@@ -740,10 +775,42 @@ export function NetStage(props: Props) {
       onMoveCorner(p.point, to, `corner:${p.group}`);
     } else if (p.kind === "fold" && p.id) {
       const [px, py] = toDrawing(e.clientX, e.clientY);
+      if (p.against) {
+        // Not shown hung on its neighbour yet: the drag waits for it, rather than fold what is still the old way round.
+        if (foldTree(net).get(p.id)?.parent !== p.against) return;
+        const face = net.faces.find((f) => f.id === p.id)!;
+        const [cx, cy] = project(transforms.get(p.id)!, centroid(face.points));
+        Object.assign(p, { against: undefined, offset: [cx - px, cy - py], fold: face.fold ?? 90, meets: meetingFolds(net, p.id), seams: seamEdges(net) });
+      }
       const { deg, meets } = bestFold(p.id, [px + p.offset![0], py + p.offset![1]], p.fold!, freeHand(e), p.meets ?? []);
       p.fold = deg;
       setDragging({ deg, at: [px, py], meets, seams: p.seams ?? new Set() });
       onFold(p.id, deg, `drag:${p.group}`);
+    } else if (p.kind === "tip" && p.id && p.tip) {
+      const { edge, from } = p.tip;
+      const id = p.id;
+      const face = from.faces.find((f) => f.id === id)!;
+      const target = toDrawing(e.clientX, e.clientY);
+      const at = (deg: number) => {
+        const turned = turnedAbout(from, id, edge, deg)!;
+        const [x, y] = project(placed(withPose(from, turned.root, turned.pose)).get(id)!, centroid(face.points));
+        return { turned, off: Math.hypot(x - target[0], y - target[1]) };
+      };
+      // The turn that puts the page's middle nearest the pointer, a little loath to jump far from where it was.
+      let best = p.tip.deg;
+      let cost = Infinity;
+      for (let d = 0; d <= 180; d += 2) {
+        const k = at(d).off + (Math.abs(d - p.tip.deg) / 180) * radius * 0.08;
+        if (k < cost) [best, cost] = [d, k];
+      }
+      // It settles at the steps of its tilt against the table, not of how far this drag has turned it.
+      const tilt = (d: number) => (Math.acos(Math.max(-1, Math.min(1, at(d).turned.pose[10]))) * 180) / Math.PI;
+      const way = tilt(Math.min(180, best + 1)) >= tilt(Math.max(0, best - 1)) ? 1 : -1;
+      const deg = Math.max(0, Math.min(180, best + way * (snapFold(tilt(best), freeHand(e)) - tilt(best))));
+      p.tip.deg = deg;
+      const { turned } = at(deg);
+      setDragging({ deg, at: target, meets: false, seams: new Set() });
+      onTurnPiece(turned.root, turned.pose, `drag:${p.group}`);
     } else if (p.kind === "move") {
       setView((v) => ({
         ...v,
@@ -770,7 +837,7 @@ export function NetStage(props: Props) {
       });
     if (!p || p.moved) return;
     const add = e.shiftKey || e.ctrlKey || e.metaKey;
-    if (p.kind !== "corner" && p.kind !== "piece" && !p.spot && p.id && !add && p.id !== net.root)
+    if (p.kind === "fold" && p.id && !add)
       setAngle({
         id: p.id,
         off: offFrom(p.id, toDrawing(e.clientX, e.clientY)),
@@ -951,7 +1018,6 @@ export function NetStage(props: Props) {
           })()}
           {layers.map(({ face, pts: p, front, light, label, piece, k, key, labelled, top }) => {
             const on = picked.includes(face.id);
-            const root = face.id === net.root;
             const clip = piece.clip && `${clipKey}-${key}`;
             return (
               <g key={key}>
@@ -968,11 +1034,11 @@ export function NetStage(props: Props) {
                   role="button"
                   aria-label={`Page ${labels.get(face.id)}`}
                   aria-pressed={on}
-                  data-tip={!on || root || dragging || placing ? undefined : "Drag to fold · Ctrl for no snap"}
-                  className={!on || root ? "cursor-pointer" : undefined}
-                  style={on && !root ? { cursor: CURSORS.turn } : undefined}
+                  data-tip={!on || dragging || placing ? undefined : "Drag to fold · Ctrl for no snap"}
+                  className={!on ? "cursor-pointer" : undefined}
+                  style={on ? { cursor: CURSORS.turn } : undefined}
                 >
-                  <polygon points={pts(p)} fill={on ? PICKED : ground.has(face.id) ? GROUND : front ? "#FFFFFF" : "#F3F1EE"} />
+                  <polygon points={pts(p)} fill={on ? PICKED : front ? "#FFFFFF" : "#F3F1EE"} />
                   <polygon points={pts(p)} fill="#3A3836" fillOpacity={(1 - light) * (front ? 0.2 : 0.12)} />
                   {/* Numbered on both sides: inside a box is worked on as much as outside. */}
                   {labelled && (
@@ -982,11 +1048,11 @@ export function NetStage(props: Props) {
                       textAnchor="middle"
                       dominantBaseline="central"
                       fontSize={14 * unit * Math.max(0.6, view.zoom)}
-                      fill={!on && ground.has(face.id) ? NUMBER_ON_GROUND : NUMBER}
+                      fill={NUMBER}
                       pointerEvents="none"
                       style={{ fontFamily: "var(--font-swanky)" }}
                     >
-                      {root ? `${labels.get(face.id)} · base` : labels.get(face.id)}
+                      {labels.get(face.id)}
                     </text>
                   )}
                 </g>
@@ -1385,7 +1451,7 @@ export function NetStage(props: Props) {
                 zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, v.zoom * f)),
               }))
             }
-            onFit={() => setView(START)}
+            onFit={() => (setView(START), setFrame(live))}
             fitLabel="See the whole shape"
             onQuarter={() => setView((v) => ({ ...v, yaw: v.yaw + 90 }))}
             onDialStart={() => (dialFrom.current = view.yaw)}

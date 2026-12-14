@@ -53,6 +53,8 @@ export type PieceInfo = {
   root: string;
   name?: string;
   on?: Mount;
+  /** Where it was put in the editor when not glued anywhere: its root page's transform from the flat net; left out, where it lies. */
+  pose?: Mat;
   /** Shown only while the net lies flat (and printed): folded, it would just lie loose about the shape. */
   flatOnly?: boolean;
 };
@@ -341,7 +343,10 @@ export function netBounds(net: Pick<NetTemplate, "faces" | "tabs">) {
 // Folding. Matrices are 3×4 row-major affine transforms.
 
 export type Mat = number[];
-const IDENTITY: Mat = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
+export const IDENTITY: Mat = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
+
+/** A move by `by` mm, without turning. */
+export const translation = (by: Vec3): Mat => [1, 0, 0, by[0], 0, 1, 0, by[1], 0, 0, 1, by[2]];
 
 export function mul(a: Mat, b: Mat): Mat {
   const r = new Array<number>(12);
