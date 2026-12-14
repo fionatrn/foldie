@@ -16,8 +16,9 @@ function Plus() {
 
 function Pen() {
   return (
-    <svg width="12" height="12" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth={iconStroke(12, 22) * 1.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M14.5 4.5l3 3L8 17l-4 1 1-4z" />
+    <svg width="14" height="14" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth={iconStroke(14, 22) * 1.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden className="block">
+      {/* Its outline's box centred on the badge's middle (11, 11). */}
+      <path d="M14.75 4.25l3 3L8.25 16.75l-4 1 1-4z" />
     </svg>
   );
 }
@@ -97,7 +98,7 @@ export function ColourRow({
                 aria-haspopup="dialog"
                 aria-expanded={editing === s.hex}
                 onClick={() => setEditing((e) => (e ? null : s.hex))}
-                className="absolute -right-1.5 -top-1.5 grid size-[18px] place-items-center rounded-full border-[length:var(--line)] border-dusk bg-white text-dusk transition-transform hover:scale-110"
+                className="absolute -right-2 -top-2 grid size-[22px] place-items-center rounded-full border-[length:var(--line)] border-dusk bg-white text-dusk transition-transform hover:scale-110"
               >
                 <Pen />
               </button>
