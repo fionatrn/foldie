@@ -38,11 +38,11 @@ export function FinishScreen({ id }: { id: string }) {
    * The paper and how large the shape prints on it (a share of the template's own size), kept
    * with the design. A design not set up yet prints as large as it goes on A4.
    */
-  const [print, setPrint] = useState<{ paper: Paper; scale: number | null; redCreases?: boolean }>(() => {
+  const [print, setPrint] = useState<{ paper: Paper; scale: number | null; noCreases?: boolean }>(() => {
     const k = loadPrint(id);
-    return k ? { paper: paperOf(k.paper), scale: k.scale, redCreases: k.redCreases } : { paper: DEFAULT_PAPER, scale: null };
+    return k ? { paper: paperOf(k.paper), scale: k.scale, noCreases: k.noCreases } : { paper: DEFAULT_PAPER, scale: null };
   });
-  const { paper, scale, redCreases } = print;
+  const { paper, scale, noCreases } = print;
   /** A measure being typed, before it is a number we can use: which one, and the text. */
   const [draft, setDraft] = useState<{ axis: number; text: string } | null>(null);
   if (!net) {
@@ -60,14 +60,14 @@ export function FinishScreen({ id }: { id: string }) {
   const ceiling = Math.max(...PAPERS.map((p) => fitScale(net, p)), MIN_SCALE);
   const clamp = (v: number) => Math.min(Math.max(v, MIN_SCALE), ceiling);
   const shown = clamp(scale ?? largest);
-  const update = (next: { paper: Paper; scale: number; redCreases?: boolean }) => {
+  const update = (next: { paper: Paper; scale: number; noCreases?: boolean }) => {
     setPrint(next);
-    storePrint(id, { paper: next.paper.id, scale: next.scale, ...(next.redCreases && { redCreases: true }) });
+    storePrint(id, { paper: next.paper.id, scale: next.scale, ...(next.noCreases && { noCreases: true }) });
   };
-  const setScale = (next: number) => update({ paper, scale: next, redCreases });
+  const setScale = (next: number) => update({ paper, scale: next, noCreases });
   /** Another paper: the shape keeps its size, or (`largest`) grows or shrinks to the largest on it. */
   const setPaper = (next: Paper, toLargest = false) =>
-    update({ paper: next, scale: toLargest ? Math.max(fitScale(net, next), MIN_SCALE) : shown, redCreases });
+    update({ paper: next, scale: toLargest ? Math.max(fitScale(net, next), MIN_SCALE) : shown, noCreases });
   const info = sheetInfo(net, shown, paper);
   const size = foldedSize(net, shown);
   const base = foldedSize(net, 1);
@@ -239,11 +239,11 @@ export function FinishScreen({ id }: { id: string }) {
               Folds
               <button
                 type="button"
-                aria-pressed={!!redCreases}
-                onClick={() => update({ paper, scale: shown, redCreases: !redCreases })}
-                className={`${outlinePill} ${redCreases ? "border-[#E4002B]! text-[#E4002B]!" : ""}`}
+                aria-pressed={!!noCreases}
+                onClick={() => update({ paper, scale: shown, noCreases: !noCreases })}
+                className={`${outlinePill} ${noCreases ? "border-dusk! bg-[#CFD9E4]!" : ""}`}
               >
-                Creases in red
+                No creases
               </button>
             </div>
 
@@ -280,7 +280,7 @@ export function FinishScreen({ id }: { id: string }) {
           </div>
         </section>
       </main>
-      <PrintSheet net={net} design={design} id="print-sheet" scale={shown} paper={paper} redCreases={redCreases} />
+      <PrintSheet net={net} design={design} id="print-sheet" scale={shown} paper={paper} noCreases={noCreases} />
     </div>
   );
 }

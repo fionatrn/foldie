@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { finishedTemplate } from "@/lib/finish";
-import { CREASE_RED, type InnerLine, type LineKind } from "@/lib/lines";
+import { type InnerLine, type LineKind } from "@/lib/lines";
 import { cubeCustomNet } from "@/lib/templates";
 import { FoldedSvg } from "./FoldedSvg";
 import { NetSvg } from "./NetSvg";
@@ -9,7 +9,7 @@ import { NetSvg } from "./NetSvg";
 const line = (kind: LineKind): InnerLine => ({ id: kind, face: "c2_2", kind, a: [110, 125], b: [140, 125] });
 const cube = finishedTemplate(cubeCustomNet(), { tabs: [], sides: {}, lines: (["slit", "perforation", "half-cut", "crease"] as const).map(line) });
 
-const printed = (creases?: string) => render(<NetSvg net={cube} design={{}} idPrefix="t" print creases={creases} />).container;
+const printed = (folds = true) => render(<NetSvg net={cube} design={{}} idPrefix="t" print folds={folds} />).container;
 const drawn = (c: HTMLElement, kind: LineKind) => c.querySelector(`[data-line="${kind}"]`)!;
 
 describe("lines inside pages on the print sheet", () => {
@@ -40,10 +40,10 @@ describe("lines inside pages on the print sheet", () => {
     expect(crease.getAttribute("stroke-dasharray")).toBe(fold.getAttribute("stroke-dasharray"));
   });
 
-  it("prints folds and creases in a second colour when asked, the cuts staying in ink", () => {
-    const c = printed(CREASE_RED);
-    expect(c.querySelector("[data-fold]")).toHaveAttribute("stroke", CREASE_RED);
-    expect(drawn(c, "crease")).toHaveAttribute("stroke", CREASE_RED);
+  it("leaves folds and creases off when asked, the cuts staying in ink", () => {
+    const c = printed(false);
+    expect(c.querySelector("[data-fold]")).toBeNull();
+    expect(drawn(c, "crease")).toBeNull();
     expect(drawn(c, "slit")).toHaveAttribute("stroke", "#3A3836");
     expect(drawn(c, "perforation")).toHaveAttribute("stroke", "#3A3836");
   });

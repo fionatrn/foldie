@@ -1,5 +1,4 @@
 import type { Design } from "@/lib/design";
-import { CREASE_RED } from "@/lib/lines";
 import type { NetTemplate } from "@/lib/net";
 import { DEFAULT_PAPER, fitsOn, PAGE_MARGIN, placeOn, sheetSize, SHEET_FOOT, type Paper } from "@/lib/paper";
 import { netPieces, pieceNet } from "@/lib/pieces";
@@ -17,6 +16,9 @@ export function sheetInfo(net: NetTemplate, scale = 1, paper: Paper = DEFAULT_PA
   return { w: Math.round(w), h: Math.round(h), landscape: place ? place === "landscape" : w > h, fits: fitsOn(net, scale, paper), sheets };
 }
 
+/** The line at a sheet's foot: what to do with it. */
+const how = (noCreases?: boolean) => (noCreases ? "cut the lines, fold between the pages, glue the tabs" : "cut the solid lines, fold the dashed ones, glue the tabs");
+
 const footStyle = { font: "9pt var(--font-swanky)", color: "#6E6B67" };
 
 /**
@@ -30,17 +32,17 @@ export function PrintSheet({
   id,
   scale = 1,
   paper = DEFAULT_PAPER,
-  redCreases,
+  noCreases,
 }: {
   net: NetTemplate;
   design: Design;
   id?: string;
   scale?: number;
   paper?: Paper;
-  /** Folds and creases in red, apart from the cuts, as printers mark them. */
-  redCreases?: boolean;
+  /** Only the cuts printed: no folds or creases. */
+  noCreases?: boolean;
 }) {
-  if (netPieces(net).length > 1) return <PieceSheets net={net} design={design} id={id} scale={scale} paper={paper} redCreases={redCreases} />;
+  if (netPieces(net).length > 1) return <PieceSheets net={net} design={design} id={id} scale={scale} paper={paper} noCreases={noCreases} />;
   const info = sheetInfo(net, scale, paper);
   const turned = info.fits && info.landscape;
   // The printable area, upright. One sheet, never more: a net that fills the page leaves no room for the line
@@ -54,11 +56,11 @@ export function PrintSheet({
         idPrefix="print"
         print
         scale={scale}
-        creases={redCreases ? CREASE_RED : undefined}
+        folds={!noCreases}
         className={info.fits ? undefined : "h-auto max-h-full w-full"}
       />
       <p style={{ ...footStyle, marginTop: "4mm" }}>
-        foldie · {net.name} · cut the solid lines, fold the dashed ones, glue the tabs
+        foldie · {net.name} · {how(noCreases)}
       </p>
     </>
   );
@@ -79,7 +81,7 @@ export function PrintSheet({
  * A net in pieces, printed: the pieces laid out on as few sheets as hold them (see `printSheets`), each whole on one,
  * each sheet a page of its own with its line at the foot.
  */
-function PieceSheets({ net, design, id, scale, paper, redCreases }: { net: NetTemplate; design: Design; id?: string; scale: number; paper: Paper; redCreases?: boolean }) {
+function PieceSheets({ net, design, id, scale, paper, noCreases }: { net: NetTemplate; design: Design; id?: string; scale: number; paper: Paper; noCreases?: boolean }) {
   const [across, down] = [paper.w - PAGE_MARGIN * 2, paper.h - PAGE_MARGIN * 2];
   const sheets = printSheets(net, scale, paper);
   const r = (v: number) => Math.round(v * 1000) / 1000;
@@ -95,8 +97,9 @@ function PieceSheets({ net, design, id, scale, paper, redCreases }: { net: NetTe
           <svg data-sheet={i + 1} width={`${across}mm`} height={`${down - SHEET_FOOT}mm`} viewBox={`0 0 ${across} ${down - SHEET_FOOT}`} xmlns="http://www.w3.org/2000/svg">
             {sheet.pieces.map((p) => {
               const b = p.bounds;
-              // Turned a quarter clockwise, its top left corner ends up at the top right of its place.
-              const place = p.turned ? `translate(${r(p.x + p.w)} ${r(p.y)}) rotate(90)` : `translate(${r(p.x)} ${r(p.y)})`;
+              // Turned clockwise about its top left corner, then moved so its box lands on its place.
+              const [dx, dy] = { 0: [0, 0], 90: [p.w, 0], 180: [p.w, p.h], 270: [0, p.h] }[p.turn];
+              const place = `translate(${r(p.x + dx)} ${r(p.y + dy)})${p.turn ? ` rotate(${p.turn})` : ""}`;
               return (
                 <g key={p.root} data-piece={p.root} transform={`${place} scale(${scale}) translate(${r(-b.minX)} ${r(-b.minY)})`}>
                   <NetSvg
@@ -107,14 +110,14 @@ function PieceSheets({ net, design, id, scale, paper, redCreases }: { net: NetTe
                     nested
                     margin={0}
                     scale={scale}
-                    creases={redCreases ? CREASE_RED : undefined}
+                    folds={!noCreases}
                   />
                 </g>
               );
             })}
           </svg>
           <p style={{ ...footStyle, margin: 0, lineHeight: `${SHEET_FOOT}mm` }}>
-            foldie · {net.name} · {sheets.length > 1 && `${i + 1} of ${sheets.length} · `}cut the solid lines, fold the dashed ones, glue the tabs
+            foldie · {net.name} · {sheets.length > 1 && `${i + 1} of ${sheets.length} · `}{how(noCreases)}
           </p>
         </div>
       ))}
