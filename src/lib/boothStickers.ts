@@ -48,12 +48,6 @@ function stripe(cx: number, cy: number, r: number, a: number, b: number) {
 }
 
 const KEYS = [0, 1, 2, 3].flatMap((r) => [0, 1, 2].map((c) => card(5 + c * 8, 5 + r * 6, 11 + c * 8, 9.6 + r * 6, 0.8))).join("");
-const HEART = "M16 26.6C11.2 23.1 5.3 19 5.2 12.7C5.1 9.2 7.6 6.6 10.7 6.6C13.1 6.6 14.8 8 16 10.1C17.2 8 18.9 6.6 21.3 6.6C24.4 6.6 26.9 9.2 26.8 12.7C26.7 19 20.8 23.1 16 26.6Z";
-/** The heart, shrunk to s about (cx, cy): its 32 grid drawn smaller. */
-const heartAt = (cx: number, cy: number, sx: number, sy: number) => {
-  let i = 0;
-  return HEART.replace(/-?\d*\.?\d+/g, (n) => num(i++ % 2 === 0 ? cx + (Number(n) - 16) * sx : cy + (Number(n) - 16.6) * sy));
-};
 
 export const BOOTH_STICKERS = [
   {
@@ -148,13 +142,6 @@ export const BOOTH_STICKERS = [
     solid: [1],
   },
   {
-    id: "screen",
-    name: "Screen",
-    paths: [card(2.5, 2.5, 29.5, 29.5, 2), card(0, 0, 32, 32, 3) + card(2.5, 2.5, 29.5, 29.5, 2)],
-    paper: [0],
-    solid: [1],
-  },
-  {
     // Drawn for a tall strip, about 1 : 5, so its rings are round on it.
     id: "lights",
     name: "Lights",
@@ -176,20 +163,6 @@ export const BOOTH_STICKERS = [
     solid: [1],
   },
   {
-    // Drawn for a wide banner, about 8 : 1, so its hearts keep their shape.
-    id: "banner",
-    name: "Banner",
-    paths: [box(0, 0, 32, 32), heartAt(3.7, 16, 0.1, 0.8) + heartAt(28.3, 16, 0.1, 0.8)],
-    solid: [0],
-    paper: [1],
-  },
-  {
-    id: "panel",
-    name: "Panel",
-    paths: ["M0 0L32 0L32 32L0 32Z"],
-    solid: [0],
-  },
-  {
     id: "handle",
     name: "Handle",
     paths: ["M12 4L20 4L20 28L12 28Z", "M16 9L16 17M14 13L18 13", "M14.5 22.5L17.5 22.5"],
@@ -203,22 +176,5 @@ export const BOOTH_STICKERS = [
       "M6 6.8L6.1 6.9M8.6 6.8L8.7 6.9M11.2 6.8L11.3 6.9",
       "M14 6.8L26 6.8",
     ],
-  },
-  {
-    id: "bar",
-    name: "Bar",
-    paths: ["M5 12L27 12C29.2 12 31 13.8 31 16C31 18.2 29.2 20 27 20L5 20C2.8 20 1 18.2 1 16C1 13.8 2.8 12 5 12Z"],
-    solid: [0],
-  },
-  {
-    id: "heart-fill",
-    name: "Heart, filled",
-    paths: ["M16 26.6C11.2 23.1 5.3 19 5.2 12.7C5.1 9.2 7.6 6.6 10.7 6.6C13.1 6.6 14.8 8 16 10.1C17.2 8 18.9 6.6 21.3 6.6C24.4 6.6 26.9 9.2 26.8 12.7C26.7 19 20.8 23.1 16 26.6Z"],
-    solid: [0],
-  },
-  {
-    id: "ring",
-    name: "Ring",
-    paths: ["M16 6C21.5 6 26 10.5 26 16C26 21.5 21.5 26 16 26C10.5 26 6 21.5 6 16C6 10.5 10.5 6 16 6Z"],
   },
 ] as const;

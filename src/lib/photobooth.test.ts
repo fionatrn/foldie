@@ -60,17 +60,18 @@ describe("photo booth", () => {
     const design = exampleDesign("photo-booth");
     const stickers = (face: string) => design[face].elements.flatMap((e) => (e.kind === "sticker" ? [e.sticker] : []));
     const words = (face: string) => design[face].elements.flatMap((e) => (e.kind === "text" ? [e.text] : []));
-    // A grey band along the top of the front and both sides.
-    for (const face of ["front", "left", "right"]) expect(stickers(face)).toContain("panel");
+    const shapes = (face: string) => design[face].elements.flatMap((e) => (e.kind === "shape" ? [e.shape] : []));
+    // Plain areas are shapes: a grey band along the top of the front and both sides.
+    for (const face of ["front", "left", "right"]) expect(shapes(face)).toContain("square");
     expect(design["sign-front"].fill).toBe("#2F2E2C");
-    expect(stickers("sign-front")).toContain("panel");
+    expect(shapes("sign-front")).toEqual(["square"]);
     expect(words("sign-front").join(" ")).toMatch(/photo booth/i);
     // Each a sticker of its own, not shapes stacked on one another.
     expect(stickers("front").filter((s) => s === "sample-strip")).toHaveLength(3);
     expect(stickers("front")).toEqual(expect.arrayContaining(["instructions", "mirror-shine"]));
     // The band and the grey panel under the curtain.
-    expect(stickers("front").filter((s) => s === "panel")).toHaveLength(2);
-    expect(stickers("right")).toEqual(["panel", "latch"]);
+    expect(shapes("front")).toEqual(["square", "square"]);
+    expect(stickers("right")).toEqual(["latch"]);
     expect(words("front").join(" ")).toMatch(/pick up photos/i);
     expect(stickers("curtain").filter((s) => s === "drape").length).toBeGreaterThan(1);
   });

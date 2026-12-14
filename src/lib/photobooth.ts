@@ -3,7 +3,7 @@
 // glued on (see pieces.ts); everything else (the grey band, the sign's panel, the instructions, sample strips, the mirror)
 // is printed on.
 
-import type { Design, FaceElement, FontId, StickerElement, TextElement } from "./design";
+import type { Design, FaceElement, FontId, ShapeElement, StickerElement, TextElement } from "./design";
 import type { Face, NetTemplate, Vec2 } from "./net";
 import type { StickerId } from "./stickers";
 
@@ -150,8 +150,23 @@ const text = (words: string, x: number, y: number, size: number, look: { font?: 
   ...(look.bold && { bold: true }),
 });
 const page = (fill: string, elements: FaceElement[] = []) => ({ fill, pattern: "none" as const, elements });
+/** A plain area of colour: a filled square, no outline. */
+const area = (x: number, y: number, w: number, h: number, fill: string, radius?: number): ShapeElement => ({
+  id: `booth-${n++}`,
+  kind: "shape",
+  shape: "square",
+  x,
+  y,
+  w,
+  h,
+  rotate: 0,
+  filled: true,
+  fill,
+  outline: false,
+  ...(radius && { radius }),
+});
 /** The grey band along the top of a wall `w` wide and `h` tall. */
-const band = (w: number, h: number) => sticker("panel", 0, -h / 2 + BAND / 2, w, BAND, 0, BAND_GREY);
+const band = (w: number, h: number) => area(0, -h / 2 + BAND / 2, w, BAND, BAND_GREY);
 /** A sample photo strip on the front: a white card, three green photos, as one sticker. */
 const sample = (x: number, y: number, rotate: number) => sticker("sample-strip", x, y, 4.6, 14, rotate, GREEN);
 /** A frame of the strip, holding the grey stand-in photo in its middle, the same size in every frame. */
@@ -162,7 +177,7 @@ export function photoBoothDesign(): Design {
   return {
     front: page(BODY, [
       band(W, H),
-      sticker("panel", CURTAIN.x, (CURTAIN.bottom + H / 2) / 2, CURTAIN.w, H / 2 - CURTAIN.bottom, 0, LOWER_GREY),
+      area(CURTAIN.x, (CURTAIN.bottom + H / 2) / 2, CURTAIN.w, H / 2 - CURTAIN.bottom, LOWER_GREY),
       text("YOU LOOK SO CUTE", -8, -22.8, 1.7, { font: "round", bold: true }),
       sticker("instructions", -32, -13.5, 11, 15, -2),
       sample(-21, -13, -14),
@@ -176,7 +191,7 @@ export function photoBoothDesign(): Design {
     back: page(BODY, [band(W, H)]),
     base: page(BODY),
     lid: page(ROOF),
-    "sign-front": page(INK, [sticker("panel", 0, 0.4, W - 6, SIGN.h - 5, 0, PAPER), text("PHOTO BOOTH", 0, 0.6, 7.4, { font: "round", bold: true })]),
+    "sign-front": page(INK, [area(0, 0.4, W - 6, SIGN.h - 5, PAPER, 0.8), text("PHOTO BOOTH", 0, 0.6, 7.4, { font: "round", bold: true })]),
     "sign-back": page(INK),
     "sign-top": page(INK),
     "sign-left": page(INK),

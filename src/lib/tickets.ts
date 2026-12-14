@@ -2,7 +2,8 @@
 // in its front to pull tickets from, and strips of tickets to tear off, perforated between tickets and notched there.
 // The tickets are cut out on their own (see pieces.ts).
 
-import type { Design, FaceElement, FontId, StickerElement, TextElement } from "./design";
+import type { Design, FaceElement, FontId, ShapeElement, StickerElement, TextElement } from "./design";
+import type { ShapeId } from "./shapes";
 import type { Face, NetTemplate, Tab, Vec2 } from "./net";
 import type { InnerLine } from "./lines";
 import type { StickerId } from "./stickers";
@@ -166,6 +167,21 @@ const text = (words: string, x: number, y: number, size: number, color: string, 
   ...(bold && { bold: true }),
 });
 const page = (fill: string, elements: FaceElement[] = []) => ({ fill, pattern: "none" as const, elements });
+/** A plain shape, filled; outlined only when given an outline's ink and width. */
+const shape = (kind: ShapeId, x: number, y: number, w: number, h: number, fill: string, look: { radius?: number; outline?: string; line?: number } = {}): ShapeElement => ({
+  id: `ticket-${n++}`,
+  kind: "shape",
+  shape: kind,
+  x,
+  y,
+  w,
+  h,
+  rotate: 0,
+  filled: true,
+  fill,
+  ...(look.outline ? { color: look.outline, line: look.line } : { outline: false as const }),
+  ...(look.radius && { radius: look.radius }),
+});
 
 /** One strip of tickets: across it, each ticket's treat (or a line to write one on), its number, ADMIT ONE and ONE DAY. */
 function strip(s: number): FaceElement[] {
@@ -175,12 +191,12 @@ function strip(s: number): FaceElement[] {
     const cx = -((TICKET.h * PER_STRIP) / 2) + TICKET.h * (i + 0.5);
     const treat = TREATS[k];
     return [
-      treat ? text(treat, cx, -5, 3.6, ink, "script") : sticker("bar", cx, -4.5, 26, 0.6, ink),
-      sticker("bar", cx, -1.2, 30, 0.35, ink),
+      treat ? text(treat, cx, -5, 3.6, ink, "script") : shape("square", cx, -4.5, 26, 0.6, ink),
+      shape("square", cx, -1.2, 30, 0.35, ink),
       text(String(k + 1).padStart(2, "0"), cx - 11, 4.6, 5.6, ink, "round", true),
-      sticker("bar", cx - 5.3, 4.2, 0.4, 6.5, ink),
+      shape("square", cx - 5.3, 4.2, 0.4, 6.5, ink),
       text("ADMIT\nONE", cx + 1.2, 3.4, 2.1, ink, "round", true),
-      sticker("bar", cx + 7.4, 4.2, 0.4, 6.5, ink),
+      shape("square", cx + 7.4, 4.2, 0.4, 6.5, ink),
       text(s === 1 ? "ONE\nNIGHT" : "ONE\nDAY", cx + 12.2, 3.4, 2.1, ink, "round", true),
     ];
   }).flat();
@@ -198,9 +214,11 @@ export function ticketDispenserDesign(): Design {
   return {
     // The leaning panel: a banner across its top, the screen, lights down its left, a card slot and keypad on its right.
     panel: page(BODY, [
-      sticker("banner", 0, top + 5.5, W, 9, RED),
+      shape("square", 0, top + 5.5, W, 9, RED),
+      shape("heart", -27, top + 5.5, 5, 4.6, WHITE),
+      shape("heart", 27, top + 5.5, 5, 4.6, WHITE),
       text("LOVE TICKETS", 0, top + 6.1, 4.6, WHITE, "round", true),
-      sticker("screen", -1, 4, 34, 25, RED),
+      shape("square", -1, 4, 31.6, 22.6, WHITE, { radius: 2, outline: RED, line: 2.4 }),
       text("● ● ●", -11.5, -3.8, 1.5, RED, "round"),
       text("PULL FOR\nTICKETS", -1, 5.6, 3.6, SLATE, "round", true),
       sticker("lights", -26, 4, 4.6, 24, RED),
@@ -208,11 +226,11 @@ export function ticketDispenserDesign(): Design {
       sticker("keypad", 24, 11.5, 12, 13, KEYS),
     ]),
     // The front: the slot in a dark bar, over a deeper pink panel.
-    front: page(BODY, [sticker("panel", 0, 6, 44, 16, SHADE), sticker("bar", 0, SLOT.y, SLOT.w + 6, 4, SLATE)]),
+    front: page(BODY, [shape("square", 0, 6, 44, 16, SHADE), shape("square", 0, SLOT.y, SLOT.w + 6, 4, SLATE, { radius: 2 })]),
     top: page(BODY),
     base: page(BODY),
     back: page(BODY),
-    left: page(BODY, [sticker("heart-fill", 0, 6, 9, 9, RED), sticker("heart-fill", -9, -4, 5, 5, WHITE), sticker("heart-fill", 8, -8, 6, 6, RED)]),
+    left: page(BODY, [shape("heart", 0, 6, 9, 8.3, RED), shape("heart", -9, -4, 5, 4.6, WHITE), shape("heart", 8, -8, 6, 5.5, RED)]),
     right: page(BODY, [text("made with\nlove", 0, 2, 5, RED, "script")]),
     ...Object.fromEntries(STRIP_LOOKS.map((look, s) => [`tickets-${s + 1}`, page(look.fill, strip(s))])),
   };

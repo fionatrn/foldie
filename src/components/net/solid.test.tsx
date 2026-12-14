@@ -29,7 +29,7 @@ describe("solid sticker parts in the folded view", () => {
       fill: "#2F2E2C",
       pattern: "none" as const,
       elements: [
-        { id: "p", kind: "sticker" as const, sticker: "panel" as const, x: 0, y: 0, w: 16, h: 10, rotate: 0, color: "#FFFFFF" },
+        { id: "p", kind: "sticker" as const, sticker: "keypad" as const, x: 0, y: 0, w: 16, h: 10, rotate: 0, color: "#B9C4D0" },
         { id: "t", kind: "text" as const, text: "HI", x: 0, y: 0, size: 4, rotate: 0, color: "#2F2E2C" },
       ],
     };
