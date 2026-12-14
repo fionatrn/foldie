@@ -160,7 +160,7 @@ export function ShapeArt({
   el,
   color,
 }: {
-  el: Pick<ShapeElement, "shape" | "x" | "y" | "w" | "h" | "rotate" | "color" | "filled" | "fill" | "outline" | "line">;
+  el: Pick<ShapeElement, "shape" | "x" | "y" | "w" | "h" | "rotate" | "color" | "filled" | "fill" | "outline" | "line" | "radius">;
   color: string;
 }) {
   const width = shapeLine(el);
@@ -168,7 +168,7 @@ export function ShapeArt({
   return (
     <path
       data-shape={el.shape}
-      d={shapeOf(el.shape).path(el.w, el.h)}
+      d={shapeOf(el.shape).path(el.w, el.h, el.radius)}
       transform={`translate(${el.x} ${el.y}) rotate(${el.rotate})`}
       fill={el.filled ? (el.fill ?? color) : "none"}
       stroke={width ? (el.color ?? color) : undefined}

@@ -135,10 +135,12 @@ export type ShapeElement = {
   outline?: false;
   /** Width of the outline in mm; left out, `SHAPE_LINE`. */
   line?: number;
+  /** How round its corners are, in mm, where it has corners; left out, sharp. */
+  radius?: number;
 };
 
 /** How a shape is drawn, apart from its kind, place, size and turn: what the bar over the stage sets. */
-export type ShapeLook = Pick<ShapeElement, "color" | "filled" | "fill" | "outline" | "line">;
+export type ShapeLook = Pick<ShapeElement, "color" | "filled" | "fill" | "outline" | "line" | "radius">;
 
 /** What the bar over the stage sets on the picked element: a text's look, or a shape's. */
 export type ElementStyle = TextLook & Partial<ShapeLook>;
@@ -279,7 +281,7 @@ function isElement(e: unknown): e is FaceElement {
   if (t.kind === "label") return boxed && isLabel((e as Partial<LabelElement>).label) && typeof t.text === "string";
   if (t.kind === "shape") {
     const sh = e as Partial<ShapeElement>;
-    return boxed && isShape(sh.shape) && (sh.line === undefined || (num(sh.line) && sh.line > 0));
+    return boxed && isShape(sh.shape) && (sh.line === undefined || (num(sh.line) && sh.line > 0)) && (sh.radius === undefined || (num(sh.radius) && sh.radius >= 0));
   }
   return t.kind === "sticker" && isSticker(t.sticker) && boxed;
 }

@@ -546,7 +546,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
         : activeEl.kind === "label"
           ? { ...activeEl, ...only("color", "font") }
           : activeEl.kind === "shape"
-            ? { ...activeEl, ...only("color", "filled", "fill", "outline", "line") }
+            ? { ...activeEl, ...only("color", "filled", "fill", "outline", "line", "radius") }
             : { ...activeEl, ...only("color") };
     update({ elements: current.elements.map((e) => (e.id === activeEl.id ? next : e)) }, group && `${group}:${activeEl.id}`);
   };

@@ -10,31 +10,64 @@ export const SHAPE_LINE = 0.7;
 export const SHAPE_LINE_MIN = 0.1;
 export const SHAPE_LINE_MAX = 5;
 
-/** An outline width as asked for, kept between the finest and the boldest, to a tenth of a mm. */
-export const clampLine = (mm: number) => Math.round(Math.min(SHAPE_LINE_MAX, Math.max(SHAPE_LINE_MIN, mm)) * 100) / 100;
+/** The largest corner radius worth offering for a w × h shape, in mm: half its shorter side. */
+export const maxRadius = (w: number, h: number) => Math.max(0.5, Math.round(Math.min(w, h) * 5) / 10);
+
 
 type Shape = {
   id: string;
   name: string;
   /** Height as a share of width when it is first put on a page. */
   aspect: number;
-  /** The outline, for a shape w × h mm. */
-  path: (w: number, h: number) => string;
+  /** The outline, for a shape w × h mm, its corners rounded by `radius` mm where it has corners. */
+  path: (w: number, h: number, radius?: number) => string;
+  /** Has corners to round. */
+  corners?: true;
 };
 
 const n = (v: number) => Math.round(v * 1000) / 1000;
 /** A path from numbers and commands, rounded so it stays short. */
 const d = (parts: (string | number)[]) => parts.map((p) => (typeof p === "number" ? n(p) : p)).join(" ");
-/** A ring of points, closed. */
-const ring = (points: [number, number][]) => d(points.flatMap(([x, y], i) => [i ? "L" : "M", x, y]).concat("Z"));
 /** How far a quarter circle's handles reach, as a share of its radius. */
 const K = 0.5523;
+
+type Pt = [number, number];
+
+/**
+ * A ring of points, closed, its corners rounded by `radius` mm: each corner cut back along both its
+ * edges as far as an arc of that radius needs (never past half an edge, so a large radius rounds as
+ * far as the corner allows), and the cut bridged by a curve that leaves along each edge.
+ */
+export function roundedRing(points: Pt[], radius = 0) {
+  if (radius <= 0) return d(points.flatMap(([x, y], i) => [i ? "L" : "M", x, y]).concat("Z"));
+  const len = (a: Pt, b: Pt) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const toward = (a: Pt, b: Pt, t: number): Pt => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  const corners = points.map((v, i) => {
+    const prev = points[(i + points.length - 1) % points.length];
+    const next = points[(i + 1) % points.length];
+    const [a, b] = [len(v, prev), len(v, next)];
+    // The corner's inside angle, and how far along each edge an arc of `radius` touches it.
+    const cos = ((prev[0] - v[0]) * (next[0] - v[0]) + (prev[1] - v[1]) * (next[1] - v[1])) / (a * b);
+    const angle = Math.acos(Math.max(-1, Math.min(1, cos)));
+    const cut = Math.min(radius / Math.tan(angle / 2), a / 2, b / 2);
+    // A circle's handles for the turn the arc makes: K for a right angle, longer for sharper ones.
+    const turn = Math.PI - angle;
+    const k = ((4 / 3) * Math.tan(turn / 4)) / Math.max(1e-6, Math.tan(turn / 2));
+    return { v, from: toward(v, prev, cut / a), to: toward(v, next, cut / b), k };
+  });
+  const parts: (string | number)[] = ["M", ...corners[0].to];
+  for (let i = 1; i <= corners.length; i++) {
+    const { v, from, to, k } = corners[i % corners.length];
+    parts.push("L", ...from, "C", ...toward(from, v, k), ...toward(to, v, k), ...to);
+  }
+  return d([...parts, "Z"]);
+}
 
 /**
  * Points drawn on any frame, stretched so their bounding box is w × h about the origin: shapes
  * whose drawing is not symmetric top to bottom (a star, a heart) still fill the box they are given.
  */
-function fitted(points: [number, number][], w: number, h: number): [number, number][] {
+function fitted(points: Pt[], w: number, h: number): Pt[] {
   const xs = points.map((p) => p[0]);
   const ys = points.map((p) => p[1]);
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
@@ -42,7 +75,7 @@ function fitted(points: [number, number][], w: number, h: number): [number, numb
 }
 
 /** A heart on a 2 × 1.85 frame: the start, then three cubic curves at a time. */
-const HEART: [number, number][] = [
+const HEART: Pt[] = [
   [0, 0.9],
   [-0.35, 0.62], [-1, 0.2], [-1, -0.32],
   [-1, -0.72], [-0.66, -0.95], [-0.36, -0.95],
@@ -57,23 +90,8 @@ export const SHAPES = [
     id: "square",
     name: "Square",
     aspect: 1,
-    path: (w, h) => ring([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]]),
-  },
-  {
-    id: "rounded",
-    name: "Rounded",
-    aspect: 1,
-    path: (w, h) => {
-      const [a, b] = [w / 2, h / 2];
-      const r = Math.min(w, h) * 0.2;
-      const c = r * (1 - K);
-      return d([
-        "M", -a + r, -b, "L", a - r, -b, "C", a - c, -b, a, -b + c, a, -b + r,
-        "L", a, b - r, "C", a, b - c, a - c, b, a - r, b,
-        "L", -a + r, b, "C", -a + c, b, -a, b - c, -a, b - r,
-        "L", -a, -b + r, "C", -a, -b + c, -a + c, -b, -a + r, -b, "Z",
-      ]);
-    },
+    corners: true,
+    path: (w, h, r) => roundedRing([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], r),
   },
   {
     id: "circle",
@@ -93,31 +111,35 @@ export const SHAPES = [
     id: "triangle",
     name: "Triangle",
     aspect: 0.87,
-    path: (w, h) => ring([[0, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]]),
+    corners: true,
+    path: (w, h, r) => roundedRing([[0, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], r),
   },
   {
     id: "diamond",
     name: "Diamond",
     aspect: 1.25,
-    path: (w, h) => ring([[0, -h / 2], [w / 2, 0], [0, h / 2], [-w / 2, 0]]),
+    corners: true,
+    path: (w, h, r) => roundedRing([[0, -h / 2], [w / 2, 0], [0, h / 2], [-w / 2, 0]], r),
   },
   {
     id: "hexagon",
     name: "Hexagon",
     aspect: 0.87,
-    path: (w, h) => ring([[-w / 2, 0], [-w / 4, -h / 2], [w / 4, -h / 2], [w / 2, 0], [w / 4, h / 2], [-w / 4, h / 2]]),
+    corners: true,
+    path: (w, h, r) => roundedRing([[-w / 2, 0], [-w / 4, -h / 2], [w / 4, -h / 2], [w / 2, 0], [w / 4, h / 2], [-w / 4, h / 2]], r),
   },
   {
     id: "star",
     name: "Star",
     aspect: 0.95,
-    path: (w, h) => {
-      const points = Array.from({ length: 10 }, (_, i): [number, number] => {
-        const r = i % 2 ? 0.42 : 1;
+    corners: true,
+    path: (w, h, r) => {
+      const points = Array.from({ length: 10 }, (_, i): Pt => {
+        const radius = i % 2 ? 0.42 : 1;
         const t = (i * Math.PI) / 5;
-        return [r * Math.sin(t), -r * Math.cos(t)];
+        return [radius * Math.sin(t), -radius * Math.cos(t)];
       });
-      return ring(fitted(points, w, h));
+      return roundedRing(fitted(points, w, h), r);
     },
   },
   {

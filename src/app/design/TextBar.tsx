@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { panel, text } from "@/components/appStyles";
 import { FONTS, fontOf, hasWords, shapeLine, TEXT_ALIGNS, type ElementStyle, type FaceElement, type Swatch } from "@/lib/design";
-import { clampLine, SHAPE_LINE_MAX, SHAPE_LINE_MIN } from "@/lib/shapes";
+import { maxRadius, SHAPE_LINE_MAX, SHAPE_LINE_MIN, shapeOf } from "@/lib/shapes";
 import { iconStroke } from "@/lib/line";
 import { ColourRow } from "./ColourRow";
 import { AUTO_INK } from "./SwatchButton";
@@ -38,40 +38,41 @@ const ALIGN_ICON = {
 const ALIGN_NAME = { left: "Left", center: "Centre", right: "Right" };
 
 /**
- * An outline's width, in mm: written in a field, or slid along from the finest to the boldest
- * (the slider not on a phone, where the field is easier to hit). Kept between the two.
+ * A length in mm, in a popup: written in a field, or slid along from `min` to `max` (the slider not
+ * on a phone, where the field is easier to hit). Kept between the two. An outline's width, a corner's radius.
  */
-function LineWidth({ mm, onWidth }: { mm: number; onWidth: (mm: number) => void }) {
+function MillimetresPopup({ name, mm, min, max, onMm }: { name: string; mm: number; min: number; max: number; onMm: (mm: number) => void }) {
   // What is written stays as written while it is being written ("1." on the way to "1.5").
   const [draft, setDraft] = useState<string | null>(null);
+  const clamp = (v: number) => Math.round(Math.min(max, Math.max(min, v)) * 100) / 100;
   return (
     <div className={`${popover} flex w-max items-center gap-3`}>
       <input
         type="range"
-        aria-label="Outline width"
-        min={SHAPE_LINE_MIN}
-        max={SHAPE_LINE_MAX}
+        aria-label={name}
+        min={min}
+        max={max}
         step={0.1}
         value={mm}
         onChange={(e) => {
           setDraft(null);
-          onWidth(clampLine(Number(e.target.value)));
+          onMm(clamp(Number(e.target.value)));
         }}
         className="foldie-range w-[160px] max-sm:hidden"
       />
       <label className="flex items-center gap-1.5 whitespace-nowrap">
         <input
           type="number"
-          aria-label="Outline width in mm"
-          min={SHAPE_LINE_MIN}
-          max={SHAPE_LINE_MAX}
+          aria-label={`${name} in mm`}
+          min={min}
+          max={max}
           step={0.1}
           inputMode="decimal"
           value={draft ?? mm}
           onChange={(e) => {
             setDraft(e.target.value);
             const v = Number(e.target.value.replace(",", "."));
-            if (e.target.value.trim() && Number.isFinite(v) && v > 0) onWidth(clampLine(v));
+            if (e.target.value.trim() && Number.isFinite(v) && v >= 0) onMm(clamp(v));
           }}
           onBlur={() => setDraft(null)}
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
@@ -124,7 +125,7 @@ export function TextBar({
   onDuplicate?: () => void;
   onDelete?: () => void;
 }) {
-  const [open, setOpen] = useState<"font" | "ink" | "fill" | "line" | null>(null);
+  const [open, setOpen] = useState<"font" | "ink" | "fill" | "line" | "corners" | null>(null);
   const root = useRef<HTMLDivElement>(null);
 
   // A press outside or Escape closes the open list; Escape goes no further, so the text stays picked.
@@ -359,7 +360,32 @@ export function TextBar({
                     <path d="M4.5 16h13" strokeWidth={2.6} />
                   </Icon>
                 </button>
-                {open === "line" && <LineWidth mm={shapeLine(el)} onWidth={(line) => onStyle({ line }, "line")} />}
+                {open === "line" && (
+                  <MillimetresPopup name="Outline width" mm={shapeLine(el)} min={SHAPE_LINE_MIN} max={SHAPE_LINE_MAX} onMm={(line) => onStyle({ line }, "line")} />
+                )}
+              </div>
+            </>
+          )}
+          {shapeOf(el.shape).corners && (
+            <>
+              <Divider />
+              <div className="relative">
+                <button
+                  type="button"
+                  aria-label="Corners"
+                  data-tip="Corners"
+                  aria-haspopup="true"
+                  aria-expanded={open === "corners"}
+                  onClick={() => setOpen(open === "corners" ? null : "corners")}
+                  className={`${toggle(false)} ${open === "corners" ? "bg-[#E7EDF3]" : ""}`}
+                >
+                  <Icon>
+                    <path d="M4.5 17.5V11a6.5 6.5 0 0 1 6.5-6.5h6.5" />
+                  </Icon>
+                </button>
+                {open === "corners" && (
+                  <MillimetresPopup name="Corner radius" mm={el.radius ?? 0} min={0} max={maxRadius(el.w, el.h)} onMm={(radius) => onStyle({ radius: radius || undefined }, "radius")} />
+                )}
               </div>
             </>
           )}

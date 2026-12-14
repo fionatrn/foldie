@@ -516,7 +516,7 @@ describe("design page: shapes", () => {
     await openTool(user, "Shapes");
     expect(heading()).toHaveTextContent("Shapes");
     const names = within(within(tools()).getByRole("group", { name: "Shapes" })).getAllByRole("button").map((b) => b.textContent);
-    expect(names).toEqual(["Square", "Rounded", "Circle", "Triangle", "Diamond", "Hexagon", "Star", "Heart"]);
+    expect(names).toEqual(["Square", "Circle", "Triangle", "Diamond", "Hexagon", "Star", "Heart"]);
   });
 
   it("puts a shape in the middle of the page, picked, outlined as finely as a sticker, with the page close up", async () => {
@@ -601,6 +601,24 @@ describe("design page: shapes", () => {
     expect(Number(box().getAttribute("width"))).toBeCloseTo(side * 4);
     expect(Number(box().getAttribute("height"))).toBeCloseTo(side * 2);
     expect(drawn()).toHaveAttribute("stroke-width", "2");
+  });
+
+  it("rounds the corners of a shape that has corners, by a radius in mm written or slid", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addShape(user, "Square");
+    const d = () => surface().querySelector("[data-face] path[data-shape]")!.getAttribute("d")!;
+    expect(d()).not.toMatch(/C/);
+    await user.click(within(shapeBar()).getByRole("button", { name: "Corners" }));
+    const field = within(shapeBar()).getByRole("spinbutton", { name: "Corner radius in mm" });
+    expect(field).toHaveValue(0);
+    await user.clear(field);
+    await user.type(field, "3");
+    expect(d()).toMatch(/C/);
+    expect(within(shapeBar()).getByRole("slider", { name: "Corner radius" })).toHaveValue("3");
+
+    await addShape(user, "Circle");
+    expect(within(shapeBar()).queryByRole("button", { name: "Corners" })).not.toBeInTheDocument();
   });
 
   it("keeps shapes after a reload, filled and outlined as they were set", async () => {
