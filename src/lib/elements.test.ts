@@ -1,18 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { PHOTO_ID, type LabelElement, type StickerElement, type TextElement } from "./design";
-import { elementAt, elementBox, labelText, pickAt, pasteElement, wrapWords, resizeElement, rotateText, stretchElement, textBox } from "./elements";
+import { PHOTO_ID, type LabelElement, type PhotoPlace, type StickerElement, type TextElement } from "./design";
+import { elementAt, elementBox, labelText, pickAt, pasteElement, wrapWords, resizeElement, resizePhoto, rotateText, stretchElement, textBox } from "./elements";
 import type { Face } from "./net";
 
 const hello: TextElement = { id: "a", kind: "text", text: "hello", x: 10, y: 5, size: 8, rotate: 0 };
 const heart: StickerElement = { id: "h", kind: "sticker", sticker: "heart", x: 0, y: 0, w: 12, h: 12, rotate: 0 };
 
 describe("resizeElement", () => {
-  it("grows the font with the box: pulling a corner twice as far from the middle doubles the size", () => {
-    expect(resizeElement(hello, [20, 15], [30, 25]).size).toBe(16);
+  it("grows the font with the box from the corner pulled, the opposite corner staying put", () => {
+    const { w, h } = textBox(hello);
+    // Pulled from its bottom-right corner to twice as far from its top-left one.
+    const big = resizeElement(hello, [1, 1], [10 + w / 2, 5 + h / 2], [10 + w * 1.5, 5 + h * 1.5]);
+    expect(big.size).toBeCloseTo(16);
+    expect(big.x - textBox(big).w / 2).toBeCloseTo(10 - w / 2);
+    expect(big.y - textBox(big).h / 2).toBeCloseTo(5 - h / 2);
   });
 
-  it("never shrinks the text below 2 mm, even when the corner is dragged onto the middle", () => {
-    expect(resizeElement(hello, [20, 15], [10, 5]).size).toBe(2);
+  it("never shrinks the text below 2 mm, even when the corner is dragged onto the opposite one", () => {
+    const { w, h } = textBox(hello);
+    expect(resizeElement(hello, [-1, -1], [10 - w / 2, 5 - h / 2], [10 + w / 2, 5 + h / 2]).size).toBe(2);
   });
 });
 
@@ -22,22 +28,40 @@ describe("stickers", () => {
     expect(elementBox(hello)).toEqual(textBox(hello));
   });
 
-  it("grow with the corner pulled out, keeping their shape, and never shrink below 3 mm", () => {
+  it("grow from any corner pulled out, keeping their shape, the opposite corner staying put", () => {
     const wide = { ...heart, w: 24 };
-    expect(resizeElement(wide, [12, 6], [24, 12])).toMatchObject({ w: 48, h: 24 });
-    expect(resizeElement(wide, [12, 6], [0, 0])).toMatchObject({ w: 6, h: 3 });
+    expect(resizeElement(wide, [1, 1], [12, 6], [36, 18])).toMatchObject({ w: 48, h: 24, x: 12, y: 6 });
+    expect(resizeElement(wide, [-1, -1], [-12, -6], [-36, -18])).toMatchObject({ w: 48, h: 24, x: -12, y: -6 });
+    expect(resizeElement(wide, [1, -1], [12, -6], [36, -18])).toMatchObject({ w: 48, h: 24, x: 12, y: -6 });
   });
 
-  it("stretch wider or taller alone from a side, about their middle", () => {
-    expect(stretchElement(heart, "w", [15, 4])).toMatchObject({ w: 30, h: 12 });
-    expect(stretchElement(heart, "h", [3, -10])).toMatchObject({ w: 12, h: 20 });
-    expect(stretchElement(heart, "w", [0.5, 0]).w).toBe(3);
+  it("never shrink below 3 mm, still held at the opposite corner", () => {
+    const wide = { ...heart, w: 24 };
+    expect(resizeElement(wide, [1, 1], [12, 6], [-12, -6])).toMatchObject({ w: 6, h: 3, x: -9, y: -4.5 });
+  });
+
+  it("grow from a corner along their own turn", () => {
+    // Turned a quarter: its bottom-right corner sits at the lower left on the page.
+    const r = resizeElement({ ...heart, rotate: 90 }, [1, 1], [-6, 6], [-18, 18]);
+    expect(r.w).toBeCloseTo(24);
+    expect(r.x).toBeCloseTo(-6);
+    expect(r.y).toBeCloseTo(6);
+  });
+
+  it("stretch wider or taller alone from any side, the opposite side staying put", () => {
+    expect(stretchElement(heart, [1, 0], [15, 4])).toMatchObject({ w: 21, h: 12, x: 4.5, y: 0 });
+    expect(stretchElement(heart, [-1, 0], [-15, 4])).toMatchObject({ w: 21, h: 12, x: -4.5, y: 0 });
+    expect(stretchElement(heart, [0, 1], [3, 10])).toMatchObject({ w: 12, h: 16, x: 0, y: 2 });
+    expect(stretchElement(heart, [0, -1], [3, -10])).toMatchObject({ w: 12, h: 16, x: 0, y: -2 });
+    expect(stretchElement(heart, [1, 0], [-10, 0])).toMatchObject({ w: 3, x: -4.5 });
   });
 
   it("stretch along their own turn", () => {
     // Turned a quarter: its width now runs down the page.
-    expect(stretchElement({ ...heart, rotate: 90 }, "w", [0, 15]).w).toBeCloseTo(30);
-    expect(stretchElement({ ...heart, rotate: 90 }, "h", [15, 0]).h).toBeCloseTo(30);
+    const r = stretchElement({ ...heart, rotate: 90 }, [1, 0], [0, 15]);
+    expect(r.w).toBeCloseTo(21);
+    expect(r.x).toBeCloseTo(0);
+    expect(r.y).toBeCloseTo(4.5);
   });
 
   it("paste beside themselves, a little down and right", () => {
@@ -80,7 +104,7 @@ describe("text stickers", () => {
   });
 
   it("stretch from a side like stickers", () => {
-    expect(stretchElement(tag, "w", [30, 0]).w).toBe(60);
+    expect(stretchElement(tag, [1, 0], [30, 0]).w).toBe(50);
     expect(elementBox(tag)).toEqual({ w: 40, h: 18 });
   });
 });
@@ -197,5 +221,13 @@ describe("pickAt", () => {
     expect(pickAt(page, size, [4, 4])).toBe(PHOTO_ID);
     expect(pickAt(page, size, [4, 6])).toBeNull();
     expect(pickAt({ ...page, image: undefined }, size, [4, 4])).toBeNull();
+  });
+});
+
+describe("resizePhoto", () => {
+  it("scales from the corner pulled, the opposite corner staying put", () => {
+    const place: PhotoPlace = { x: 0, y: 0, scale: 1, rotate: 0 };
+    // A 40 × 20 face: the photo's top-left corner pulled out to twice as far from its bottom-right one.
+    expect(resizePhoto(place, { w: 40, h: 20 }, [-1, -1], [-20, -10], [-60, -30])).toMatchObject({ scale: 2, x: -20, y: -10 });
   });
 });

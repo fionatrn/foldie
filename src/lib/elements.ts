@@ -10,7 +10,6 @@ export const MIN_TEXT_SIZE = 2;
 /** Smallest a sticker can be made, in mm across: still worth cutting out round. */
 export const MIN_STICKER_SIZE = 3;
 
-const dist = (el: { x: number; y: number }, p: Vec2) => Math.hypot(p[0] - el.x, p[1] - el.y);
 
 /** How much wider bold glyphs run than regular ones. */
 const BOLD_WIDER = 1.08;
@@ -140,27 +139,57 @@ export function rotateText<T extends { x: number; y: number; rotate: number }>(e
   return { ...el, rotate: deg };
 }
 
-/**
- * Drag a corner handle from `from` to `to`: the box scales about its middle,
- * and the font (or the sticker) scales with it.
- */
-export function resizeElement<T extends FaceElement>(el: T, from: Vec2, to: Vec2): T {
-  const k = dist(el, to) / Math.max(1e-6, dist(el, from));
-  if (el.kind === "text") return { ...el, size: Math.max(MIN_TEXT_SIZE, el.size * k) };
-  // A sticker keeps its shape: its shorter side stops at the smallest size.
-  const fit = Math.max(k, MIN_STICKER_SIZE / Math.min(el.w, el.h));
-  return { ...el, w: el.w * fit, h: el.h * fit };
+/** Which corner or side of a box a handle sits on, in its own unturned frame: -1 left or top, 1 right or bottom, 0 the middle. */
+export type Grip = [-1 | 0 | 1, -1 | 0 | 1];
+
+/** `v` (in the box's own frame) turned `deg` onto the page. */
+function turned([x, y]: Vec2, deg: number): Vec2 {
+  const t = (deg * Math.PI) / 180;
+  return [x * Math.cos(t) - y * Math.sin(t), x * Math.sin(t) + y * Math.cos(t)];
 }
 
 /**
- * Drag a side handle to `pointer`: the box grows or shrinks along that one side, about its
- * middle, as wide (or tall) as twice the pointer's distance from the middle along its own turn.
+ * Pull the `grip` corner of a box (w × h, centred on `at`, turned) from `from` to `to`: how much
+ * it scales, about the opposite corner, by how far the pointer has gone along the diagonal.
  */
-export function stretchElement<T extends { x: number; y: number; rotate: number; w: number; h: number }>(el: T, side: "w" | "h", pointer: Vec2): T {
-  const t = (el.rotate * Math.PI) / 180;
-  const [dx, dy] = [pointer[0] - el.x, pointer[1] - el.y];
-  const along = side === "w" ? dx * Math.cos(t) + dy * Math.sin(t) : -dx * Math.sin(t) + dy * Math.cos(t);
-  return { ...el, [side]: Math.max(MIN_STICKER_SIZE, 2 * Math.abs(along)) };
+function cornerScale(at: { x: number; y: number; rotate: number }, { w, h }: { w: number; h: number }, grip: Grip, from: Vec2, to: Vec2) {
+  const [ax, ay] = turned([(-grip[0] * w) / 2, (-grip[1] * h) / 2], at.rotate);
+  const anchor: Vec2 = [at.x + ax, at.y + ay];
+  const [dx, dy] = [-ax * 2, -ay * 2];
+  const along = (p: Vec2) => (p[0] - anchor[0]) * dx + (p[1] - anchor[1]) * dy;
+  const k = Math.max(0, along(to) / Math.max(1e-6, along(from)));
+  /** Where the middle goes once the box is scaled by `f` about the opposite corner. */
+  const middle = (f: number) => ({ x: anchor[0] - ax * f, y: anchor[1] - ay * f });
+  return { k, middle };
+}
+
+/**
+ * Drag the `grip` corner from `from` to `to`: the box scales about the opposite corner, which
+ * stays put, and the font (or the sticker) scales with it.
+ */
+export function resizeElement<T extends FaceElement>(el: T, grip: Grip, from: Vec2, to: Vec2): T {
+  const { k, middle } = cornerScale(el, elementBox(el), grip, from, to);
+  if (el.kind === "text") {
+    const size = Math.max(MIN_TEXT_SIZE, el.size * k);
+    return { ...el, size, ...middle(size / el.size) };
+  }
+  // A sticker keeps its shape: its shorter side stops at the smallest size.
+  const fit = Math.max(k, MIN_STICKER_SIZE / Math.min(el.w, el.h));
+  return { ...el, w: el.w * fit, h: el.h * fit, ...middle(fit) };
+}
+
+/**
+ * Drag the `grip` side to `pointer`: the box grows or shrinks across that one side, along its own
+ * turn, up to the pointer, while the opposite side stays put.
+ */
+export function stretchElement<T extends { x: number; y: number; rotate: number; w: number; h: number }>(el: T, grip: Grip, pointer: Vec2): T {
+  const side = grip[0] ? "w" : "h";
+  const sign = grip[0] || grip[1];
+  const axis = turned(side === "w" ? [1, 0] : [0, 1], el.rotate);
+  const along = (pointer[0] - el.x) * axis[0] + (pointer[1] - el.y) * axis[1];
+  const size = Math.max(MIN_STICKER_SIZE, sign * along + el[side] / 2);
+  const shift = (sign * (size - el[side])) / 2;
+  return { ...el, [side]: size, x: el.x + axis[0] * shift, y: el.y + axis[1] * shift };
 }
 
 /** Smallest a photo can be made, as a share of its face. */
@@ -171,9 +200,11 @@ export function photoBox(place: PhotoPlace, face: { w: number; h: number }) {
   return { w: face.w * place.scale, h: face.h * place.scale };
 }
 
-/** Drag the photo's corner handle from `from` to `to`: it scales about its middle, as text does. */
-export function resizePhoto(place: PhotoPlace, from: Vec2, to: Vec2): PhotoPlace {
-  return { ...place, scale: Math.max(MIN_PHOTO_SCALE, place.scale * (dist(place, to) / Math.max(1e-6, dist(place, from)))) };
+/** Drag the photo's `grip` corner from `from` to `to`: it scales about the opposite corner, as a sticker does. */
+export function resizePhoto(place: PhotoPlace, face: { w: number; h: number }, grip: Grip, from: Vec2, to: Vec2): PhotoPlace {
+  const { k, middle } = cornerScale(place, photoBox(place, face), grip, from, to);
+  const scale = Math.max(MIN_PHOTO_SCALE, place.scale * k);
+  return { ...place, scale, ...middle(scale / place.scale) };
 }
 
 /**
