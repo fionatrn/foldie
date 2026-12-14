@@ -176,12 +176,9 @@ export type Design = Record<string, FaceDesign>;
 
 export const BLANK_FACE: FaceDesign = { fill: "#FFFFFF", pattern: "none", elements: [] };
 
-/** The light beige of the app's paper ground: what every page turns to when the design starts over. */
-export const START_OVER_FILL = "#F8F4EF";
-
-/** Every face empty and light beige, as the design is after starting over. */
+/** Every face empty and plain paper (the Paper swatch's white), as the design is after starting over. */
 export function blankDesign(faces: { id: string }[]): Design {
-  return Object.fromEntries(faces.map((f) => [f.id, { fill: START_OVER_FILL, pattern: "none", elements: [] }]));
+  return Object.fromEntries(faces.map((f) => [f.id, { ...BLANK_FACE, elements: [] }]));
 }
 
 export function newElementId() {
