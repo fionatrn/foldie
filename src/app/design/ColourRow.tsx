@@ -3,7 +3,7 @@
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import type { Swatch } from "@/lib/design";
 import { iconStroke } from "@/lib/line";
-import { ColourPicker } from "./ColourPicker";
+import { ColourPicker, PICKER_W } from "./ColourPicker";
 import { SwatchButton } from "./SwatchButton";
 
 function Plus() {
@@ -56,6 +56,15 @@ export function ColourRow({
   const [editing, setEditing] = useState<string | null>(null);
   const mixButton = useRef<HTMLButtonElement>(null);
   const penButton = useRef<HTMLButtonElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  /** Where the mixer opens: just under the colour it was opened from, kept inside the row. */
+  const [at, setAt] = useState<{ top: number; left: number } | null>(null);
+  const placeUnder = (el: Element | null) => {
+    const box = root.current?.getBoundingClientRect();
+    const r = el?.getBoundingClientRect();
+    if (!box || !r || !box.width) return setAt(null);
+    setAt({ top: r.bottom - box.top, left: Math.max(0, Math.min(r.left - box.left, box.width - PICKER_W)) });
+  };
   const close = useCallback(() => {
     setMixing(false);
     mixButton.current?.focus();
@@ -66,7 +75,7 @@ export function ColourRow({
   }, []);
 
   return (
-    <div className="relative">
+    <div ref={root} className="relative">
       <div role="group" aria-label={label} className="flex flex-wrap gap-3 max-sm:-mx-4 max-sm:flex-nowrap max-sm:gap-2 max-sm:overflow-x-auto max-sm:px-4 max-sm:py-1 max-sm:[scrollbar-width:none] max-sm:[&>button]:size-[30px] max-sm:[&>button]:shrink-0 max-sm:[&>span]:shrink-0 max-sm:[&>span>button:first-child]:size-[30px]">
         <button
           ref={mixButton}
@@ -75,7 +84,11 @@ export function ColourRow({
           data-tip="Mix your own colour"
           aria-haspopup="dialog"
           aria-expanded={mixing}
-          onClick={() => setMixing((m) => !m)}
+          onClick={(e) => {
+            placeUnder(e.currentTarget);
+            setEditing(null);
+            setMixing((m) => !m);
+          }}
           className={`grid size-[34px] place-items-center rounded-full border-[length:var(--line)] border-dashed text-ink-soft transition-[scale,border-color,color] hover:scale-110 ${
             mixing ? "border-dusk text-dusk" : "border-ink-soft/45"
           }`}
@@ -97,7 +110,11 @@ export function ColourRow({
                 data-tip="Change or delete"
                 aria-haspopup="dialog"
                 aria-expanded={editing === s.hex}
-                onClick={() => setEditing((e) => (e ? null : s.hex))}
+                onClick={(e) => {
+                  placeUnder(e.currentTarget.parentElement);
+                  setMixing(false);
+                  setEditing((was) => (was ? null : s.hex));
+                }}
                 className="absolute -right-2 -top-2 grid size-[22px] place-items-center rounded-full border-[length:var(--line)] border-dusk bg-white text-dusk transition-transform hover:scale-110"
               >
                 <Pen />
@@ -110,6 +127,7 @@ export function ColourRow({
         <ColourPicker
           start={value ?? ""}
           trigger={mixButton}
+          at={at}
           onSave={(hex) => {
             onMix(hex);
             onPick(hex);
@@ -123,6 +141,7 @@ export function ColourRow({
           key={editing}
           start={editing}
           trigger={penButton}
+          at={at}
           onSave={(hex) => {
             onEdit(editing, hex);
             onPick(hex);
