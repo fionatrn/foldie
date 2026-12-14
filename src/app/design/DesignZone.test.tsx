@@ -509,6 +509,23 @@ describe("design page: shapes", () => {
   const shape = (name: string) => within(surface()).getByRole("button", { name: `Shape: ${name}` });
   const shapeBar = () => screen.getByRole("toolbar", { name: "Shape" });
 
+  it("brings the picked thing a layer forward or sends it a layer back, no further than the top or the bottom", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addShape(user, "Circle");
+    await addShape(user, "Heart");
+    const order = () => [...surface().querySelectorAll("[data-face] path[data-shape]")].map((p) => p.getAttribute("data-shape"));
+    const button = (name: string) => within(shapeBar()).getByRole("button", { name });
+    expect(order()).toEqual(["circle", "heart"]);
+    // The heart, picked, is on top already.
+    expect(button("Bring forward")).toBeDisabled();
+    await user.click(button("Send backward"));
+    expect(order()).toEqual(["heart", "circle"]);
+    expect(button("Send backward")).toBeDisabled();
+    await user.click(button("Bring forward"));
+    expect(order()).toEqual(["circle", "heart"]);
+  });
+
   it("sits under Text in the rail, with shapes to pick from", async () => {
     const user = userEvent.setup();
     renderOnLid();
