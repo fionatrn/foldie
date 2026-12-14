@@ -1,15 +1,30 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- static SVGs drawn in Figma */
-import { useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { TurnHint } from "@/components/TurnHint";
 
 /** Edge of one page in artboard px, as drawn on the dieline. */
 const EDGE = 144;
 /** Figma draws the cube isometric with full-length vertical edges; an orthographic CSS cube shows them at √(2/3). */
 const ISO = Math.sqrt(3 / 2);
-/** Start exactly as in Figma: logo page left, sparkle page right, blank lid on top. */
-const START = { yaw: -45, pitch: -Math.atan(1 / Math.SQRT2) * (180 / Math.PI) };
+/**
+ * Rest a little past Figma's corner view (yaw -45°, logo and sparkle pages alike): turned on so the
+ * logo page faces you most, the sparkle page still in view, the blank lid on top.
+ */
+const REST = { yaw: -30, pitch: -Math.atan(1 / Math.SQRT2) * (180 / Math.PI) };
+/** Where the intro turn starts: a quarter turn and a bit back, looking a little flatter on. */
+const FROM = { yaw: REST.yaw - 100, pitch: -24 };
+/** How long the intro turn takes, in ms. */
+const INTRO = 1100;
+/** Fast start, gentle settle. */
+const easeOut = (t: number) => 1 - (1 - t) ** 3;
+/**
+ * When this page load's intro began. Every cube on the page (desktop, tablet, phone) shares it, and coming
+ * back to the start page later in the same visit shows the cube at rest: the intro is for opening and reloading.
+ */
+let introStart: number | null = null;
+
 /** How far the eye sits from the cube's centre: near edges a little bigger, far ones a little smaller. */
 const EYE = 7 * EDGE;
 
@@ -79,12 +94,32 @@ export function TurnableCube({
   hint?: boolean;
   hintStyle?: CSSProperties;
 }) {
-  const [yaw, setYaw] = useState(START.yaw);
-  const [pitch, setPitch] = useState(START.pitch);
+  const [yaw, setYaw] = useState(REST.yaw);
+  const [pitch, setPitch] = useState(REST.pitch);
   const [turned, setTurned] = useState(false);
   const drag = useRef<{ x: number; y: number; yaw: number; pitch: number } | null>(null);
 
+  const intro = useRef(0);
+
+  // Before the first paint (the stage stays hidden until it has measured itself, so nothing shows the resting pose first).
+  useLayoutEffect(() => {
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || typeof requestAnimationFrame === "undefined") return;
+    const now = performance.now();
+    introStart ??= now;
+    if (now - introStart >= INTRO) return;
+    const step = () => {
+      const t = Math.min(1, (performance.now() - introStart!) / INTRO);
+      const k = easeOut(t);
+      setYaw(FROM.yaw + (REST.yaw - FROM.yaw) * k);
+      setPitch(FROM.pitch + (REST.pitch - FROM.pitch) * k);
+      intro.current = t < 1 ? requestAnimationFrame(step) : 0;
+    };
+    step();
+    return () => cancelAnimationFrame(intro.current);
+  }, []);
+
   const turn = (y: number, p: number) => {
+    cancelAnimationFrame(intro.current);
     setYaw(y);
     setPitch(Math.max(-85, Math.min(85, p)));
     setTurned(true);
