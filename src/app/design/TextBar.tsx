@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { panel, text } from "@/components/appStyles";
+import { deleteHover, panel, text } from "@/components/appStyles";
 import { FONTS, fontOf, hasWords, shapeLine, TEXT_ALIGNS, type ElementStyle, type FaceElement, type Swatch } from "@/lib/design";
 import { maxRadius, SHAPE_LINE_MAX, SHAPE_LINE_MIN, shapeOf } from "@/lib/shapes";
 import { iconStroke } from "@/lib/line";
@@ -176,7 +176,7 @@ export function TextBar({
         </button>
       )}
       {onDelete && (
-        <button type="button" aria-label="Delete" data-tip="Delete" onClick={onDelete} className={toggle(false)}>
+        <button type="button" aria-label="Delete" data-tip="Delete" onClick={onDelete} className={`${toggle(false)} ${deleteHover}`}>
           <Icon>
             <path d="M4.5 6.5h13M9 6.5V4.5h4v2M6.5 6.5l.8 11h7.4l.8-11" />
           </Icon>

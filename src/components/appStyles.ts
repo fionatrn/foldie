@@ -40,3 +40,6 @@ export const outlinePill =
 
 /** The way back, bottom left in the editors: a fold-blue pill with a back arrow; on a phone only the round arrow (48 px). */
 export const backPill = `${nextPill} whitespace-nowrap pl-[18px]! pr-5! max-sm:size-10 max-sm:justify-center max-sm:p-0! max-sm:shadow-[0_10px_24px_-8px_rgba(58,56,54,0.32)]`;
+
+/** Added to a button that deletes or clears something: it hovers in the blush pink of the Start over card, not blue. */
+export const deleteHover = "hover:bg-blush! hover:text-ink!";
