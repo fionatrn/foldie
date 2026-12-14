@@ -46,9 +46,20 @@ html {
   html {
     cursor: var(--cursor-default, default);
   }
+  /* Browsers give buttons and other controls the system's arrow of their own: everything clickable shows the hand. */
   a[href],
-  summary {
+  summary,
+  button,
+  select,
+  [role="button"],
+  input:is([type="button"], [type="checkbox"], [type="color"], [type="file"], [type="image"], [type="radio"], [type="range"], [type="reset"], [type="submit"]) {
     cursor: var(--cursor-pointer, pointer);
+  }
+  label {
+    cursor: var(--cursor-default, default);
+  }
+  :is(button, select, input):disabled {
+    cursor: var(--cursor-default, default);
   }
   textarea,
   [contenteditable="true"],
@@ -127,7 +138,7 @@ body {
   border-radius: 999px;
   background: #fff;
   border: var(--line) solid var(--color-dusk);
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .foldie-range::-moz-range-thumb {
   width: 16px;
@@ -135,7 +146,7 @@ body {
   border-radius: 999px;
   background: #fff;
   border: var(--line) solid var(--color-dusk);
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 
 /* Highlighted text keeps its own colour on a blush-pink marker (from the Figma folded examples).
