@@ -219,7 +219,7 @@ export function DesignShelf() {
                     design={selected.pages}
                     idPrefix={`picked-${selected.info.id}`}
                     label={`${selected.info.name}, folded`}
-                    className={`${foldViewer} max-w-[420px]! lg:[&>div:first-child]:max-w-[clamp(120px,calc(100svh-560px),420px)]!`}
+                    className={`${foldViewer} max-w-[420px]! lg:[&>div:first-child]:max-w-[clamp(120px,calc(100*var(--svh)-560px),420px)]!`}
                   />
                   {!turned && <TurnHint />}
                 </div>

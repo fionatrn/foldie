@@ -401,7 +401,7 @@ function Finish({ net }: { net: CustomNet }) {
   );
 
   return (
-    <div className={`${appPage} max-lg:h-svh max-lg:max-h-svh max-lg:overflow-hidden`}>
+    <div className={`${appPage} max-lg:h-page max-lg:max-h-page max-lg:overflow-hidden`}>
       <SiteHeader tone="fold-blue">
         {/* Step 2 does what "Design it" does: keep the template, then design on it. */}
         <Steps

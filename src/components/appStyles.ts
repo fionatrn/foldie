@@ -2,11 +2,11 @@
 // Sunshiney card headings and one size of running text.
 
 /** Cream paper ground under the app pages; the page fills the screen on large screens. */
-export const appPage = "relative flex min-h-svh flex-1 flex-col bg-[#F8F4EF] text-ink lg:h-svh lg:max-h-svh lg:flex-none lg:overflow-hidden";
+export const appPage = "relative flex min-h-page flex-1 flex-col bg-[#F8F4EF] text-ink lg:h-page lg:max-h-page lg:flex-none lg:overflow-hidden";
 
 /** The three-column grid under the top bar: tools left, the work in the middle, the folded shape right. */
 export const appGrid =
-  "grid w-full flex-1 gap-5 px-6 pb-6 pt-2 sm:px-16 sm:pb-[38px] sm:pt-[22px] lg:min-h-0 lg:pb-(--edge) lg:pt-[calc(var(--edge)-16px)] lg:grid-cols-[300px_minmax(0,1fr)_340px] lg:grid-rows-[minmax(0,1fr)]";
+  "grid w-full flex-1 gap-5 px-6 pb-6 pt-2 sm:px-10 lg:px-(--edge) sm:pb-[38px] sm:pt-[22px] lg:min-h-0 lg:pb-(--edge) lg:pt-[calc(var(--edge)-16px)] lg:grid-cols-[300px_minmax(0,1fr)_340px] lg:grid-rows-[minmax(0,1fr)]";
 
 export const panel = "rounded-[16px] bg-white shadow-[0_18px_40px_-24px_rgba(58,56,54,0.35)]";
 
@@ -28,7 +28,7 @@ export const scrollBody = [
 
 /** The folded preview at the size and type of the templates page. */
 export const foldViewer =
-  "mx-auto mt-2 max-w-[300px] lg:[&>div:first-child]:mx-auto lg:[&>div:first-child]:max-w-[clamp(120px,calc(100svh-480px),300px)] [&_label]:mt-4 [&_label]:text-[20px] [&_label]:leading-[26px] [&_label]:text-ink [&_label_span]:w-auto";
+  "mx-auto mt-2 max-w-[300px] lg:[&>div:first-child]:mx-auto lg:[&>div:first-child]:max-w-[clamp(120px,calc(100*var(--svh)-480px),300px)] [&_label]:mt-4 [&_label]:text-[20px] [&_label]:leading-[26px] [&_label]:text-ink [&_label_span]:w-auto";
 
 /** The way on to the next step: a fold-blue pill with a drawn arrow ("Design it", "Save & export"). */
 export const nextPill =

@@ -5,6 +5,7 @@ import type { Swatch } from "@/lib/design";
 import { iconStroke } from "@/lib/line";
 import { ColourPicker, PICKER_W } from "./ColourPicker";
 import { SwatchButton } from "./SwatchButton";
+import { cssBox } from "@/lib/zoom";
 
 function Plus() {
   return (
@@ -60,8 +61,8 @@ export function ColourRow({
   /** Where the mixer opens: just under the colour it was opened from, kept inside the row. */
   const [at, setAt] = useState<{ top: number; left: number } | null>(null);
   const placeUnder = (el: Element | null) => {
-    const box = root.current?.getBoundingClientRect();
-    const r = el?.getBoundingClientRect();
+    const box = root.current && cssBox(root.current);
+    const r = el && cssBox(el);
     if (!box || !r || !box.width) return setAt(null);
     setAt({ top: r.bottom - box.top, left: Math.max(0, Math.min(r.left - box.left, box.width - PICKER_W)) });
   };

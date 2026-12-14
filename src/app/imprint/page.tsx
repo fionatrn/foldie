@@ -39,11 +39,11 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
 // for everyone who visits.
 export default function Imprint() {
   return (
-    <div className="relative flex min-h-svh flex-col bg-[#F8F4EF] text-ink">
+    <div className="relative flex min-h-page flex-col bg-[#F8F4EF] text-ink">
       <SiteNav tone="fold-blue" />
 
       <main
-        className={`${inter.className} mx-5 flex flex-1 flex-col border-t border-[#2A2125]/12 pb-16 pt-10 text-[16px] leading-[1.6] text-[#2A2125] sm:mx-10 sm:mt-[43px] lg:mx-16 sm:pt-12 lg:flex-row lg:items-start lg:gap-16`}
+        className={`${inter.className} mx-5 flex flex-1 flex-col border-t border-[#2A2125]/12 pb-16 pt-10 text-[16px] leading-[1.6] text-[#2A2125] sm:mx-10 sm:mt-[43px] lg:mx-(--edge) sm:pt-12 lg:flex-row lg:items-start lg:gap-16`}
       >
         <section aria-labelledby="imprint" className="border-b border-[#2A2125]/12 pb-14 sm:pb-16 lg:w-[398px] lg:shrink-0 lg:border-b-0 lg:pb-0">
           <h1 id="imprint" className={columnTitle}>

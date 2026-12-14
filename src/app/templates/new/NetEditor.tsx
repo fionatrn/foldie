@@ -283,7 +283,7 @@ export function NetEditor() {
   const bar = corner ? "Corner" : pickedSpot ? "Edge" : cells.length ? (one ? "Page" : "Pages") : null;
 
   return (
-    <div className={`${appPage} max-lg:h-svh max-lg:max-h-svh max-lg:overflow-hidden`}>
+    <div className={`${appPage} max-lg:h-page max-lg:max-h-page max-lg:overflow-hidden`}>
       <SiteHeader tone="fold-blue">
         <Steps current={0} hrefs={["/templates"]} />
       </SiteHeader>
@@ -293,7 +293,7 @@ export function NetEditor() {
         {/* The shape being built, folded, standing free on the paper as on the design page; its name above it, written in place. */}
         <section className="flex min-h-0 flex-1 flex-col" aria-label="Net editor">
           {/* A field from the start: a dashed line to write on and a pencil beside it; the whole of it puts the caret in. */}
-          <label className="group flex max-w-[calc(100%-56px)] cursor-text lg:max-w-[calc(50vw-64px-110px)] items-center gap-2 self-start rounded-[12px] px-2 py-1 transition-colors max-lg:-ml-2 lg:hover:bg-white/70 lg:focus-within:bg-white">
+          <label className="group flex max-w-[calc(100%-56px)] cursor-text lg:max-w-[calc(50*var(--vw)-64px-110px)] items-center gap-2 self-start rounded-[12px] px-2 py-1 transition-colors max-lg:-ml-2 lg:hover:bg-white/70 lg:focus-within:bg-white">
             <input
               aria-label="Name"
               value={net.name}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { cssBox, zoomOf } from "@/lib/zoom";
 
 /**
  * The words shown on hover come from a data-tip attribute on any element, HTML or SVG.
@@ -31,7 +32,7 @@ export function HoverTips() {
     const place = (el: Element) => {
       const text = el.getAttribute("data-tip");
       if (!text) return;
-      const r = el.getBoundingClientRect();
+      const r = cssBox(el);
       if (el.getAttribute("data-tip-side") === "right") return setTip({ text, x: r.right + GAP, y: r.top + r.height / 2, side: "right" });
       const below = r.top < 56;
       setTip({ text, x: r.left + r.width / 2, y: below ? r.bottom + GAP : r.top - GAP, side: below ? "below" : "above" });
@@ -89,7 +90,7 @@ export function HoverTips() {
     const el = bubble.current;
     if (!tip || !el || tip.side === "right") return;
     const half = el.offsetWidth / 2;
-    const x = Math.min(Math.max(tip.x, half + EDGE), window.innerWidth - half - EDGE);
+    const x = Math.min(Math.max(tip.x, half + EDGE), window.innerWidth / zoomOf(el) - half - EDGE);
     el.style.left = `${x}px`;
   }, [tip]);
 

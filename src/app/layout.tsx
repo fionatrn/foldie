@@ -19,12 +19,20 @@ export const metadata: Metadata = {
     "Design printable folding templates: pick a cube, box or little house, decorate every face, print it true to scale, then cut, fold and glue.",
 };
 
+/**
+ * A box 100vh high drawn at zoom 0.5: where it still fills the window, this browser leaves viewport units
+ * out of zoom, so --svh and --vw (globals.css) need not undo it. Runs before the first paint.
+ */
+const VIEWPORT_ZOOM_PROBE = `(function(){var d=document.documentElement,p=document.createElement("div");p.style.cssText="position:fixed;top:0;left:0;width:1px;height:100vh;zoom:0.5;visibility:hidden;pointer-events:none";d.appendChild(p);if(p.getBoundingClientRect().height>innerHeight*0.75)d.style.setProperty("--vh-zoom","1");p.remove()})()`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${sunshiney.variable} ${swanky.variable} ${nunito.variable} ${lora.variable} ${typewriter.variable} ${pacifico.variable} h-full antialiased`}>
+    <html lang="en" suppressHydrationWarning className={`${sunshiney.variable} ${swanky.variable} ${nunito.variable} ${lora.variable} ${typewriter.variable} ${pacifico.variable} h-full antialiased`}>
       <head>
         {/* foldie's own cursors, for the styles in globals.css. */}
         <style dangerouslySetInnerHTML={{ __html: cursorVariables() }} />
+        {/* The page is zoomed out on large screens (globals.css): find out whether this browser shrinks viewport units with it. */}
+        <script dangerouslySetInnerHTML={{ __html: VIEWPORT_ZOOM_PROBE }} />
       </head>
       <body className="flex min-h-full flex-col">
         <div className="mist" aria-hidden />

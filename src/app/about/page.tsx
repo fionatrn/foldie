@@ -29,13 +29,13 @@ export default function About() {
   return (
     <>
     {/* As tall as the screen on a tablet too: the footer starts right below its edge */}
-    <div className="relative isolate flex min-h-svh flex-col overflow-hidden bg-[#9a9590] sm:max-lg:h-svh">
+    <div className="relative isolate flex min-h-page flex-col overflow-hidden bg-[#9a9590] sm:max-lg:h-page">
       <Image src={monet} alt="" fill priority placeholder="blur" sizes="100vw" className="-z-20 object-cover" />
       <div className="absolute inset-0 -z-10 bg-[rgba(46,44,42,0.28)]" aria-hidden />
 
       <SiteNav tone="cream" />
 
-      <main className="grid w-full flex-1 items-center gap-14 px-6 pb-12 pt-6 sm:px-16 sm:pb-[38px] sm:max-lg:min-h-0 sm:max-lg:content-start sm:max-lg:gap-[152px] sm:max-lg:px-10 sm:max-lg:pt-[43px] lg:grid-cols-2 lg:gap-20 lg:pb-(--edge) lg:pt-[calc(var(--edge)-16px)]">
+      <main className="grid w-full flex-1 items-center gap-14 px-6 pb-12 pt-6 sm:px-16 lg:px-(--edge) sm:pb-[38px] sm:max-lg:min-h-0 sm:max-lg:content-start sm:max-lg:gap-[152px] sm:max-lg:px-10 sm:max-lg:pt-[43px] lg:grid-cols-2 lg:gap-20 lg:pb-(--edge) lg:pt-[calc(var(--edge)-16px)]">
         <section className={`${panel} flex flex-col p-8 text-ink sm:p-12 sm:max-lg:rounded-[16px] sm:max-lg:px-10 sm:max-lg:pb-[30px] sm:max-lg:pt-[26px] xl:p-14`}>
           <h1 className="font-display text-[34px] leading-[42px] sm:text-[72px] sm:leading-[80px] xl:text-[84px] xl:leading-[88px] short:text-[68px] short:leading-[72px] sm:max-lg:text-[64px] sm:max-lg:leading-[75px]">
             About foldie
@@ -55,7 +55,7 @@ export default function About() {
 
         <section aria-labelledby="me" className="flex flex-col items-center text-center sm:max-lg:grid sm:max-lg:grid-flow-row-dense sm:max-lg:grid-cols-2 sm:max-lg:content-center sm:max-lg:items-start sm:max-lg:gap-x-12 sm:max-lg:text-left sm:max-lg:[&>*]:col-start-2">
           {/* A polaroid, pinned a little crooked; it straightens up when you point at it. */}
-          <figure className="sheet relative w-full max-w-[300px] sm:max-lg:col-start-1! sm:max-lg:row-span-2 sm:max-lg:row-start-1 sm:max-lg:self-center sm:max-lg:ml-[10px] sm:max-lg:max-w-[330px]! sm:max-lg:p-4! sm:max-lg:pb-0! rotate-3 rounded-[6px] p-4 pb-0 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:rotate-0 sm:max-w-[380px] sm:p-5 sm:pb-0 lg:max-w-[min(400px,calc(100svh-460px))]">
+          <figure className="sheet relative w-full max-w-[300px] sm:max-lg:col-start-1! sm:max-lg:row-span-2 sm:max-lg:row-start-1 sm:max-lg:self-center sm:max-lg:ml-[10px] sm:max-lg:max-w-[330px]! sm:max-lg:p-4! sm:max-lg:pb-0! rotate-3 rounded-[6px] p-4 pb-0 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:rotate-0 sm:max-w-[380px] sm:p-5 sm:pb-0 lg:max-w-[min(400px,calc(100*var(--svh)-460px))]">
             <div className="relative aspect-[4/5] overflow-hidden rounded-[2px] sm:max-lg:aspect-[298/284] lg:aspect-square">
               <Image
                 src={fiona}

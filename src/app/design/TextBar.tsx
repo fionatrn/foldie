@@ -10,7 +10,7 @@ import { AUTO_INK } from "./SwatchButton";
 
 /** Off: ink, tinted on hover. On: filled in dusk. Round and as large as the view buttons in the bar along the bottom. */
 export const toggle = (on: boolean) =>
-  `grid size-[42px] shrink-0 place-items-center rounded-full transition-colors sm:max-lg:size-[38px] max-sm:size-7 ${
+  `grid size-[34px] shrink-0 place-items-center rounded-full transition-colors max-sm:size-7 ${
     on ? "bg-dusk text-white" : "text-ink hover:bg-[#E7EDF3] hover:text-dusk"
   }`;
 
@@ -20,7 +20,7 @@ const popover = `${panel} absolute left-0 top-full z-20 mt-2 p-3.5 ${text} motio
  * How large the bar's icons show, in px. They are drawn on a 22 grid about 13 across, so at this
  * size they come out as large as the view buttons' icons in the bar along the bottom.
  */
-const ICON = 27;
+const ICON = 24;
 
 export function Icon({ children }: { children: ReactNode }) {
   return (
@@ -193,7 +193,7 @@ export function TextBar({
         role="toolbar"
         aria-label={what}
         onMouseDown={(e) => e.preventDefault()}
-        className={`${panel} pointer-events-auto flex w-max max-w-full items-center justify-center gap-0.5 min-h-[46px] rounded-[23px] px-3 py-0 max-sm:min-h-[38px] max-sm:gap-0 max-sm:px-1.5 max-sm:py-[5px] lg:max-w-[calc(100vw-576px)] motion-safe:animate-[pop_160ms_ease-out]`}
+        className={`${panel} pointer-events-auto flex w-max max-w-full items-center justify-center gap-0.5 min-h-[46px] rounded-[23px] px-3 py-0 max-sm:min-h-[38px] max-sm:gap-0 max-sm:px-1.5 max-sm:py-[5px] lg:max-w-[calc(100*var(--vw)-448px-2*var(--edge))] motion-safe:animate-[pop_160ms_ease-out]`}
       >
         {edit}
       </div>
@@ -268,7 +268,7 @@ export function TextBar({
       role="toolbar"
       aria-label={what}
       onMouseDown={(e) => e.target instanceof HTMLInputElement || e.preventDefault()}
-      className={`${panel} pointer-events-auto flex w-max max-w-full flex-wrap items-center justify-center gap-0.5 min-h-[46px] rounded-[23px] px-3 py-0 max-sm:min-h-[38px] max-sm:gap-0 max-sm:px-1.5 max-sm:py-[5px] lg:max-w-[calc(100vw-576px)] motion-safe:animate-[pop_160ms_ease-out]`}
+      className={`${panel} pointer-events-auto flex w-max max-w-full flex-wrap items-center justify-center gap-0.5 min-h-[46px] rounded-[23px] px-3 py-0 max-sm:min-h-[38px] max-sm:gap-0 max-sm:px-1.5 max-sm:py-[5px] lg:max-w-[calc(100*var(--vw)-448px-2*var(--edge))] motion-safe:animate-[pop_160ms_ease-out]`}
     >
       {hasWords(el) && (
       <div className="relative">
@@ -279,7 +279,7 @@ export function TextBar({
           aria-haspopup="true"
           aria-expanded={open === "font"}
           onClick={() => setOpen(open === "font" ? null : "font")}
-          className={`flex h-[42px] items-center gap-1.5 rounded-full px-4 sm:max-lg:h-[38px] max-sm:h-7 max-sm:gap-0.5 max-sm:px-2 ${text} transition-colors ${
+          className={`flex h-[34px] items-center gap-1.5 rounded-full px-4 max-sm:h-7 max-sm:gap-0.5 max-sm:px-2 ${text} transition-colors ${
             open === "font" ? "bg-[#E7EDF3] text-dusk" : "text-ink hover:bg-[#E7EDF3] hover:text-dusk"
           }`}
         >

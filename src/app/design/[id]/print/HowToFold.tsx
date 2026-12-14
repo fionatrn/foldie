@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { panel } from "@/components/appStyles";
 import { iconStroke } from "@/lib/line";
+import { cssBox, zoomOf } from "@/lib/zoom";
 
 /** The close runs this long; the card is gone after it, even if the animation never reports its end. */
 const CLOSE_MS = 200;
@@ -19,8 +20,8 @@ export function HowToFold({ children }: { children: ReactNode }) {
   const [closing, setClosing] = useState(false);
 
   const open = () => {
-    const r = button.current?.getBoundingClientRect();
-    if (!r) return;
+    if (!button.current) return;
+    const r = cssBox(button.current);
     const room = document.documentElement.clientWidth;
     const width = Math.min(420, room - 40);
     // In the middle of the screen, growing out of the button wherever that is.
@@ -31,7 +32,7 @@ export function HowToFold({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     const el = card.current;
     if (!at || !el) return;
-    const top = Math.round(Math.max(20, (window.innerHeight - el.offsetHeight) / 2));
+    const top = Math.round(Math.max(20, (window.innerHeight / zoomOf(el) - el.offsetHeight) / 2));
     if (top !== at.top) setAt({ ...at, top, fromY: at.top - top + at.fromY });
   }, [at]);
   const close = () => {
@@ -73,7 +74,7 @@ export function HowToFold({ children }: { children: ReactNode }) {
             ref={card}
             role="dialog"
             aria-labelledby="how-to-fold-title"
-            style={{ top: at.top, left: at.left, width: at.width, transformOrigin: `${at.from}px ${at.fromY}px`, maxHeight: "calc(100svh - 40px)" }}
+            style={{ top: at.top, left: at.left, width: at.width, transformOrigin: `${at.from}px ${at.fromY}px`, maxHeight: "calc(100 * var(--svh) - 40px)" }}
             className={`${panel} fixed z-50 overflow-y-auto px-5 pb-6 pt-3 sm:px-7 sm:pt-5 ${
               closing ? "pointer-events-none motion-safe:animate-[how-out_200ms_ease-in_both]" : "motion-safe:animate-[how-in_300ms_var(--hand-off-ease)_both]"
             }`}

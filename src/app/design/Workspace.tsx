@@ -43,6 +43,7 @@ import { shapeOf } from "@/lib/shapes";
 import { stickerOf } from "@/lib/stickers";
 import type { Room } from "@/lib/room";
 import { ViewControls } from "./ViewControls";
+import { cssPoint } from "@/lib/zoom";
 
 export type WorkspaceHandle = {
   /** Glide to one page, upright, filling the view. */
@@ -258,10 +259,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
     const el = svg.current;
     if (!el) return;
     let lastTrackpad = 0;
-    const local = (e: { clientX: number; clientY: number }): Vec2 => {
-      const r = el.getBoundingClientRect();
-      return [e.clientX - r.left, e.clientY - r.top];
-    };
+    const local = (e: { clientX: number; clientY: number }): Vec2 => cssPoint(el, e);
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
@@ -331,10 +329,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
   const [dragging, setDragging] = useState<string | null>(null);
   const photo = page.image ? (photoDraft ?? page.photo ?? PHOTO_COVER) : null;
 
-  const local = (e: React.PointerEvent | React.MouseEvent): Vec2 => {
-    const r = svg.current!.getBoundingClientRect();
-    return [e.clientX - r.left, e.clientY - r.top];
-  };
+  const local = (e: React.PointerEvent | React.MouseEvent): Vec2 => cssPoint(svg.current!, e);
   /** Pointer position in the selected page's upright frame (mm). */
   const toFrame = (e: React.PointerEvent): Vec2 => apply(invert(frame!), local(e));
 
