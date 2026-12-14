@@ -361,10 +361,14 @@ describe("design page: text on a page", () => {
     await addText(user);
     expect(drawnText("your text")).toHaveAttribute("font-size", "8.5");
 
-    // "your text" at 8.5 mm: its box is 38.25 × 10.2 mm, so the corner sits at (19.125, 5.1).
-    drag(within(surface()).getByRole("button", { name: "Resize text" }), [19.125, 5.1], [38.25, 10.2]);
+    // "your text" at 8.5 mm: its box is 38.25 × 10.2 mm, so the corner sits at (19.125, 5.1),
+    // the opposite one at (-19.125, -5.1). Pulled twice as far from that one, which stays put.
+    drag(within(surface()).getByRole("button", { name: "Resize text" }), [19.125, 5.1], [57.375, 15.3]);
 
     expect(Number(drawnText("your text").getAttribute("font-size"))).toBeCloseTo(17);
+    const [x, y] = drawnText("your text").getAttribute("transform")!.match(/-?[\d.]+/g)!.map(Number);
+    expect(x).toBeCloseTo(19.125);
+    expect(y).toBeCloseTo(5.1);
   });
 
   it("turns the text with the handle above it", async () => {
@@ -430,16 +434,72 @@ describe("design page: stickers", () => {
     const size = () => Number(box().querySelector("rect")!.getAttribute("width"));
     const before = size();
 
-    drag(within(surface()).getByRole("button", { name: "Resize sticker" }), [before / 2, before / 2], [before, before]);
+    // Its top-left corner stays put: the middle moves to where the old corner was.
+    drag(within(surface()).getByRole("button", { name: "Resize sticker" }), [before / 2, before / 2], [before * 1.5, before * 1.5]);
     expect(size()).toBeCloseTo(before * 2);
+    const at = () => box().getAttribute("transform")!.match(/-?[\d.]+/g)!.map(Number);
+    expect(at()[0]).toBeCloseTo(before / 2);
+    expect(at()[1]).toBeCloseTo(before / 2);
 
-    drag(within(surface()).getByRole("button", { name: "Turn sticker" }), [0, -before], [30, 0]);
-    expect(box()).toHaveAttribute("transform", "translate(0 0) rotate(90)");
+    drag(within(surface()).getByRole("button", { name: "Turn sticker" }), [before / 2, -before], [before / 2 + 30, before / 2]);
+    expect(at()[2]).toBe(90);
 
     drag(box(), [1, 1], [6, -2]);
-    const [x, y] = box().getAttribute("transform")!.match(/-?[\d.]+/g)!.map(Number);
-    expect(x).toBeCloseTo(5);
-    expect(y).toBeCloseTo(-3);
+    expect(at()[0]).toBeCloseTo(before / 2 + 5);
+    expect(at()[1]).toBeCloseTo(before / 2 - 3);
+  });
+
+  it("turns the width, height and resize cursors with the sticker", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addSticker(user, "Star");
+    const cursor = (name: string) => (within(surface()).getByRole("button", { name }) as unknown as SVGElement).style.cursor;
+    // Each cursor ends in the system arrow closest to its own, for browsers that can't draw the turned one.
+    expect(cursor("Width of sticker")).toMatch(/ew-resize$/);
+    expect(cursor("Height of sticker")).toMatch(/ns-resize$/);
+    expect(cursor("Resize sticker")).toMatch(/nwse-resize$/);
+
+    const side = Number(within(surface()).getByRole("button", { name: "Sticker: Star" }).querySelector("rect")!.getAttribute("width"));
+    drag(within(surface()).getByRole("button", { name: "Turn sticker" }), [0, -side], [30, 0]);
+    expect(cursor("Width of sticker")).toMatch(/ns-resize$/);
+    expect(cursor("Height of sticker")).toMatch(/ew-resize$/);
+    expect(cursor("Resize sticker")).toMatch(/nesw-resize$/);
+    // The arrow drawn is turned all the way, not only to the nearest system one.
+    expect(decodeURIComponent(cursor("Width of sticker"))).toMatch(/rotate\(90 /);
+
+    // Dragging keeps the turned cursor over the whole view.
+    const [x, y] = onScreen([side / 2, 0]);
+    fireEvent.pointerDown(within(surface()).getByRole("button", { name: "Height of sticker" }), { clientX: x, clientY: y, pointerId: 1, button: 0 });
+    expect(surface().style.cursor).toMatch(/ew-resize$/);
+    fireEvent.pointerUp(surface(), { clientX: x, clientY: y, pointerId: 1 });
+  });
+
+  it("sizes a sticker from any corner or side, the opposite one staying put, with no more handles shown", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addSticker(user, "Star");
+    const sticker = () => within(surface()).getByRole("button", { name: "Sticker: Star" });
+    const rect = () => sticker().querySelector("rect")!;
+    const grip = (g: string) => sticker().querySelector(`[data-grip="${g}"]`)!;
+    const side = Number(rect().getAttribute("width"));
+    // Still the turn, resize, width and height handles alone.
+    expect(within(sticker()).getAllByRole("button")).toHaveLength(4);
+    expect((grip("-1 -1") as SVGElement).style.cursor).toMatch(/nwse-resize$/);
+    expect((grip("1 -1") as SVGElement).style.cursor).toMatch(/nesw-resize$/);
+    expect((grip("-1 0") as SVGElement).style.cursor).toMatch(/ew-resize$/);
+    expect((grip("0 -1") as SVGElement).style.cursor).toMatch(/ns-resize$/);
+
+    // The top-left corner pulled out: twice the size, the bottom-right corner where it was.
+    drag(grip("-1 -1"), [-side / 2, -side / 2], [-side * 1.5, -side * 1.5]);
+    expect(Number(rect().getAttribute("width"))).toBeCloseTo(side * 2);
+    const at = () => sticker().getAttribute("transform")!.match(/-?[\d.]+/g)!.map(Number);
+    expect(at()[0]).toBeCloseTo(-side / 2);
+    expect(at()[1]).toBeCloseTo(-side / 2);
+
+    // The left side pulled out by one more side: the right side stays at side / 2.
+    drag(grip("-1 0"), [-side * 1.5, -side / 2], [-side * 2.5, -side / 2]);
+    expect(Number(rect().getAttribute("width"))).toBeCloseTo(side * 3);
+    expect(at()[0] + (side * 3) / 2).toBeCloseTo(side / 2);
   });
 
   it("makes a sticker wider or taller alone from its sides, without stretching its line", async () => {
@@ -453,13 +513,14 @@ describe("design page: stickers", () => {
     // Fine, as the app's icons, and never thicker than 0.7 mm however big the sticker.
     expect(Number(width)).toBeCloseTo(Math.min((1.9 / 32) * side, 0.7));
 
-    drag(within(surface()).getByRole("button", { name: "Width of sticker" }), [side / 2, 0], [side, 0]);
+    // Its left side stays put.
+    drag(within(surface()).getByRole("button", { name: "Width of sticker" }), [side / 2, 0], [side * 1.5, 0]);
     expect(Number(box().getAttribute("width"))).toBeCloseTo(side * 2);
     expect(Number(box().getAttribute("height"))).toBeCloseTo(side);
     // Its shorter side is as it was, and so is its line: stretching moves the points, not the pen.
     expect(line()?.getAttribute("stroke-width")).toBe(width);
 
-    drag(within(surface()).getByRole("button", { name: "Height of sticker" }), [0, side / 2], [0, side * 1.5]);
+    drag(within(surface()).getByRole("button", { name: "Height of sticker" }), [0, side / 2], [0, side * 2.5]);
     expect(Number(box().getAttribute("height"))).toBeCloseTo(side * 3);
   });
 
@@ -632,9 +693,9 @@ describe("design page: shapes", () => {
     expect(drawn()).toHaveAttribute("stroke-width", "2");
 
     const side = Number(box().getAttribute("width"));
-    drag(within(surface()).getByRole("button", { name: "Resize shape" }), [side / 2, side / 2], [side, side]);
+    drag(within(surface()).getByRole("button", { name: "Resize shape" }), [side / 2, side / 2], [side * 1.5, side * 1.5]);
     expect(Number(box().getAttribute("width"))).toBeCloseTo(side * 2);
-    drag(within(surface()).getByRole("button", { name: "Width of shape" }), [side, 0], [side * 2, 0]);
+    drag(within(surface()).getByRole("button", { name: "Width of shape" }), [side * 1.5, side / 2], [side * 3.5, side / 2]);
     expect(Number(box().getAttribute("width"))).toBeCloseTo(side * 4);
     expect(Number(box().getAttribute("height"))).toBeCloseTo(side * 2);
     expect(drawn()).toHaveAttribute("stroke-width", "2");
@@ -853,9 +914,9 @@ describe("design page: keeping the work", () => {
     await user.dblClick(within(surface()).getByRole("button", { name: "Text: your text" }));
     await user.clear(screen.getByRole("textbox", { name: "Edit text" }));
     await user.type(screen.getByRole("textbox", { name: "Edit text" }), "hi there{Escape}");
-    // "hi there" at 8.5 mm: box 34 × 10.2 mm, corner at (17, 5.1).
-    drag(within(surface()).getByRole("button", { name: "Resize text" }), [17, 5.1], [25.5, 7.65]);
-    drag(within(surface()).getByRole("button", { name: "Turn text" }), [0, -10], [-20, 0]);
+    // "hi there" at 8.5 mm: box 34 × 10.2 mm, corner at (17, 5.1), held at (-17, -5.1): its middle goes to (8.5, 2.55).
+    drag(within(surface()).getByRole("button", { name: "Resize text" }), [17, 5.1], [34, 10.2]);
+    drag(within(surface()).getByRole("button", { name: "Turn text" }), [8.5, -10], [-11.5, 2.55]);
     drag(within(surface()).getByRole("button", { name: "Text: hi there" }), [0, 0], [3, 4]);
     first.unmount();
 
@@ -864,7 +925,7 @@ describe("design page: keeping the work", () => {
     const text = drawnText("hi there");
     expect(Number(text.getAttribute("font-size"))).toBeCloseTo(12.75);
     const [x, y, r] = text.getAttribute("transform")!.match(/-?[\d.]+/g)!.map(Number);
-    expect([x, y, r].map((n) => Math.round(n * 100) / 100)).toEqual([3, 4, -90]);
+    expect([x, y, r].map((n) => Math.round(n * 100) / 100)).toEqual([11.5, 6.55, -90]);
   });
 
   it("saves a new design untouched so far, and ticks the button for a moment", async () => {
