@@ -2,7 +2,7 @@
  * foldie's own cursors, so they look the same on every computer: white with a graphite outline
  * (the ink of the page's text), arrow heads in blush. The plain arrow stays the system's own.
  *
- * Each is drawn 32 px square from a few parts: strokes (round-ended lines), and blobs and heads
+ * Each is drawn on a 32 unit square, shown 24 px square (the size of the system's own), from a few parts: strokes (round-ended lines), and blobs and heads
  * (polygons rounded by `r`). Every part is drawn first a little fatter in graphite, then all of them
  * in white, so parts that touch merge into one shape with one outline, and fingers side by side keep
  * a fine line between them.
@@ -17,10 +17,10 @@ type Part =
 const GRAPHITE = "#3A3836";
 const WHITE = "#FFFFFF";
 const BLUSH = "#F4B6C4";
-/** How far the graphite outline reaches past the white. */
-const OUTLINE = 1.15;
+/** How far the graphite outline reaches past the white: about a pixel once shown. */
+const OUTLINE = 1.3;
 /** Width of a shaft (arrows, the text beam, the cross). */
-const SHAFT = 2.2;
+const SHAFT = 2;
 /** Width of a finger. */
 const FINGER = 3.6;
 
@@ -28,10 +28,10 @@ const stroke = (pts: Pt[], w: number): Part => ({ kind: "stroke", pts, w });
 const blob = (pts: Pt[], r: number): Part => ({ kind: "blob", pts, r });
 
 /** An arrow head: a rounded triangle with its tip at `tip`, pointing along the unit vector `dir`. */
-function head(tip: Pt, dir: Pt, length = 6, halfWidth = 4.3): Part {
+function head(tip: Pt, dir: Pt, length = 5, halfWidth = 3.3): Part {
   const [bx, by] = [tip[0] - dir[0] * length, tip[1] - dir[1] * length];
   const [nx, ny] = [-dir[1] * halfWidth, dir[0] * halfWidth];
-  return { kind: "head", pts: [tip, [bx + nx, by + ny], [bx - nx, by - ny]], r: 0.7 };
+  return { kind: "head", pts: [tip, [bx + nx, by + ny], [bx - nx, by - ny]], r: 0.4 };
 }
 
 /** The palm all the drawn hands share: the same rounded bottom, only its top and left edge move. */
@@ -45,7 +45,7 @@ function turnArrow(): Part[] {
   const at = (a: number): Pt => [cx + radius * Math.cos(a), cy + radius * Math.sin(a)];
   const arc = Array.from({ length: 17 }, (_, i) => at(a0 + ((a1 - a0) * (i + 4)) / 24));
   const along = (a: number, sign: number): Pt => [-Math.sin(a) * sign, Math.cos(a) * sign];
-  return [stroke(arc, SHAFT * 1.15), head(at(a0), along(a0, -1), 5.1, 3.9), head(at(a1), along(a1, 1), 5.1, 3.9)];
+  return [stroke(arc, SHAFT), head(at(a0), along(a0, -1), 4.6, 3.1), head(at(a1), along(a1, 1), 4.6, 3.1)];
 }
 
 const SIZE_ARROW: Part[] = [stroke([[9, 16], [23, 16]], SHAFT), head([3, 16], [-1, 0]), head([29, 16], [1, 0])];
@@ -75,13 +75,25 @@ const CLOSED_HAND = [
   `<path d="M12.28 8.8Q12.93 11.2 13.65 13.6Q13.67 11.1 13.62 8.6ZM17.03 9.05Q17.5 11.28 18.05 13.5Q18.25 11.22 18.37 8.95ZM21.23 10.93Q21.59 12.51 22.02 14.1Q22.33 12.49 22.57 10.87ZM10.18 13.58Q10.43 15.69 10.75 17.8Q11.17 15.71 11.52 13.62Z" fill="${GRAPHITE}"/>`,
 ].join("");
 
-/** A CSS cursor value: the drawing `body`, pointing at (x, y), the system's `fallback` where it can't be drawn. */
+/** How big a cursor shows, in CSS pixels. */
+const SIZE = 24;
+
+/**
+ * A CSS cursor value: the drawing `body`, pointing at (x, y) of its 32 unit square, the system's
+ * `fallback` where it can't be drawn.
+ */
 function cursor(body: string, x: number, y: number, fallback: string): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">${body}</svg>`;
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${x} ${y}, ${fallback}`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 32 32">${body}</svg>`;
+  const scale = SIZE / 32;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${Math.round(x * scale)} ${Math.round(y * scale)}, ${fallback}`;
 }
 
 export const CURSORS = {
+  /** The plain arrow, everywhere nothing else is asked for. */
+  default: cursor(
+    draw([blob([[6.2, 4.2], [6.2, 24.6], [10.8, 20.6], [14, 27.4], [16.9, 26.1], [13.8, 19.6], [19.8, 19.6]], 0.5)]),
+    5, 3, "default",
+  ),
   /** Something to click. */
   pointer: cursor(
     draw([
@@ -132,7 +144,7 @@ export const CURSORS = {
   /** Turning something. */
   turn: cursor(draw(turnArrow()), 16, 16, "alias"),
   /** Something that can't be done. */
-  notAllowed: cursor(draw([{ kind: "ring", at: [16, 16], radius: 10, w: 2.6 }, stroke([[9, 9], [23, 23]], 2.6)]), 16, 16, "not-allowed"),
+  notAllowed: cursor(draw([{ kind: "ring", at: [16, 16], radius: 10, w: 2.2 }, stroke([[9, 9], [23, 23]], 2.2)]), 16, 16, "not-allowed"),
   /** Picking an exact spot. */
   crosshair: cursor(draw([stroke([[16, 4], [16, 28]], SHAFT), stroke([[4, 16], [28, 16]], SHAFT)]), 16, 16, "crosshair"),
 };

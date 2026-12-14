@@ -5,16 +5,16 @@ import { CURSORS, cursorVariables, resizeCursor } from "./cursors";
 const svgOf = (value: string) => decodeURIComponent(value.match(/^url\("data:image\/svg\+xml,(.*)"\)/)![1]);
 
 describe("foldie's own cursors", () => {
-  it("draws each one 32 pixels square, points it at its hot spot and falls back to the system's own", () => {
-    expect(CURSORS.pointer).toMatch(/"\) 13 3, pointer$/);
-    expect(CURSORS.grab).toMatch(/"\) 16 16, grab$/);
-    expect(CURSORS.grabbing).toMatch(/"\) 16 18, grabbing$/);
-    expect(CURSORS.move).toMatch(/"\) 16 16, move$/);
-    expect(CURSORS.text).toMatch(/"\) 16 16, text$/);
-    expect(CURSORS.turn).toMatch(/"\) 16 16, alias$/);
-    expect(CURSORS.notAllowed).toMatch(/"\) 16 16, not-allowed$/);
-    expect(CURSORS.crosshair).toMatch(/"\) 16 16, crosshair$/);
-    for (const value of Object.values(CURSORS)) expect(svgOf(value)).toMatch(/^<svg [^>]*width="32" height="32" viewBox="0 0 32 32"/);
+  it("shows each one 24 pixels square, like the system's own, points it at its hot spot and falls back to the system's", () => {
+    expect(CURSORS.pointer).toMatch(/"\) 10 2, pointer$/);
+    expect(CURSORS.grab).toMatch(/"\) 12 12, grab$/);
+    expect(CURSORS.grabbing).toMatch(/"\) 12 14, grabbing$/);
+    expect(CURSORS.move).toMatch(/"\) 12 12, move$/);
+    expect(CURSORS.text).toMatch(/"\) 12 12, text$/);
+    expect(CURSORS.turn).toMatch(/"\) 12 12, alias$/);
+    expect(CURSORS.notAllowed).toMatch(/"\) 12 12, not-allowed$/);
+    expect(CURSORS.crosshair).toMatch(/"\) 12 12, crosshair$/);
+    for (const value of Object.values(CURSORS)) expect(svgOf(value)).toMatch(/^<svg [^>]*width="24" height="24" viewBox="0 0 32 32"/);
   });
 
   it("draws them white with a graphite outline, the arrow heads in blush", () => {
@@ -28,7 +28,7 @@ describe("foldie's own cursors", () => {
   });
 
   it("turns the sizing arrow with the line it sizes along, ending in the nearest system arrow", () => {
-    expect(resizeCursor(0)).toMatch(/"\) 16 16, ew-resize$/);
+    expect(resizeCursor(0)).toMatch(/"\) 12 12, ew-resize$/);
     expect(resizeCursor(45)).toMatch(/, nwse-resize$/);
     expect(resizeCursor(-90)).toMatch(/, ns-resize$/);
     expect(resizeCursor(135)).toMatch(/, nesw-resize$/);
