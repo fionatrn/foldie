@@ -1,10 +1,10 @@
 /**
- * foldie's own cursors, so they look the same on every computer: white with a graphite outline
- * (the ink of the page's text), arrow heads in blush; the plain arrow too.
+ * foldie's own cursors, so they look the same on every computer: light pink with a graphite outline
+ * (the ink of the page's text); the plain arrow too.
  *
  * Each is drawn on a 32 unit square, shown 24 px square (the size of the system's own), from a few parts: strokes (round-ended lines), and blobs and heads
  * (polygons rounded by `r`). Every part is drawn first a little fatter in graphite, then all of them
- * in white, so parts that touch merge into one shape with one outline, and fingers side by side keep
+ * in pink, so parts that touch merge into one shape with one outline, and fingers side by side keep
  * a fine line between them.
  */
 
@@ -15,9 +15,9 @@ type Part =
   | { kind: "ring"; at: Pt; radius: number; w: number };
 
 const GRAPHITE = "#3A3836";
-const WHITE = "#FFFFFF";
-const BLUSH = "#F4B6C4";
-/** How far the graphite outline reaches past the white: about a pixel once shown. */
+/** The fill: a light pink, lighter than the blush of the page. */
+const PINK = "#FAD7E0";
+/** How far the graphite outline reaches past the fill: about a pixel once shown. */
 const OUTLINE = 1.3;
 /** Width of a shaft (arrows, the text beam, the cross). */
 const SHAFT = 2;
@@ -66,11 +66,11 @@ function layer(parts: Part[], grow: number, fill: (p: Part) => string): string {
     .join("");
 }
 
-const draw = (parts: Part[]) => layer(parts, OUTLINE, () => GRAPHITE) + layer(parts, 0, (p) => (p.kind === "head" ? BLUSH : WHITE));
+const draw = (parts: Part[]) => layer(parts, OUTLINE, () => GRAPHITE) + layer(parts, 0, () => PINK);
 
 /** The closed hand, drawn by Fiona: four knuckles, the thumb folded along the left, fine lines tapering down from the notches. */
 const CLOSED_HAND = [
-  `<path d="M10.5 13.5C8.5 14.2 7.5 15.8 8.2 18.2L9.2 21.5C9.8 23.2 11.2 24.4 12.2 25.3C12.6 25.7 12.9 26.3 13.1 26.8C13.4 27.4 13.8 27.6 14.4 27.6L20 27.6C20.6 27.6 21 27.4 21.3 26.8C21.5 26.3 21.8 25.7 22.3 25.2C23.8 23.8 25 21.5 25.3 18.5L25.6 13.5C25.7 11.5 24.2 10.3 22.7 10.7C22.4 10.8 22.1 11 21.9 11.2C21.7 9.4 20.2 8.4 18.6 8.8C18.2 8.9 17.9 9.1 17.6 9.4C17.2 7.8 15.5 7.2 14 7.8C13.5 8 13.1 8.4 12.9 8.9C11.4 8.3 9.8 9.2 9.7 11L9.7 13.8Z" fill="${WHITE}"/>`,
+  `<path d="M10.5 13.5C8.5 14.2 7.5 15.8 8.2 18.2L9.2 21.5C9.8 23.2 11.2 24.4 12.2 25.3C12.6 25.7 12.9 26.3 13.1 26.8C13.4 27.4 13.8 27.6 14.4 27.6L20 27.6C20.6 27.6 21 27.4 21.3 26.8C21.5 26.3 21.8 25.7 22.3 25.2C23.8 23.8 25 21.5 25.3 18.5L25.6 13.5C25.7 11.5 24.2 10.3 22.7 10.7C22.4 10.8 22.1 11 21.9 11.2C21.7 9.4 20.2 8.4 18.6 8.8C18.2 8.9 17.9 9.1 17.6 9.4C17.2 7.8 15.5 7.2 14 7.8C13.5 8 13.1 8.4 12.9 8.9C11.4 8.3 9.8 9.2 9.7 11L9.7 13.8Z" fill="${PINK}"/>`,
   `<path d="M10.2 13.6L9.8 11.2C9.6 9.3 11.4 8.2 13 8.9C13.4 7.5 15.4 7 16.8 8C17.2 8.3 17.5 8.7 17.7 9.2C18.5 8.3 20.4 8.3 21.3 9.4C21.7 9.9 21.9 10.5 21.9 11.1C22.8 10.3 24.6 10.5 25.2 11.8C25.5 12.4 25.6 13.2 25.5 14.2L25.2 18.5C24.9 21.4 23.8 23.7 22.3 25.1C21.8 25.7 21.5 26.3 21.3 26.8C21 27.4 20.6 27.6 20 27.6L14.4 27.6C13.8 27.6 13.4 27.4 13.1 26.8C12.9 26.3 12.6 25.7 12.2 25.2C11.1 24.3 9.8 23.1 9.2 21.4L8.2 18.1C7.5 15.8 8.6 14.1 10.8 13.4" fill="none" stroke="${GRAPHITE}" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>`,
   `<path d="M12.28 8.8Q12.93 11.2 13.65 13.6Q13.67 11.1 13.62 8.6ZM17.03 9.05Q17.5 11.28 18.05 13.5Q18.25 11.22 18.37 8.95ZM21.23 10.93Q21.59 12.51 22.02 14.1Q22.33 12.49 22.57 10.87ZM10.18 13.58Q10.43 15.69 10.75 17.8Q11.17 15.71 11.52 13.62Z" fill="${GRAPHITE}"/>`,
 ].join("");

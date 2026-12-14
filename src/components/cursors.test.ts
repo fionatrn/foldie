@@ -18,14 +18,12 @@ describe("foldie's own cursors", () => {
     for (const value of Object.values(CURSORS)) expect(svgOf(value)).toMatch(/^<svg [^>]*width="24" height="24" viewBox="0 0 32 32"/);
   });
 
-  it("draws them white with a graphite outline, the arrow heads in blush", () => {
-    for (const value of Object.values(CURSORS)) {
+  it("fills them all in a light pink with a graphite outline, the arrow heads no other colour", () => {
+    for (const value of [...Object.values(CURSORS), resizeCursor(30)]) {
       expect(svgOf(value)).toContain("#3A3836");
-      expect(svgOf(value)).not.toContain("#000000");
+      expect(svgOf(value)).toContain("#FAD7E0");
+      expect(svgOf(value)).not.toMatch(/#000000|#FFFFFF|#F4B6C4/);
     }
-    expect(svgOf(CURSORS.move)).toContain("#F4B6C4");
-    expect(svgOf(CURSORS.turn)).toContain("#F4B6C4");
-    expect(svgOf(CURSORS.grab)).not.toContain("#F4B6C4");
   });
 
   it("turns the sizing arrow with the line it sizes along, ending in the nearest system arrow", () => {
@@ -35,7 +33,6 @@ describe("foldie's own cursors", () => {
     expect(resizeCursor(135)).toMatch(/, nesw-resize$/);
     expect(svgOf(resizeCursor(30))).toContain('rotate(30 16 16)');
     expect(svgOf(resizeCursor(210))).toContain('rotate(30 16 16)');
-    expect(svgOf(resizeCursor(0))).toContain("#F4B6C4");
   });
 
   it("hands every cursor to the page's styles as a CSS variable", () => {
