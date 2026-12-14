@@ -179,6 +179,9 @@ export function ShapeArt({
   );
 }
 
+/** The ink that reads on a page: white over a photo, else the one that suits its colour. */
+export const pageInk = (design: FaceDesign) => (design.image ? "#FFFFFF" : inkOn(design.fill));
+
 /** A sticker's or label's line on a face: its path, ink and width (mm), and where it sits. */
 export type InkLine = { d: string; color: string; width: number; x: number; y: number; rotate: number };
 
@@ -187,7 +190,7 @@ export type InkLine = { d: string; color: string; width: number; x: number; y: n
  * (`FaceArt` with `lines={false}`). Each sits in the face's upright frame (`artFrame`).
  */
 export function inkLines(design: FaceDesign): InkLine[] {
-  const ink = design.image ? "#FFFFFF" : inkOn(design.fill);
+  const ink = pageInk(design);
   return design.elements.flatMap((el): InkLine[] => {
     // Shapes are drawn with the page's art, outlines and all.
     if (el.kind === "text" || el.kind === "shape") return [];
@@ -207,6 +210,7 @@ export function FaceArt({
   design,
   clipId,
   lines = true,
+  ground = true,
   holes = [],
   outline,
 }: {
@@ -214,6 +218,8 @@ export function FaceArt({
   design: FaceDesign;
   clipId: string;
   lines?: boolean;
+  /** `false` leaves the page's colour, pattern and photo out, for elements drawn over them apart. */
+  ground?: boolean;
   /** Windows cut out of the face, as paths in net coordinates: the art leaves them open. */
   holes?: string[];
   /** The face's outline as cut, where its edges are shaped: the art keeps inside it. */
@@ -221,7 +227,7 @@ export function FaceArt({
 }) {
   const { cx, cy, rot, w, h } = artFrame(face);
   const poly = (outline ?? face.points).map((p) => p.join(",")).join(" ");
-  const ink = design.image ? "#FFFFFF" : inkOn(design.fill);
+  const ink = pageInk(design);
   const place = design.photo ?? PHOTO_COVER;
   const photo = photoBox(place, { w, h });
 
@@ -233,10 +239,10 @@ export function FaceArt({
         </clipPath>
       </defs>
       <g clipPath={`url(#${clipId})`}>
-        <polygon points={poly} fill={design.fill} />
+        {ground && <polygon points={poly} fill={design.fill} />}
         <g transform={`translate(${cx} ${cy}) rotate(${rot})`}>
-          <Pattern id={design.pattern} w={w * 1.5} h={h * 1.5} color={accentOn(design.fill)} />
-          {design.image && (
+          {ground && <Pattern id={design.pattern} w={w * 1.5} h={h * 1.5} color={accentOn(design.fill)} />}
+          {ground && design.image && (
             <image
               href={design.image}
               transform={`translate(${place.x} ${place.y}) rotate(${place.rotate})`}

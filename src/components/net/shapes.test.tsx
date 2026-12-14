@@ -25,26 +25,48 @@ describe("a shape on the print sheet", () => {
 });
 
 describe("a shape on the folded shape", () => {
-  it("is drawn in the side's picture as on the print: filled and outlined, its outline the width given", () => {
+  /** The side's picture: the page's art laid on the side in one piece, as an image is. */
+  const inPicture = (el: Element) => !!el.closest("svg[width]");
+
+  it("is laid on the side in perspective, as the stickers' lines are, not in the side's picture", () => {
     const { container } = render(<FoldedSvg net={cube} design={on(heart)} idPrefix="f" />);
     const drawn = container.querySelectorAll('[data-side="front"] [data-shape="heart"]');
     expect(drawn).toHaveLength(1);
+    expect(inPicture(drawn[0])).toBe(false);
     expect(drawn[0]).toHaveAttribute("fill", "#F4B6C4");
     expect(drawn[0]).toHaveAttribute("stroke", "#6A83A3");
-    expect(drawn[0]).toHaveAttribute("stroke-width", "1.2");
+    expect(Number(drawn[0].getAttribute("stroke-width"))).toBeGreaterThan(0);
   });
 
-  it("keeps shapes in the order they lie on the page, outlines too: one on top hides the outline under it", () => {
+  it("draws its outline as wide against the side as on paper", () => {
+    const width = (line: number) => {
+      const { container, unmount } = render(<FoldedSvg net={cube} design={on({ ...heart, line })} idPrefix="f" />);
+      const w = Number(container.querySelector('[data-side="front"] [data-shape="heart"]')!.getAttribute("stroke-width"));
+      unmount();
+      return w;
+    };
+    expect(width(2.4) / width(1.2)).toBeCloseTo(2);
+  });
+
+  it("keeps everything on the page in the order it lies: under a shape stays under it, over it stays over", () => {
     const under: ShapeElement = { ...heart, id: "u", shape: "circle", filled: false, color: "#3A3836" };
     const over: ShapeElement = { ...heart, id: "o", shape: "square", outline: false, fill: "#FFFFFF" };
-    const design: Design = { front: { fill: "#F4B6C4", pattern: "none", elements: [under, over] } };
+    const design: Design = {
+      front: {
+        fill: "#F4B6C4",
+        pattern: "none",
+        elements: [
+          { id: "t1", kind: "text", text: "below", x: 0, y: 0, size: 5, rotate: 0 },
+          under,
+          over,
+          { id: "t2", kind: "text", text: "above", x: 0, y: 0, size: 5, rotate: 0 },
+        ],
+      },
+    };
     const { container } = render(<FoldedSvg net={cube} design={design} idPrefix="f" />);
     const side = container.querySelector('[data-side="front"]')!;
-    const drawn = [...side.querySelectorAll("path")];
-    const outline = drawn.findIndex((p) => p.getAttribute("data-shape") === "circle");
-    const fill = drawn.findIndex((p) => p.getAttribute("data-shape") === "square");
-    expect(outline).toBeGreaterThanOrEqual(0);
-    expect(outline).toBeLessThan(fill);
+    const order = [...side.querySelectorAll("[data-shape], text")].map((e) => e.getAttribute("data-shape") ?? e.textContent);
+    expect(order).toEqual(["below", "circle", "square", "above"]);
   });
 
   it("is only filled when its outline is left off", () => {
