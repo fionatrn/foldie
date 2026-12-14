@@ -128,7 +128,7 @@ describe("lines on the finish screen", () => {
     await user.click(screen.getByRole("button", { name: "Add line" }));
     return user;
   };
-  const lines = () => screen.queryAllByRole("button", { name: /^(Slit|Perforation|Half cut|Crease) on page/ });
+  const lines = () => screen.queryAllByRole("button", { name: /^(Slit|Perforation|Half cut) on page/ });
 
   it("a page clicked offers Add line, which draws a slit across that page and picks it", async () => {
     await withLine();

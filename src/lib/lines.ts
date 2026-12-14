@@ -1,10 +1,10 @@
-// Lines drawn inside a page: slits, perforations, half cuts and creases.
+// Lines drawn inside a page: slits, perforations and half cuts.
 // Each is a straight line on one page, in the flat net's millimetres, and is printed in a style of its own.
 
 import { artFrame, type Face, type Vec2 } from "./net";
 
 /** The kinds of line a page can carry, in the order they are offered. */
-export const LINE_KINDS = ["slit", "perforation", "half-cut", "crease"] as const;
+export const LINE_KINDS = ["slit", "perforation", "half-cut"] as const;
 export type LineKind = (typeof LINE_KINDS)[number];
 
 export type InnerLine = {
@@ -79,15 +79,17 @@ export function newLine(face: Face, id: string): InnerLine {
 }
 
 /**
- * How a kind of line is drawn: cut-like ones (slit, perforation, half cut) in the cut's ink, a crease as a fold.
- * `dash` is in mm on the print sheet; null is a solid line.
+ * How a kind of line is drawn, each in the cut's ink: `dash` is in mm on the print sheet, `screen` on screen; null is a solid line.
+ * A fold inside a page is drawn as an edge between two pages instead.
  */
-export const LINE_STYLE: Record<LineKind, { like: "cut" | "fold"; dash: number[] | null; screen: string | null }> = {
-  slit: { like: "cut", dash: null, screen: null },
-  perforation: { like: "cut", dash: [0.8, 0.8], screen: "1.5 3.5" },
-  "half-cut": { like: "cut", dash: [4, 1, 0.6, 1], screen: "9 3 2 3" },
-  crease: { like: "fold", dash: null, screen: null },
+export const LINE_STYLE: Record<LineKind, { dash: number[] | null; screen: string | null }> = {
+  slit: { dash: null, screen: null },
+  perforation: { dash: [0.8, 0.8], screen: "1.5 3.5" },
+  "half-cut": { dash: [4, 1, 0.6, 1], screen: "9 3 2 3" },
 };
+
+/** Whether `kind` is a kind of line a page can carry: lines of kinds no longer offered (creases) are left out when read. */
+export const isLineKind = (kind: unknown): kind is LineKind => (LINE_KINDS as readonly unknown[]).includes(kind);
 
 /** The line moved by (dx, dy) as a whole, as far as it gets before an end would leave its page's margin. */
 export function moveOn(line: InnerLine, dx: number, dy: number, face: Face): InnerLine {

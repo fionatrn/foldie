@@ -126,6 +126,12 @@ describe("lines kept with a template", () => {
     expect(finishFrom(removePages(kept, ["c2_1"])).lines).toEqual([slit("c2_2")]);
   });
 
+  it("leave out creases kept from before, which are folds between pages now", () => {
+    const crease = { ...slit("c2_2", "l2"), kind: "crease" } as unknown as InnerLine;
+    const kept = keepCustomNet(cubeCustomNet(), { tabs: [], sides: {}, lines: [slit("c2_2"), crease] })!;
+    expect(savedToTemplate(getSaved(kept.id!)!).lines).toEqual([slit("c2_2")]);
+  });
+
   it("are none on a template saved before there were lines", () => {
     const kept = keepCustomNet(cubeCustomNet(), { tabs: [], sides: {} })!;
     expect(savedToTemplate(getSaved(kept.id!)!).lines).toEqual([]);

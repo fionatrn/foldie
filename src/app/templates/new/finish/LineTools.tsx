@@ -4,21 +4,20 @@ import { useState } from "react";
 import { deleteHover, panel } from "@/components/appStyles";
 import { CURSORS } from "@/components/cursors";
 import { iconStroke, LINE } from "@/lib/line";
-import { LINE_KINDS, LINE_STYLE, type InnerLine, type LineKind } from "@/lib/lines";
+import { LINE_KINDS, type InnerLine, type LineKind } from "@/lib/lines";
 
 const DUSK = "#6A83A3";
 
-export const KIND_NAME: Record<LineKind, string> = { slit: "Slit", perforation: "Perforation", "half-cut": "Half cut", crease: "Crease" };
+export const KIND_NAME: Record<LineKind, string> = { slit: "Slit", perforation: "Perforation", "half-cut": "Half cut" };
 
 /** A kind of line on its own, drawn across a line icon `size` px wide in its own style. */
 export function LineKindIcon({ kind, size = 22 }: { kind: LineKind; size?: number }) {
-  const style = LINE_STYLE[kind];
-  const dash = kind === "perforation" ? "0.1 3.4" : kind === "half-cut" ? "6 2.6 0.1 2.6" : kind === "crease" ? "3.4 2.6" : undefined;
+  const dash = kind === "perforation" ? "0.1 3.4" : kind === "half-cut" ? "6 2.6 0.1 2.6" : undefined;
   return (
     <svg width={size} height={size} viewBox="0 0 22 22" fill="none" aria-hidden>
       <path
         d="M3.5 11h15"
-        stroke={style.like === "fold" ? DUSK : "currentColor"}
+        stroke="currentColor"
         strokeWidth={iconStroke(size, 22) * (kind === "perforation" ? 1.6 : 1)}
         strokeDasharray={dash}
         strokeLinecap="round"

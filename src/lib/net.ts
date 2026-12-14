@@ -71,7 +71,7 @@ export type NetTemplate = {
   slots?: Slot[];
   /** Shapes cut out of pages, so the inside shows once folded. */
   windows?: Window[];
-  /** Lines inside pages: slits, perforations, half cuts and creases. */
+  /** Lines inside pages: slits, perforations and half cuts. */
   lines?: InnerLine[];
   /** Cut edges given a shape: rounded corners, notches, thumb notches, waves. */
   profiles?: EdgeShape[];

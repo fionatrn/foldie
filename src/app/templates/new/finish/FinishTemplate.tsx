@@ -543,8 +543,8 @@ function Finish({ net }: { net: CustomNet }) {
                       data-kind={l.kind}
                       tabIndex={0}
                       onFocus={() => pickLine(l)}
-                      stroke={style.like === "fold" ? DUSK : INK}
-                      strokeDasharray={style.like === "fold" ? "5 4" : (style.screen ?? undefined)}
+                      stroke={INK}
+                      strokeDasharray={style.screen ?? undefined}
                       strokeLinecap="round"
                       className="outline-none"
                       {...line}

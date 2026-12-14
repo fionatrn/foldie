@@ -7,7 +7,7 @@ import { FoldedSvg } from "./FoldedSvg";
 import { NetSvg } from "./NetSvg";
 
 const line = (kind: LineKind): InnerLine => ({ id: kind, face: "c2_2", kind, a: [110, 125], b: [140, 125] });
-const cube = finishedTemplate(cubeCustomNet(), { tabs: [], sides: {}, lines: (["slit", "perforation", "half-cut", "crease"] as const).map(line) });
+const cube = finishedTemplate(cubeCustomNet(), { tabs: [], sides: {}, lines: (["slit", "perforation", "half-cut"] as const).map(line) });
 
 const printed = (folds = true) => render(<NetSvg net={cube} design={{}} idPrefix="t" print folds={folds} />).container;
 const drawn = (c: HTMLElement, kind: LineKind) => c.querySelector(`[data-line="${kind}"]`)!;
@@ -32,18 +32,9 @@ describe("lines inside pages on the print sheet", () => {
     expect(perf.getAttribute("stroke-dasharray")).not.toBe(half.getAttribute("stroke-dasharray"));
   });
 
-  it("draws a crease as a fold is drawn", () => {
-    const c = printed();
-    const fold = c.querySelector("[data-fold]")!;
-    const crease = drawn(c, "crease");
-    expect(crease.getAttribute("stroke")).toBe(fold.getAttribute("stroke"));
-    expect(crease.getAttribute("stroke-dasharray")).toBe(fold.getAttribute("stroke-dasharray"));
-  });
-
-  it("leaves folds and creases off when asked, the cuts staying in ink", () => {
+  it("leaves folds off when asked, the lines inside staying in ink", () => {
     const c = printed(false);
     expect(c.querySelector("[data-fold]")).toBeNull();
-    expect(drawn(c, "crease")).toBeNull();
     expect(drawn(c, "slit")).toHaveAttribute("stroke", "#3A3836");
     expect(drawn(c, "perforation")).toHaveAttribute("stroke", "#3A3836");
   });
