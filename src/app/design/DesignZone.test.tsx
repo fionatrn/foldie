@@ -576,9 +576,22 @@ describe("design page: shapes", () => {
     const drawn = () => surface().querySelector("[data-face] path[data-shape]")!;
     const box = () => shape("Square").querySelector("rect")!;
     await user.click(within(shapeBar()).getByRole("button", { name: "Outline width" }));
-    const widths = within(shapeBar()).getByRole("group", { name: "Outline widths" });
-    expect(within(widths).getByRole("button", { name: "0.7 mm" })).toHaveAttribute("aria-pressed", "true");
-    await user.click(within(widths).getByRole("button", { name: "2 mm" }));
+    const field = within(shapeBar()).getByRole("spinbutton", { name: "Outline width in mm" });
+    const slider = within(shapeBar()).getByRole("slider", { name: "Outline width" });
+    expect(field).toHaveValue(0.7);
+    expect(slider).toHaveValue("0.7");
+    await user.clear(field);
+    await user.type(field, "2.5");
+    expect(drawn()).toHaveAttribute("stroke-width", "2.5");
+    expect(slider).toHaveValue("2.5");
+    fireEvent.change(slider, { target: { value: "0.1" } });
+    expect(drawn()).toHaveAttribute("stroke-width", "0.1");
+    expect(field).toHaveValue(0.1);
+    // Past the ends it stops at them: 5 mm at most.
+    await user.clear(field);
+    await user.type(field, "9");
+    expect(drawn()).toHaveAttribute("stroke-width", "5");
+    fireEvent.change(slider, { target: { value: "2" } });
     expect(drawn()).toHaveAttribute("stroke-width", "2");
 
     const side = Number(box().getAttribute("width"));
@@ -596,7 +609,7 @@ describe("design page: shapes", () => {
     await addShape(user, "Star");
     await user.click(within(shapeBar()).getByRole("button", { name: "Filled" }));
     await user.click(within(shapeBar()).getByRole("button", { name: "Outline width" }));
-    await user.click(within(within(shapeBar()).getByRole("group", { name: "Outline widths" })).getByRole("button", { name: "1.2 mm" }));
+    fireEvent.change(within(shapeBar()).getByRole("slider", { name: "Outline width" }), { target: { value: "1.2" } });
     unmount();
     renderOnLid({ id: loadDesigns()[0].id });
     expect(shape("Star")).toBeInTheDocument();

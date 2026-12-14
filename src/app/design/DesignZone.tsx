@@ -465,9 +465,9 @@ export function DesignZone({ at }: { at: DesignAt }) {
     setToast(msg);
     toastTimer.current = window.setTimeout(() => setToast(null), 2200);
   };
-  const update = (patch: Partial<FaceDesign>) => {
+  const update = (patch: Partial<FaceDesign>, group?: string) => {
     if (!selected) return;
-    setDesign({ ...design, [selected]: { ...current, ...patch } });
+    setDesign({ ...design, [selected]: { ...current, ...patch } }, group);
   };
   const pickPage = (id: string | null) => {
     setSelected(id);
@@ -536,7 +536,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
    * A picked sticker takes the ink alone, a text sticker the ink and the font, a shape its fill, outline, their
    * colours and the outline's width; none of them changes the look of new text.
    */
-  const styleElement = (patch: ElementStyle) => {
+  const styleElement = (patch: ElementStyle, group?: string) => {
     if (!activeEl) return;
     if (activeEl.kind === "text") setLook((l) => ({ ...l, ...(patch as TextLook) }));
     const only = <K extends keyof ElementStyle>(...keys: K[]) => Object.fromEntries(keys.filter((k) => k in patch).map((k) => [k, patch[k]]));
@@ -548,7 +548,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
           : activeEl.kind === "shape"
             ? { ...activeEl, ...only("color", "filled", "fill", "outline", "line") }
             : { ...activeEl, ...only("color") };
-    update({ elements: current.elements.map((e) => (e.id === activeEl.id ? next : e)) });
+    update({ elements: current.elements.map((e) => (e.id === activeEl.id ? next : e)) }, group && `${group}:${activeEl.id}`);
   };
   /** A copy of the picked text or sticker beside it, picked in its place. */
   const duplicateElement = () => {

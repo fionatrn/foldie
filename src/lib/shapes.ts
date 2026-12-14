@@ -6,8 +6,12 @@
 /** A new shape's outline, in mm: as fine as the stickers' lines at their finest. */
 export const SHAPE_LINE = 0.7;
 
-/** The outline widths to pick from, in mm, finest first. */
-export const SHAPE_LINES = [0.35, SHAPE_LINE, 1.2, 2] as const;
+/** The finest and the boldest outline a shape can have, in mm. */
+export const SHAPE_LINE_MIN = 0.1;
+export const SHAPE_LINE_MAX = 5;
+
+/** An outline width as asked for, kept between the finest and the boldest, to a tenth of a mm. */
+export const clampLine = (mm: number) => Math.round(Math.min(SHAPE_LINE_MAX, Math.max(SHAPE_LINE_MIN, mm)) * 100) / 100;
 
 type Shape = {
   id: string;

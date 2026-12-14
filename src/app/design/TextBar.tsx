@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { panel, text } from "@/components/appStyles";
 import { FONTS, fontOf, hasWords, shapeLine, TEXT_ALIGNS, type ElementStyle, type FaceElement, type Swatch } from "@/lib/design";
-import { SHAPE_LINES } from "@/lib/shapes";
+import { clampLine, SHAPE_LINE_MAX, SHAPE_LINE_MIN } from "@/lib/shapes";
 import { iconStroke } from "@/lib/line";
 import { ColourRow } from "./ColourRow";
 import { AUTO_INK } from "./SwatchButton";
@@ -36,6 +36,52 @@ const ALIGN_ICON = {
   right: <path d="M4 6h14M9 10h9M4 14h14M9 18h9" />,
 };
 const ALIGN_NAME = { left: "Left", center: "Centre", right: "Right" };
+
+/**
+ * An outline's width, in mm: written in a field, or slid along from the finest to the boldest
+ * (the slider not on a phone, where the field is easier to hit). Kept between the two.
+ */
+function LineWidth({ mm, onWidth }: { mm: number; onWidth: (mm: number) => void }) {
+  // What is written stays as written while it is being written ("1." on the way to "1.5").
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <div className={`${popover} flex w-max items-center gap-3`}>
+      <input
+        type="range"
+        aria-label="Outline width"
+        min={SHAPE_LINE_MIN}
+        max={SHAPE_LINE_MAX}
+        step={0.1}
+        value={mm}
+        onChange={(e) => {
+          setDraft(null);
+          onWidth(clampLine(Number(e.target.value)));
+        }}
+        className="foldie-range w-[160px] max-sm:hidden"
+      />
+      <label className="flex items-center gap-1.5 whitespace-nowrap">
+        <input
+          type="number"
+          aria-label="Outline width in mm"
+          min={SHAPE_LINE_MIN}
+          max={SHAPE_LINE_MAX}
+          step={0.1}
+          inputMode="decimal"
+          value={draft ?? mm}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            const v = Number(e.target.value.replace(",", "."));
+            if (e.target.value.trim() && Number.isFinite(v) && v > 0) onWidth(clampLine(v));
+          }}
+          onBlur={() => setDraft(null)}
+          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+          className="w-[64px] rounded-[10px] border-[length:var(--line)] border-ink-soft/30 bg-[#FFFCFA] px-2 py-1 text-center outline-none focus:border-dusk"
+        />
+        mm
+      </label>
+    </div>
+  );
+}
 
 export function Divider() {
   return <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-ink-soft/25 max-sm:mx-px max-sm:h-5" />;
@@ -71,7 +117,8 @@ export function TextBar({
   swatches: Swatch[];
   /** Keeps a newly mixed colour with the saved ones. */
   onMix: (hex: string) => void;
-  onStyle: (patch: ElementStyle) => void;
+  /** Sets the look; changes in the same `group` one after another (a slider slid) undo as one. */
+  onStyle: (patch: ElementStyle, group?: string) => void;
   onCopy?: () => void;
   onPaste?: () => void;
   onDuplicate?: () => void;
@@ -312,35 +359,7 @@ export function TextBar({
                     <path d="M4.5 16h13" strokeWidth={2.6} />
                   </Icon>
                 </button>
-                {open === "line" && (
-                  <div role="group" aria-label="Outline widths" className={`${popover} grid w-max grid-cols-4 gap-2`}>
-                    {SHAPE_LINES.map((w) => {
-                      const on = Math.abs(shapeLine(el) - w) < 1e-6;
-                      return (
-                        <button
-                          key={w}
-                          type="button"
-                          aria-pressed={on}
-                          onClick={() => pick({ line: w })}
-                          className="group block w-[72px] text-center"
-                        >
-                          <span
-                            aria-hidden
-                            className={`grid h-[44px] place-items-center rounded-[12px] border-[length:var(--line)] bg-[#FFFCFA] transition-[scale,border-color] group-hover:scale-110 ${
-                              on ? "border-dusk" : "border-ink-soft/25"
-                            }`}
-                          >
-                            <svg width="36" height="20" viewBox="0 0 36 20" aria-hidden>
-                              {/* Drawn at twice its size in px per mm, so the widths read apart. */}
-                              <path d="M6 10h24" stroke="currentColor" strokeWidth={w * 2.5} strokeLinecap="round" />
-                            </svg>
-                          </span>
-                          <span className="mt-1.5 block whitespace-nowrap">{w} mm</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+                {open === "line" && <LineWidth mm={shapeLine(el)} onWidth={(line) => onStyle({ line }, "line")} />}
               </div>
             </>
           )}
