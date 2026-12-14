@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { panel, text } from "@/components/appStyles";
+import { deleteHover, panel, text } from "@/components/appStyles";
 import { FONTS, fontOf, hasWords, shapeLine, TEXT_ALIGNS, type ElementStyle, type FaceElement, type Swatch } from "@/lib/design";
 import { maxRadius, SHAPE_LINE_MAX, SHAPE_LINE_MIN, shapeOf } from "@/lib/shapes";
 import { iconStroke } from "@/lib/line";
@@ -105,6 +105,7 @@ export function TextBar({
   photo = false,
   swatches,
   onMix,
+  onEdit,
   onStyle,
   onCopy,
   onPaste,
@@ -119,6 +120,8 @@ export function TextBar({
   swatches: Swatch[];
   /** Keeps a newly mixed colour with the saved ones. */
   onMix: (hex: string) => void;
+  /** Changes a saved colour, or (null) deletes it. */
+  onEdit?: (old: string, hex: string | null) => void;
   /** Sets the look; changes in the same `group` one after another (a slider slid) undo as one. */
   onStyle: (patch: ElementStyle, group?: string) => void;
   onCopy?: () => void;
@@ -176,7 +179,7 @@ export function TextBar({
         </button>
       )}
       {onDelete && (
-        <button type="button" aria-label="Delete" data-tip="Delete" onClick={onDelete} className={toggle(false)}>
+        <button type="button" aria-label="Delete" data-tip="Delete" onClick={onDelete} className={`${toggle(false)} ${deleteHover}`}>
           <Icon>
             <path d="M4.5 6.5h13M9 6.5V4.5h4v2M6.5 6.5l.8 11h7.4l.8-11" />
           </Icon>
@@ -239,6 +242,7 @@ export function TextBar({
             value={value}
             onPick={onPick}
             onMix={onMix}
+            onEdit={onEdit}
             nameOf={nameOf}
             lead={
               <button

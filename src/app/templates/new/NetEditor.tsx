@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { StartOverDialog } from "@/app/design/StartOverDialog";
 import { barShell, Divider, Icon as BarIcon, toggle } from "@/app/design/TextBar";
-import { appGrid, appPage, backPill, foldViewer, nextPill, panel, text, title } from "@/components/appStyles";
+import { deleteHover, appGrid, appPage, backPill, foldViewer, nextPill, panel, text, title } from "@/components/appStyles";
 import { DrawnArrow } from "@/components/DrawnArrow";
 import { EraserIcon } from "@/components/EraserIcon";
 import { SaveIcon } from "@/components/SaveIcon";
@@ -318,7 +318,7 @@ export function NetEditor() {
             <div className="pointer-events-none absolute inset-x-0 top-[138px] z-20 flex justify-start sm:top-[226px] lg:top-[calc(var(--edge)-16px)] lg:justify-center lg:px-2">
               <div role="toolbar" aria-label={bar} onMouseDown={(e) => e.preventDefault()} className={barShell}>
                 {bar === "Corner" && (
-                  <button type="button" aria-label="Delete corner" data-tip="Delete corner · Del" onClick={removePickedCorner} className={toggle(false)}>
+                  <button type="button" aria-label="Delete corner" data-tip="Delete corner · Del" onClick={removePickedCorner} className={`${toggle(false)} ${deleteHover}`}>
                     <BarIcon>{BIN}</BarIcon>
                   </button>
                 )}
@@ -556,7 +556,7 @@ export function NetEditor() {
               data-tip="Start over"
               aria-haspopup="dialog"
               onClick={() => setConfirming(true)}
-              className={round}
+              className={`${round} ${deleteHover}`}
             >
               <EraserIcon />
             </button>

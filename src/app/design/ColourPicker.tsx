@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
-import { outlinePill, panel, text } from "@/components/appStyles";
+import { deleteHover, outlinePill, panel, text } from "@/components/appStyles";
 import { isHex } from "@/lib/design";
+import { iconStroke } from "@/lib/line";
 
 type Hsv = { h: number; s: number; v: number };
 
@@ -23,23 +24,33 @@ function hexToHsv(hex: string): Hsv {
   return { h: (h * 60 + 360) % 360, s: max ? d / max : 0, v: max };
 }
 
+/** How wide the mixer is, in px. */
+export const PICKER_W = 248;
+
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
 
 /**
  * The popup under the "+" swatch: mix a colour on a saturation/brightness
- * field and a hue strip (or type its hex), then save it to the colour row.
+ * field and a hue strip (or type its hex), then save it to the colour row. Opened on a saved colour
+ * (with `onDelete`), it changes that colour, or deletes it.
  */
 export function ColourPicker({
   start,
   onSave,
   onClose,
+  onDelete,
   trigger,
+  at,
 }: {
   start: string;
   /** The button that opens the popup: pressing it is not a press outside. */
   trigger: RefObject<HTMLElement | null>;
   onSave: (hex: string) => void;
   onClose: () => void;
+  /** Deletes the saved colour being changed. */
+  onDelete?: () => void;
+  /** Where it opens in its row (px from the row's top left); left out, under the whole row. */
+  at?: { top: number; left: number } | null;
 }) {
   const [hsv, setHsv] = useState<Hsv>(() => hexToHsv(isHex(start) ? start : "#6A83A3"));
   const hex = hsvToHex(hsv);
@@ -72,9 +83,21 @@ export function ColourPicker({
     <div
       ref={root}
       role="dialog"
-      aria-label="Mix a colour"
-      className={`${panel} absolute left-0 top-full z-20 mt-2 w-[248px] p-3.5 ${text} motion-safe:animate-[pop_160ms_ease-out] origin-top-left`}
+      aria-label={onDelete ? "Change a colour" : "Mix a colour"}
+      style={at ? { top: at.top, left: at.left, width: PICKER_W } : { width: PICKER_W }}
+      className={`${panel} absolute left-0 top-full z-20 mt-2 p-3.5 pt-11 ${text} motion-safe:animate-[pop_160ms_ease-out] origin-top-left`}
     >
+      <button
+        type="button"
+        aria-label="Close"
+        data-tip="Close"
+        onClick={onClose}
+        className="absolute right-3.5 top-2.5 grid size-7 place-items-center rounded-full text-ink-soft transition-colors hover:bg-[#E7EDF3] hover:text-dusk"
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={iconStroke(16, 16)} strokeLinecap="round" aria-hidden>
+          <path d="M4 4l8 8M12 4l-8 8" />
+        </svg>
+      </button>
       <div
         ref={field}
         aria-hidden
@@ -127,11 +150,21 @@ export function ColourPicker({
         />
       </div>
 
-      <div className="mt-3.5 flex items-center justify-end gap-4">
-        <button type="button" onClick={onClose} className="text-ink-soft hover:text-dusk">
-          Cancel
-        </button>
-        <button type="button" onClick={() => onSave(hex)} className={`${outlinePill} border-dusk text-dusk`}>
+      <div className="mt-3.5 flex items-center justify-end gap-3">
+        {onDelete && (
+          <button
+            type="button"
+            aria-label="Delete colour"
+            data-tip="Delete colour"
+            onClick={onDelete}
+            className={`mr-auto grid size-[34px] shrink-0 place-items-center rounded-full text-ink-soft transition-colors ${deleteHover}`}
+          >
+            <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth={iconStroke(22, 22)} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M4.5 6.5h13M9 6.5V4.5h4v2M6.5 6.5l.8 11h7.4l.8-11" />
+            </svg>
+          </button>
+        )}
+        <button type="button" onClick={() => onSave(hex)} className={`${outlinePill} whitespace-nowrap border-dusk text-dusk`}>
           Save colour
         </button>
       </div>

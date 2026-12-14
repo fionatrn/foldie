@@ -5,7 +5,8 @@ import { isLabel, LABELS, type LabelId } from "./labels";
 import { isShape, SHAPE_LINE, SHAPES, type ShapeId } from "./shapes";
 import { isSticker, type StickerId } from "./stickers";
 
-export type Swatch = { id: string; name: string; hex: string; dark: boolean };
+/** A colour to pick; `mine` where the user mixed and saved it, so they can change or delete it. */
+export type Swatch = { id: string; name: string; hex: string; dark: boolean; mine?: boolean };
 
 /** Curated colours: one ground, one ink, quiet blues, one small accent. */
 export const PALETTE: Swatch[] = [
@@ -330,6 +331,9 @@ export function accentOn(hex: string) {
 
 export const CUSTOM_NET_KEY = "foldie:custom-net";
 const COLOURS_KEY = "foldie:colours";
+
+/** How many mixed colours are kept: saving one more lets the oldest go. */
+export const MAX_COLOURS = 20;
 
 /** Colours the user mixed and saved, newest first. */
 export function loadColours(): string[] {

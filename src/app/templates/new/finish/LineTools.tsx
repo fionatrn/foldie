@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { panel } from "@/components/appStyles";
+import { deleteHover, panel } from "@/components/appStyles";
 import { iconStroke, LINE } from "@/lib/line";
 import { LINE_KINDS, LINE_STYLE, type InnerLine, type LineKind } from "@/lib/lines";
 
@@ -89,7 +89,7 @@ export function LineBar({ line, onKind, onDelete }: { line: InnerLine; onKind: (
         )}
       </div>
       <span aria-hidden className="mx-1 h-6 w-[1.5px] bg-[#E2DED9]" />
-      <button type="button" aria-label="Delete line" data-tip="Delete line" onClick={onDelete} className={round}>
+      <button type="button" aria-label="Delete line" data-tip="Delete line" onClick={onDelete} className={`${round} ${deleteHover}`}>
         <svg width="27" height="27" viewBox="0 0 22 22" fill="none" aria-hidden>
           <path d="M4.5 6.5h13M9 6.5V4.5h4v2M6.5 6.5l.8 11h7.4l.8-11" stroke="currentColor" strokeWidth={iconStroke(27, 22)} strokeLinecap="round" strokeLinejoin="round" />
         </svg>

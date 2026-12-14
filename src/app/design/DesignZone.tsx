@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent } from "react";
-import { appPage, backPill, nextPill, outlinePill, panel, scrollBody, text, title } from "@/components/appStyles";
+import { deleteHover, appPage, backPill, nextPill, outlinePill, panel, scrollBody, text, title } from "@/components/appStyles";
 import { ButtonLink } from "@/components/Button";
 import { DrawnArrow } from "@/components/DrawnArrow";
 import { CubeIcon } from "@/components/CubeIcon";
@@ -19,6 +19,7 @@ import {
   blankDesign,
   hasWords,
   loadColours,
+  MAX_COLOURS,
   PALETTE,
   PATTERNS,
   PHOTO_ID,
@@ -71,7 +72,6 @@ const EDGE: Room = { left: 24, top: 70, right: 24, bottom: 24 };
 /** Space (px) between a card and the page fitted beside it. */
 const CARD_GAP = 28;
 /** Saved colours kept at most; the oldest go first. */
-const MAX_COLOURS = 12;
 
 /**
  * The tools in the rail, in order. More join here as the designing grows. Drawn by hand like the
@@ -304,6 +304,14 @@ export function DesignZone({ at }: { at: DesignAt }) {
   const saveColour = useCallback((hex: string) => {
     setColours((cs) => {
       const next = [hex, ...cs.filter((c) => c !== hex)].slice(0, MAX_COLOURS);
+      saveColours(next);
+      return next;
+    });
+  }, []);
+  /** Changes a saved colour where it is in the list, or (`hex` null) deletes it. */
+  const editColour = useCallback((old: string, hex: string | null) => {
+    setColours((cs) => {
+      const next = (hex ? cs.map((c) => (c === old ? hex : c)) : cs.filter((c) => c !== old)).filter((c, i, all) => all.indexOf(c) === i);
       saveColours(next);
       return next;
     });
@@ -657,7 +665,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
   };
 
   const swatches = [
-    ...colours.filter((c) => !PALETTE.some((p) => p.hex === c)).map((c) => swatchFor(c)),
+    ...colours.filter((c) => !PALETTE.some((p) => p.hex === c)).map((c) => ({ ...swatchFor(c), mine: true })),
     ...PALETTE,
   ];
   const photos = [...new Set([...uploads, ...net.faces.map((f) => design[f.id]?.image).filter((x): x is string => !!x)])];
@@ -736,6 +744,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                 photo={photoPicked}
                 swatches={swatches}
                 onMix={saveColour}
+                onEdit={editColour}
                 onStyle={styleElement}
                 onCopy={activeEl || photoPicked ? copyPicked : undefined}
                 onPaste={clip ? pasteClip : undefined}
@@ -845,7 +854,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                 {/* The page's ground: a colour, and a pattern drawn over it in a darker tone of that colour. */}
                 {tool === "background" && (
                   <div className="space-y-5">
-                    <ColourRow label="Colours" swatches={swatches} value={current.fill} onPick={(fill) => update({ fill })} onMix={saveColour} />
+                    <ColourRow label="Colours" swatches={swatches} value={current.fill} onPick={(fill) => update({ fill })} onMix={saveColour} onEdit={editColour} />
                     <span aria-hidden className="block border-t-[length:var(--line)] border-dashed border-ink-soft/40" />
                       <div role="group" aria-label="Patterns" className="grid grid-cols-4 gap-3 max-sm:-mx-4 max-sm:flex max-sm:overflow-x-auto max-sm:px-4 max-sm:pb-1 max-sm:[scrollbar-width:none] max-sm:gap-2 max-sm:[&>button]:w-[52px] max-sm:[&>button]:shrink-0 max-sm:[&>button>span]:text-[14px] max-sm:[&>button>span]:leading-[18px] max-sm:[&_svg]:rounded-[9px] sm:max-lg:grid-cols-7">
                         {PATTERNS.map((p) => (
@@ -1070,7 +1079,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
               data-tip="Start over"
               aria-haspopup="dialog"
               onClick={() => setConfirming(true)}
-              className="grid size-[42px] place-items-center rounded-full text-ink transition-colors hover:bg-[#E7EDF3] hover:text-dusk"
+              className={`grid size-[42px] place-items-center rounded-full text-ink transition-colors hover:bg-[#E7EDF3] hover:text-dusk ${deleteHover}`}
             >
               <EraserIcon />
             </button>
