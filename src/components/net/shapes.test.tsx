@@ -1,5 +1,5 @@
 import { render } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Design, ShapeElement } from "@/lib/design";
 import { getTemplate } from "@/lib/templates";
 import { FoldedSvg } from "./FoldedSvg";
@@ -52,5 +52,25 @@ describe("a shape on the folded shape", () => {
     const side = container.querySelector('[data-side="front"]')!;
     expect(side.querySelector('[data-shape="heart"]')).toHaveAttribute("fill", "#F4B6C4");
     expect(side.querySelector('[data-shape="heart"]')).not.toHaveAttribute("stroke-width");
+  });
+});
+
+describe("a shape while the shape folds", () => {
+  /** How big a side's picture is drawn before it is laid onto the screen, px across, on a stage 600 px square. */
+  const drawnAt = (progress: number) => {
+    const { container, unmount } = render(<FoldedSvg net={cube} design={on(heart)} progress={progress} idPrefix="f" />);
+    const width = container.querySelector(`[data-side="front"] svg[width]`)?.getAttribute("width") ?? `none at ${progress}`;
+    unmount();
+    return width;
+  };
+
+  it("keeps its outline one width all the way: the side's picture is drawn at one size, not afresh each step", () => {
+    const stage = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 600, 600));
+    try {
+      const sizes = [1, 0.9, 0.7, 0.5].map(drawnAt);
+      expect(sizes).toEqual(sizes.map(() => sizes[0]));
+    } finally {
+      stage.mockRestore();
+    }
   });
 });

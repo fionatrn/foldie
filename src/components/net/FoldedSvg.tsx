@@ -162,6 +162,8 @@ export function FoldedSvg({
   // What is nearer than the middle shows bigger, so room is made for it.
   const half = frame?.half ?? radius * 1.08;
   const pad = half * eyeAt.scale(centre[2]);
+  /** The room the folded shape would get in this framing: unfolding grows the net, not its pages. */
+  const artHalf = half * (folded / radius);
   // Unfolding grows the net, so the picture zooms out. Lines shrink with it, so they
   // keep the same weight against the shape instead of looking heavier as it opens.
   const zoom = progress >= 1 ? 1 : folded / radius;
@@ -228,8 +230,9 @@ export function FoldedSvg({
     const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
     const [bw, bh] = [Math.max(...xs) - x0, Math.max(...ys) - y0];
     // px of the picture per net unit: as many as it can cover on screen, so it stays sharp. Kept the
-    // same as the shape turns, so the picture is not drawn afresh each frame with its lines flickering.
-    const px = Math.min((Math.min(w, h) / (half * 2)) * NEAREST, MAX_ART_PX / Math.max(bw, bh, 1e-6));
+    // same as the shape turns and as it folds (sized for the folded shape, which shows biggest), so the
+    // picture is not drawn afresh each frame with its lines flickering between widths.
+    const px = Math.min((Math.min(w, h) / (artHalf * 2)) * NEAREST, MAX_ART_PX / Math.max(bw, bh, 1e-6));
     const fromArt: Mat3 = [1 / px, 0, x0, 0, 1 / px, y0, 0, 0, 1];
     const plane: Mat3 = [m[0], m[1], m[3], m[4], m[5], m[7], m[8], m[9], m[11]];
     const map = mul3(toPx, mul3(flipY, mul3(eyeAt.homography(plane), fromArt)));
