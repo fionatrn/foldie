@@ -565,6 +565,8 @@ export type CustomNet = {
   /** Every corner, in mm on the flat net. */
   points: Record<string, Vec2>;
   pages: Record<string, Page>;
+  /** Where each piece is, by the page the rest of it folds round (the net's `root` for the piece with it); left out, where it lies. */
+  poses?: Record<string, Mat>;
 };
 
 let made = 0;
@@ -589,6 +591,7 @@ function customShape(net: CustomNet): NetTemplate {
     blurb: "Your own net.",
     root: net.pages[net.root] ? net.root : ids[0],
     faces,
+    ...(net.poses && { pieces: Object.entries(net.poses).flatMap(([root, pose]) => (net.pages[root] ? [{ root, pose }] : [])) }),
     // Glue tabs come from the folded shape: wherever two cut edges meet.
     tabs: [],
   };

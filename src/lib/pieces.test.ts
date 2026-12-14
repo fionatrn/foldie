@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { apply, foldTransforms, type NetTemplate, type Vec2 } from "./net";
+import { apply, foldTransforms, foldTree, type NetTemplate, type Vec2, type Vec3 } from "./net";
 import { DEFAULT_PAPER, fitScale, PAGE_MARGIN, SHEET_FOOT, smallestPaper } from "./paper";
-import { addPiece, inView, movePiece, netPieces, pieceNet } from "./pieces";
+import { addPiece, foldAbout, foldsAgainst, holdStill, inView, movePiece, netPieces, pieceNet, farEdge, placed, turnAbout } from "./pieces";
 import { printSheets } from "./sheets";
-import { cubeCustomNet, customToTemplate } from "./templates";
+import { cubeCustomNet, customToTemplate, growPage, removePages, type CustomNet } from "./templates";
+
+const shareEdge = (net: CustomNet, a: string, b: string) => net.pages[a].corners.filter((c) => net.pages[b].corners.includes(c)).length >= 2;
 
 const square = (x: number, y: number, s = 10): Vec2[] => [
   [x, y],
@@ -240,21 +242,153 @@ describe("inView", () => {
   });
 });
 
+/** Every corner of `net` where it stands in the editor, by page. */
+const corners3 = (net: CustomNet) => {
+  const t = customToTemplate(net);
+  const m = placed(t);
+  return Object.fromEntries(t.faces.map((f) => [f.id, f.points.map((p) => apply(m.get(f.id)!, [p[0], p[1], 0]))]));
+};
+const expectSame = (a: Record<string, Vec3[]>, b: Record<string, Vec3[]>) => {
+  expect(Object.keys(b).sort()).toEqual(Object.keys(a).sort());
+  for (const id of Object.keys(a)) a[id].forEach((p, i) => p.forEach((v, k) => expect(b[id][i][k]).toBeCloseTo(v, 6)));
+};
+/** Height above the table: the shape stands up out of it towards -z. */
+const heights = (net: CustomNet) => Object.values(corners3(net)).flatMap((ps) => ps.map((p) => -p[2]));
+
+describe("placed", () => {
+  it("stands a folded cube on the table: its lowest corner on it, none below", () => {
+    expect(Math.min(...heights(cubeCustomNet()))).toBeCloseTo(0, 6);
+  });
+
+  it("brings a piece turned in the air back down onto the table", () => {
+    const net = cubeCustomNet();
+    // Turned over a quarter about the x axis and lifted 80 mm: it lands on whatever is lowest now.
+    const turned: CustomNet = { ...net, poses: { [net.root]: [1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, -80] } };
+    expect(Math.min(...heights(turned))).toBeCloseTo(0, 6);
+    expect(Math.max(...heights(turned))).toBeCloseTo(50, 6);
+  });
+});
+
+describe("foldAbout", () => {
+  it("lets the page the rest folds round fold about its edge with a neighbour, nothing moving", () => {
+    const net = cubeCustomNet();
+    const wall = Object.keys(net.pages).find((id) => id !== net.root && shareEdge(net, id, net.root))!;
+    const next = foldAbout(net, net.root, wall);
+    expect(next.root).not.toBe(net.root);
+    expectSame(corners3(net), corners3(next));
+  });
+
+  it("does the same for a page of a piece of its own", () => {
+    const { net: added, id } = addPiece(cubeCustomNet());
+    const grown = growPage(added, id, 1)!.net;
+    const other = Object.keys(grown.pages).find((p) => !added.pages[p])!;
+    const lifted = { ...grown, pages: { ...grown.pages, [other]: { ...grown.pages[other], fold: 60 } } };
+    const root = netPieces(customToTemplate(lifted))[1].root;
+    const next = foldAbout(lifted, root, root === id ? other : id);
+    expect(netPieces(customToTemplate(next))[1].root).not.toBe(root);
+    expectSame(corners3(lifted), corners3(next));
+  });
+});
+
+/**
+ * The cube's net with the rest folding round a side page: a cross whose middle page (c2_2) has a page left, right and above,
+ * and below it the page c2_3 with one more under it.
+ */
+const fromSide = (): CustomNet => ({ ...cubeCustomNet(), root: "c1_2" });
+
+describe("foldsAgainst", () => {
+  // A row of three: c1_2, c2_2, c3_2. The middle one runs from x = 100 to 150 and y = 100 to 150, its edges with them down x = 100 and x = 150.
+  const row = () => customToTemplate(removePages(cubeCustomNet(), ["c2_1", "c2_3", "c2_4"]));
+
+  it("folds a page about its edge across from where it is gripped, like a sheet lifted by one end", () => {
+    expect(foldsAgainst(row(), "c2_2", [105, 125])).toBe("c3_2");
+    expect(foldsAgainst(row(), "c2_2", [145, 125])).toBe("c1_2");
+  });
+
+  it("takes the farthest edge it shares with another page: the middle of the cross, gripped at its top, folds about its bottom", () => {
+    expect(foldsAgainst(customToTemplate(fromSide()), "c2_2", [125, 105])).toBe("c2_3");
+  });
+
+  it("an edge page folds about the one edge it shares, wherever it is gripped", () => {
+    expect(foldsAgainst(customToTemplate(cubeCustomNet()), "c1_2", [55, 125])).toBe("c2_2");
+    expect(foldsAgainst(customToTemplate(cubeCustomNet()), "c1_2", [95, 125])).toBe("c2_2");
+  });
+});
+
+describe("holdStill", () => {
+  it("lets a page fold against the neighbour asked, its own pages with it, nothing moving", () => {
+    const net = fromSide();
+    const next = holdStill(net, "c2_2", "c2_3");
+    expect(foldTree(customToTemplate(next)).get("c2_2")?.parent).toBe("c2_3");
+    expectSame(corners3(net), corners3(next));
+  });
+
+  it("then shows the angle it is folded at, the same as before", () => {
+    const net = fromSide();
+    const next = holdStill(net, "c2_2", "c2_3");
+    expect(next.pages.c2_2.fold).toBe(90);
+  });
+});
+
+describe("farEdge", () => {
+  it("is the edge of a page across from where it is gripped", () => {
+    // c2_2 runs from x = 100 to 150, y = 100 to 150: gripped near its left, its right edge; near its top, its bottom.
+    const t = customToTemplate(cubeCustomNet());
+    const edgeAt = (i: number) => {
+      const pts = t.faces.find((f) => f.id === "c2_2")!.points;
+      return [pts[i], pts[(i + 1) % pts.length]];
+    };
+    expect(edgeAt(farEdge(t, "c2_2", [105, 125])).every((p) => p[0] === 150)).toBe(true);
+    expect(edgeAt(farEdge(t, "c2_2", [125, 105])).every((p) => p[1] === 150)).toBe(true);
+  });
+});
+
+describe("turnAbout", () => {
+  /** A lone square page, 50 mm a side, lying on the table beside the cube. */
+  const lone = () => addPiece(cubeCustomNet());
+  const of = (net: CustomNet, id: string) => corners3(net)[id];
+
+  it("stands a page on its own up about one of its edges: that edge stays on the table, the far one rises", () => {
+    const { net, id } = lone();
+    const up = turnAbout(net, id, 0, 90);
+    const [was, now] = [of(net, id), of(up, id)];
+    // Edge 0 runs from corner 0 to corner 1: they stay put.
+    for (const i of [0, 1]) was[i].forEach((v, k) => expect(now[i][k]).toBeCloseTo(v, 6));
+    expect(now.map((p) => -p[2]).sort((a, b) => a - b)).toEqual([0, 0, 50, 50].map((h) => expect.closeTo(h, 6)));
+  });
+
+  it("turned all the way over, it lies on the table again on the far side of that edge", () => {
+    const { net, id } = lone();
+    const over = of(turnAbout(net, id, 0, 180), id);
+    expect(over.every((p) => Math.abs(p[2]) < 1e-6)).toBe(true);
+    const was = of(net, id);
+    // Mirrored across edge 0: corner 3 now lies as far beyond it as it lay before it.
+    expect(over[3][1]).toBeCloseTo(2 * was[0][1] - was[3][1], 6);
+  });
+
+  it("turns the whole piece, the others staying where they are", () => {
+    const { net, id } = lone();
+    const turned = turnAbout(net, id, 0, 90);
+    for (const page of Object.keys(net.pages).filter((p) => p !== id)) expectSame({ [page]: of(net, page) }, { [page]: of(turned, page) });
+  });
+});
+
 describe("movePiece", () => {
-  it("moves every corner of one piece by the given mm, and nothing of the others", () => {
+  it("moves one piece over the table by the given mm, leaving its flat net and the other pieces as they are", () => {
     const { net, id } = addPiece(cubeCustomNet());
     const moved = movePiece(net, id, [5, -3]);
-    for (const c of net.pages[id].corners) {
-      expect(moved.points[c]).toEqual([net.points[c][0] + 5, net.points[c][1] - 3]);
+    expect(moved.points).toEqual(net.points);
+    const [was, now] = [corners3(net), corners3(moved)];
+    for (const [page, ps] of Object.entries(was)) {
+      const by = page === id ? [5, -3, 0] : [0, 0, 0];
+      ps.forEach((p, i) => p.forEach((v, k) => expect(now[page][i][k]).toBeCloseTo(v + by[k], 6)));
     }
-    const others = Object.entries(net.pages).filter(([page]) => page !== id).flatMap(([, p]) => p.corners);
-    for (const c of others) expect(moved.points[c]).toEqual(net.points[c]);
   });
 
   it("moves the whole piece when given any page of it", () => {
     const net = cubeCustomNet();
     const [a, b] = Object.keys(net.pages);
-    const moved = movePiece(net, b, [10, 0]);
-    for (const c of net.pages[a].corners) expect(moved.points[c]).toEqual([net.points[c][0] + 10, net.points[c][1]]);
+    const [was, now] = [corners3(net), corners3(movePiece(net, b, [10, 0]))];
+    was[a].forEach((p, i) => expect(now[a][i][0]).toBeCloseTo(p[0] + 10, 6));
   });
 });
