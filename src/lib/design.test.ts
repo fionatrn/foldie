@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blankDesign, labelOn, markFor, normalizeDesign, START_OVER_FILL, stickerOn, textOn } from "./design";
+import { blankDesign, labelOn, markFor, normalizeDesign, PALETTE, stickerOn, textOn } from "./design";
 import { elementBox } from "./elements";
 import type { Face } from "./net";
 import { EXAMPLE_DESIGNS, getTemplate } from "./templates";
@@ -101,12 +101,13 @@ describe("example designs", () => {
 });
 
 describe("blankDesign", () => {
-  it("leaves every face empty and light beige", () => {
+  it("leaves every face empty and the paper's own white, the Paper swatch's colour", () => {
     const faces = getTemplate("pyramid")!.faces;
     expect(faces.length).toBeGreaterThan(0);
     const design = blankDesign(faces);
     expect(Object.keys(design)).toEqual(faces.map((f) => f.id));
-    for (const f of Object.values(design)) expect(f).toEqual({ fill: START_OVER_FILL, pattern: "none", elements: [] });
+    for (const f of Object.values(design)) expect(f).toEqual({ fill: "#FFFFFF", pattern: "none", elements: [] });
+    expect(PALETTE.find((s) => s.id === "paper")!.hex).toBe("#FFFFFF");
   });
 });
 

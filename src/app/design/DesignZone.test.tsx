@@ -1336,7 +1336,7 @@ describe("design page: starting over", () => {
     expect(within(surface()).getByRole("button", { name: "Text: your text" })).toBeInTheDocument();
   });
 
-  it("turns every page blank and light beige once it is confirmed", async () => {
+  it("turns every page blank, plain white paper as the Paper colour, once it is confirmed", async () => {
     const user = userEvent.setup();
     renderOnLid();
     await addText(user);
@@ -1345,6 +1345,8 @@ describe("design page: starting over", () => {
 
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(within(surface()).queryByRole("button", { name: "Text: your text" })).not.toBeInTheDocument();
+    await openTool(user, "Background");
+    expect(within(within(tools()).getByRole("group", { name: "Colours" })).getByRole("button", { name: "Paper" })).toHaveAttribute("aria-pressed", "true");
   });
 });
 
