@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { flushSync } from "react-dom";
 import { BLANK_FACE, shapeLine, type Design, type FaceDesign, type FaceElement, type ShapeElement } from "@/lib/design";
 import { depthOrder } from "@/lib/depthOrder";
 import { elementAt } from "@/lib/elements";
@@ -109,7 +110,9 @@ function useSize() {
     };
     measure();
     if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(measure);
+    // The browser paints right after the observer: drawn later, the pictures (placed in px) would
+    // show a frame or more off the outlines (which follow the stage on their own).
+    const ro = new ResizeObserver(() => flushSync(measure));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -332,8 +335,10 @@ export function FoldedSvg({
             >
               <div className="absolute inset-0" style={part ? { clipPath: part } : undefined}>
                 <div className="absolute inset-0" style={cut ? { clipPath: cut } : undefined}>
-                  {art &&
-                    layersOf(designOf(face.id)).map((layer, i) => {
+                  {art && (
+                    // Until the stage is measured (on the server, before the page wakes) the pictures' px are a guess.
+                    <div className="contents" style={size ? undefined : { visibility: "hidden" }}>
+                    {layersOf(designOf(face.id)).map((layer, i) => {
                       if (layer.kind === "art")
                         return (
                           <svg
@@ -388,6 +393,8 @@ export function FoldedSvg({
                         </svg>
                       );
                     })}
+                    </div>
+                  )}
                   <svg
                     viewBox={`${c[0] - pad} ${c[1] - pad} ${box} ${box}`}
                     overflow="visible"
@@ -404,7 +411,7 @@ export function FoldedSvg({
                           <clipPath id={`${idPrefix}-${id}-lines`}>
                             <polygon points={poly} />
                           </clipPath>
-                          <g clipPath={`url(#${idPrefix}-${id}-lines)`} fill="none" strokeLinecap="round" strokeLinejoin="round">
+                          <g clipPath={`url(#${idPrefix}-${id}-lines)`} fill="none" strokeLinecap="round" strokeLinejoin="round" visibility={size ? undefined : "hidden"}>
                             {linesOn(face, m).map((l, i) => (
                               <path key={i} d={l.d} stroke={l.color} strokeWidth={l.width} />
                             ))}
