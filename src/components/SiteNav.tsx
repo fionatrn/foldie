@@ -19,7 +19,7 @@ const LINKS = [
  */
 export function SiteHeader({ tone = "graphite", children }: { tone?: LogoTone; children?: ReactNode }) {
   return (
-    <header className="relative z-10 flex items-center justify-between gap-x-4 px-5 pt-[22px] pb-4 sm:flex-wrap sm:gap-x-6 sm:gap-y-4 sm:px-10 sm:pt-[38px] lg:px-16 lg:pt-(--edge)">
+    <header className="relative z-10 flex items-center justify-between gap-x-4 px-5 pt-[22px] pb-4 sm:flex-wrap sm:gap-x-6 sm:gap-y-4 sm:px-10 sm:pt-[38px] lg:px-(--side) lg:pt-(--edge)">
       <ViewTransition name="site-logo" share={onHandOff("logo")} default="none">
         <Link href="/" aria-label="foldie home" className="shrink-0 max-sm:[&_img]:h-[41px] max-sm:[&_img]:w-auto" transitionTypes={[TO_HOME]}>
           <Logo tone={tone} />

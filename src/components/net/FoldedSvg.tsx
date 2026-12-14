@@ -18,6 +18,7 @@ import { windowOutline, windowPath } from "@/lib/windows";
 import { EYE_DISTANCE, perspective, type Mat3 } from "@/lib/perspective";
 import { shapeOf } from "@/lib/shapes";
 import { FaceArt, inkLinesOf, pageInk, type InkLine } from "./FaceArt";
+import { cssBox, cssPoint } from "@/lib/zoom";
 
 type Props = {
   net: NetTemplate;
@@ -107,7 +108,7 @@ function useSize() {
     const el = ref.current;
     if (!el) return;
     const measure = () => {
-      const r = el.getBoundingClientRect();
+      const r = cssBox(el);
       setSize(r.width > 0 && r.height > 0 ? [r.width, r.height] : null);
     };
     measure();
@@ -310,10 +311,9 @@ export function FoldedSvg({
   /** The element or photo under a click on a side: the click taken back through the perspective onto the face's upright frame. */
   const elementUnder = (face: NetTemplate["faces"][number], m: Mat, e: MouseEvent) => {
     const page = designOf(face.id);
-    const r = stage.current?.getBoundingClientRect();
-    if ((!page.elements.length && !page.image) || !r) return undefined;
+    if ((!page.elements.length && !page.image) || !stage.current) return undefined;
     const plane: Mat3 = [m[0], m[1], m[3], m[4], m[5], m[7], m[8], m[9], m[11]];
-    const [x, y] = through(invert3(mul3(toPx, mul3(flipY, eyeAt.homography(plane)))), [e.clientX - r.left, e.clientY - r.top]);
+    const [x, y] = through(invert3(mul3(toPx, mul3(flipY, eyeAt.homography(plane)))), cssPoint(stage.current, e));
     const { cx, cy, rot, w, h } = artFrame(face);
     // Its texts, stickers and shapes, or its photo: what shows there.
     return pickAt(page, { w, h }, place([x - cx, y - cy], 0, 0, -rot)) ?? undefined;

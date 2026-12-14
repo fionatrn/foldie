@@ -21,6 +21,7 @@ import {
   type Vec3,
 } from "@/lib/net";
 import { EYE_DISTANCE, perspective, type Mat3 } from "@/lib/perspective";
+import { cssBox } from "@/lib/zoom";
 
 /** An open edge of a page, where a new page can grow. */
 export type Spot = { face: string; edge: number; a: Vec2; b: Vec2 };
@@ -270,7 +271,7 @@ export function NetStage(props: Props) {
     const el = svg.current;
     if (!el) return;
     const measure = () => {
-      const r = el.getBoundingClientRect();
+      const r = cssBox(el);
       if (r.width && r.height) setUnit((half * 2) / Math.min(r.width, r.height));
     };
     measure();

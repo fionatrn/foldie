@@ -20,12 +20,45 @@
   /* On a laptop, desktop or landscape iPad, the one vertical spacing of a page that fills the screen: screen edge to logo,
      logo to the cards, cards to the buttons along the bottom, those buttons to the screen edge. Tighter on a short screen. */
   --edge: clamp(24px, 3.5vh, 40px);
+  /* The margin left and right of such a page: the same as at the top on an iPad, twice that on a laptop. */
+  --side: var(--edge);
   --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='6' viewBox='0 0 24 6'%3E%3Cpath d='M0 3 Q6 0 12 3 T24 3' fill='none' stroke='%236A83A3' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 
 html {
   color-scheme: light;
 }
+
+/* On a tablet or laptop the whole page is drawn at 80%: type, icons, buttons, cards and the space between them,
+   so there is more room to work. Phones keep their sizes. Code that places things from the pointer or from
+   getBoundingClientRect turns screen pixels into CSS pixels with lib/zoom. */
+:root {
+  --zoom: 1;
+  /* The viewport units to size with: 1svh / 1vw on screen, whether or not the browser zooms viewport units too
+     (the layout's head script sets --vh-zoom: 1 where it does not). */
+  --svh: calc(1svh / var(--vh-zoom, var(--zoom)));
+  --vw: calc(1vw / var(--vh-zoom, var(--zoom)));
+}
+@media (min-width: 1280px) {
+  :root {
+    --side: calc(2 * var(--edge));
+  }
+}
+@media (min-width: 640px) {
+  :root {
+    --zoom: 0.8;
+    zoom: var(--zoom);
+  }
+  /* Icons that are already very small (the colour picker's close cross, the little chevrons) keep their size. */
+  svg:is([width="14"], [width="16"]) {
+    zoom: calc(1 / var(--zoom));
+  }
+}
+
+/* A whole screen high, on screen (h-svh and the like are shrunk with the page). */
+@utility h-page { height: calc(100 * var(--svh)); }
+@utility min-h-page { min-height: calc(100 * var(--svh)); }
+@utility max-h-page { max-height: calc(100 * var(--svh)); }
 
 /* foldie's own cursors (components/cursors.ts, set on :root by the layout) in place of the system's,
    so they look the same everywhere; each falls back to the system's own. */

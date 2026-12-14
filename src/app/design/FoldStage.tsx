@@ -8,6 +8,7 @@ import type { Design } from "@/lib/design";
 import { foldTransforms, type NetTemplate, type Vec3 } from "@/lib/net";
 import { facePage, pagePose, quatFromYawPitch, quatSlerp, SCREEN_RIGHT, SCREEN_UP, toCamera, turnOnScreen, type Quat } from "@/lib/orbit";
 import { ViewControls } from "./ViewControls";
+import { cssBox, cssPoint, zoomOf } from "@/lib/zoom";
 
 type Props = {
   net: NetTemplate;
@@ -156,8 +157,9 @@ export function FoldStage({ net, design, progress, selected, onSelect, onPickEle
   const box = useRef<HTMLDivElement>(null);
   /** A pointer's place, px from the middle of the stage. */
   const local = (e: { clientX: number; clientY: number }): Vec2 => {
-    const r = box.current!.getBoundingClientRect();
-    return [e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2];
+    const r = cssBox(box.current!);
+    const [x, y] = cssPoint(box.current!, e);
+    return [x - r.width / 2, y - r.height / 2];
   };
   // The wheel needs a non-passive listener to keep the page itself from scrolling or zooming.
   // As on the flat net: a trackpad's two fingers move the shape, a pinch (or ctrl + wheel) and a mouse wheel zoom.
@@ -257,7 +259,9 @@ export function FoldStage({ net, design, progress, selected, onSelect, onPickEle
           }
           d.moved = true;
           if (d.move) {
-            setView({ ...viewRef.current, pan: [d.pan[0] + dx, d.pan[1] + dy] });
+            // The pan is in the stage's own pixels; the pointer moves on screen.
+            const z = zoomOf(e.currentTarget);
+            setView({ ...viewRef.current, pan: [d.pan[0] + dx / z, d.pan[1] + dy / z] });
             return;
           }
           // The shape follows the hand: sideways turns it about the screen's up, up and down about its side.

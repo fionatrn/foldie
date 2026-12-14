@@ -134,7 +134,7 @@ export function FinishScreen({ id }: { id: string }) {
             design={design}
             idPrefix="finish-3d"
             measure={shown}
-            className="flex w-full flex-1 flex-col [&>div:first-child]:mx-auto [&>div:first-child]:my-auto [&>div:first-child]:max-w-[520px] max-sm:[&>div:first-child]:max-w-[250px] sm:max-lg:[&>div:first-child]:max-w-[380px] lg:[&>div:first-child]:max-w-[clamp(160px,calc(100svh-320px),520px)] [&_label]:mx-auto [&_label]:mt-6 [&_label]:w-full [&_label]:max-w-[440px] [&_label]:text-[20px] [&_label]:leading-[26px] [&_label]:text-ink [&_label_span]:w-auto"
+            className="flex w-full flex-1 flex-col [&>div:first-child]:mx-auto [&>div:first-child]:my-auto [&>div:first-child]:max-w-[520px] max-sm:[&>div:first-child]:max-w-[250px] sm:max-lg:[&>div:first-child]:max-w-[380px] lg:[&>div:first-child]:max-w-[clamp(160px,calc(100*var(--svh)-320px),520px)] [&_label]:mx-auto [&_label]:mt-6 [&_label]:w-full [&_label]:max-w-[440px] [&_label]:text-[20px] [&_label]:leading-[26px] [&_label]:text-ink [&_label_span]:w-auto"
           />
         </section>
           {/* The way back to the design, bottom left, as on the design page. */}

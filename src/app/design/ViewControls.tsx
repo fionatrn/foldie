@@ -6,7 +6,7 @@ import { iconStroke } from "@/lib/line";
 /** Movement (px) before a press on the turn dial becomes a drag rather than a click. */
 const SLOP = 4;
 
-const round = "grid size-[42px] place-items-center rounded-full sm:max-lg:size-[38px] max-sm:size-7 max-sm:[&>svg]:size-[18px] text-ink transition-colors hover:bg-[#E7EDF3] hover:text-dusk";
+const round = "grid size-[34px] place-items-center rounded-full max-sm:size-7 max-sm:[&>svg]:size-[18px] text-ink transition-colors hover:bg-[#E7EDF3] hover:text-dusk";
 
 export function ControlButton({
   label,
@@ -66,7 +66,7 @@ export function ViewControls({
       <ControlButton label="Zoom out" disabled={!canZoomOut} onClick={() => onZoom(1 / 1.4)}>
         <path d="M4.5 12h15" />
       </ControlButton>
-      <output aria-label="Zoom" className="relative -mx-3 w-[42px] text-center text-[16px] leading-none tabular-nums text-ink-soft">
+      <output aria-label="Zoom" className="relative -mx-1 w-[42px] text-center text-[16px] leading-none tabular-nums text-ink-soft">
         {Math.round(percent)}%
       </output>
       <ControlButton label="Zoom in" onClick={() => onZoom(1.4)}>
