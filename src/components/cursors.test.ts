@@ -5,17 +5,17 @@ import { CURSORS, cursorVariables, resizeCursor } from "./cursors";
 const svgOf = (value: string) => decodeURIComponent(value.match(/^url\("data:image\/svg\+xml,(.*)"\)/)![1]);
 
 describe("foldie's own cursors", () => {
-  it("shows each one 24 pixels square, like the system's own, points it at its hot spot and falls back to the system's", () => {
-    expect(CURSORS.default).toMatch(/"\) 4 2, default$/);
-    expect(CURSORS.pointer).toMatch(/"\) 10 2, pointer$/);
-    expect(CURSORS.grab).toMatch(/"\) 12 12, grab$/);
-    expect(CURSORS.grabbing).toMatch(/"\) 12 14, grabbing$/);
-    expect(CURSORS.move).toMatch(/"\) 12 12, move$/);
-    expect(CURSORS.text).toMatch(/"\) 12 12, text$/);
-    expect(CURSORS.turn).toMatch(/"\) 12 12, alias$/);
-    expect(CURSORS.notAllowed).toMatch(/"\) 12 12, not-allowed$/);
-    expect(CURSORS.crosshair).toMatch(/"\) 12 12, crosshair$/);
-    for (const value of Object.values(CURSORS)) expect(svgOf(value)).toMatch(/^<svg [^>]*width="24" height="24" viewBox="0 0 32 32"/);
+  it("shows each one 18 pixels square, a little smaller than the system's own, points it at its hot spot and falls back to the system's", () => {
+    expect(CURSORS.default).toMatch(/"\) 3 2, default$/);
+    expect(CURSORS.pointer).toMatch(/"\) 7 2, pointer$/);
+    expect(CURSORS.grab).toMatch(/"\) 9 9, grab$/);
+    expect(CURSORS.grabbing).toMatch(/"\) 9 10, grabbing$/);
+    expect(CURSORS.move).toMatch(/"\) 9 9, move$/);
+    expect(CURSORS.text).toMatch(/"\) 9 9, text$/);
+    expect(CURSORS.turn).toMatch(/"\) 9 9, alias$/);
+    expect(CURSORS.notAllowed).toMatch(/"\) 9 9, not-allowed$/);
+    expect(CURSORS.crosshair).toMatch(/"\) 9 9, crosshair$/);
+    for (const value of Object.values(CURSORS)) expect(svgOf(value)).toMatch(/^<svg [^>]*width="18" height="18" viewBox="0 0 32 32"/);
   });
 
   it("fills them all in a light pink with a graphite outline, the arrow heads no other colour", () => {
@@ -27,7 +27,7 @@ describe("foldie's own cursors", () => {
   });
 
   it("turns the sizing arrow with the line it sizes along, ending in the nearest system arrow", () => {
-    expect(resizeCursor(0)).toMatch(/"\) 12 12, ew-resize$/);
+    expect(resizeCursor(0)).toMatch(/"\) 9 9, ew-resize$/);
     expect(resizeCursor(45)).toMatch(/, nwse-resize$/);
     expect(resizeCursor(-90)).toMatch(/, ns-resize$/);
     expect(resizeCursor(135)).toMatch(/, nesw-resize$/);

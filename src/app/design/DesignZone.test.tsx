@@ -481,7 +481,7 @@ describe("design page: stickers", () => {
     const sticker = within(surface()).getByRole("button", { name: "Sticker: Star" });
     const [x, y] = onScreen([0, 0]);
     fireEvent.pointerDown(sticker, { clientX: x, clientY: y, pointerId: 1, button: 0 });
-    expect(surface().style.cursor).toMatch(/^url\(.*\) 12 12, move$/);
+    expect(surface().style.cursor).toMatch(/^url\(.*\) 9 9, move$/);
     fireEvent.pointerUp(surface(), { clientX: x, clientY: y, pointerId: 1 });
   });
 

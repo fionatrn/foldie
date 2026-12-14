@@ -2,7 +2,7 @@
  * foldie's own cursors, so they look the same on every computer: light pink with a graphite outline
  * (the ink of the page's text); the plain arrow too.
  *
- * Each is drawn on a 32 unit square, shown 24 px square (the size of the system's own), from a few parts: strokes (round-ended lines), and blobs and heads
+ * Each is drawn on a 32 unit square, shown 18 px square (a little smaller than the system's own), from a few parts: strokes (round-ended lines), and blobs and heads
  * (polygons rounded by `r`). Every part is drawn first a little fatter in graphite, then all of them
  * in pink, so parts that touch merge into one shape with one outline, and fingers side by side keep
  * a fine line between them.
@@ -18,7 +18,7 @@ const GRAPHITE = "#3A3836";
 /** The fill: a light pink, lighter than the blush of the page. */
 const PINK = "#FAD7E0";
 /** How far the graphite outline reaches past the fill: about a pixel once shown. */
-const OUTLINE = 1.3;
+const OUTLINE = 1.6;
 /** Width of a shaft (arrows, the text beam, the cross). */
 const SHAFT = 2;
 /** Width of a finger. */
@@ -76,7 +76,7 @@ const CLOSED_HAND = [
 ].join("");
 
 /** How big a cursor shows, in CSS pixels. */
-const SIZE = 24;
+const SIZE = 18;
 
 /**
  * A CSS cursor value: the drawing `body`, pointing at (x, y) of its 32 unit square, the system's
