@@ -34,13 +34,38 @@ export function elementBox(el: FaceElement) {
   return el.kind === "text" ? textBox(el) : { w: el.w, h: el.h };
 }
 
-/** The elements with `id` moved `by` places up (1, drawn later, over more) or down (-1); as they are at the top or bottom. */
-export function restack<T extends { id: string }>(elements: T[], id: string, by: 1 | -1): T[] {
+/** How far past its box an element's ink can reach, in mm: half an outline, and glyphs a little wider than guessed. */
+const INK_PAST_BOX = 1;
+
+/** Where an element reaches on the page, its turned box's corners taken in: left, top, right, bottom. */
+function reach(el: FaceElement) {
+  const { w: bw, h: bh } = elementBox(el);
+  const [w, h] = [bw + 2 * INK_PAST_BOX, bh + 2 * INK_PAST_BOX];
+  const t = (el.rotate * Math.PI) / 180;
+  const [c, d] = [Math.abs(Math.cos(t)), Math.abs(Math.sin(t))];
+  const [rx, ry] = [(w * c + h * d) / 2, (w * d + h * c) / 2];
+  return [el.x - rx, el.y - ry, el.x + rx, el.y + ry];
+}
+
+const touch = (a: FaceElement, b: FaceElement) => {
+  const [p, q] = [reach(a), reach(b)];
+  return p[0] < q[2] && q[0] < p[2] && p[1] < q[3] && q[1] < p[3];
+};
+
+/**
+ * The elements with `id` moved a layer up (1, drawn later, over more) or down (-1): past the ones
+ * it does not touch, which it changes nothing to pass, to just over or under the next one it lies
+ * on; to the very top or bottom when none that way touch it. Measured by boxes, so anything whose
+ * ink could show over or under it counts, see-through insides too. As they are at the top or bottom.
+ */
+export function restack(elements: FaceElement[], id: string, by: 1 | -1): FaceElement[] {
   const i = elements.findIndex((e) => e.id === id);
-  const j = i + by;
-  if (i < 0 || j < 0 || j >= elements.length) return elements;
-  const next = [...elements];
-  [next[i], next[j]] = [next[j], next[i]];
+  if (i < 0 || i + by < 0 || i + by >= elements.length) return elements;
+  const el = elements[i];
+  let j = i + by;
+  while (j + by >= 0 && j + by < elements.length && !touch(el, elements[j])) j += by;
+  const next = elements.filter((e) => e !== el);
+  next.splice(j, 0, el);
   return next;
 }
 

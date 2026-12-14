@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { PHOTO_ID, type LabelElement, type PhotoPlace, type StickerElement, type TextElement } from "./design";
-import { elementAt, elementBox, labelText, pickAt, pasteElement, wrapWords, resizeElement, resizePhoto, rotateText, stretchElement, textBox } from "./elements";
+import { PHOTO_ID, type LabelElement, type PhotoPlace, type ShapeElement, type StickerElement, type TextElement } from "./design";
+import { elementAt, elementBox, labelText, pickAt, pasteElement, restack, wrapWords, resizeElement, resizePhoto, rotateText, stretchElement, textBox } from "./elements";
 import type { Face } from "./net";
 
 const hello: TextElement = { id: "a", kind: "text", text: "hello", x: 10, y: 5, size: 8, rotate: 0 };
@@ -229,5 +229,53 @@ describe("resizePhoto", () => {
     const place: PhotoPlace = { x: 0, y: 0, scale: 1, rotate: 0 };
     // A 40 × 20 face: the photo's top-left corner pulled out to twice as far from its bottom-right one.
     expect(resizePhoto(place, { w: 40, h: 20 }, [-1, -1], [-20, -10], [-60, -30])).toMatchObject({ scale: 2, x: -20, y: -10 });
+  });
+});
+
+describe("moving an element a layer forward or back", () => {
+  const box = (id: string, x: number, y = 0): ShapeElement => ({ id, kind: "shape", shape: "square", x, y, w: 10, h: 10, rotate: 0, filled: true });
+  const ids = (els: { id: string }[]) => els.map((e) => e.id).join(" ");
+
+  it("swaps with its neighbour when they overlap", () => {
+    expect(ids(restack([box("a", 0), box("b", 2)], "b", -1))).toBe("b a");
+    expect(ids(restack([box("a", 0), box("b", 2)], "a", 1))).toBe("b a");
+  });
+
+  it("goes past the elements it does not touch, to behind the next one it lies on", () => {
+    // A text written over the heart, with the page's other bits added after the heart, elsewhere.
+    const page = [box("heart", 0), box("far1", 50), box("far2", 0, 50), box("text", 3)];
+    expect(ids(restack(page, "text", -1))).toBe("text heart far1 far2");
+  });
+
+  it("comes forward past what it does not touch, to over the next one it lies under", () => {
+    const page = [box("text", 3), box("far1", 50), box("heart", 0), box("far2", 0, 50)];
+    expect(ids(restack(page, "text", 1))).toBe("far1 heart text far2");
+  });
+
+  it("goes all the way back, or forward, when nothing that way touches it", () => {
+    expect(ids(restack([box("a", 0), box("far", 50), box("b", 3), box("c", 99)], "c", -1))).toBe("c a far b");
+    expect(ids(restack([box("a", 0), box("far", 50)], "a", 1))).toBe("far a");
+  });
+
+  it("stays put at the bottom or top", () => {
+    const page = [box("a", 0), box("b", 2)];
+    expect(restack(page, "a", -1)).toBe(page);
+    expect(restack(page, "b", 1)).toBe(page);
+  });
+
+  it("counts a turned element by the corners it reaches", () => {
+    // A long bar turned upright reaches down to the box below it; lying flat it would not.
+    const bar: ShapeElement = { ...box("bar", 0, 0), w: 40, h: 2, rotate: 90 };
+    expect(ids(restack([box("low", 0, 15), box("far", 60), bar], "bar", -1))).toBe("bar low far");
+  });
+});
+
+describe("moving a layer past a see-through outline", () => {
+  it("still stops at a shape whose box only just meets it, as their lines may touch", () => {
+    const ring: ShapeElement = { id: "ring", kind: "shape", shape: "circle", x: 0, y: 0, w: 10, h: 10, rotate: 0, line: 1.2 };
+    const next: ShapeElement = { ...ring, id: "next", x: 10.5 };
+    const far: ShapeElement = { ...ring, id: "far", x: 50 };
+    const under: ShapeElement = { ...ring, id: "under", x: 12 };
+    expect(restack([under, ring, far, next], "next", -1).map((e) => e.id).join(" ")).toBe("under next ring far");
   });
 });
