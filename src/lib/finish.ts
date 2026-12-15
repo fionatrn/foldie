@@ -5,7 +5,7 @@ import { apply, autoTabs, foldTransforms, foldTree, type Mat, type NetTemplate, 
 import { CUSTOM_NET_KEY } from "./design";
 import { cubeCustomNet, customToTemplate, NAME_MAX, newId, readCustomNet, type CustomNet } from "./templates";
 import { fitsOn, type Window } from "./windows";
-import { keepOn, type InnerLine } from "./lines";
+import { isLineKind, keepOn, type InnerLine } from "./lines";
 import type { EdgeShape } from "./edges";
 import { lockSlots } from "./flaps";
 
@@ -157,7 +157,7 @@ export function readSavedTemplate(s: unknown): SavedTemplate | null {
   const net = readCustomNet(t.net);
   if (!net || typeof t.id !== "string") return null;
   const list = <T,>(v: unknown) => (Array.isArray(v) ? (v as T[]) : []);
-  return { id: t.id, net: { ...net, name: net.name.slice(0, NAME_MAX) }, tabs: list(t.tabs), sides: (t.sides as CutSides) ?? {}, windows: list(t.windows), lines: list(t.lines), profiles: list(t.profiles), saved: Number(t.saved) || 0 };
+  return { id: t.id, net: { ...net, name: net.name.slice(0, NAME_MAX) }, tabs: list(t.tabs), sides: (t.sides as CutSides) ?? {}, windows: list(t.windows), lines: list<InnerLine>(t.lines).filter((l) => isLineKind(l?.kind)), profiles: list(t.profiles), saved: Number(t.saved) || 0 };
 }
 
 function readSaved(raw: string | null): SavedTemplate[] {

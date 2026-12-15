@@ -197,7 +197,7 @@ export function FoldedSvg({
     const light = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
     // Its windows on screen, each a ring of points: holes in the side.
     const holes = (net.windows ?? []).filter((w) => w.face === face.id).map((w) => ({ id: w.id, screen: windowOutline(w).map((p) => toScreen(apply(m, [p[0], p[1], 0]))) }));
-    // Its lines inside, on screen: slits, perforations, half cuts and creases.
+    // Its lines inside, on screen: slits, perforations and half cuts.
     const inner = (net.lines ?? []).filter((l) => l.face === face.id).map((l) => ({ id: l.id, kind: l.kind, a: toScreen(apply(m, [l.a[0], l.a[1], 0])), b: toScreen(apply(m, [l.b[0], l.b[1], 0])) }));
     // Its outline as cut, where its edges are shaped: notches and rounded corners left open.
     const outline = shaped.get(face.id)?.outline.map((p) => toScreen(apply(m, [p[0], p[1], 0])));
@@ -485,8 +485,7 @@ export function FoldedSvg({
                         y1={l.a[1]}
                         x2={l.b[0]}
                         y2={l.b[1]}
-                        stroke={LINE_STYLE[l.kind].like === "fold" ? "#6A83A3" : undefined}
-                        strokeDasharray={LINE_STYLE[l.kind].like === "fold" ? "5 4" : (LINE_STYLE[l.kind].screen ?? undefined)}
+                        strokeDasharray={LINE_STYLE[l.kind].screen ?? undefined}
                         vectorEffect="non-scaling-stroke"
                       />
                     ))}

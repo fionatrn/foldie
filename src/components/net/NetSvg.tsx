@@ -27,7 +27,7 @@ type Props = {
   nested?: boolean;
   /** Screen width of the lines (a CSS length), when not LINE: see `smallLine`. */
   line?: string;
-  /** Folds and creases drawn (the default); false leaves them off, only the cuts printed. */
+  /** Folds drawn (the default); false leaves them off, only the cuts printed. */
   folds?: boolean;
 };
 
@@ -210,12 +210,10 @@ export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSe
         <polygon key={`lock-${s.face}-${i}`} data-lock={s.face} points={slotOutline(s).map((p) => p.join(",")).join(" ")} fill="none" stroke={INK} strokeLinejoin="round" {...line} />
       ))}
 
-      {/* Lines inside pages: slits, perforations and half cuts in the cut's ink, creases as folds. */}
+      {/* Lines inside pages: slits, perforations and half cuts, in the cut's ink. */}
       {net.lines?.map((l) => {
         const style = LINE_STYLE[l.kind];
-        const isFold = style.like === "fold";
-        if (isFold && !folds) return null;
-        const dash = isFold ? foldDash : print ? style.dash?.map((d) => d / scale).join(" ") : (style.screen ?? undefined);
+        const dash = print ? style.dash?.map((d) => d / scale).join(" ") : (style.screen ?? undefined);
         return (
           <line
             key={`line-${l.id}`}
@@ -229,7 +227,6 @@ export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSe
             strokeDasharray={dash}
             strokeLinecap="round"
             {...line}
-            {...(isFold && fold)}
           />
         );
       })}
