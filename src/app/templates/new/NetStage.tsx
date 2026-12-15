@@ -21,7 +21,7 @@ import {
 } from "@/lib/net";
 import { farEdge, foldsAgainst, netPieces, placed, turnedAbout, withPose } from "@/lib/pieces";
 import { EYE_DISTANCE, perspective, type Mat3 } from "@/lib/perspective";
-import { cssBox } from "@/lib/zoom";
+import { cssBox, cssPoint } from "@/lib/zoom";
 
 /** An open edge of a page, where a new page can grow. */
 export type Spot = { face: string; edge: number; a: Vec2; b: Vec2 };
@@ -492,8 +492,37 @@ export function NetStage(props: Props) {
     return { deg: snapFold(best, free), meets: false };
   };
 
+  // ---- Two fingers on a touch screen: a pinch zooms about where they are, and moving them together moves the shape ----
+  const fingers = useRef(new Map<number, Vec2>());
+  const pinch = useRef<{ ids: [number, number]; zoom: number; pan: Vec2; unit: number; gap: number; mid: Vec2 } | null>(null);
+  /** A finger's place from the stage's middle, in its CSS px. */
+  const fromMiddle = (e: { clientX: number; clientY: number }): Vec2 => {
+    const el = svg.current!;
+    const { width, height } = cssBox(el);
+    const [x, y] = cssPoint(el, e);
+    return [x - width / 2, y - height / 2];
+  };
+  const pinchState = (ids: [number, number]) => {
+    const [a, b] = ids.map((id) => fingers.current.get(id)!);
+    return { gap: Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])), mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as Vec2 };
+  };
+
   const onPointerDown = (e: PointerEvent<SVGSVGElement>) => {
     if (e.pointerType === "mouse" && e.button !== 0 && e.button !== 1 && e.button !== 2) return;
+    if (e.pointerType === "touch") {
+      fingers.current.set(e.pointerId, fromMiddle(e));
+      if (pinch.current) return;
+      if (fingers.current.size === 2) {
+        // A second finger: whatever the first began is let go, and the two pinch.
+        press.current = null;
+        setHeld(null);
+        setDragging(null);
+        setHover(null);
+        const ids = [...fingers.current.keys()] as [number, number];
+        pinch.current = { ids, zoom: view.zoom, pan: view.pan, unit, ...pinchState(ids) };
+        return;
+      }
+    }
     const el = e.target as Element;
     if (el.closest("[data-angle]")) return;
     // A piece hanging on the pointer: a press sets it down there.
@@ -593,6 +622,21 @@ export function NetStage(props: Props) {
   };
 
   const onPointerMove = (e: PointerEvent<SVGSVGElement>) => {
+    if (fingers.current.has(e.pointerId)) fingers.current.set(e.pointerId, fromMiddle(e));
+    const pn = pinch.current;
+    if (pn) {
+      if (!pn.ids.includes(e.pointerId)) return;
+      const { gap, mid } = pinchState(pn.ids);
+      const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (pn.zoom * gap) / pn.gap));
+      // The spot on the drawing that was between the fingers stays between them.
+      const now = (pn.unit * pn.zoom) / zoom;
+      setView((v) => ({
+        ...v,
+        zoom,
+        pan: [pn.pan[0] + mid[0] * now - pn.mid[0] * pn.unit, pn.pan[1] + mid[1] * now - pn.mid[1] * pn.unit],
+      }));
+      return;
+    }
     const p = press.current;
     if (!p) return follow(e.clientX, e.clientY);
     const dx = e.clientX - p.x;
@@ -825,7 +869,16 @@ export function NetStage(props: Props) {
     }
   };
 
+  /** A finger lifted: the pinch ends once one of its two is off, and the finger left does nothing until lifted too. */
+  const liftFinger = (e: PointerEvent<SVGSVGElement>) => {
+    if (!fingers.current.delete(e.pointerId)) return false;
+    if (pinch.current?.ids.includes(e.pointerId)) pinch.current = null;
+    return fingers.current.size > 0 || pinch.current !== null;
+  };
+
   const onPointerUp = (e: PointerEvent<SVGSVGElement>) => {
+    const pinched = pinch.current !== null || fingers.current.size > 1;
+    if (liftFinger(e) || pinched) return;
     const p = press.current;
     press.current = null;
     setHeld(null);
@@ -950,7 +1003,7 @@ export function NetStage(props: Props) {
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
-          onPointerCancel={() => ((press.current = null), setHeld(null), setDragging(null))}
+          onPointerCancel={(e) => (liftFinger(e), (press.current = null), setHeld(null), setDragging(null))}
           onContextMenu={(e) => e.preventDefault()}
         >
           {/* The table under everything: a grid of lines, fading out towards its rim and before the stage's edges. While a
