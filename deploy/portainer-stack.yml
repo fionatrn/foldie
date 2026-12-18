@@ -20,7 +20,7 @@
 
 services:
   web:
-    image: ghcr.io/fionatrn/foldie:sha-2dfd205
+    image: ghcr.io/fionatrn/foldie:sha-08e29af
     container_name: foldie
     restart: unless-stopped
     ports:
