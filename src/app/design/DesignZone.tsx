@@ -1068,7 +1068,8 @@ export function DesignZone({ at }: { at: DesignAt }) {
 
         {/* The whole design, bottom right, as in the editor: start over and save, quietly, and the way on.
             Every change is kept as it is made; Save keeps a new design untouched so far too, and says so. */}
-        <div className="z-10 flex justify-end max-lg:order-3 lg:absolute lg:bottom-(--edge) lg:right-(--side)">
+        {/* The row spans the width on a phone, over the way back: only its own buttons take a tap. */}
+        <div className="pointer-events-none z-10 flex justify-end max-lg:order-3 lg:absolute lg:bottom-(--edge) lg:right-(--side)">
           <div ref={setExportCard} className="pointer-events-auto flex items-center gap-2 max-lg:min-h-[46px] max-sm:min-h-10">
             {/* On smaller screens start over and save stand in a column top right, beside the name. */}
             {/* Its first icon level with the name beside it */}
