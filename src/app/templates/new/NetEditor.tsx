@@ -16,6 +16,7 @@ import { TurnHint } from "@/components/TurnHint";
 import { iconStroke } from "@/lib/line";
 import { CUSTOM_NET_KEY, textOn, type Design } from "@/lib/design";
 import { classifyEdges, foldTree, seamEdges } from "@/lib/net";
+import { netLengths, sameLength, setEdgeLength } from "@/lib/lengths";
 import { addPiece, holdStill, movePiece, netPieces } from "@/lib/pieces";
 import {
   cubeCustomNet,
@@ -419,6 +420,11 @@ export function NetEditor() {
             spots={spots}
             edge={edge}
             onEdge={(spot) => (setEdge(`${spot.face}:${spot.edge}`), setPicked([]), setCorner(null))}
+            onLength={(spot, mm) => {
+              const next = setEdgeLength(netRef.current, spot.face, spot.edge, mm);
+              if (typeof next === "string") flash(next);
+              else setNet(next);
+            }}
             onAdd={(spot) => addPage(spot)}
             preview={(spot) => {
               const made = growPage(net, spot.face, spot.edge);
@@ -434,7 +440,11 @@ export function NetEditor() {
               const mine = pagesAt(net, point);
               const own = new Set(mine.flatMap((id) => net.pages[id].corners));
               const others = order.filter((id) => !mine.includes(id));
+              const all = netLengths(net);
+              const at = (e: { a: string; b: string }) => e.a === point || e.b === point;
               return {
+                ends: all.filter(at).map((e) => net.points[e.a === point ? e.b : e.a]),
+                lengths: all.filter((e) => !at(e)).map((e) => e.length),
                 corners: Object.entries(net.points)
                   .filter(([id]) => !own.has(id))
                   .map(([id, at]) => ({ at, page: pagesAt(net, id)[0] }))
@@ -444,6 +454,13 @@ export function NetEditor() {
                   return cs.map((k, i) => ({ a: net.points[k], b: net.points[cs[(i + 1) % cs.length]], page }));
                 }),
               };
+            }}
+            lengthsAt={(point) => {
+              const same = new Set(sameLength(net, point).map((e) => `${e.a}|${e.b}`));
+              return netLengths(net).flatMap((e) => {
+                const edge = { page: e.page, a: net.points[e.a], b: net.points[e.b], own: e.a === point || e.b === point, same: same.has(`${e.a}|${e.b}`) };
+                return edge.own || edge.same ? [edge] : [];
+              });
             }}
             onMoveCorner={(point, to, group) => change((n) => ({ ...n, points: { ...n.points, [point]: to } }), group)}
             onMoveEdge={(a, b, toA, toB, group) => change((n) => ({ ...n, points: { ...n.points, [a]: toA, [b]: toB } }), group)}
