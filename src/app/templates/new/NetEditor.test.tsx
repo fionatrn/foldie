@@ -498,6 +498,16 @@ describe("building a template: whole objects", () => {
     expect(within(screen.getByRole("group", { name: "Closures" })).queryByRole("button", { name: "Snap-lock" })).toBeNull();
   });
 
+  it("shows what closes the end as big as the bar's other icons", () => {
+    begin("Tuck box");
+    click(stage().querySelector(`[data-page="${kept().objects![0].id}-top"]`)!);
+    const icon = (bar: HTMLElement, name: RegExp) => {
+      const svg = within(bar).getByRole("button", { name }).querySelector("svg")!;
+      return [svg.getAttribute("width"), svg.getAttribute("viewBox"), svg.getAttribute("class")];
+    };
+    expect(icon(yellow()!, /^Closure: /)).toEqual(icon(boxBar()!, /^Delete top$/));
+  });
+
   it("takes away what closes the end picked, by its bin or Delete, the box staying", () => {
     begin("Tuck box");
     const id = kept().objects![0].id;
