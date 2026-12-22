@@ -38,48 +38,57 @@ const ALIGN_ICON = {
 const ALIGN_NAME = { left: "Left", center: "Centre", right: "Right" };
 
 /**
- * A length in mm, in a popup: written in a field, or slid along from `min` to `max` (the slider not
- * on a phone, where the field is easier to hit). Kept between the two. An outline's width, a corner's radius.
+ * An amount from `min` to `max`, kept between the two: slid along (not on a phone, where the field is easier to hit) or
+ * written in a field, its unit behind.
  */
-function MillimetresPopup({ name, mm, min, max, onMm }: { name: string; mm: number; min: number; max: number; onMm: (mm: number) => void }) {
+export function AmountFields({ name, unit, value, min, max, step, slider = "w-[160px]", onValue }: { name: string; unit: string; value: number; min: number; max: number; step: number; slider?: string; onValue: (value: number) => void }) {
   // What is written stays as written while it is being written ("1." on the way to "1.5").
   const [draft, setDraft] = useState<string | null>(null);
   const clamp = (v: number) => Math.round(Math.min(max, Math.max(min, v)) * 100) / 100;
   return (
-    <div className={`${popover} flex w-max items-center gap-3`}>
+    <>
       <input
         type="range"
         aria-label={name}
         min={min}
         max={max}
-        step={0.1}
-        value={mm}
+        step={step}
+        value={value}
         onChange={(e) => {
           setDraft(null);
-          onMm(clamp(Number(e.target.value)));
+          onValue(clamp(Number(e.target.value)));
         }}
-        className="foldie-range w-[160px] max-sm:hidden"
+        className={`foldie-range ${slider} max-sm:hidden`}
       />
       <label className="flex items-center gap-1.5 whitespace-nowrap">
         <input
           type="number"
-          aria-label={`${name} in mm`}
+          aria-label={`${name} in ${unit}`}
           min={min}
           max={max}
-          step={0.1}
+          step={step}
           inputMode="decimal"
-          value={draft ?? mm}
+          value={draft ?? value}
           onChange={(e) => {
             setDraft(e.target.value);
             const v = Number(e.target.value.replace(",", "."));
-            if (e.target.value.trim() && Number.isFinite(v) && v >= 0) onMm(clamp(v));
+            if (e.target.value.trim() && Number.isFinite(v) && v >= 0) onValue(clamp(v));
           }}
           onBlur={() => setDraft(null)}
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
           className="w-[64px] rounded-[10px] border-[length:var(--line)] border-ink-soft/30 bg-[#FFFCFA] px-2 py-1 text-center outline-none focus:border-dusk"
         />
-        mm
+        {unit}
       </label>
+    </>
+  );
+}
+
+/** A length in mm, in a popup: an outline's width, a corner's radius. */
+function MillimetresPopup({ name, mm, min, max, onMm }: { name: string; mm: number; min: number; max: number; onMm: (mm: number) => void }) {
+  return (
+    <div className={`${popover} flex w-max items-center gap-3`}>
+      <AmountFields name={name} unit="mm" value={mm} min={min} max={max} step={0.1} onValue={onMm} />
     </div>
   );
 }

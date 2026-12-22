@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { StartOverDialog } from "@/app/design/StartOverDialog";
-import { barShell, Divider, Icon as BarIcon, toggle } from "@/app/design/TextBar";
+import { AmountFields, barShell, Divider, Icon as BarIcon, toggle } from "@/app/design/TextBar";
 import { deleteHover, appGrid, appPage, backPill, foldViewer, nextPill, panel, text, title } from "@/components/appStyles";
 import { DrawnArrow } from "@/components/DrawnArrow";
 import { EraserIcon } from "@/components/EraserIcon";
@@ -14,6 +14,7 @@ import { SiteHeader } from "@/components/SiteNav";
 import { Steps } from "@/components/Steps";
 import { TurnHint } from "@/components/TurnHint";
 import { iconStroke } from "@/lib/line";
+import { SHARP } from "@/lib/corners";
 import { CUSTOM_NET_KEY, textOn, type Design } from "@/lib/design";
 import { boxOf, endCorners, type ClosureKind } from "@/lib/boxes";
 import { cartonPage, FRONT, wallPage, type BottomKind, type Carton, type TopKind } from "@/lib/cartons";
@@ -44,10 +45,10 @@ import { AddMenu, type Addition } from "./AddMenu";
 import { BOTTOMS, ClosureBar, SIDES, TOPS, type EndKind } from "./ClosureBar";
 import { NetStage, NUMBER, PICKED, type Corner, type End, type Spot } from "./NetStage";
 
-/** A field has the keys: the shortcuts here leave them to it. */
+/** A field has the keys: the shortcuts here leave them to it. A slider needs only the arrows, so it is none. */
 function isTyping() {
   const a = document.activeElement;
-  return a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement || (a instanceof HTMLElement && a.isContentEditable);
+  return (a instanceof HTMLInputElement && a.type !== "range") || a instanceof HTMLTextAreaElement || (a instanceof HTMLElement && a.isContentEditable);
 }
 
 /** Round icon buttons, as in the design page. */
@@ -319,6 +320,8 @@ export function NetEditor() {
       const next = roundCorner(n, point, r);
       return typeof next === "string" ? n : next;
     }, group);
+  /** How round the picked corner is, in % of the way from sharp to full. */
+  const roundness = full > 0 ? Math.round(Math.min(1, radius / full) * 100) : 0;
 
   // Ctrl/⌘ + Z undoes the last change, Ctrl/⌘ + Shift + Z or Ctrl + Y brings it back, Ctrl/⌘ + A picks every page;
   // Delete or Backspace takes the picked corner or pages away and Escape lets them go. While typing, the keys stay with the field.
@@ -477,7 +480,7 @@ export function NetEditor() {
           <div className="relative flex min-h-0 flex-1 flex-col lg:static">
           {(bar || end) && (
             <div className="pointer-events-none absolute inset-x-0 top-[138px] z-20 flex justify-start gap-2 sm:top-[226px] lg:top-[calc(var(--edge)-16px)] lg:justify-center lg:px-2">
-              {bar && <div role="toolbar" aria-label={bar} onMouseDown={(e) => e.preventDefault()} className={barShell}>
+              {bar && <div role="toolbar" aria-label={bar} onMouseDown={(e) => e.target instanceof HTMLInputElement || e.preventDefault()} className={barShell}>
                 {bar === "Box" && object && (
                   <>
                     <button type="button" aria-label="Edit freely" data-tip="Edit freely" onClick={() => (setNet(freeObject(net, object.id)), letGo())} className={toggle(false)}>
@@ -498,19 +501,35 @@ export function NetEditor() {
                   </>
                 )}
                 {bar === "Corner" && corner && full > 0 && (
-                  <button
-                    type="button"
-                    aria-label="Round corner"
-                    aria-pressed={radius > 0}
-                    data-tip="Round corner"
-                    // Rounded a third of the way to full to start with, at most 1 cm: its dot then pulls it rounder or back to sharp.
-                    onClick={() => setRadius(corner, radius ? 0 : Math.min(10, full / 3))}
-                    className={toggle(radius > 0)}
-                  >
-                    <BarIcon>
-                      <path d="M6 17v-5a6 6 0 0 1 6-6h5" />
-                    </BarIcon>
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      aria-label="Round corner"
+                      aria-pressed={radius > 0}
+                      data-tip="Round corner"
+                      // Rounded a third of the way to full to start with, at most 1 cm: its dot then pulls it rounder or back to sharp.
+                      onClick={() => setRadius(corner, radius ? 0 : Math.min(10, full / 3))}
+                      className={toggle(radius > 0)}
+                    >
+                      <BarIcon>
+                        <path d="M6 17v-5a6 6 0 0 1 6-6h5" />
+                      </BarIcon>
+                    </button>
+                    <div key={corner} className={`flex items-center gap-3 pl-2 pr-1.5 max-sm:pl-1 ${text}`}>
+                      <AmountFields
+                        name="Corner radius"
+                        unit="%"
+                        value={roundness}
+                        min={0}
+                        max={100}
+                        step={1}
+                        slider="w-[120px]"
+                        // Any step off 0 is round enough to see, on a small page too.
+                        onValue={(pct) => setRadius(corner, pct ? Math.max(SHARP, (full * pct) / 100) : 0, `roundness:${corner}`)}
+                      />
+                    </div>
+                    <Divider />
+                  </>
                 )}
                 {bar === "Corner" && (
                   <button type="button" aria-label="Delete corner" data-tip="Delete corner · Del" onClick={removePickedCorner} className={`${toggle(false)} ${deleteHover}`}>

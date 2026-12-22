@@ -188,6 +188,76 @@ describe("building a template: rounding a corner", () => {
     expect(screen.getByRole("button", { name: "Delete corner" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Round corner" })).toBeNull();
   });
+
+  describe("by a percentage", () => {
+    const slider = () => screen.getByRole("slider", { name: "Corner radius" });
+    const field = () => screen.getByRole("spinbutton", { name: "Corner radius in %" });
+    const saved = () => (JSON.parse(localStorage.getItem(CUSTOM_NET_KEY)!) as CustomNet).rounds ?? {};
+    /** One page, 80 × 80 mm. */
+    const page80 = () => {
+      const one = emptyCustomNet();
+      const corners = one.pages[one.root].corners;
+      const at = [[0, 0], [80, 0], [80, 80], [0, 80]] as const;
+      start({ ...one, points: Object.fromEntries(corners.map((c, i) => [c, [...at[i]]])) as CustomNet["points"] });
+      render(<NetEditor />);
+      return corners;
+    };
+
+    it("sets how round the picked corner is, from sharp at 0 to all the way at 100", () => {
+      const [a] = page80();
+      pickCorner(a);
+      expect(slider()).toHaveValue("0");
+      expect(slider()).toHaveAttribute("max", "100");
+      fireEvent.change(slider(), { target: { value: "50" } });
+      expect(saved()).toEqual({ [a]: expect.closeTo(40) });
+      expect(field()).toHaveValue(50);
+      fireEvent.change(field(), { target: { value: "100" } });
+      expect(saved()).toEqual({ [a]: expect.closeTo(80) });
+      fireEvent.change(field(), { target: { value: "0" } });
+      expect(saved()).toEqual({});
+    });
+
+    it("keeps a percentage of its own for each corner", () => {
+      const [a, b] = page80();
+      pickCorner(a);
+      fireEvent.change(slider(), { target: { value: "25" } });
+      pickCorner(b);
+      expect(field()).toHaveValue(0);
+      fireEvent.change(slider(), { target: { value: "75" } });
+      expect(saved()).toEqual({ [a]: expect.closeTo(20), [b]: expect.closeTo(60) });
+      pickCorner(a);
+      expect(field()).toHaveValue(25);
+    });
+
+    it("leaves sharp with the first step also on a small page", () => {
+      const one = emptyCustomNet();
+      const corners = one.pages[one.root].corners;
+      const at = [[0, 0], [20, 0], [20, 20], [0, 20]] as const;
+      start({ ...one, points: Object.fromEntries(corners.map((c, i) => [c, [...at[i]]])) as CustomNet["points"] });
+      render(<NetEditor />);
+      pickCorner(corners[0]);
+      fireEvent.change(slider(), { target: { value: "1" } });
+      expect(saved()).toEqual({ [corners[0]]: 0.5 });
+    });
+
+    it("undoes a slide as one, the slider still in hand", () => {
+      const [a] = page80();
+      pickCorner(a);
+      slider().focus();
+      for (const value of ["10", "30", "60"]) fireEvent.change(slider(), { target: { value } });
+      fireEvent.keyDown(slider(), { key: "z", ctrlKey: true });
+      expect(saved()).toEqual({});
+      expect(slider()).toHaveValue("0");
+    });
+
+    it("offers no percentage where pages meet", () => {
+      const cube = cubeCustomNet();
+      start(cube);
+      render(<NetEditor />);
+      pickCorner(cube.pages[cube.root].corners[0]);
+      expect(screen.queryByRole("slider", { name: "Corner radius" })).toBeNull();
+    });
+  });
 });
 
 describe("building a template: closing a box's ends", () => {
