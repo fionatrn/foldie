@@ -2,7 +2,7 @@
 // top and what closes them below. A style is only a pick of the two; the rest is the same for all.
 
 import type { ClosureKind } from "./boxes";
-import { foldTree, type Tab, type Vec2 } from "./net";
+import { type Tab, type Vec2 } from "./net";
 import { SNAP_SMALLEST } from "./snapLock";
 import { TEMPLATE_DEFAULT, type CustomNet, type Page, type PageFlap } from "./templates";
 import type { Window } from "./windows";
@@ -24,7 +24,7 @@ const STYLES: Record<CartonStyle, { size: Size; top: TopKind; bottom: BottomKind
   cube: { size: [50, 50, 50], top: "plain", bottom: "plain" },
   tuck: { size: [50, 30, 80], top: "tuck", bottom: "tuck" },
   snap: { size: [60, 40, 80], top: "tuck", bottom: "snap" },
-  gable: { size: [80, 50, 50], top: "gable", bottom: "snap" },
+  gable: { size: [90, 60, 30], top: "gable", bottom: "snap" },
   mailer: { size: [90, 70, 25], top: "mailer", bottom: "tray" },
   bakery: { size: [80, 80, 35], top: "bakery", bottom: "tray" },
 };
@@ -53,13 +53,14 @@ export const smallest = (c: Carton): Size => {
   return [across, across, 10];
 };
 
-/** How steep a gable's roof is: its height as a share of what it spans. */
-const GABLE_RISE = 0.4;
-/** A handle's height (mm), the paper over and under its hole, and how long that is: a share of the handle, up to so much. */
-const HANDLE_HIGH = 26;
-const HANDLE_RIM = 6;
-const HOLE_SHARE = 0.45;
-const HOLE_LONGEST = 60;
+/**
+ * A gable's top, in mm as drawn for a box 90 × 60 mm; a smaller one has it smaller. The flaps over its short walls lean in
+ * `lean` degrees off the roof. The handles stand up through them: an ear either end goes out over the flap, down to the
+ * bottom of the notch beside it; from its shoulder on the rest of the handle stays between the two flaps.
+ */
+const GABLE = { lean: 26, wide: 85, deep: 60, flap: 24, flapRound: 14.5, ear: { high: 15.5, wide: 14 }, shoulder: 22, slant: 4, high: 34 };
+/** The hole in a handle: from how far up it to how far, the paper beside it at least, and the longest it gets. */
+const HOLE = { from: 11, to: 26, rim: 3.2, beside: 6, longest: 60 };
 /** The deepest (mm) ears go between double walls or down inside the box. */
 const EAR_DEEPEST = 40;
 /** The deepest (mm) a mailer lid's tongue goes in behind the front. */
@@ -67,13 +68,12 @@ const TONGUE = 20;
 /** The half-moon that locks a bakery box's lid: its width as a share of the edge, at most, and the paper it needs round it. */
 const MOON = { share: 0.4, widest: 40, round: 3.6 };
 
-const deg = (rad: number) => (rad * 180) / Math.PI;
-
 /** Carton `c` as a net of its own, laid out from around 0, 0. */
 export function layCarton(c: Carton): CustomNet {
   const [w, d, h] = c.size;
   const pages: Record<string, Page> = {};
   const points: Record<string, Vec2> = {};
+  const rounds: Record<string, number> = {};
   const flaps: PageFlap[] = [];
   const holes: Window[] = [];
   const closures: { kind: ClosureKind; page: string; edge: number }[] = [];
@@ -93,6 +93,11 @@ export function layCarton(c: Carton): CustomNet {
   };
   const put = (part: string, outline: Vec2[], fold = 90, layer?: number) => {
     pages[page(part)] = { corners: outline.map(corner), fold: Math.round(fold * 1000) / 1000, ...(layer && { layer }) };
+  };
+  /** A page with some of its corners cut round: each with its radius, 0 where it is sharp. */
+  const cut = (part: string, outline: [Vec2, number][], fold: number, layer?: number) => {
+    put(part, outline.map(([p]) => p), fold, layer);
+    for (const [p, r] of outline) if (r) rounds[corner(p)] = r;
   };
   const outlineOf = (part: string) => pages[page(part)].corners.map((k) => points[k]);
   const edge = (part: string, i: number): [Vec2, Vec2] => {
@@ -183,6 +188,7 @@ export function layCarton(c: Carton): CustomNet {
     root,
     points,
     pages,
+    ...(Object.keys(rounds).length && { rounds }),
     ...(closures.length && { closures }),
     ...(flaps.length && { flaps }),
     ...(holes.length && { holes }),
@@ -191,38 +197,45 @@ export function layCarton(c: Carton): CustomNet {
   };
 
   /**
-   * Two roofs from walls `s` and the one across, a handle on each standing up from the ridge. Between them, over either other
-   * wall, a gusset as on a milk carton: it leans in up to the ridge, a corner of it folding back under each roof.
+   * A flat roof in two halves from walls `s` and the one across, meeting in the middle, a handle on each standing up from
+   * there. Over either other wall a flap leans in, the handles' ears going out through a slit in it.
    */
   function gable() {
-    const rise = deep * GABLE_RISE;
-    const slope = Math.hypot(deep / 2, rise);
-    const lean = deg(Math.atan2(deep / 2, rise));
+    const tan = Math.tan((GABLE.lean * Math.PI) / 180);
+    // The ears and flaps fit the box both ways, the handle between them its width.
+    const k = Math.min(1, wide / GABLE.wide, deep / GABLE.deep);
+    const grip = Math.min(1, wide / GABLE.wide);
+    const [ear, shoulder] = [{ high: GABLE.ear.high * k, wide: GABLE.ear.wide * k }, GABLE.shoulder * k];
+    // Half the handle from the box's end inwards, along its fold and up from it, and how round each corner is. Past its ear
+    // it runs just under the flap.
+    const half: [number, number, number][] = [
+      [0, 0, 0],
+      [0, ear.high, 6 * k],
+      [ear.wide - 0.4 * k, ear.high, 5 * k],
+      [ear.wide, ear.wide * tan, 0],
+      [shoulder, shoulder * tan - 0.3 * k, 2 * k],
+      [shoulder + GABLE.slant * grip, GABLE.high * grip, 4 * grip],
+    ];
+    const outline = [...half, ...half.map(([x, y, r]) => [wide - x, y, r]).reverse()];
     for (const [name, on] of [["a", wall(s)], ["b", wall(s + 2)]]) {
+      hang(`roof-${name}`, on, 0, deep / 2);
       const e = edge(on, 0);
-      hang(`roof-${name}`, on, 0, slope, lean);
-      hang(`handle-${name}`, `roof-${name}`, 2, HANDLE_HIGH, -lean, 1);
-      const [x, y] = off(e, wide / 2, slope + HANDLE_HIGH / 2);
-      const [long, high] = [Math.min(wide * HOLE_SHARE, HOLE_LONGEST), HANDLE_HIGH - HANDLE_RIM * 2];
-      const across = Math.abs(e[0][1] - e[1][1]) < 1e-6;
-      holes.push({ id: page(`hole-${name}`), face: page(`handle-${name}`), shape: "circle", x, y, w: across ? long : high, h: across ? high : long, rotate: 0 });
+      cut(`handle-${name}`, outline.map(([x, y, r]) => [off(e, x, deep / 2 + y), r]), -90, 1);
+      // As wide as the handle leaves room for either side; one too small for a hole has none.
+      const [from, to] = [Math.max(HOLE.from * grip, HOLE.rim), Math.min(HOLE.to * grip, GABLE.high * grip - HOLE.rim)];
+      const long = Math.min(HOLE.longest, wide - 2 * (shoulder + Math.max(HOLE.beside * grip, HOLE.rim + 1.5)));
+      if (long < 5 || to - from < 3) continue;
+      const [x, y] = off(e, wide / 2, deep / 2 + (from + to) / 2);
+      holes.push({ id: page(`hole-${name}`), face: page(`handle-${name}`), shape: "grip", x, y, w: long, h: to - from, rotate: Math.round((Math.atan2(e[1][1] - e[0][1], e[1][0] - e[0][0]) * 180) / Math.PI) });
     }
     for (const [name, on] of [["a", wall(s + 1)], ["b", wall(s + 3)]]) {
       const e = edge(on, 0);
-      const tip = off(e, deep / 2, slope);
-      put(`gusset-${name}`, [e[1], e[0], tip], lean);
-      put(`gusset-${name}-1`, [e[0], off(e, 0, slope), tip], 180, 1);
-      put(`gusset-${name}-2`, [e[1], tip, off(e, deep, slope)], 180, 1);
-      // Along the ridge its corners only lie on each other.
-      flap(`gusset-${name}-1`, 1, "none");
+      const high = GABLE.flap * k;
+      const round = GABLE.flapRound * k;
+      cut(`gable-${name}`, [[off(e, 0, 0), 0], [off(e, high, high), round], [off(e, deep - high, high), round], [off(e, deep, 0), 0]], 90 - GABLE.lean);
     }
-    // As the handles do: nothing is glued there, so it opens.
-    for (const i of [1, 2, 3]) flap("handle-a", i, "none");
-    // Each corner hangs on its roof or on the gusset beside it, whichever comes first from the root: under the roof it is
-    // folded right back, from the gusset as far as brings it there.
-    const t = foldTree({ faces: Object.entries(pages).map(([id, p]) => ({ id, name: id, points: p.corners.map((k) => points[k]) })), tabs: [], root: page(based ? "bottom" : "front") });
-    const back = -deg(Math.acos(-((deep / 2 / slope) ** 2)));
-    for (const [id, p] of Object.entries(pages)) if (/gusset-[ab]-[12]$/.test(id) && !/roof-[ab]$/.test(t.get(id)!.parent)) p.fold = Math.round(back * 1000) / 1000;
+    // The handles only lie on each other: nothing is glued there, so it opens.
+    pages[page("handle-a")].corners.slice(0, -1).forEach((_, i) => flap("handle-a", i, "none"));
   }
 }
 

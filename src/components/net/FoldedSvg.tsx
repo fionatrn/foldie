@@ -13,7 +13,7 @@ import { shapedPages } from "@/lib/edges";
 import { isFlap, liftLayers, withFlaps } from "@/lib/flaps";
 import { liftLocked, moonSides, withMoons } from "@/lib/moons";
 import { withWallGaps } from "@/lib/walls";
-import { LINE_STYLE } from "@/lib/lines";
+import { inside as within, LINE_STYLE } from "@/lib/lines";
 import { cm } from "@/lib/paper";
 import { windowOutline, windowPath } from "@/lib/windows";
 import { EYE_DISTANCE, perspective, type Mat3 } from "@/lib/perspective";
@@ -210,12 +210,14 @@ export function FoldedSvg({
     const slits = (net.locks ?? []).filter((s) => !s.width).map((s, i) => ({ ...s, id: `slit-${i}`, kind: "slit" as const }));
     const inner = [...(net.lines ?? []), ...slits].filter((l) => l.face === side.id).map((l) => ({ id: l.id, kind: l.kind, a: toScreen(apply(m, [l.a[0], l.a[1], 0])), b: toScreen(apply(m, [l.b[0], l.b[1], 0])) }));
     // Its outline as cut, where its edges are shaped: notches and rounded corners left open.
-    const outline = moonOn ? onScreen(side.points) : shaped.get(side.id)?.outline.map((p) => toScreen(apply(m, [p[0], p[1], 0])));
-    return { sideId: side.id, face, m, pts, screen: pts.map(toScreen), front, light, holes, inner, outline };
+    const cut = moonOn ? undefined : shaped.get(side.id)?.outline;
+    const outline = moonOn ? onScreen(side.points) : cut && onScreen(cut);
+    const world = cut ? cut.map((p) => apply(m, [p[0], p[1], 0])) : pts;
+    return { sideId: side.id, face, m, world, screen: pts.map(toScreen), front, light, holes, inner, outline };
   });
   // A side another goes through is drawn in parts, each in front of what it covers.
   const { pieces, crossings } = depthOrder(
-    drawn.map((d) => d.pts),
+    drawn.map((d) => d.world),
     eyeAt.eye,
     toScreen,
   );
@@ -343,7 +345,11 @@ export function FoldedSvg({
           const art = front ? artPlace(face, m) : null;
           const whole = piece.edges.every(Boolean);
           const faded = selected && selected !== ownerOf(face.id);
-          // A side's window outlines go with its first part.
+          // A window's outline goes with the last part it is cut in, so no other part covers half of it; a side's lines with its first.
+          const partOf = (hole: Vec2[]) => {
+            const last = pieces.findLastIndex((p) => p.side === piece.side && hole.some((q) => within(q, p.screen)));
+            return last < 0 ? pieces.findIndex((p) => p.side === piece.side) : last;
+          };
           const firstPart = pieces.findIndex((p) => p.side === piece.side) === k;
           // The part of the side, and within it the side as cut: its shaped outline, its windows left open.
           const part = piece.clip ? clipPath(piece.clip) : null;
@@ -484,8 +490,9 @@ export function FoldedSvg({
                   ) : (
                     <path d={outline(piece.screen, piece.edges)} vectorEffect="non-scaling-stroke" />
                   )}
-                  {firstPart &&
-                    holes.map((hh) => <polygon key={hh.id} data-window={hh.id} points={hh.screen.map((p) => p.join(",")).join(" ")} vectorEffect="non-scaling-stroke" />)}
+                  {holes
+                    .filter((hh) => partOf(hh.screen) === k)
+                    .map((hh) => <polygon key={hh.id} data-window={hh.id} points={hh.screen.map((p) => p.join(",")).join(" ")} vectorEffect="non-scaling-stroke" />)}
                   {firstPart &&
                     inner.map((l) => (
                       <line

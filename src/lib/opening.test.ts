@@ -94,8 +94,8 @@ describe("an end standing open", () => {
     }
   });
 
-  it("a gable stands open as a tube: roofs, handles and gussets straight up from their walls", () => {
-    for (const [bottom, size, side] of [["snap", [80, 50, 50], 0], ["tray", [80, 50, 50], 0], ["tuck", [50, 50, 50], 1]] as [BottomKind, Size, number][]) {
+  it("a gable stands open: roofs, handles and the flaps beside them straight up from their walls", () => {
+    for (const [bottom, size, side] of [["snap", [90, 60, 30], 0], ["tray", [80, 50, 50], 0], ["tuck", [50, 50, 50], 1]] as [BottomKind, Size, number][]) {
       const net = box("gable", bottom, size, side);
       const [was, now] = [closed(net), standing(net, top)];
       for (const w of WALLS) expect(far(now.get(w)!, was.get(w)!), w).toBeLessThan(0.05);
@@ -103,8 +103,8 @@ describe("an end standing open", () => {
       const corners = WALLS.flatMap((w) => now.get(w)!);
       const [xs, ys] = [0, 1].map((k) => corners.map((p) => p[k]));
       const off = ([x, y]: Vec3) => Math.min(...[Math.min(...xs), Math.max(...xs)].map((v) => Math.abs(x - v)), ...[Math.min(...ys), Math.max(...ys)].map((v) => Math.abs(y - v)));
-      const parts = [...now].filter(([id]) => /roof|handle|gusset/.test(id));
-      expect(parts).toHaveLength(10);
+      const parts = [...now].filter(([id]) => /roof|handle|gable/.test(id));
+      expect(parts).toHaveLength(6);
       for (const [id, ps] of parts) {
         for (const p of ps) expect(off(p), `${id} on ${bottom}`).toBeLessThan(0.1);
         expect(Math.min(...height(ps)), id).toBeGreaterThan(size[2] - 0.1);

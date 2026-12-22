@@ -4,8 +4,9 @@ import { overlap } from "./depthOrder";
 import { finishFrom, finishedTemplate } from "./finish";
 import { flapPolygons, withFlaps } from "./flaps";
 import { apply, classifyEdges, foldedSize, foldTransforms, tabOf, type NetTemplate, type Vec2 } from "./net";
-import { netPieces } from "./pieces";
+import { netPieces, placed } from "./pieces";
 import { customToTemplate, type CustomNet } from "./templates";
+import { windowOutline } from "./windows";
 
 const made = (net: CustomNet) => finishedTemplate(net, finishFrom(net));
 const style = (s: CartonStyle, size: Size) => made(cartonNet(s, size));
@@ -39,32 +40,75 @@ describe("a carton worked out from its width, depth and height", () => {
     expect(deep.tabs.find((t) => t.part === "notch")!.face).toMatch(/left$|right$/);
   });
 
-  it("gable box: two roofs meeting in a ridge, a handle with a hole on each, a gusset folding in under them at either end", () => {
-    const net = style("gable", [100, 60, 60]);
-    expect(net.windows).toHaveLength(2);
-    // Glued along the walls' own seam and on up it alone: the ridge stays open.
-    expect(flaps(net).filter((k) => k === "glue")).toHaveLength(2);
-    const t = foldTransforms(net, 1);
-    const gap = (p: number[], all: number[][]) => Math.min(...all.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])));
+  it("gable box: a flat roof in two halves, a handle standing up from the middle on each, a flap leaning in over either short wall", () => {
+    const net = made(cartonNet("gable", [90, 60, 30]));
+    const t = placed(net);
     const world = (id: string) => {
-      const f = net.faces.find((x) => x.id.endsWith(id))!;
-      return f.points.map((p) => apply(t.get(f.id)!, [p[0], p[1], 0]));
+      const f = net.faces.find((x) => x.id === `o-${id}`)!;
+      // Up is -z.
+      return f.points.map((p) => apply(t.get(f.id)!, [p[0], p[1], 0])).map(([x, y, z]) => [x, y, -z]);
     };
-    // The two handles stand upright against each other.
-    const [one, two] = [world("handle-a"), world("handle-b")];
-    for (const p of one) expect(Math.min(...two.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])))).toBeLessThan(0.05);
-    // The gussets' corners lie under the roofs, up to the ridge: all of it is one closed surface.
-    const roofs = [...world("roof-a"), ...world("roof-b")];
-    for (const id of ["gusset-a-1", "gusset-a-2", "gusset-b-1", "gusset-b-2"]) {
-      const [tip, ...ends] = [...world(id)].sort((p, q) => gap(q, roofs) - gap(p, roofs));
-      for (const p of ends) expect(gap(p, roofs), id).toBeLessThan(0.05);
-      // The gusset's tip is on the ridge, half the depth in from the end.
-      expect(gap(tip, roofs), id).toBeCloseTo(30, 1);
-      expect(tip[2], id).toBeCloseTo(Math.min(...roofs.map((p) => p[2])), 1);
+    const range = (id: string, k: number) => [Math.min, Math.max].map((m) => Math.round(m(...world(id).map((p) => p[k])) * 100) / 100 + 0);
+    const floor = range("front", 2)[0];
+    const [left, right] = [range("front", 0)[0], range("front", 0)[1]];
+    const [front, back] = [range("left", 1)[0], range("left", 1)[1]];
+    const middle = (front + back) / 2;
+    // Each half of the roof lies level on the walls and ends in the middle.
+    for (const id of ["roof-a", "roof-b"]) expect(range(id, 2), id).toEqual([floor + 30, floor + 30]);
+    expect([range("roof-a", 1), range("roof-b", 1)].sort((p, q) => p[0] - q[0])).toEqual([[front, middle], [middle, back]]);
+    // Both handles stand upright there, 34 mm high, one against the other.
+    for (const id of ["handle-a", "handle-b"]) {
+      expect(range(id, 1), id).toEqual([middle, middle]);
+      expect(range(id, 2), id).toEqual([floor + 30, floor + 64]);
+      expect(range(id, 0), id).toEqual([left, right]);
     }
-    // The holes in them lie on each other too.
-    const [h1, h2] = net.windows!.map((w) => apply(t.get(w.face)!, [w.x, w.y, 0]));
-    h1.forEach((v, i) => expect(v).toBeCloseTo(h2[i], 1));
+    // The flaps over the short walls lean in, 26° off the roof, each from its own side.
+    const lean = ["gable-a", "gable-b"].map((id) => ({ x: range(id, 0), up: range(id, 2) }));
+    expect(lean.map((l) => l.x[0]).sort((p, q) => p - q)[0]).toBe(left);
+    expect(lean.map((l) => l.x[1]).sort((p, q) => q - p)[0]).toBe(right);
+    for (const { x, up } of lean) {
+      expect(up[0]).toBe(floor + 30);
+      expect((Math.atan2(up[1] - up[0], x[1] - x[0]) * 180) / Math.PI).toBeCloseTo(26, 0);
+    }
+    // Glued along the walls' own seam alone: the top opens. Below, the snap-lock.
+    expect(flaps(net)).toEqual(["glue", "snap", "snap", "snap", "snap"]);
+  });
+
+  it("gable box: one slit up the middle of each leaning flap, for the ears of both handles", () => {
+    const net = made(cartonNet("gable", [90, 60, 30]));
+    expect(net.slots!.map((l) => l.face).sort()).toEqual(["o-gable-a", "o-gable-b"]);
+    for (const { face, a, b } of net.slots!) {
+      // The flap's fold is its first and last corner; the slit starts halfway along it and runs square to it.
+      const p = net.faces.find((f) => f.id === face)!.points;
+      const [from, to] = [p[0], p.at(-1)!];
+      const mid: Vec2 = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+      const [low, high] = len(a, mid) < len(b, mid) ? [a, b] : [b, a];
+      expect(len(low, mid), face).toBeLessThan(0.1);
+      expect((high[0] - low[0]) * (to[0] - from[0]) + (high[1] - low[1]) * (to[1] - from[1]), face).toBeCloseTo(0, 1);
+      // As far as the ear is wide, 14 mm, up the flap's slope of 26°.
+      expect(len(low, high), face).toBeCloseTo(15.6, 1);
+    }
+  });
+
+  it("gable box: a hole to carry it by through both handles, wider towards the box, on every bottom", () => {
+    for (const bottom of ["snap", "tray"] as const)
+      for (const side of [0, 1]) {
+        const net = made(cartonNet("gable", [90, 60, 30], { top: { kind: "gable", side }, bottom: { kind: bottom, side: 2 } }));
+        const t = placed(net);
+        const holes = net.windows!.map((h) => windowOutline(h).map((p) => apply(t.get(h.face)!, [p[0], p[1], 0])));
+        expect(holes, bottom).toHaveLength(2);
+        const span = (ps: number[][], k: number) => Math.max(...ps.map((p) => p[k])) - Math.min(...ps.map((p) => p[k]));
+        const up = (ps: number[][]) => ps.map((p) => -p[2] - 30);
+        for (const hole of holes) {
+          // 11 to 26 mm up the handle, 34 mm wide below and 6 less above.
+          expect(Math.min(...up(hole))).toBeCloseTo(11, 1);
+          expect(Math.max(...up(hole))).toBeCloseTo(26, 1);
+          expect(span(hole, 0)).toBeCloseTo(34, 0);
+          expect(span(hole.filter((_, i) => up(hole)[i] > 22), 0)).toBeLessThan(span(hole.filter((_, i) => up(hole)[i] < 15), 0) - 2);
+        }
+        // One lies on the other.
+        for (const p of holes[0]) expect(Math.min(...holes[1].map((q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])))).toBeLessThan(0.1);
+      }
   });
 
   it("mailer box: a tray with double side walls locking in its base, ears between them, and a lid tucking in at the front", () => {
@@ -98,7 +142,8 @@ describe("a carton worked out from its width, depth and height", () => {
         const over = parts.flatMap((a, i) => parts.slice(i + 1).flatMap((b) => (overlap(a.points, b.points, 0.02) ? [`${a.id} over ${b.id}`] : [])));
         expect(over).toEqual([]);
         // Nothing passes through anything else, and a bakery box's lid always finds the front to lock on.
-        expect(net.slots).toEqual([]);
+        // But a gable's handles, through the flaps leaning in at either end.
+        expect(net.slots!.map((l) => l.face.replace(/^o-/, "")).sort()).toEqual(s === "gable" ? ["gable-a", "gable-b"] : []);
         expect(net.moons).toHaveLength(s === "bakery" ? 1 : 0);
         // Standing on its bottom: width, depth, height, a gable's roof on top of that.
         const [w, d, h] = foldedSize(net);

@@ -105,10 +105,14 @@ describe("an object's ends", () => {
     const { net, id } = addObject(cubeCustomNet(), "tuck");
     const gable = setObjectEnd(net, id, "top", "gable");
     expect(gable.pages[`${id}-handle-a`]).toBeDefined();
+    // Cut round where its handle is, as laid out on its own.
+    expect(Object.keys(gable.rounds ?? {}).length).toBeGreaterThan(0);
+    expect(Object.keys(gable.rounds!).every((k) => gable.points[k])).toBe(true);
     near(box(gable, WALLS).flat(), box(net, WALLS).flat());
     const open = setObjectEnd(gable, id, "top", "open");
-    expect(Object.keys(open.pages).filter((k) => /top|roof|handle|gusset/.test(k))).toEqual([]);
+    expect(Object.keys(open.pages).filter((k) => /top|roof|handle|gable/.test(k))).toEqual([]);
     expect(open.holes ?? []).toEqual([]);
+    expect(Object.keys(open.rounds ?? {})).toEqual([]);
   });
 
   it("changes the bottom of a tray to a snap-lock, standing where it stood", () => {
@@ -146,7 +150,8 @@ describe("an object's ends", () => {
             const own = pieceNet(t, netPieces(t).find((p) => p.faces.includes(`${base.id}-front`))!.root);
             const clash = own.faces.flatMap((f, i) => own.faces.slice(i + 1).flatMap((g) => (overlap(f.points, g.points, 0.02) ? [`${f.id} ${g.id}`] : [])));
             expect(clash, `${top} on ${bottom}, turned ${turn}`).toEqual([]);
-            expect(own.slots, `${top} on ${bottom}, turned ${turn}`).toEqual([]);
+            // Only a gable's handles go through anything: the two flaps leaning in.
+            expect(own.slots!.map((l) => l.face.slice(base.id.length)).sort(), `${top} on ${bottom}, turned ${turn}`).toEqual(top === "gable" ? ["-gable-a", "-gable-b"] : []);
             near(sizeOf(net), size);
             net = turnObjectEnd(net, base.id, "top");
           }

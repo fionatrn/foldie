@@ -6,7 +6,8 @@ import { artFrame, bounds, type Face, type Vec2 } from "./net";
 
 /** The shapes a window can have, in the order they are offered. */
 export const WINDOW_SHAPES = ["heart", "circle", "rounded", "arch", "star"] as const;
-export type WindowShape = (typeof WINDOW_SHAPES)[number];
+/** Those, and the hole of a carton's handle: only there from the start, not offered. */
+export type WindowShape = (typeof WINDOW_SHAPES)[number] | "grip";
 
 /** Absolute M, L, C and Z, each shape filling the box 0–100 both ways to the edge. */
 type Cmd = ["M" | "L", number, number] | ["C", number, number, number, number, number, number] | ["Z"];
@@ -29,6 +30,8 @@ const SHAPES: Record<WindowShape, Cmd[]> = {
   rounded: [["M", R, 0], ["L", 100 - R, 0], ["C", 100 - R * 0.45, 0, 100, R * 0.45, 100, R], ["L", 100, 100 - R], ["C", 100, 100 - R * 0.45, 100 - R * 0.45, 100, 100 - R, 100], ["L", R, 100], ["C", R * 0.45, 100, 0, 100 - R * 0.45, 0, 100 - R], ["L", 0, R], ["C", 0, R * 0.45, R * 0.45, 0, R, 0], ["Z"]],
   arch: [["M", 0, 100], ["L", 0, 50], ["C", 0, 50 - K, 50 - K, 0, 50, 0], ["C", 50 + K, 0, 100, 50 - K, 100, 50], ["L", 100, 100], ["Z"]],
   star: star(),
+  // Wider at the foot, its corners round.
+  grip: [["M", 17, 0], ["L", 83, 0], ["C", 87.5, 0, 91.3, 7, 92.3, 17], ["L", 99.8, 80], ["C", 100.8, 90, 96.5, 100, 91, 100], ["L", 9, 100], ["C", 3.5, 100, -0.8, 90, 0.2, 80], ["L", 7.7, 17], ["C", 8.7, 7, 12.5, 0, 17, 0], ["Z"]],
 };
 
 /** The window's outline as an SVG path, in mm on the flat net: its shape stretched to its box, turned and put in place. */

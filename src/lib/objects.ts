@@ -103,6 +103,7 @@ function joined(net: CustomNet, part: CustomNet, pose: Mat): CustomNet {
     ...net,
     points: { ...net.points, ...part.points },
     pages: { ...net.pages, ...part.pages },
+    ...((net.rounds || part.rounds) && { rounds: { ...net.rounds, ...part.rounds } }),
     ...((net.closures || closures.length) && { closures }),
     ...((net.flaps || flaps.length) && { flaps }),
     ...((net.holes || holes.length) && { holes }),
@@ -183,7 +184,7 @@ export function setObjectEnd(net: CustomNet, id: string, end: "top" | "bottom", 
   return relaid(net, { ...next, size: next.size.map((v, i) => Math.max(v, least[i])) as Carton["size"] });
 }
 
-/** Whether what closes object `o` at its top or bottom can be turned: a gable's ridge only runs along the long walls. */
+/** Whether what closes object `o` at its top or bottom can be turned: a gable's handle only runs along the long walls. */
 export function turnsEnd(o: Carton, end: "top" | "bottom"): boolean {
   if (o[end].kind === "gable") return o.size[0] === o.size[1];
   return !["plain", "open", "tray"].includes(o[end].kind);

@@ -32,10 +32,9 @@ export function openingAt(net: CustomNet, at: EndRef): Opening | null {
 
   if (c?.kind === "snap") return { wall: c.page, folds: Object.fromEntries(along(SNAP)) };
   if (o?.top.kind === "gable" && !end.cover && end.edges.some((e) => tree.get(cartonPage(o.id, "roof-a"))?.parent === e.face)) {
-    // Unfolded into a tube, as a milk carton opens: each part in one plane with the wall below it. A gusset's corner that
-    // hangs on a roof is on the wall round the corner from it.
-    const parts = Object.keys(net.pages).filter((id) => objectOf(net, id) === o && /-(roof|handle|gusset)-/.test(id));
-    return { wall: end.edges[0].face, folds: Object.fromEntries(parts.map((id) => [id, /-gusset-.-/.test(id) && /-roof-.$/.test(tree.get(id)!.parent) ? 90 : 0])) };
+    // Straight up, each part in one plane with the wall below it.
+    const parts = Object.keys(net.pages).filter((id) => objectOf(net, id) === o && /-(roof|handle|gable)-/.test(id));
+    return { wall: end.edges[0].face, folds: Object.fromEntries(parts.map((id) => [id, 0])) };
   }
   const lid = end.cover;
   if (!lid || !(c || (o && ["mailer", "bakery"].includes(o.top.kind) && lid === cartonPage(o.id, "top")))) return null;
