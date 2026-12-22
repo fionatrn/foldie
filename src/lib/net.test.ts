@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { artFrame, autoTabs, classifyEdges, meetingFolds, samePlane, seamEdges, tabPolygon, tabSides, type Vec2 } from "./net";
-import { addPageOn, cubeCustomNet, customToTemplate, emptyCustomNet, fillHole, growPage, insertCorner, readCustomNet, removeCorner, removePages } from "./templates";
+import { addPageOn, cubeCustomNet, customToTemplate, emptyCustomNet, fillHole, fullRound, growPage, insertCorner, readCustomNet, removeCorner, removePages, roundCorner } from "./templates";
 
 describe("tabSides", () => {
   it("outlines a glue tab without its base, so the fold line there is drawn only once", () => {
@@ -172,6 +172,46 @@ describe("custom nets", () => {
     const tri = removeCorner(one, one.pages[one.root].corners[0]);
     expect(typeof tri).toBe("object");
     expect(removeCorner(tri as typeof one, (tri as typeof one).pages[one.root].corners[0])).toBe("A page needs at least three corners");
+  });
+
+  it("rounds a free corner, the page cut with that radius", () => {
+    const one = emptyCustomNet();
+    const [first, second] = one.pages[one.root].corners;
+    const net = roundCorner(one, first, 12) as typeof one;
+    expect(typeof net).toBe("object");
+    expect(customToTemplate(net).faces[0].round).toEqual([12, 0, 0, 0]);
+    // A page with no rounded corner carries no radii.
+    expect(customToTemplate(one).faces[0].round).toBeUndefined();
+    expect(fullRound(one, second)).toBeCloseTo(50);
+  });
+
+  it("rounds a corner from sharp up to full and no further; back to nothing, it is sharp again", () => {
+    const one = emptyCustomNet();
+    const corner = one.pages[one.root].corners[0];
+    const big = roundCorner(one, corner, 80) as typeof one;
+    expect(customToTemplate(big).faces[0].round![0]).toBeCloseTo(50);
+    const sharp = roundCorner(big, corner, 0.2) as typeof one;
+    expect(customToTemplate(sharp).faces[0].round).toBeUndefined();
+    expect(sharp.rounds?.[corner]).toBeUndefined();
+  });
+
+  it("rounds only corners no other page meets, not where pages fold or glue together", () => {
+    const cube = cubeCustomNet();
+    const shared = cube.pages.c2_2.corners[0];
+    expect(fullRound(cube, shared)).toBe(0);
+    expect(roundCorner(cube, shared, 10)).toBe("Pages meet at that corner");
+    // The top page's outer corner is on it alone, but its edges are glued to the sides once folded.
+    const glued = cube.pages.c2_1.corners[0];
+    expect(fullRound(cube, glued)).toBe(0);
+    expect(roundCorner(cube, glued, 10)).toBe("Pages meet at that corner");
+  });
+
+  it("lets a corner's radius go with the corner", () => {
+    const one = emptyCustomNet();
+    const corner = one.pages[one.root].corners[0];
+    const rounded = roundCorner(one, corner, 10) as typeof one;
+    const gone = removeCorner(rounded, corner) as typeof one;
+    expect(gone.rounds?.[corner]).toBeUndefined();
   });
 
   it("reads a net kept in the grid form, each cell keeping its id", () => {

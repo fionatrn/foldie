@@ -4,6 +4,7 @@ import heartBox from "./examples/heart-box.json";
 import { PHOTO_BOOTH, photoBoothDesign } from "./photobooth";
 import { TICKET_DISPENSER, ticketDispenserDesign } from "./tickets";
 import { apply, artFrame, autoTabs, classifyEdges, foldTransforms, seamEdges, type Face, type Mat, type NetTemplate, type Vec2, type Vec3 } from "./net";
+import { clampRadius, fullRadius } from "./corners";
 import type { StickerId } from "./stickers";
 import type { Window, WindowShape } from "./windows";
 
@@ -567,6 +568,8 @@ export type CustomNet = {
   pages: Record<string, Page>;
   /** Where each piece is, by the page the rest of it folds round (the net's `root` for the piece with it); left out, where it lies. */
   poses?: Record<string, Mat>;
+  /** The radius (mm) each rounded corner is cut with, by corner; a corner left out is sharp. */
+  rounds?: Record<string, number>;
 };
 
 let made = 0;
@@ -583,7 +586,14 @@ function customShape(net: CustomNet): NetTemplate {
   const ids = Object.keys(net.pages);
   const faces: Face[] = ids.map((id, i) => {
     const page = net.pages[id];
-    return { id, name: page.name || `Page ${i + 1}`, points: page.corners.map((c) => net.points[c]), fold: page.fold };
+    const round = page.corners.map((c) => net.rounds?.[c] ?? 0);
+    return {
+      id,
+      name: page.name || `Page ${i + 1}`,
+      points: page.corners.map((c) => net.points[c]),
+      fold: page.fold,
+      ...(round.some(Boolean) && { round }),
+    };
   });
   return {
     slug: "custom",
@@ -963,7 +973,51 @@ export function removeCorner(net: CustomNet, point: string): CustomNet | string 
   if (!page || page.corners.length <= 3) return "A page needs at least three corners";
   const points = { ...net.points };
   delete points[point];
-  return { ...net, points, pages: { ...net.pages, [on[0]]: { ...page, corners: page.corners.filter((c) => c !== point) } } };
+  return { ...withoutRound(net, [point]), points, pages: { ...net.pages, [on[0]]: { ...page, corners: page.corners.filter((c) => c !== point) } } };
+}
+
+/** `net` without the radii of corners `points`. */
+function withoutRound(net: CustomNet, points: string[]): CustomNet {
+  if (!net.rounds || !points.some((p) => p in net.rounds!)) return net;
+  const rounds = { ...net.rounds };
+  for (const p of points) delete rounds[p];
+  return { ...net, rounds };
+}
+
+/**
+ * The largest radius (mm) corner `point` can be rounded to, its curve then reaching the nearer corner beside it; 0 where it
+ * can't be: where pages meet (a fold), or where an edge of its glues to another page once folded.
+ */
+export function fullRound(net: CustomNet, point: string): number {
+  const on = pagesAt(net, point);
+  if (on.length !== 1) return 0;
+  const corners = net.pages[on[0]].corners;
+  const j = corners.indexOf(point);
+  const n = corners.length;
+  const cut = new Set(
+    classifyEdges(customToTemplate(net))
+      .filter((e) => e.face === on[0] && e.kind === "cut")
+      .map((e) => e.edge),
+  );
+  if (!cut.has((j - 1 + n) % n) || !cut.has(j)) return 0;
+  return fullRadius(
+    corners.map((c) => net.points[c]),
+    j,
+  );
+}
+
+/** The net with corner `point` rounded to radius `r` (mm), kept between sharp and full; or why it can't be. */
+export function roundCorner(net: CustomNet, point: string, r: number): CustomNet | string {
+  const full = fullRound(net, point);
+  if (!full) return "Pages meet at that corner";
+  const page = net.pages[pagesAt(net, point)[0]];
+  const kept = clampRadius(
+    page.corners.map((c) => net.points[c]),
+    page.corners.indexOf(point),
+    r,
+  );
+  if (!kept) return withoutRound(net, [point]);
+  return { ...net, rounds: { ...net.rounds, [point]: kept } };
 }
 
 /** The net without the pages `ids`, and without the corners no page has any more. */
@@ -972,5 +1026,5 @@ export function removePages(net: CustomNet, ids: string[]): CustomNet {
   for (const id of ids) delete pages[id];
   const used = new Set(Object.values(pages).flatMap((pg) => pg.corners));
   const points = Object.fromEntries(Object.entries(net.points).filter(([id]) => used.has(id)));
-  return { ...net, pages, points, root: pages[net.root] ? net.root : Object.keys(pages)[0] };
+  return { ...withoutRound(net, Object.keys(net.points).filter((id) => !used.has(id))), pages, points, root: pages[net.root] ? net.root : Object.keys(pages)[0] };
 }

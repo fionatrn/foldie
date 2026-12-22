@@ -20,6 +20,8 @@ export type Face = {
   upright?: number;
   /** Degrees this face folds away from its parent. Default 90. */
   fold?: number;
+  /** The radius (mm) each corner is cut with, by corner as in `points`; 0 sharp. Left out, every corner is sharp. */
+  round?: number[];
   /** Where a face that shares no whole edge with another hangs off one: its parent and the line it folds about. */
   hinge?: { parent: string; a: Vec2; b: Vec2 };
 };
