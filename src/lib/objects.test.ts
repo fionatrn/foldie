@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { boxesOf } from "./boxes";
 import { newCarton, type CartonStyle, type Size } from "./cartons";
+import { setClosure } from "./closures";
 import { overlap } from "./depthOrder";
 import { finishFrom, finishedTemplate } from "./finish";
 import { apply, foldedSize, netBounds, type Vec3 } from "./net";
-import { addObject, freeObject, objectOf, removeObject, resizeObject, setObjectEnd, turnObjectEnd } from "./objects";
+import { addObject, freeObject, gableOn, objectOf, removeObject, resizeObject, setObjectEnd, turnObjectEnd } from "./objects";
 import { addPiece, holdStill, keepFolds, netPieces, pieceNet, placed } from "./pieces";
 import { cubeCustomNet, customToTemplate, emptyCustomNet, removePages, type CustomNet } from "./templates";
+import { sleeve } from "./testNets";
 
 const STYLES: CartonStyle[] = ["cube", "tuck", "snap", "gable", "mailer", "bakery"];
 /** The box round page ids matching `which`, as it stands in the editor: lowest and highest corner. */
@@ -209,4 +212,75 @@ it("a page added beside an object lies clear of its flaps too", () => {
   const { net: more, id } = addPiece(net);
   const left = Math.min(...more.pages[id].corners.map((c) => more.points[c][0]));
   expect(left).toBeGreaterThan(netBounds(customToTemplate(net)).maxX);
+});
+
+describe("a box built by hand given a gable", () => {
+  const upEnd = (net: CustomNet) => {
+    const t = customToTemplate(net);
+    const world = placed(t);
+    const ends = boxesOf(t).flatMap((b) => b.ends);
+    const high = (e: (typeof ends)[number]) => Math.min(...e.edges.map((x) => -apply(world.get(x.face)!, [x.a[0], x.a[1], 0])[2]));
+    const best = ends.sort((a, b) => high(b) - high(a))[0].edges[0];
+    return { page: best.face, edge: best.edge };
+  };
+
+  it("becomes a box worked out from its size, the walls staying where they stood", () => {
+    const cube = cubeCustomNet();
+    const made = gableOn(cube, upEnd(cube));
+    if (typeof made === "string") throw new Error(made);
+    const [o] = made.net.objects!;
+    expect(o).toMatchObject({ id: made.id, size: [50, 50, 50], top: { kind: "gable" } });
+    expect(Object.keys(made.net.pages).every((k) => k.startsWith(`${o.id}-`))).toBe(true);
+    near(box(made.net, WALLS).flat(), box(cube, /./).flat());
+    // Turned into place, never mirrored: its printed side stays outside.
+    const m = made.net.poses![made.net.root];
+    expect(m[0] * (m[5] * m[10] - m[6] * m[9]) - m[1] * (m[4] * m[10] - m[6] * m[8]) + m[2] * (m[4] * m[9] - m[5] * m[8])).toBeCloseTo(1, 3);
+    // Its handle up on top of it, not beside or under it.
+    const t = customToTemplate(made.net);
+    const handle = t.faces.find((f) => f.id === `${o.id}-handle-a`)!;
+    const up = handle.points.map((p) => -apply(placed(t).get(handle.id)!, [p[0], p[1], 0])[2]);
+    expect(Math.min(...up)).toBeCloseTo(50, 1);
+    expect(Math.max(...up)).toBeGreaterThan(60);
+  });
+
+  it("works on four walls alone, leaving the bottom open", () => {
+    const made = gableOn(sleeve(), { page: "w0", edge: 0 });
+    if (typeof made === "string") throw new Error(made);
+    expect(made.net.objects![0].bottom.kind).toBe("open");
+    near(box(made.net, WALLS).flat(), box(sleeve(), /./).flat());
+  });
+
+  it("keeps a snap-lock or tuck flap below", () => {
+    for (const kind of ["snap", "tuck"] as const) {
+      const closed = setClosure(sleeve(), { page: "w0", edge: 2 }, kind);
+      if (typeof closed === "string") throw new Error(closed);
+      const made = gableOn(closed, { page: "w0", edge: 0 });
+      if (typeof made === "string") throw new Error(made);
+      expect(made.net.objects![0].bottom.kind).toBe(kind);
+    }
+  });
+
+  it("replaces the gable of a box let go before", () => {
+    const { net, id } = addObject(emptyCustomNet(), "gable");
+    const made = gableOn(freeObject(net, id), { page: `${id}-front`, edge: 0 });
+    if (typeof made === "string") throw new Error(made);
+    expect(made.net.objects![0]).toMatchObject({ size: [90, 60, 30], bottom: { kind: "snap" } });
+    expect(Object.keys(made.net.pages).filter((k) => /handle/.test(k))).toHaveLength(2);
+    near(box(made.net, WALLS).flat(), box(net, WALLS).flat());
+  });
+
+  it("says why not where another page hangs on the box, or there are no four walls", () => {
+    const four = sleeve();
+    const flag: CustomNet = { ...four, points: { ...four.points, f0: [-30, 0], f1: [-30, 60] }, pages: { ...four.pages, flag: { corners: ["f0", "t0", "b0", "f1"], fold: 30 } } };
+    expect(typeof gableOn(flag, { page: "w0", edge: 0 })).toBe("string");
+    expect(typeof gableOn(emptyCustomNet(), { page: "c2_2", edge: 0 })).toBe("string");
+  });
+});
+
+it("an object's bottom taken away leaves it standing where it stood, and pulls to size as before", () => {
+  const { net, id } = addObject(cubeCustomNet(), "gable");
+  const open = setObjectEnd(net, id, "bottom", "open");
+  expect(customToTemplate(open).tabs.filter((t) => t.kind === "snap")).toEqual([]);
+  near(box(open, WALLS).flat(), box(net, WALLS).flat());
+  expect(objectOf(resizeObject(open, id, "right", 120), `${id}-front`)!.size).toEqual([120, 60, 30]);
 });

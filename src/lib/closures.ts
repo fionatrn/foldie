@@ -1,8 +1,8 @@
 // Closing the ends of a custom net's boxes: a snap-lock, or a page with a tuck flap. What closed the end before gives way,
 // and the walls stay where they are.
 
-import { boxesOf, endWith, flapsOf, type BoxEnd, type Closure, type ClosureKind } from "./boxes";
-import { classifyEdges, type Vec2 } from "./net";
+import { boxesOf, endWith, flapsOf, type Box, type BoxEnd, type Closure, type ClosureKind } from "./boxes";
+import { apply, classifyEdges, type NetTemplate, type Vec2, type Vec3 } from "./net";
 import { keepFolds, netPieces, posed } from "./pieces";
 import { SNAP_SMALLEST } from "./snapLock";
 import { customToTemplate, fillHole, newId, overlap, removePages, type CustomNet } from "./templates";
@@ -169,4 +169,16 @@ export function turnClosure(net: CustomNet, at: EndRef): CustomNet | string {
     if (typeof next !== "string" && !next.closures!.some((c) => c.page === now.page && c.edge === now.edge)) return next;
   }
   return NO_ROOM;
+}
+
+/** Whether `end` of `box` faces down as the net stands in the editor, up being -z. */
+export function facesDown(net: NetTemplate, box: Box, end: BoxEnd): boolean {
+  const m = posed(net);
+  const middle = (e: BoxEnd) => {
+    const ps = e.edges.flatMap((x) => [x.a, x.b].map((p) => apply(m.get(x.face)!, [p[0], p[1], 0])));
+    return [0, 1, 2].map((i) => ps.reduce((s, p) => s + p[i], 0) / ps.length) as Vec3;
+  };
+  const [to, from] = [middle(end), middle(box.ends.find((e) => e !== end)!)];
+  const way = to.map((v, i) => v - from[i]);
+  return way[2] / Math.hypot(...way) > 0.5;
 }

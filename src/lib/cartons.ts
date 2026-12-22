@@ -12,8 +12,8 @@ export type CartonStyle = "cube" | "tuck" | "snap" | "gable" | "mailer" | "baker
 export type Size = [number, number, number];
 /** What can be on top: a glued page, a tuck flap, a gable with a handle, a mailer's or a bakery box's lid, or nothing. */
 export type TopKind = "plain" | "tuck" | "gable" | "mailer" | "bakery" | "open";
-/** What can be below: a glued page, a tuck flap, a snap-lock, or a base the walls hang on. */
-export type BottomKind = "plain" | "tuck" | "snap" | "tray";
+/** What can be below: a glued page, a tuck flap, a snap-lock, a base the walls hang on, or nothing. */
+export type BottomKind = "plain" | "tuck" | "snap" | "tray" | "open";
 /** An end, and the wall it hangs from: 0 the back, 1 the left, 2 the front, 3 the right. */
 export type CartonEnd<K> = { kind: K; side: number };
 

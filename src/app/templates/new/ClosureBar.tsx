@@ -7,20 +7,22 @@ import type { ClosureKind } from "@/lib/boxes";
 import type { BottomKind, TopKind } from "@/lib/cartons";
 import { iconStroke } from "@/lib/line";
 
-/** What closes an end, as the bar shows it: "open" is nothing at all. */
+/** What closes an end, as the bar shows it: "open" is nothing at all, as once it is taken away. */
 export type EndKind = ClosureKind | TopKind | BottomKind;
-type Choice = { kind: EndKind; name: string; icon: TechniqueIconName | null };
-/** What an end can be closed with, as the bar offers it: any end of a box built by hand, or the bottom of an object. */
+type Choice = { kind: EndKind; name: string; icon: TechniqueIconName };
+/** What an end can be closed with, as the bar offers it: an end of a box built by hand, or the bottom of an object. */
 export const CLOSURES: Choice[] = [
   { kind: "snap", name: "Snap-lock", icon: "snapLockBottom" },
   { kind: "tuck", name: "Tuck flap", icon: "tuckBottom" },
 ];
+const GABLE: Choice = { kind: "gable", name: "Gable with handle", icon: "gable" };
+/** An end of a box built by hand that doesn't face down can have a handle as well. */
+export const UPPER_CLOSURES: Choice[] = [...CLOSURES, GABLE];
 /** And the top of an object. */
 export const TOPS: Choice[] = [
   { kind: "tuck", name: "Tuck flap", icon: "tuckFlap" },
-  { kind: "gable", name: "Gable with handle", icon: "gable" },
+  GABLE,
   { kind: "mailer", name: "Mailer lid", icon: "mailerLid" },
-  { kind: "open", name: "Open", icon: null },
 ];
 
 /** What some objects come with, not to be chosen for others. */
@@ -31,7 +33,7 @@ const AS_ADDED: Choice[] = [
 ];
 
 /** A closure's icon; without one, the box with its rim open. */
-function ClosureIcon({ icon, size }: { icon?: TechniqueIconName | null; size: number }) {
+function ClosureIcon({ icon, size }: { icon?: TechniqueIconName; size: number }) {
   if (icon) return <TechniqueIcon name={icon} size={size} />;
   return (
     <svg width={size} height={size} viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth={iconStroke(size, 22)} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
