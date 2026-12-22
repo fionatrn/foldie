@@ -421,6 +421,24 @@ describe("design page: text on a page", () => {
     expect(x).toBeCloseTo(6);
     expect(y).toBeCloseTo(-4);
   });
+
+  it("settles a dragged text on the middle of its page, but not with Ctrl, ⌘ or Alt held", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addText(user);
+    const at = () => drawnText("your text").getAttribute("transform")!.match(/-?[\d.]+/g)!.map(Number);
+    const box = () => within(surface()).getByRole("button", { name: "Text: your text" });
+
+    drag(box(), [0, 0], [6, 0.3]);
+    expect(at()[0]).toBeCloseTo(6);
+    expect(at()[1]).toBe(0);
+    for (const key of ["ctrlKey", "metaKey", "altKey"]) {
+      drag(box(), [6, 0], [6, 0.3], { [key]: true });
+      expect(at()[1]).toBeCloseTo(0.3);
+      drag(box(), [6, 0.3], [6, 0.4]);
+      expect(at()[1]).toBe(0);
+    }
+  });
 });
 
 describe("design page: stickers", () => {

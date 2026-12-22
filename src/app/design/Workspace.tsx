@@ -41,7 +41,7 @@ import { artFrame, type Face, type NetTemplate, type Vec2 } from "@/lib/net";
 import { labelOf } from "@/lib/labels";
 import { shapeOf } from "@/lib/shapes";
 import { stickerOf } from "@/lib/stickers";
-import { freeHand } from "@/lib/snap";
+import { freeHand, MIDDLE_SNAP, snapMiddle } from "@/lib/snap";
 import type { Room } from "@/lib/room";
 import { ViewControls } from "./ViewControls";
 import { cssPoint } from "@/lib/zoom";
@@ -371,6 +371,13 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
     }
   };
 
+  /** `at` moved as far as the pointer went from `from` to `to`, settling on the middle of its page when near it. */
+  const movedTo = <T extends { x: number; y: number }>(at: T, from: Vec2, to: Vec2, free: boolean): T => {
+    // The page's frame has its middle at 0, 0.
+    const [x, y] = snapMiddle([at.x + to[0] - from[0], at.y + to[1] - from[1]], [0, 0], MIDDLE_SNAP / camRef.current.s, free);
+    return { ...at, x, y };
+  };
+
   const onPointerMove = (e: React.PointerEvent) => {
     const d = drag.current;
     if (d && "photo" in d) {
@@ -378,7 +385,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
       const at = d.from;
       if (d.mode === "resize" && face) setPhotoDraft(resizePhoto(at, artFrame(face), d.grip, d.start, p));
       else if (d.mode === "turn") setPhotoDraft(rotateText(at, p, freeHand(e)));
-      else setPhotoDraft({ ...at, x: at.x + p[0] - d.start[0], y: at.y + p[1] - d.start[1] });
+      else setPhotoDraft(movedTo(at, d.start, p, freeHand(e)));
       return;
     }
     if (d) {
@@ -387,7 +394,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
       if (d.mode === "resize") setDraft(resizeElement(el, d.grip, d.start, p));
       else if ((d.mode === "width" || d.mode === "height") && el.kind !== "text") setDraft(stretchElement(el, d.grip, p));
       else if (d.mode === "turn") setDraft(rotateText(el, p, freeHand(e)));
-      else setDraft({ ...el, x: el.x + p[0] - d.start[0], y: el.y + p[1] - d.start[1] });
+      else setDraft(movedTo(el, d.start, p, freeHand(e)));
       return;
     }
     const all = pointers.current;
