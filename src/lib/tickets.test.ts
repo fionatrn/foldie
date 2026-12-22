@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { apply, foldTransforms, type Vec2, type Vec3 } from "./net";
+import { flapPolygons, isFlap, withFlaps } from "./flaps";
+import { apply, artFrame, classifyEdges, foldedSize, foldTransforms, tabOf, type Vec2, type Vec3 } from "./net";
 import { DEFAULT_PAPER, fitsOn } from "./paper";
 import { inView, netPieces } from "./pieces";
 import { printSheets } from "./sheets";
-import { exampleDesign, getTemplate } from "./templates";
+import { exampleDesign, getTemplate, overlap } from "./templates";
 
 const dispenser = getTemplate("ticket-dispenser")!;
 const folded = foldTransforms(dispenser, 1);
@@ -14,6 +15,15 @@ const normal = (face: string) => {
   const m = folded.get(face)!;
   return [m[2], m[6], m[10]];
 };
+
+/** Every flap that folds into the box, as it lies once folded. */
+const flapsIn = (): [string, Vec3[]][] => {
+  const net = withFlaps(dispenser);
+  const t = foldTransforms(net, 1);
+  return net.faces.filter((f) => isFlap(f.id)).map((f) => [f.id, f.points.map((p) => apply(t.get(f.id)!, [p[0], p[1], 0]))]);
+};
+/** Whether flap `id` is one of the snap-lock's. */
+const onFloor = (id: string) => dispenser.tabs.some((t) => t.kind === "snap" && id.startsWith(`${t.face}~${t.edge}`));
 
 describe("ticket dispenser", () => {
   it("is a built-in template: the dispenser, and strips of tickets to tear off", () => {
@@ -36,6 +46,83 @@ describe("ticket dispenser", () => {
     expect(height("front")).toBeLessThan(height("top") - 20);
   });
 
+  it("closes below with a snap-lock: a flap on the foot of each wall, no page of its own", () => {
+    expect(dispenser.faces.map((f) => f.id)).not.toContain("base");
+    const parts = dispenser.tabs.filter((t) => t.kind === "snap").map((t) => [t.face, t.part]);
+    // The recess and the tongue on the two long walls, across from each other; a hook on either side.
+    expect(parts.sort()).toEqual([["back", "notch"], ["front", "tongue"], ["left", "side"], ["right", "side"]]);
+    // Folded, all four lie on the floor.
+    for (const [id, pts] of flapsIn()) if (/^(front|back|left|right)~/.test(id) && onFloor(id)) for (const p of pts) expect(Math.abs(p[2]), id).toBeLessThan(0.1);
+    expect(flapsIn().filter(([id]) => onFloor(id)).map(([id]) => id.split("~")[0])).toEqual(expect.arrayContaining(["front", "back", "left", "right"]));
+  });
+
+  it("opens on top: the top tucks in behind the back, and it and the panel only lie on flaps of the sides", () => {
+    const on = (face: string) => dispenser.tabs.filter((t) => t.face === face).map((t) => t.kind ?? "glue").sort();
+    expect(on("top")).toEqual(["tuck"]);
+    expect(on("panel")).toEqual([]);
+    // Each side: a dust flap under the top, one under the panel; one glued seam closes the walls.
+    expect(on("right")).toEqual(["dust", "dust", "snap"]);
+    expect(on("left")).toEqual(["dust", "dust", "glue", "snap"]);
+    // The tongue goes down along the back, inside it.
+    const [, tongue] = flapsIn().find(([id]) => id.startsWith("top~"))!;
+    const back = corners("back")[0][1];
+    for (const p of tongue) expect(Math.abs(p[1] - back)).toBeLessThan(1);
+    expect(Math.min(...tongue.map((p) => -p[2]))).toBeLessThan(85 - 15);
+  });
+
+  it("folds shut, every flap inside it", () => {
+    const [front, back] = [corners("front")[0][1], corners("back")[0][1]];
+    const [x0, x1] = [Math.min(...corners("front").map((p) => p[0])), Math.max(...corners("front").map((p) => p[0]))];
+    expect(flapsIn().length).toBeGreaterThanOrEqual(9);
+    for (const [id, pts] of flapsIn())
+      for (const p of pts) {
+        const [deep, up] = [Math.abs(p[1] - front), -p[2]];
+        expect(p[0], id).toBeGreaterThan(x0 - 0.5);
+        expect(p[0], id).toBeLessThan(x1 + 0.5);
+        expect(Math.sign(back - front) * (p[1] - front), id).toBeGreaterThan(-0.5);
+        expect(deep, id).toBeLessThan(50.5);
+        expect(up, id).toBeGreaterThan(-0.5);
+        // Under the top, and under the panel: 34 mm up at the front, 85 mm up 22 mm further back.
+        expect(up, id).toBeLessThan(Math.min(85, 34 + (deep * 51) / 22) + 1);
+      }
+  });
+
+  it("lays every page and flap out on the flat net without one over another", () => {
+    const faces = new Map(dispenser.faces.map((f) => [f.id, f]));
+    const pieces: [string, Vec2[]][] = [
+      ...dispenser.faces.map((f): [string, Vec2[]] => [f.id, f.points]),
+      ...classifyEdges(dispenser)
+        .filter((e) => e.kind === "tab")
+        .flatMap((e) => flapPolygons(faces.get(e.face)!, tabOf(dispenser, e), e.a, e.b).map((p): [string, Vec2[]] => [`${e.face}~${e.edge}`, p])),
+    ];
+    pieces.forEach(([a, p], i) => pieces.slice(i + 1).forEach(([b, q]) => expect(overlap(p, q), `${a} ${b}`).toBe(false)));
+  });
+
+  it("keeps the size and the pages its look is drawn on", () => {
+    expect(foldedSize(inView(dispenser, 1))).toEqual([70, 50, 85]);
+    const sizes = ["top", "panel", "front", "back", "left", "right"].map((id) => {
+      const { w, h } = artFrame(faceOf(id));
+      return [Math.round(w * 10) / 10, Math.round(h * 10) / 10];
+    });
+    expect(sizes).toEqual([[70, 28], [70, 55.5], [70, 34], [70, 85], [50, 85], [50, 85]]);
+  });
+
+  it("stands every page upright, the left side on your left as you face the front", () => {
+    // Up is −z; you look at the front from its printed side.
+    for (const id of ["front", "back", "left", "right"]) {
+      const f = faceOf(id);
+      const turn = ((f.upright ?? 0) * Math.PI) / 180;
+      const m = folded.get(id)!;
+      const [o, up] = [apply(m, [0, 0, 0]), apply(m, [Math.sin(turn), -Math.cos(turn), 0])];
+      expect(up[2] - o[2], id).toBeCloseTo(-1);
+    }
+    const o = world("front", [0, 0]);
+    const r = world("front", [1, 0]);
+    const right = [r[0] - o[0], r[1] - o[1], r[2] - o[2]];
+    const along = (face: string) => Math.max(...corners(face).map((p) => p[0] * right[0] + p[1] * right[1]));
+    expect(along("left")).toBeLessThan(along("right") - 60);
+  });
+
   it("perforates each strip between its tickets, and notches its edges there", () => {
     const perforations = dispenser.lines!.filter((l) => l.face === "tickets-1" && l.kind === "perforation");
     expect(perforations).toHaveLength(3);
@@ -56,7 +143,7 @@ describe("ticket dispenser", () => {
     expect(ids(0)).toEqual(expect.arrayContaining(strips));
     for (const progress of [0.5, 1]) {
       expect(ids(progress).filter((id) => strips.includes(id))).toEqual([]);
-      expect(ids(progress)).toEqual(expect.arrayContaining(["base", "front", "panel", "top", "back", "left", "right"]));
+      expect(ids(progress)).toEqual(expect.arrayContaining(["front", "panel", "top", "back", "left", "right"]));
       expect(inView(dispenser, progress).lines!.every((l) => !strips.includes(l.face))).toBe(true);
     }
   });
