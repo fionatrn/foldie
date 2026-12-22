@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type PointerEvent, type SVGProps } 
 import { panel } from "@/components/appStyles";
 import { CURSORS, resizeCursor } from "@/components/cursors";
 import { ViewControls } from "@/app/design/ViewControls";
-import { arcMiddle, cornerRadii, fullRadius, radiusToward, SHARP } from "@/lib/corners";
+import { arcMiddle, cornerRadii, radiusToward, settledRadius, SHARP } from "@/lib/corners";
 import { depthOrder } from "@/lib/depthOrder";
 import { shapedPages } from "@/lib/edges";
 import { snapLengths } from "@/lib/lengths";
@@ -26,7 +26,6 @@ import {
   type Vec3,
 } from "@/lib/net";
 import { farEdge, foldsAgainst, netPieces, placed, turnedAbout, withPose } from "@/lib/pieces";
-import { cm } from "@/lib/paper";
 import { EYE_DISTANCE, perspective, type Mat3 } from "@/lib/perspective";
 import { windowOutline } from "@/lib/windows";
 import { cssBox, cssPoint } from "@/lib/zoom";
@@ -844,12 +843,11 @@ export function NetStage(props: Props) {
       }
     }
     if (p.kind === "round" && p.point && roundAt) {
-      // Along the line halving the corner: back onto the corner it is sharp, all the way out it is full. A whole mm at a time,
-      // settling on full near it; Ctrl/⌘ for any radius.
+      // Along the line halving the corner: back onto the corner it is sharp, all the way out it is full. 5 % at a time;
+      // Ctrl/⌘ for any radius.
       const { face, j } = roundAt;
-      const full = fullRadius(face.points, j);
       let r = radiusToward(face.points, j, unproject(transforms.get(face.id)!, toDrawing(e.clientX, e.clientY)));
-      if (!freeHand(e)) r = full - r < Math.max(1, full * 0.04) ? full : Math.round(r);
+      if (!freeHand(e)) r = settledRadius(face.points, j, r);
       onRound(p.point, r < SHARP ? 0 : r, `round:${p.group}`);
       return;
     }
@@ -1617,36 +1615,16 @@ export function NetStage(props: Props) {
             })}
 
           {/* The rounded corner's dot on its curve: drag it to round the corner more or less, back onto the corner to make it sharp.
-              Its radius beside it. */}
+              How round it is stands in the bar. */}
           {roundAt &&
             (roundAt.r > 0 || (dragging && "round" in dragging)) &&
             (() => {
               const m = transforms.get(roundAt.face.id)!;
               const q = project(m, arcMiddle(roundAt.face.points, roundAt.j, roundAt.r));
-              const text = `r ${cm(roundAt.r).replace(".", ",")} cm`;
-              const w = (22 + text.length * 8) * unit;
               return (
-                <g>
-                  <g data-round={rounding!.point} data-tip={dragging ? undefined : "Drag to round · Ctrl for no snap"} className="cursor-move">
-                    <circle cx={q[0]} cy={q[1]} r={10 * unit} fill="transparent" />
-                    <circle cx={q[0]} cy={q[1]} r={6 * unit} fill="#6A83A3" stroke="#FFFFFF" strokeWidth={line * 1.2} />
-                  </g>
-                  {roundAt.r > 0 && (
-                    <g pointerEvents="none" transform={`translate(${q[0] + 16 * unit} ${q[1] - 16 * unit})`}>
-                      <rect x={0} y={-15 * unit} width={w} height={30 * unit} rx={15 * unit} fill="#FFFFFF" stroke="#E4DFD9" strokeWidth={line} />
-                      <text
-                        x={w / 2}
-                        y={0}
-                        textAnchor="middle"
-                        dominantBaseline="central"
-                        fontSize={16 * unit}
-                        fill="#3A3836"
-                        style={{ fontFamily: "var(--font-swanky)" }}
-                      >
-                        {text}
-                      </text>
-                    </g>
-                  )}
+                <g data-round={rounding!.point} data-tip={dragging ? undefined : "Drag to round · Ctrl for no snap"} className="cursor-move">
+                  <circle cx={q[0]} cy={q[1]} r={10 * unit} fill="transparent" />
+                  <circle cx={q[0]} cy={q[1]} r={6 * unit} fill="#6A83A3" stroke="#FFFFFF" strokeWidth={line * 1.2} />
                 </g>
               );
             })()}

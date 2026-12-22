@@ -176,8 +176,8 @@ describe("building a template: rounding a corner", () => {
     expect(round).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(round);
     expect(screen.getByRole("button", { name: "Round corner" })).toHaveAttribute("aria-pressed", "true");
-    // Its radius shows beside the curve, in cm.
-    expect(screen.getByText(/^r [\d.]+ cm$/)).toBeInTheDocument();
+    // How round it is stands in the bar alone, not a second time beside the curve.
+    expect(screen.queryByText(/^r [\d.,]+ cm$/)).toBeNull();
   });
 
   it("offers nothing to round where pages meet", () => {
