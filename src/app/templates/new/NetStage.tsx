@@ -19,6 +19,7 @@ import {
   mul,
   seamEdges,
   translation,
+  type Face,
   type Mat,
   type NetTemplate,
   type Vec2,
@@ -31,6 +32,7 @@ import { windowOutline } from "@/lib/windows";
 import { cssBox, cssPoint } from "@/lib/zoom";
 import { LARGEST, type Size } from "@/lib/cartons";
 import { axisOf, objectFrame, type CartonSide } from "@/lib/objects";
+import { standOpen, type Opening } from "@/lib/opening";
 import { LengthChip } from "./LengthChip";
 
 /** An open edge of a page, where a new page can grow. */
@@ -52,6 +54,8 @@ export type End = {
 type Props = {
   net: NetTemplate;
   ends: End[];
+  /** How the end picked stands open, if anything on it opens: shown so, never kept. */
+  opening: Opening | null;
   /** An end no page closes clicked, by its key. */
   onEnd: (key: string) => void;
   /** What each page shows: its number. */
@@ -287,6 +291,8 @@ const ON_TABLE = 0.5;
 /** The framing is kept while the shape stays within this much of it, and until it shrinks under this part of it. */
 const FRAME_SLACK = 1.15;
 const FRAME_SHRINK = 0.6;
+/** What stands open may come this much nearer the stage's edges than the shape itself. */
+const OPEN_ROOM = 1.1;
 /** How far (px) the move handle floats above its piece, at its left. */
 const HANDLE_LIFT = 30;
 /** The table under every piece, as far as this many times the shape's size from its middle (short of the eye, at EYE_DISTANCE), fading out at its rim. */
@@ -306,6 +312,7 @@ export function NetStage(props: Props) {
   const {
     net,
     ends,
+    opening,
     onEnd,
     labels,
     picked,
@@ -340,24 +347,34 @@ export function NetStage(props: Props) {
   /** The spot under the pointer: its new page shows where it would fold to. */
   const [hover, setHover] = useState<Spot | null>(null);
 
-  const transforms = liftLayers(net, placed(net), 1);
+  /**
+   * While something is dragged, the framing holds still, so the shape does not swim under the pointer; and what stands open
+   * stays open, but for a page being folded: it is drawn as it is folded, going on from where it stood.
+   */
+  const [held, setHeld] = useState<{ mid: Vec3; radius: number; opening: Opening | null } | null>(null);
+  /** Every page and flap folded, all ends closed; and as drawn, the picked end standing open. */
+  const shut = liftLayers(net, placed(net), 1);
   // The closures' flaps as sides of their own, folded with the pages, which stay where they are without them.
   // A double wall's nubs go down through the base, out of sight.
-  const flapped = withFlaps({ ...net, tabs: net.tabs.map((t) => (t.lock ? { ...t, lock: undefined } : t)) });
+  const nubless = { ...net, tabs: net.tabs.map((t) => (t.lock ? { ...t, lock: undefined } : t)) };
+  const flapped = withFlaps(nubless);
   const flaps = flapped.faces.filter((f) => isFlap(f.id));
   if (flaps.length) {
     const all = liftLayers(flapped, placed(flapped), 1);
     for (const f of flaps) {
       const page = f.id.slice(0, f.id.indexOf("~"));
-      const [now, was] = [transforms.get(page)!, all.get(page)!];
-      transforms.set(f.id, mul(translation([now[3] - was[3], now[7] - was[7], now[11] - was[11]]), all.get(f.id)!));
+      const [now, was] = [shut.get(page)!, all.get(page)!];
+      shut.set(f.id, mul(translation([now[3] - was[3], now[7] - was[7], now[11] - was[11]]), all.get(f.id)!));
     }
   }
+  const open = held ? held.opening : opening;
+  const transforms = open ? standOpen(nubless, shut, open) : shut;
   /** The pages that fold: every page joined to another, the one its piece folds round as well. */
   const foldable = new Set([...foldTree(net)].flatMap(([id, l]) => (l ? [id, l.parent] : [])));
-  const live = sphere(net, transforms);
-  /** While something is dragged, the framing holds still, so the shape does not swim under the pointer. */
-  const [held, setHeld] = useState<{ mid: Vec3; radius: number } | null>(null);
+  const whole = sphere(net, shut);
+  /** With an end open, still about the middle of the shape itself, so it keeps its place as the end is picked and turned: only as much more as what stands open takes. */
+  const reach = open ? Math.max(...flapped.faces.flatMap((f) => f.points.map((p) => apply(transforms.get(f.id)!, [p[0], p[1], 0]))).map((p) => Math.hypot(...p.map((v, i) => v - whole.mid[i])))) : 0;
+  const live = { ...whole, radius: Math.max(whole.radius, reach / OPEN_ROOM) };
   /** While a new piece hangs on the pointer, the framing holds still too: as it was when the piece was added. */
   const [frozen, setFrozen] = useState<{ id: string; mid: Vec3; radius: number } | null>(null);
   if (placing && frozen?.id !== placing) setFrozen({ id: placing, ...live });
@@ -424,7 +441,7 @@ export function NetStage(props: Props) {
     hull(
       (pieceOf(page)?.faces ?? []).flatMap((id) => {
         const face = net.faces.find((f) => f.id === id);
-        const m = transforms.get(id);
+        const m = shut.get(id);
         if (!face || !m) return [];
         return face.points.map((p): Vec2 => {
           const q = apply(m, [p[0], p[1], 0]);
@@ -499,7 +516,7 @@ export function NetStage(props: Props) {
   /** An end's corners in space, and on the drawing. */
   const ringOf = (end: End) => end.corners.map((k) => ({ world: apply(mul(cam, transforms.get(k.face)!), [k.at[0], k.at[1], 0]), at: project(transforms.get(k.face)!, k.at) }));
   // An end with nothing on it, marked: a side to click where a page would close it.
-  const open = ends
+  const bare = ends
     .filter((e) => e.marked && !e.covers.length && !pages.some((p) => p.end === e))
     .map((end) => {
       const ring = ringOf(end);
@@ -507,7 +524,7 @@ export function NetStage(props: Props) {
       const depth = ring.reduce((s, r) => s + r.at[2], 0) / ring.length;
       return { face, m: TABLE, pts: ring.map((r) => r.at), world: ring.map((r) => r.world), depth, front: true, light: 1, label: [0, 0, 0] as Vec3, end, holes: [] as Vec2[][], kind: "open" as const };
     });
-  const faces = [...pages, ...open].sort((a, b) => a.depth - b.depth);
+  const faces = [...pages, ...bare].sort((a, b) => a.depth - b.depth);
   // A page another goes through is drawn in parts, each in front of what it covers.
   const { pieces, crossings } = depthOrder(
     faces.map((f) => f.world),
@@ -644,6 +661,9 @@ export function NetStage(props: Props) {
     return { gap: Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])), mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as Vec2 };
   };
 
+  /** The fold a drag of page `face` goes on from: what it is, or where it stands open. */
+  const foldShown = (face: Face) => Math.max(0, open?.folds[face.id] ?? face.fold ?? 90);
+
   const onPointerDown = (e: PointerEvent<SVGSVGElement>) => {
     if (e.pointerType === "mouse" && e.button !== 0 && e.button !== 1 && e.button !== 2) return;
     if (e.pointerType === "touch") {
@@ -760,7 +780,7 @@ export function NetStage(props: Props) {
         kind,
         id,
         offset: [cx - px, cy - py],
-        fold: face.fold ?? 90,
+        fold: foldShown(face),
         meets: meetingFolds(net, id),
         seams: seamEdges(net),
       };
@@ -800,14 +820,14 @@ export function NetStage(props: Props) {
       p.moved = true;
       e.currentTarget.setPointerCapture(e.pointerId);
       setHover(null);
-      if (p.kind === "fold" || p.kind === "tip" || p.kind === "corner" || p.kind === "edge" || p.kind === "piece") setHeld({ mid, radius });
+      if (p.kind === "fold" || p.kind === "tip" || p.kind === "corner" || p.kind === "edge" || p.kind === "piece") setHeld({ mid, radius, opening: p.kind === "fold" ? null : opening });
       if (p.kind === "piece" && p.id) setDragging({ piece: p.id, from: footprint(p.id) });
       if (p.kind === "pull" && p.pull) {
-        setHeld({ mid, radius });
+        setHeld({ mid, radius, opening });
         setDragging({ pull: p.pull.side });
       }
       if (p.kind === "round" && p.point) {
-        setHeld({ mid, radius });
+        setHeld({ mid, radius, opening });
         setDragging({ round: p.point });
       }
       // A corner or edge of a page not picked yet: grabbing it picks the page, so its grid and outline show.
@@ -1038,7 +1058,7 @@ export function NetStage(props: Props) {
         if (foldTree(net).get(p.id)?.parent !== p.against) return;
         const face = net.faces.find((f) => f.id === p.id)!;
         const [cx, cy] = project(transforms.get(p.id)!, centroid(face.points));
-        Object.assign(p, { against: undefined, offset: [cx - px, cy - py], fold: face.fold ?? 90, meets: meetingFolds(net, p.id), seams: seamEdges(net) });
+        Object.assign(p, { against: undefined, offset: [cx - px, cy - py], fold: foldShown(face), meets: meetingFolds(net, p.id), seams: seamEdges(net) });
       }
       const { deg, meets } = bestFold(p.id, [px + p.offset![0], py + p.offset![1]], p.fold!, freeHand(e), p.meets ?? []);
       p.fold = deg;

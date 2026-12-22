@@ -18,7 +18,7 @@ export const endAt = (net: CustomNet, at: EndRef): BoxEnd | null => endWith(cust
 const on = (end: BoxEnd) => (c: Closure) => end.edges.some((e) => e.face === c.page && e.edge === c.edge);
 
 /** The closure on the end that edge is on, if it fits. */
-function closureOn(net: CustomNet, at: EndRef): Closure | null {
+export function closureOn(net: CustomNet, at: EndRef): Closure | null {
   if (!net.closures?.length) return null;
   const t = customToTemplate(net);
   const end = endWith(t, at.page, at.edge);
@@ -123,7 +123,7 @@ function hang(net: CustomNet, parts: string[][], main: string, seams: (readonly 
 /**
  * The net with the end that edge is on closed by `kind`, or by nothing; or why it can't be. The closure hangs from the wall
  * asked for where it can: a snap-lock's recess goes on a long wall, and a tuck flap keeps the page already closing the end
- * from one wall unless `move` asks for another.
+ * from one wall unless `move` asks for another. A second tuck flap hangs across from the first.
  */
 export function setClosure(net: CustomNet, at: EndRef, kind: ClosureKind | null, move = false): CustomNet | string {
   const end = endAt(net, at);
@@ -147,8 +147,11 @@ export function setClosure(net: CustomNet, at: EndRef, kind: ClosureKind | null,
     const { face, edge } = end.edges[long(0) >= long(1) - 0.05 ? 0 : 1];
     return made(open, face, edge) ?? NO_ROOM;
   }
-  // The wall asked for first, then the next ones round, wherever its page has room on the flat net.
-  for (const { face, edge } of end.edges) {
+  // The wall asked for first, or the one across from where the other end's tuck flap hangs, then the next ones round, wherever
+  // its page has room on the flat net.
+  const other = move ? -1 : end.edges.findIndex((e) => others.some((c) => c.kind === "tuck" && c.page === e.face));
+  const from = other < 0 ? 0 : other + 2;
+  for (const { face, edge } of [0, 1, 2, 3].map((k) => end.edges[(from + k) % 4])) {
     const filled = fillHole(open, face, edge);
     const next = filled && made(filled.net, face, edge);
     if (next) return next;
