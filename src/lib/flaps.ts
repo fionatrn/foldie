@@ -1,7 +1,7 @@
 // Flaps on outer edges: glue tabs, tuck flaps, dust flaps, lock tabs and double walls.
 // A glue tab is glued down and stays flat on the net; tuck and dust flaps fold into the box like pages.
 
-import { apply, centroid, classifyEdges, flapDepth, flapPolygons, foldTransforms, lockSpans, pageHeight, type Mat, type NetTemplate, type Slot, type Vec2, type Vec3 } from "./net";
+import { apply, centroid, classifyEdges, flapDepth, flapPolygon, flapPolygons, foldTransforms, lockSpans, mul, pageHeight, translation, type Face, type Mat, type NetTemplate, type Slot, type Tab, type Vec2, type Vec3 } from "./net";
 
 import { halfMoonLock } from "./moons";
 import { withWallGaps } from "./walls";
@@ -15,7 +15,13 @@ const LOCK_FOLD = 0;
 /** A double wall folds right back, down the inside of its page. */
 const WALL_FOLD = 180;
 /** The flaps that fold into the box as pages of their own; glue tabs stay tabs. */
-const FOLDING = new Set(["tuck", "dust", "lock", "wall"]);
+const FOLDING = new Set(["tuck", "dust", "lock", "wall", "snap"]);
+/** A snap-lock's flaps fold flat over the opening, lying on each other from inside out in this order. */
+const SNAP_FOLD = 90;
+const SNAP_LAYER = { side: 0, tongue: 3, notch: 2 };
+const TONGUE_LAYER = 1;
+/** How far (mm) sides that lie on each other are drawn apart: enough to tell which is on top, too little to see. */
+const LIFT = 0.02;
 
 /** The id a flap goes by as a page of its own: its page and edge. */
 export const flapId = (face: string, edge: number) => `${face}~${edge}`;
@@ -24,7 +30,7 @@ export const flapId = (face: string, edge: number) => `${face}~${edge}`;
 export const isFlap = (id: string) => id.includes("~");
 
 /**
- * The net with each tuck and dust flap as a page of its own, hanging off its edge, so it folds into the box with the
+ * The net with each flap that folds into the box as a page of its own, hanging off its edge, so it folds into the box with the
  * rest. Glue tabs stay tabs.
  */
 export function withFlaps(net: NetTemplate): NetTemplate {
@@ -36,6 +42,7 @@ export function withFlaps(net: NetTemplate): NetTemplate {
     const face = faces.get(t.face);
     const e = edges.find((x) => x.kind === "tab" && x.face === t.face && x.edge === t.edge);
     if (!face || !e) return [];
+    if (t.kind === "snap") return snapPages(face, t, e.a, e.b);
     // A lock tab is a page for each of its nubs.
     return flapPolygons(face, t, e.a, e.b).map((points, i) => ({
       id: i ? `${flapId(t.face, t.edge)}~${i}` : flapId(t.face, t.edge),
@@ -48,6 +55,37 @@ export function withFlaps(net: NetTemplate): NetTemplate {
     }));
   });
   return { ...net, faces: [...net.faces, ...added], tabs: net.tabs.filter((t) => !folding.includes(t)) };
+}
+
+/**
+ * A snap-lock's flap on edge a→b of `face` as a page of its own; the one with the tongue as two, since folded its tongue lies
+ * inside the flap with the recess and the rest of it outside.
+ */
+function snapPages(face: Face, tab: Tab, a: Vec2, b: Vec2): Face[] {
+  const id = flapId(tab.face, tab.edge);
+  const part = tab.part ?? "side";
+  const page = { name: `${face.name} flap`, upright: face.upright };
+  const whole: Face = { ...page, id, points: flapPolygon(face, tab, a, b), fold: SNAP_FOLD, hinge: { parent: tab.face, a, b }, layer: SNAP_LAYER[part] };
+  if (part !== "tongue") return [whole];
+  // Its outline: the edge a→b, the neck on b's side, round the tongue's tip, the neck on a's side.
+  const [from, to, first, ...rest] = whole.points;
+  const last = rest[rest.length - 1];
+  return [
+    { ...whole, points: [from, to, first, last] },
+    { ...page, id: `${id}~tongue`, points: [last, first, ...rest.slice(0, -1)], fold: 0, hinge: { parent: id, a: last, b: first }, layer: TONGUE_LAYER },
+  ];
+}
+
+/** Where each side goes (see `foldTransforms`), those that lie on each other a hair apart as they close, by their `layer`. */
+export function liftLayers(net: NetTemplate, transforms: Map<string, Mat>, progress: number): Map<string, Mat> {
+  const lifted = net.faces.filter((f) => f.layer && transforms.has(f.id));
+  if (!lifted.length) return transforms;
+  const out = new Map(transforms);
+  for (const f of lifted) {
+    const m = transforms.get(f.id)!;
+    out.set(f.id, mul(translation([m[2], m[6], m[10]].map((v) => v * f.layer! * LIFT * progress) as Vec3), m));
+  }
+  return out;
 }
 
 /** How near (mm) a lock tab's edge must come to a page, once folded, to rest on it; and how much longer its slot is each side. */

@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CUSTOM_NET_KEY } from "@/lib/design";
 import { loadSaved } from "@/lib/finish";
+import { setClosure } from "@/lib/closures";
+import { sleeve } from "@/lib/testNets";
 import { cubeCustomNet } from "@/lib/templates";
 import { FinishTemplate } from "./FinishTemplate";
 
@@ -465,5 +467,26 @@ describe("half-moon locks on the finish screen", () => {
     expect(container.querySelector("[data-moon], [data-lock]")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Save & design later" }));
     expect(loadSaved()[0].tabs.some((t) => t.kind === "moon")).toBe(false);
+  });
+});
+
+describe("a snap-lock bottom on the finish screen", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem(CUSTOM_NET_KEY, JSON.stringify(setClosure(sleeve(), { page: "w0", edge: 2 }, "snap")));
+  });
+
+  it("shows its four flaps, which stay together: none can be picked or taken off on its own", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<FinishTemplate />);
+    const flaps = container.querySelectorAll('[data-flap][data-kind="snap"]');
+    expect(flaps).toHaveLength(4);
+    expect(container.querySelector('[data-edge="w0:2"]')).not.toHaveAttribute("role");
+    await user.click(flaps[0]);
+    await user.click(container.querySelector('[data-edge="w0:2"]')!);
+    expect(screen.queryByRole("toolbar", { name: /Flap|Edge/ })).toBeNull();
+    expect(container.querySelectorAll('[data-flap][data-kind="snap"]')).toHaveLength(4);
+    await user.click(screen.getByRole("button", { name: "Save & design later" }));
+    expect(loadSaved()[0].tabs.filter((t) => t.kind === "snap")).toHaveLength(4);
   });
 });

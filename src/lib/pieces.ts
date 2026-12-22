@@ -124,7 +124,7 @@ export function placed(net: NetTemplate): Map<string, Mat> {
 }
 
 /** Where every page of `net` is folded, each piece where it was put in the editor: a glued-on one where its page is. */
-function posed(net: NetTemplate): Map<string, Mat> {
+export function posed(net: NetTemplate): Map<string, Mat> {
   const folded = foldTransforms(net, 1);
   const pieces = netPieces(net);
   const poseOf = (root: string, seen = new Set<string>()): Mat => {

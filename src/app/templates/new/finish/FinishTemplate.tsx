@@ -135,6 +135,9 @@ function Finish({ net }: { net: CustomNet }) {
   /** Whether edge `edge` of page `face` has a half-moon lock: cut like any free edge, the lock just inside it. */
   const isMoon = (face: string, edge: number) => template.tabs.some((t) => t.kind === "moon" && t.face === face && t.edge === edge);
 
+  /** Whether edge `edge` of page `face` carries a flap of a snap-lock: its four belong together, and are put on and taken off in the editor. */
+  const isSnap = (face: string, edge: number) => template.tabs.some((t) => t.kind === "snap" && t.face === face && t.edge === edge);
+
   /** Keeps the template among the user's own; hands back its slug, or null where storage is full. */
   const save = () => {
     // The template's tabs: a lock that no longer lies on another page is not kept.
@@ -452,10 +455,12 @@ function Finish({ net }: { net: CustomNet }) {
                       key={`tab-${k}`}
                       data-flap={has ? `${e.face}:${e.edge}` : undefined}
                       data-kind={has ? (tabOf(template, e).kind ?? "glue") : undefined}
-                      className="cursor-pointer"
-                      onPointerEnter={() => setHover(k)}
-                      onPointerLeave={() => setHover((h) => (h === k ? null : h))}
-                      onPointerDown={() => toggleTab(e.face, e.edge)}
+                      {...(!isSnap(e.face, e.edge) && {
+                        className: "cursor-pointer",
+                        onPointerEnter: () => setHover(k),
+                        onPointerLeave: () => setHover((h) => (h === k ? null : h)),
+                        onPointerDown: () => toggleTab(e.face, e.edge),
+                      })}
                     >
                       {pieces.map((tab, i) => (
                         <g key={i}>
@@ -571,6 +576,7 @@ function Finish({ net }: { net: CustomNet }) {
                   const on = hover === k;
                   const has = e.kind === "tab";
                   const xy = { x1: e.a[0], y1: e.a[1], x2: e.b[0], y2: e.b[1] };
+                  if (isSnap(e.face, e.edge)) return <line key={k} data-edge={`${e.face}:${e.edge}`} {...xy} stroke={DUSK} strokeDasharray="5 4" strokeLinecap="round" {...line} />;
                   const moon = isMoon(e.face, e.edge);
                   const tab = on ? (has ? flapPolygons(faces.get(e.face)!, tabOf(template, e), e.a, e.b)[0] : tabPolygon(faces.get(e.face)!, e.a, e.b)) : null;
                   const flip = () => toggleTab(e.face, e.edge);
@@ -712,9 +718,10 @@ function Finish({ net }: { net: CustomNet }) {
                     if (!at) return null;
                     const tab = template.tabs.find((t) => t.face === f && t.edge === edge);
                     const len = Math.hypot(at.b[0] - at.a[0], at.b[1] - at.a[1]);
+                    if (tab?.kind === "snap") return null;
                     return tab ? (
                       <FlapBar
-                        flap={tab.kind ?? "glue"}
+                        flap={(tab.kind as FlapChoice | undefined) ?? "glue"}
                         depth={flapDepth(tab, len, pageHeight(faces.get(f)!, at.a, at.b))}
                         onFlap={(kind) => setFlap(f, edge, kind)}
                         onDepth={(mm) => changeTab(f, edge, { depth: mm })}

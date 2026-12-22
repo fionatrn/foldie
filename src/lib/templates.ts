@@ -4,6 +4,7 @@ import heartBox from "./examples/heart-box.json";
 import { PHOTO_BOOTH, photoBoothDesign } from "./photobooth";
 import { TICKET_DISPENSER, ticketDispenserDesign } from "./tickets";
 import { apply, artFrame, autoTabs, classifyEdges, foldTransforms, seamEdges, type Face, type Mat, type NetTemplate, type Vec2, type Vec3 } from "./net";
+import { withClosures, type Closure } from "./boxes";
 import { clampRadius, fullRadius } from "./corners";
 import type { StickerId } from "./stickers";
 import type { Window, WindowShape } from "./windows";
@@ -570,6 +571,8 @@ export type CustomNet = {
   poses?: Record<string, Mat>;
   /** The radius (mm) each rounded corner is cut with, by corner; a corner left out is sharp. */
   rounds?: Record<string, number>;
+  /** How ends of its boxes are closed: their flaps are worked out from the walls (see `withClosures`). */
+  closures?: Closure[];
 };
 
 let made = 0;
@@ -578,7 +581,7 @@ export const newId = (prefix: string) => `${prefix}${Date.now().toString(36)}${(
 
 export function customToTemplate(net: CustomNet): NetTemplate {
   const t = customShape(net);
-  return { ...t, tabs: autoTabs(t) };
+  return withClosures({ ...t, tabs: autoTabs(t) }, net.closures);
 }
 
 /** A custom net's pages as a template, without its glue tabs. */

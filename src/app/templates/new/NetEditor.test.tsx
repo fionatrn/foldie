@@ -1,8 +1,9 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CUSTOM_NET_KEY } from "@/lib/design";
 import { cubeCustomNet, emptyCustomNet, type CustomNet } from "@/lib/templates";
 import { edgeLength } from "@/lib/lengths";
+import { sleeve } from "@/lib/testNets";
 import { NetEditor } from "./NetEditor";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/templates/new", useRouter: () => ({ push: vi.fn() }) }));
@@ -184,5 +185,119 @@ describe("building a template: rounding a corner", () => {
     pickCorner(cube.pages[cube.root].corners[0]);
     expect(screen.getByRole("button", { name: "Delete corner" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Round corner" })).toBeNull();
+  });
+});
+
+describe("building a template: closing a box's ends", () => {
+  beforeEach(() => localStorage.clear());
+
+  const kept = (): CustomNet => JSON.parse(localStorage.getItem(CUSTOM_NET_KEY)!);
+  const stage = () => screen.getByLabelText(/, folded$/);
+  const click = (el: Element) => {
+    const at = { pointerId: 1, pointerType: "mouse", button: 0, clientX: 10, clientY: 10 };
+    fireEvent.pointerDown(el, at);
+    fireEvent.pointerUp(el, at);
+  };
+  const marks = () => stage().querySelectorAll("[data-end-mark]");
+  const flaps = () => stage().querySelectorAll('[data-flap]');
+  const yellow = () => screen.queryByRole("toolbar", { name: "Closure" });
+  const white = () => screen.queryByRole("toolbar", { name: /^(Page|Pages|Edge|Corner|Snap-lock)$/ });
+  const page = (n: number) => screen.getAllByRole("button", { name: `Page ${n}` })[0];
+  const choose = (name: string) => {
+    fireEvent.click(within(yellow()!).getByRole("button", { name: /^Closure: / }));
+    fireEvent.click(within(yellow()!).getByRole("button", { name }));
+  };
+  /** The sleeve with its first wall picked, then the end along the walls' bottom edges. */
+  const openEnd = () => {
+    start(sleeve());
+    render(<NetEditor />);
+    click(stage().querySelector('[data-end="w0:2"]')!);
+  };
+
+  it("marks both ends of four walls while anything of the shape is picked, and only then", () => {
+    start(cubeCustomNet());
+    render(<NetEditor />);
+    click(page(2));
+    expect(marks()).toHaveLength(2);
+    // A wall picked: only the marking, no buttons.
+    expect(yellow()).toBeNull();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(marks()).toHaveLength(0);
+  });
+
+  it("marks nothing on a shape without four walls", () => {
+    start(sleeve([80, 50, 80]));
+    render(<NetEditor />);
+    expect(marks()).toHaveLength(0);
+  });
+
+  it("brings up the yellow bar alone for an open end", () => {
+    openEnd();
+    expect(yellow()).toBeInTheDocument();
+    expect(white()).toBeNull();
+  });
+
+  it("brings up the yellow bar beside the page's own for an end a page closes", () => {
+    start(cubeCustomNet());
+    render(<NetEditor />);
+    click(page(1));
+    expect(yellow()).toBeInTheDocument();
+    expect(within(white()!).getByRole("button", { name: "Lay flat" })).toBeInTheDocument();
+    expect(within(white()!).getByRole("button", { name: "Delete page" })).toBeInTheDocument();
+  });
+
+  it("puts a snap-lock's four flaps on, picked: its bin takes it off, and Ctrl + Z brings it back", () => {
+    openEnd();
+    choose("Snap-lock");
+    expect(flaps().length).toBeGreaterThanOrEqual(4);
+    expect(kept().closures).toEqual([{ kind: "snap", page: "w0", edge: 2 }]);
+    fireEvent.click(within(white()!).getByRole("button", { name: "Delete snap-lock" }));
+    expect(flaps()).toHaveLength(0);
+    fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+    expect(flaps().length).toBeGreaterThanOrEqual(4);
+    // Let go, then picked again with a click on it: the Delete key takes it off as well.
+    fireEvent.keyDown(window, { key: "Escape" });
+    click(flaps()[0]);
+    expect(yellow()).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Delete" });
+    expect(flaps()).toHaveLength(0);
+  });
+
+  it("makes the page that closed the end give way to a snap-lock", () => {
+    start(cubeCustomNet());
+    render(<NetEditor />);
+    click(page(1));
+    choose("Snap-lock");
+    expect(Object.keys(kept().pages)).toHaveLength(5);
+    expect(flaps().length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("takes the snap-lock off by itself once a wall no longer fits", () => {
+    openEnd();
+    choose("Snap-lock");
+    click(page(1));
+    const grip = [...stage().querySelectorAll('[data-corner="b0"] circle')].at(-1)!;
+    const [x, y] = [Number(grip.getAttribute("cx")), Number(grip.getAttribute("cy"))];
+    stage().setPointerCapture = () => {};
+    const at = (dx: number, dy: number) => ({ pointerId: 1, pointerType: "mouse", button: 0, clientX: x + dx, clientY: y + dy });
+    fireEvent.pointerDown(grip, at(0, 0));
+    fireEvent.pointerMove(stage(), at(30, 40));
+    fireEvent.pointerUp(stage(), at(30, 40));
+    expect(kept().points.b0).not.toEqual([0, 60]);
+    expect(flaps()).toHaveLength(0);
+    // Gone for good with the next change, not lying in wait.
+    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Other" } });
+    expect(kept().closures).toEqual([]);
+  });
+
+  it("closes the end with a tuck flap's page, and turns it on to the next wall", () => {
+    openEnd();
+    choose("Tuck flap");
+    expect(Object.keys(kept().pages)).toHaveLength(5);
+    expect(within(white()!).getByRole("button", { name: "Delete page" })).toBeInTheDocument();
+    expect(kept().closures![0].page).toBe("w0");
+    fireEvent.click(within(yellow()!).getByRole("button", { name: "Turn closure" }));
+    expect(Object.keys(kept().pages)).toHaveLength(5);
+    expect(kept().closures![0].page).toBe("w1");
   });
 });
