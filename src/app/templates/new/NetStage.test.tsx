@@ -54,3 +54,32 @@ describe("building a template: zooming with two fingers", () => {
     expect(screen.getByLabelText(/, folded$/).innerHTML).toBe(before);
   });
 });
+
+describe("building a template: the table", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem(CUSTOM_NET_KEY, JSON.stringify(cubeCustomNet()));
+  });
+
+  const stage = () => screen.getByLabelText(/, folded$/);
+  const tilt = (by: number) => {
+    fireEvent.pointerDown(stage(), { pointerId: 1, clientX: 10, clientY: 300, button: 0 });
+    fireEvent.pointerMove(stage(), { pointerId: 1, clientX: 10, clientY: 300 + by });
+    fireEvent.pointerUp(stage(), { pointerId: 1, clientX: 10, clientY: 300 + by });
+  };
+
+  it("carries the shape's shadow, under the shape", () => {
+    render(<NetEditor />);
+    const shadow = stage().querySelector("[data-shadow]")!;
+    expect(shadow.getAttribute("d")).toMatch(/^M/);
+    expect(shadow.compareDocumentPosition(stage().querySelector("[data-page]")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("shows neither top nor shadow from below", () => {
+    render(<NetEditor />);
+    tilt(-160);
+    expect(stage().querySelector("[data-table]")).toBeNull();
+    tilt(160);
+    expect(stage().querySelector("[data-table]")).not.toBeNull();
+  });
+});
