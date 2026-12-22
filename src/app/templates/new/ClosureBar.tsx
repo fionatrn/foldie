@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
-import { barShell } from "@/app/design/TextBar";
+import { barShell, Icon } from "@/app/design/TextBar";
 import { TechniqueIcon, type TechniqueIconName } from "@/components/TechniqueIcon";
 import type { ClosureKind } from "@/lib/boxes";
 import type { BottomKind, TopKind } from "@/lib/cartons";
@@ -27,23 +27,13 @@ export const BOTTOMS: Choice[] = [
 /** An end of a box lying on its side can become either. */
 export const SIDES: Choice[] = [SNAP, ...TOPS];
 
-/** What an end can have without it being a choice there: what some objects come with, and a snap-lock kept on a top. */
-const AS_KEPT: Choice[] = [
+/** What an end can have without it being a choice there: a plain page, what some objects come with, and a snap-lock kept on a top. */
+const AS_KEPT: Omit<Choice, "icon">[] = [
   SNAP,
-  { kind: "plain", name: "Plain", icon: "blankPage" },
-  { kind: "tray", name: "Plain", icon: "blankPage" },
-  { kind: "bakery", name: "Bakery lid", icon: "bakeryBox" },
+  { kind: "plain", name: "Plain" },
+  { kind: "tray", name: "Plain" },
+  { kind: "bakery", name: "Bakery lid" },
 ];
-
-/** A closure's icon; without one, the box with its rim open. */
-function ClosureIcon({ icon, size }: { icon?: TechniqueIconName; size: number }) {
-  if (icon) return <TechniqueIcon name={icon} size={size} fit />;
-  return (
-    <svg width={size} height={size} viewBox="3 4 16 16" fill="none" stroke="currentColor" strokeWidth={iconStroke(size, 16)} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M4 9 11 5.5 18 9 11 12.5ZM4 9v6L11 18.5 18 15V9M11 12.5v6" />
-    </svg>
-  );
-}
 
 const PALE = "#FBF0CF";
 const BUBBLE = "#F3DF9C";
@@ -78,9 +68,12 @@ export function ClosureBar({
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
           style={ground(open)}
-          className={`flex h-[34px] items-center gap-1.5 rounded-full px-3 max-sm:h-7 max-sm:px-2 max-sm:[&>svg:first-child]:size-6 ${bubble} ${open ? "bg-[#F3DF9C]" : ""}`}
+          className={`flex h-[34px] items-center gap-1.5 rounded-full px-2 max-sm:h-7 ${bubble} ${open ? "bg-[#F3DF9C]" : ""}`}
         >
-          <ClosureIcon icon={now?.icon} size={30} />
+          <Icon>
+            {/* The same whatever closes the end, which its menu marks: a flat box, its flap up. */}
+            <path d="M3.5 11.8 10.2 8.5 17 11.8 10.2 15.2ZM3.5 11.8v3L10.2 18.2 17 14.8v-3M10.2 15.2v3M10.2 8.5v3M10.2 8.5 11.8 3.2 18.6 6.5 17 11.8" />
+          </Icon>
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden>
             <path d="M3.5 6 8 10.5 12.5 6" stroke="currentColor" strokeWidth={iconStroke(14, 16)} strokeLinecap="round" strokeLinejoin="round" />
           </svg>
@@ -105,7 +98,7 @@ export function ClosureBar({
                 style={ground(closure === kind)}
                 className={`grid size-[60px] place-items-center rounded-[14px] ${bubble} ${closure === kind ? "bg-[#F3DF9C]" : ""}`}
               >
-                <ClosureIcon icon={icon} size={44} />
+                <TechniqueIcon name={icon} size={44} fit />
               </button>
             ))}
           </div>
@@ -115,7 +108,7 @@ export function ClosureBar({
         <>
           <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-[#D9B44A]/60 max-sm:mx-px max-sm:h-5" />
           <button type="button" aria-label="Turn closure" data-tip="Turn to the next side" onClick={onTurn} className={`grid size-[34px] shrink-0 place-items-center rounded-full max-sm:size-7 ${bubble}`}>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={iconStroke(22, 24)} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={iconStroke(18, 24)} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M20 12.5A8 8 0 1 1 12 4.5h3" />
               <path d="M12.5 2l2.5 2.5-2.5 2.5" />
             </svg>

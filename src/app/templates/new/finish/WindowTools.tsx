@@ -119,7 +119,7 @@ export function WindowHandles({ win, px, onDrag }: { win: Window; px: number; on
     <g
       role="button"
       aria-label={label}
-      data-tip={label}
+      data-tip={mode === "turn" ? `${label} · Ctrl for no snap` : label}
       transform={`translate(${cx} ${cy}) scale(${(r * scale) / HANDLE_PX})`}
       style={{ cursor: handleCursor(mode, win.rotate) }}
       onPointerDown={(e) => onDrag(e, mode)}

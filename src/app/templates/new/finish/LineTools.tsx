@@ -113,6 +113,7 @@ export function LineHandles({ line, px, onDrag }: { line: InnerLine; px: number;
           key={end}
           role="button"
           aria-label={end === "a" ? "Start of line" : "End of line"}
+          data-tip="Drag to turn · Ctrl for no snap"
           cx={line[end][0]}
           cy={line[end][1]}
           r={r}

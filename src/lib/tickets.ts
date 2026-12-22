@@ -16,7 +16,7 @@ const rect = (x: number, y: number, w: number, h: number): Vec2[] => [
 ];
 
 // The dispenser, shaped as a ticket machine: 7 cm wide, 5 deep, 8.5 tall. Its front goes straight up 3.4 cm, then a panel
-// leans back to a top 2.8 cm deep, over a straight back. Its front is on the base's far side, as the 3D view faces it.
+// leans back to a top 2.8 cm deep, over a straight back.
 const W = 70;
 const D = 50;
 const H = 85;
@@ -27,9 +27,13 @@ const RUN = D - TOP;
 const RISE = H - LOW;
 const PANEL = Math.hypot(RUN, RISE);
 const LEAN = (Math.atan2(RUN, RISE) * 180) / Math.PI;
-/** Down the flat net, from the back: back, top, panel, front, base, in one column; the sides either side of the back. */
-const Y = { top: H, panel: H + TOP, front: H + TOP + PANEL, base: H + TOP + PANEL + LOW };
-const FRONT: Vec2 = [D + W / 2, Y.front + LOW / 2];
+/** Down the flat net: the top and the panel over the front, whose foot is every wall's. */
+const Y = { panel: TOP, front: TOP + PANEL, foot: TOP + PANEL + LOW };
+/** Along the flat net, from the front: the right side, the back, the left side. */
+const X = { right: W, back: W + D, left: 2 * W + D };
+/** Where the ticket strips start, clear of the dispenser. */
+const STRIPS_X = 2 * (W + D) + 20;
+const FRONT: Vec2 = [W / 2, Y.front + LOW / 2];
 const onFront = (x: number, y: number): Vec2 => [FRONT[0] + x, FRONT[1] + y];
 const SLOT = { y: -LOW / 2 + 7, w: 40 };
 
@@ -57,37 +61,37 @@ function stripOutline(x: number, y: number): Vec2[] {
   return [[x, y], [x + TICKET.w, y], ...right, [x + TICKET.w, y + len], [x, y + len], ...left];
 }
 
+/** The flaps under the panel: slanting in so far at their low end that the right one clears the panel on the flat net. */
+const WING = { depth: 12, low: 30, high: 6 };
+
 function body(): { faces: Face[]; tabs: Tab[] } {
-  const x = D;
-  // A side: its back edge on the back, its foot on the floor, its front straight up, then leaning back to the top.
-  const side = (dir: -1 | 1): Vec2[] => {
-    const at = (depth: number, up: number): Vec2 => [dir < 0 ? x - depth : x + W + depth, up];
-    const ring = [at(D, 0), at(0, 0), at(0, H), at(TOP, H), at(D, LOW)];
-    // Clockwise on screen either side.
-    return dir < 0 ? ring : [at(0, 0), at(D, 0), at(D, LOW), at(TOP, H), at(0, H)];
-  };
+  const head = Y.foot - H;
+  const knee = Y.foot - LOW;
   return {
     faces: [
-      { id: "back", name: "Back", points: rect(x, 0, W, H), upright: 180 },
-      { id: "left", name: "Left", points: side(-1), upright: 180 },
-      { id: "right", name: "Right", points: side(1), upright: 180 },
-      // Folded up from the base in turn: the front square to it, the panel leaning back, the top level, the back down.
-      { id: "top", name: "Top", points: rect(x, Y.top, W, TOP), fold: 90 - LEAN },
-      { id: "panel", name: "Panel", points: rect(x, Y.panel, W, PANEL), fold: LEAN },
-      { id: "front", name: "Front", points: rect(x, Y.front, W, LOW) },
-      { id: "base", name: "Base", points: rect(x, Y.base, W, D) },
+      // The front goes on up into the panel leaning back and the top level; the sides and the back stand in a row beside it.
+      { id: "top", name: "Top", points: rect(0, 0, W, TOP), fold: 90 - LEAN },
+      { id: "panel", name: "Panel", points: rect(0, Y.panel, W, PANEL), fold: LEAN },
+      { id: "front", name: "Front", points: rect(0, Y.front, W, LOW) },
+      { id: "right", name: "Right", points: [[X.right, knee], [X.right + RUN, head], [X.back, head], [X.back, Y.foot], [X.right, Y.foot]] },
+      { id: "back", name: "Back", points: rect(X.back, head, W, H) },
+      { id: "left", name: "Left", points: [[X.left, head], [X.left + TOP, head], [X.left + D, knee], [X.left + D, Y.foot], [X.left, Y.foot]] },
     ],
     tabs: [
-      // The base onto the back's foot and the sides' feet; the front, panel and top onto the sides.
-      { face: "base", edge: 1 },
-      { face: "base", edge: 2, depth: 6 },
-      { face: "base", edge: 3 },
-      { face: "front", edge: 1 },
-      { face: "front", edge: 3 },
-      { face: "panel", edge: 1 },
-      { face: "panel", edge: 3 },
-      { face: "top", edge: 1 },
-      { face: "top", edge: 3 },
+      // The row closed round, glued to the front.
+      { face: "left", edge: 2 },
+      // A snap-lock below: the recess on the back, the tongue on the front, a hook on either side.
+      { face: "back", edge: 2, kind: "snap", part: "notch", across: D },
+      { face: "right", edge: 3, kind: "snap", part: "side", across: W, mirror: true },
+      { face: "left", edge: 3, kind: "snap", part: "side", across: W },
+      { face: "front", edge: 2, kind: "snap", part: "tongue", across: D },
+      // The top tucks in behind the back. Nothing holds it or the panel but that, so the whole front opens; the sides'
+      // flaps lie under both.
+      { face: "top", edge: 0, kind: "tuck" },
+      { face: "right", edge: 1, kind: "dust" },
+      { face: "left", edge: 0, kind: "dust", mirror: true },
+      { face: "right", edge: 0, kind: "dust", shape: "taper", depth: WING.depth, taper: [WING.low, WING.high] },
+      { face: "left", edge: 1, kind: "dust", shape: "taper", depth: WING.depth, taper: [WING.high, WING.low] },
     ],
   };
 }
@@ -97,13 +101,13 @@ function ticketDispenser(): NetTemplate {
   const strips: Face[] = Array.from({ length: STRIPS }, (_, i) => ({
     id: `tickets-${i + 1}`,
     name: `Tickets ${i + 1}`,
-    points: stripOutline(190 + i * (TICKET.w + 4), 0),
+    points: stripOutline(STRIPS_X + i * (TICKET.w + 4), 0),
     // Read along the strip, as a row of tickets.
     upright: 90,
   }));
   const perforations: InnerLine[] = strips.flatMap((s, i) =>
     Array.from({ length: PER_STRIP - 1 }, (_, k) => {
-      const [x, y] = [190 + i * (TICKET.w + 4), TICKET.h * (k + 1)];
+      const [x, y] = [STRIPS_X + i * (TICKET.w + 4), TICKET.h * (k + 1)];
       return { id: `${s.id}-tear-${k + 1}`, face: s.id, kind: "perforation" as const, a: [x + NOTCH + 0.5, y] as Vec2, b: [x + TICKET.w - NOTCH - 0.5, y] as Vec2 };
     }),
   );
@@ -111,12 +115,13 @@ function ticketDispenser(): NetTemplate {
     slug: "ticket-dispenser",
     name: "Ticket dispenser",
     blurb: "A little pink ticket machine, with strips of tear-off tickets.",
-    root: "base",
+    root: "front",
     faces: [...box.faces, ...strips],
     tabs: box.tabs,
     lines: [{ id: "slot", face: "front", kind: "slit", a: onFront(-SLOT.w / 2, SLOT.y), b: onFront(SLOT.w / 2, SLOT.y) }, ...perforations],
     pieces: [
-      { root: "base", name: "Dispenser" },
+      // It has no page to stand on: its front stands up from its foot.
+      { root: "front", name: "Dispenser", stands: [[0, Y.foot], [W, Y.foot]] },
       // Torn off and handed out, not kept on the machine: they show on the flat net and the print only.
       ...strips.map((s) => ({ root: s.id, name: s.name, flatOnly: true })),
     ],
@@ -227,7 +232,6 @@ export function ticketDispenserDesign(): Design {
     // The front: the slot in a dark bar, over a deeper pink panel.
     front: page(BODY, [shape("square", 0, 6, 44, 16, SHADE), shape("square", 0, SLOT.y, SLOT.w + 6, 4, SLATE, { radius: 2 })]),
     top: page(BODY),
-    base: page(BODY),
     back: page(BODY),
     left: page(BODY, [shape("heart", 0, 6, 9, 8.3, RED), shape("heart", -9, -4, 5, 4.6, WHITE), shape("heart", 8, -8, 6, 5.5, RED)]),
     right: page(BODY, [text("made with\nlove", 0, 2, 5, RED, "script")]),

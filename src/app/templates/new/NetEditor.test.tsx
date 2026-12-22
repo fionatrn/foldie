@@ -72,11 +72,32 @@ describe("building a template: an edge's length", () => {
     expect(screen.getByRole("textbox", { name: "Length in cm" })).toHaveValue("7,5");
     fireEvent.keyDown(field, { key: "Enter" });
     expect(edgeLength(kept(), one.root, 0)).toBeCloseTo(75);
-    expect(edgeLength(kept(), one.root, 2)).toBeCloseTo(75);
+    // The side across from it as it was.
+    expect(edgeLength(kept(), one.root, 2)).toBe(50);
     // Still picked, showing its new length.
     expect(screen.getByRole("textbox", { name: "Length in cm" })).toHaveValue("7,5");
     fireEvent.keyDown(window, { key: "z", ctrlKey: true });
     expect(edgeLength(kept(), one.root, 0)).toBe(50);
+  });
+
+  it("moves the end of the edge picked last, whichever other corner was picked since", () => {
+    const one = emptyCustomNet();
+    const [a, b, c] = one.pages[one.root].corners;
+    for (const [picks, moves] of [
+      [[b, a], a],
+      [[a, b], b],
+      [[b, a, c], a],
+    ] as const) {
+      start(one);
+      const { unmount } = render(<NetEditor />);
+      picks.forEach(pickCorner);
+      pickEdge(`${one.root}:0`);
+      fireEvent.keyDown(type("8"), { key: "Enter" });
+      expect(edgeLength(kept(), one.root, 0)).toBeCloseTo(80);
+      const moved = Object.keys(one.points).filter((k) => kept().points[k].some((v, i) => Math.abs(v - one.points[k][i]) > 0.01));
+      expect(moved).toEqual([moves]);
+      unmount();
+    }
   });
 
   it("lets what was typed go with Escape", () => {
@@ -577,6 +598,36 @@ describe("building a template: whole objects", () => {
     click(stage().querySelector("[data-flap]")!);
     fireEvent.click(within(yellow()!).getByRole("button", { name: "Closure: Snap-lock" }));
     expect(within(screen.getByRole("group", { name: "Closures" })).queryByRole("button", { name: "Snap-lock" })).toBeNull();
+  });
+
+  it("shows what closes the end as big as the bar's other icons", () => {
+    begin("Tuck box");
+    click(stage().querySelector(`[data-page="${kept().objects![0].id}-top"]`)!);
+    const icon = (bar: HTMLElement, name: RegExp) => {
+      const svg = within(bar).getByRole("button", { name }).querySelector("svg")!;
+      return [svg.getAttribute("width"), svg.getAttribute("viewBox"), svg.getAttribute("class")];
+    };
+    expect(icon(yellow()!, /^Closure: /)).toEqual(icon(boxBar()!, /^Delete top$/));
+  });
+
+  it("has one icon whatever closes the end, naming what does", () => {
+    start(cubeCustomNet());
+    render(<NetEditor />);
+    const drawn = () => within(yellow()!).getByRole("button", { name: /^Closure: / }).querySelector("path")!.getAttribute("d");
+    // The page it stands on, picked from the start: nothing there to turn.
+    expect(within(yellow()!).getByRole("button", { name: "Closure: Plain" })).toBeInTheDocument();
+    expect(within(yellow()!).queryByRole("button", { name: "Turn closure" })).toBeNull();
+    const icon = drawn();
+    click(screen.getAllByRole("button", { name: "Page 1" })[0]);
+    fireEvent.keyDown(window, { key: "Delete" });
+    click(screen.getAllByRole("button", { name: "Page 2" })[0]);
+    click(screen.getByRole("button", { name: "Open end" }));
+    expect(within(yellow()!).getByRole("button", { name: "Closure: none" })).toBeInTheDocument();
+    expect(drawn()).toBe(icon);
+    fireEvent.click(within(yellow()!).getByRole("button", { name: "Closure: none" }));
+    fireEvent.click(screen.getByRole("button", { name: "Gable with handle" }));
+    expect(within(yellow()!).getByRole("button", { name: "Closure: Gable with handle" })).toBeInTheDocument();
+    expect(drawn()).toBe(icon);
   });
 
   it("takes away what closes the end picked, by its bin or Delete, the box staying", () => {

@@ -8,6 +8,7 @@ import { arcMiddle, cornerRadii, radiusToward, settledRadius, SHARP } from "@/li
 import { depthOrder } from "@/lib/depthOrder";
 import { shapedPages } from "@/lib/edges";
 import { snapLengths } from "@/lib/lengths";
+import { freeHand, snapAngle } from "@/lib/snap";
 import { isFlap, liftLayers, withFlaps } from "@/lib/flaps";
 import { LINE } from "@/lib/line";
 import {
@@ -32,6 +33,7 @@ import { cssBox, cssPoint } from "@/lib/zoom";
 import { LARGEST, type Size } from "@/lib/cartons";
 import { axisOf, objectFrame, type CartonSide } from "@/lib/objects";
 import { standOpen, type Opening } from "@/lib/opening";
+import { hangsBelow, shadowOnTable } from "@/lib/shadow";
 import { LengthChip } from "./LengthChip";
 
 /** An open edge of a page, where a new page can grow. */
@@ -131,17 +133,12 @@ const DIAL = 0.6;
 const MEET_SNAP = 22;
 /** An angle as shown: whole degrees, or to a tenth where it settled between them. */
 const angleText = (deg: number) => String(Math.round(deg * 10) / 10);
-/** A dragged page settles on a multiple of SNAP_STEP degrees when it comes within SNAP of one. */
-const SNAP_STEP = 45;
-const SNAP = 4;
 /** A dragged edge goes straight out from itself unless pulled more than this many px sideways: going aslant takes a will. */
 const EDGE_SIDEWAYS = 24;
 /** A dragged corner settles on another within this many px of it. */
 const CORNER_SNAP = 10;
 /** The farthest (mm) a corner is from having both its edges whole or half cm long, but for very sharp or flat corners. */
 const HALF_CM_REACH = 4;
-/** Ctrl/⌘ or Alt held: a drag goes exactly where the pointer is, settling nowhere. */
-const freeHand = (e: { ctrlKey: boolean; metaKey: boolean; altKey: boolean }) => e.ctrlKey || e.metaKey || e.altKey;
 /** The table a loose piece stands on: the flat net's own plane. */
 const TABLE: Mat = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
 
@@ -168,13 +165,6 @@ const through = (h: Mat3, [x, y]: Vec2): Vec2 => {
   return [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w];
 };
 const FLIP_Y: Mat3 = [1, 0, 0, 0, -1, 0, 0, 0, 1];
-
-/** A fold angle settled on the nearest multiple of 45° when close to one. */
-export function snapFold(deg: number, free = false) {
-  if (free) return Math.round(deg);
-  const near = Math.round(deg / SNAP_STEP) * SNAP_STEP;
-  return Math.abs(deg - near) <= SNAP ? near : Math.round(deg);
-}
 
 /** A line a dragged corner can settle along, in mm on its page: another page's edge (a segment), one of its own edges carried on, or a grid line. */
 /** An edge of a page, in mm on that page: what a dragged corner has settled against, lit up while it stays there. */
@@ -300,6 +290,19 @@ const TABLE_REACH = 3;
 const TABLE_PX = 28;
 const TABLE_LINES = 60;
 const TABLE_SEGS = 14;
+/** The table's top, a shade darker than the page, and the shadow on it. */
+const TABLE_TOP = "#E6DDD0";
+/** The page's own colour (`appPage`), which the table's top goes over into at its rim. */
+const PAGE = "#F8F4EF";
+const SHADOW = "#4A3F35";
+/** Where the light throws a shadow, mm sideways for each mm of height: to the left as the view starts, as the pages are shaded. */
+const SHADOW_SLOPE: Vec2 = [-0.36, 0.32];
+/** The close shadow is of what stands within this much of the table; it and the thrown one are blurred so much. All in radii of the biggest piece. */
+const CONTACT_HEIGHT = 0.03;
+const CONTACT_BLUR = 0.025;
+const SHADOW_BLUR = 0.06;
+/** From this pitch (degrees) down to level the table's top and shadow go: from below they would show through it. */
+const TABLE_EDGE_ON = 8;
 
 /**
  * The shape being built, folded, in the middle of the page. Click a page to pick it, drag it to fold it
@@ -510,7 +513,7 @@ export function NetStage(props: Props) {
       // A double wall is a part of its wall, not of what closes the end over it.
       const double = flap && net.tabs.some((t) => t.kind === "wall" && t.face === on && t.edge === Number(at));
       const end = (!double && ends.find((e) => e.covers.includes(on) || (flap && e.edges.includes(`${on}:${at}`)))) || null;
-      return { face, m, pts, world, depth, front, light, label, end, holes, kind: flap ? ("flap" as const) : ("page" as const) };
+      return { face, m, outline, pts, world, depth, front, light, label, end, holes, kind: flap ? ("flap" as const) : ("page" as const) };
     });
   /** An end's corners in space, and on the drawing. */
   const ringOf = (end: End) => end.corners.map((k) => ({ world: apply(mul(cam, transforms.get(k.face)!), [k.at[0], k.at[1], 0]), at: project(transforms.get(k.face)!, k.at) }));
@@ -521,7 +524,7 @@ export function NetStage(props: Props) {
       const ring = ringOf(end);
       const face = { id: `open-${end.key}`, name: "Open end", points: [] as Vec2[] };
       const depth = ring.reduce((s, r) => s + r.at[2], 0) / ring.length;
-      return { face, m: TABLE, pts: ring.map((r) => r.at), world: ring.map((r) => r.world), depth, front: true, light: 1, label: [0, 0, 0] as Vec3, end, holes: [] as Vec2[][], kind: "open" as const };
+      return { face, m: TABLE, outline: [] as Vec2[], pts: ring.map((r) => r.at), world: ring.map((r) => r.world), depth, front: true, light: 1, label: [0, 0, 0] as Vec3, end, holes: [] as Vec2[][], kind: "open" as const };
     });
   const faces = [...pages, ...bare].sort((a, b) => a.depth - b.depth);
   // A page another goes through is drawn in parts, each in front of what it covers.
@@ -642,7 +645,7 @@ export function NetStage(props: Props) {
       const k = at(d);
       if (k < cost) [best, cost] = [d, k];
     }
-    return { deg: snapFold(best, free), meets: false };
+    return { deg: snapAngle(best, free), meets: false };
   };
 
   // ---- Two fingers on a touch screen: a pinch zooms about where they are, and moving them together moves the shape ----
@@ -1082,7 +1085,7 @@ export function NetStage(props: Props) {
       // It settles at the steps of its tilt against the table, not of how far this drag has turned it.
       const tilt = (d: number) => (Math.acos(Math.max(-1, Math.min(1, at(d).turned.pose[10]))) * 180) / Math.PI;
       const way = tilt(Math.min(180, best + 1)) >= tilt(Math.max(0, best - 1)) ? 1 : -1;
-      const deg = Math.max(0, Math.min(180, best + way * (snapFold(tilt(best), freeHand(e)) - tilt(best))));
+      const deg = Math.max(0, Math.min(180, best + way * (snapAngle(tilt(best), freeHand(e)) - tilt(best))));
       p.tip.deg = deg;
       const { turned } = at(deg);
       setDragging({ deg, at: target, meets: false, seams: new Set() });
@@ -1258,6 +1261,12 @@ export function NetStage(props: Props) {
             const [bx, by, bw, bh] = box;
             const [w, h] = [bw * Math.max(1, aspect), bh * Math.max(1, 1 / aspect)];
             const [cx, cy] = [bx + bw / 2, by + bh / 2];
+            const solid = pages.map(({ face, outline }) => {
+              const on = (ring: Vec2[]) => ring.map((p) => apply(transforms.get(face.id)!, [p[0], p[1], 0]));
+              return { outline: on(outline), holes: (net.windows ?? []).filter((q) => q.face === face.id).map((q) => on(windowOutline(q))) };
+            });
+            // While an open bottom hangs down from its box, there is no table for it to go through.
+            if (hangsBelow(solid.map((q) => q.outline))) return null;
             const reach = radius * TABLE_REACH;
             const [ox, oy] = [mid[0], mid[1]];
             // The finest step that shows at least TABLE_PX apart, and no more than TABLE_LINES lines each way.
@@ -1281,6 +1290,12 @@ export function NetStage(props: Props) {
                 }
               }
             }
+            /** The rim of the table's top, on the drawing. */
+            const rim = Array.from({ length: 72 }, (_, i) => project(TABLE, [ox + reach * Math.cos((i * Math.PI) / 36), oy + reach * Math.sin((i * Math.PI) / 36)]));
+            // Measured by a piece, not by all of them together: far apart, small ones keep a crisp shadow.
+            const size = Math.max(...allPieces.map((p) => sphere({ ...net, faces: net.faces.filter((f) => p.faces.includes(f.id)) }, shut).radius));
+            const shadow = (rings: Vec2[][]) => rings.map((ring) => `M${ring.map((p) => project(TABLE, p).slice(0, 2).join(",")).join("L")}Z`).join("");
+            const seen = Math.max(0, Math.min(1, view.pitch / TABLE_EDGE_ON));
             const editing = picked.length > 0 || (!!dragging && !("piece" in dragging) && !("pull" in dragging));
             return (
               <>
@@ -1299,8 +1314,32 @@ export function NetStage(props: Props) {
                   <mask id={`${clipKey}-stage-mask`} maskUnits="userSpaceOnUse" x={cx - w / 2} y={cy - h / 2} width={w} height={h}>
                     <rect x={cx - w / 2} y={cy - h / 2} width={w} height={h} fill={`url(#${clipKey}-stage)`} />
                   </mask>
+                  <radialGradient id={`${clipKey}-top`}>
+                    <stop offset="0.45" stopColor={TABLE_TOP} />
+                    <stop offset="1" stopColor={PAGE} />
+                  </radialGradient>
+                  {[CONTACT_BLUR, SHADOW_BLUR].map((blur) => (
+                    <filter key={blur} id={`${clipKey}-blur-${blur}`} filterUnits="userSpaceOnUse" x={cx - w / 2} y={cy - h / 2} width={w} height={h}>
+                      <feGaussianBlur stdDeviation={blur * size} />
+                    </filter>
+                  ))}
                 </defs>
+                {seen > 0 && (
+                  <g data-table mask={`url(#${clipKey}-stage-mask)`} pointerEvents="none" opacity={seen}>
+                    <polygon points={pts(rim)} fill={`url(#${clipKey}-top)`} />
+                    <path data-shadow d={shadow(shadowOnTable(solid, SHADOW_SLOPE))} fill={SHADOW} fillOpacity={0.2} filter={`url(#${clipKey}-blur-${SHADOW_BLUR})`} />
+                    <path
+                      d={shadow(shadowOnTable(solid, [0, 0], CONTACT_HEIGHT * size))}
+                      fill={SHADOW}
+                      stroke={SHADOW}
+                      strokeWidth={CONTACT_HEIGHT * size}
+                      opacity={0.3}
+                      filter={`url(#${clipKey}-blur-${CONTACT_BLUR})`}
+                    />
+                  </g>
+                )}
                 <g
+                  data-grid
                   mask={`url(#${clipKey}-stage-mask)`}
                   stroke="#6E6B67"
                   strokeWidth={line * 0.6}
@@ -1309,7 +1348,7 @@ export function NetStage(props: Props) {
                   opacity={editing ? 0.2 : 1}
                 >
                   {segs.map((g, i) => (
-                    <line key={i} x1={g.a[0]} y1={g.a[1]} x2={g.b[0]} y2={g.b[1]} strokeOpacity={0.2 * g.o} />
+                    <line key={i} x1={g.a[0]} y1={g.a[1]} x2={g.b[0]} y2={g.b[1]} strokeOpacity={0.32 * g.o} />
                   ))}
                 </g>
               </>

@@ -52,11 +52,11 @@ function onScreen([x, y]: [number, number]): [number, number] {
 }
 
 /** Press on `target` at `from`, move to `to` and let go, in the page's frame (mm). */
-function drag(target: Element, from: [number, number], to: [number, number]) {
+function drag(target: Element, from: [number, number], to: [number, number], keys = {}) {
   const [x0, y0] = onScreen(from);
   const [x1, y1] = onScreen(to);
   fireEvent.pointerDown(target, { clientX: x0, clientY: y0, pointerId: 1, button: 0 });
-  fireEvent.pointerMove(surface(), { clientX: x1, clientY: y1, pointerId: 1 });
+  fireEvent.pointerMove(surface(), { clientX: x1, clientY: y1, pointerId: 1, ...keys });
   fireEvent.pointerUp(surface(), { clientX: x1, clientY: y1, pointerId: 1 });
 }
 
@@ -253,6 +253,19 @@ describe("design page: picking and zooming", () => {
     expect(turn()).toBe(90);
   });
 
+  it("turns the net past a straight turn without settling with Ctrl, ⌘ or Alt held", () => {
+    renderOnLid();
+    flatten();
+    const dial = screen.getByRole("button", { name: "Turn" });
+    fireEvent.pointerDown(dial, { pointerId: 7, clientX: 100, clientY: 0, button: 0 });
+    for (const key of ["ctrlKey", "metaKey", "altKey"]) {
+      fireEvent.pointerMove(dial, { pointerId: 7, clientX: 245, clientY: 0, [key]: true }); // 87°
+      expect(turn()).toBe(87);
+      fireEvent.pointerMove(dial, { pointerId: 7, clientX: 245, clientY: 0 });
+      expect(turn()).toBe(90);
+    }
+  });
+
   it("turns the net with two fingers on a touch screen", () => {
     renderOnLid();
     flatten();
@@ -371,6 +384,21 @@ describe("design page: text on a page", () => {
     expect(y).toBeCloseTo(5.1);
   });
 
+  it("settles a turned text on a step of 45° nearby, but not with Ctrl, ⌘ or Alt held", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addText(user);
+    const at = (deg: number): [number, number] => [Math.sin((deg * Math.PI) / 180) * 30, -Math.cos((deg * Math.PI) / 180) * 30];
+    const pull = (keys = {}) => drag(within(surface()).getByRole("button", { name: "Turn text" }), [0, -10], at(43), keys);
+
+    pull();
+    expect(drawnText("your text")).toHaveAttribute("transform", "translate(0 0) rotate(45)");
+    for (const key of ["ctrlKey", "metaKey", "altKey"]) {
+      pull({ [key]: true });
+      expect(drawnText("your text")).toHaveAttribute("transform", "translate(0 0) rotate(43)");
+    }
+  });
+
   it("turns the text with the handle above it", async () => {
     const user = userEvent.setup();
     renderOnLid();
@@ -392,6 +420,24 @@ describe("design page: text on a page", () => {
     const [x, y] = drawnText("your text").getAttribute("transform")!.match(/-?[\d.]+/g)!.map(Number);
     expect(x).toBeCloseTo(6);
     expect(y).toBeCloseTo(-4);
+  });
+
+  it("settles a dragged text on the middle of its page, but not with Ctrl, ⌘ or Alt held", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addText(user);
+    const at = () => drawnText("your text").getAttribute("transform")!.match(/-?[\d.]+/g)!.map(Number);
+    const box = () => within(surface()).getByRole("button", { name: "Text: your text" });
+
+    drag(box(), [0, 0], [6, 0.3]);
+    expect(at()[0]).toBeCloseTo(6);
+    expect(at()[1]).toBe(0);
+    for (const key of ["ctrlKey", "metaKey", "altKey"]) {
+      drag(box(), [6, 0], [6, 0.3], { [key]: true });
+      expect(at()[1]).toBeCloseTo(0.3);
+      drag(box(), [6, 0.3], [6, 0.4]);
+      expect(at()[1]).toBe(0);
+    }
   });
 });
 

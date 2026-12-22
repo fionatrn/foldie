@@ -41,6 +41,7 @@ import { artFrame, type Face, type NetTemplate, type Vec2 } from "@/lib/net";
 import { labelOf } from "@/lib/labels";
 import { shapeOf } from "@/lib/shapes";
 import { stickerOf } from "@/lib/stickers";
+import { freeHand, MIDDLE_SNAP, snapMiddle } from "@/lib/snap";
 import type { Room } from "@/lib/room";
 import { ViewControls } from "./ViewControls";
 import { cssPoint } from "@/lib/zoom";
@@ -370,14 +371,21 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
     }
   };
 
+  /** `at` moved as far as the pointer went from `from` to `to`, settling on the middle of its page when near it. */
+  const movedTo = <T extends { x: number; y: number }>(at: T, from: Vec2, to: Vec2, free: boolean): T => {
+    // The page's frame has its middle at 0, 0.
+    const [x, y] = snapMiddle([at.x + to[0] - from[0], at.y + to[1] - from[1]], [0, 0], MIDDLE_SNAP / camRef.current.s, free);
+    return { ...at, x, y };
+  };
+
   const onPointerMove = (e: React.PointerEvent) => {
     const d = drag.current;
     if (d && "photo" in d) {
       const p = toFrame(e);
       const at = d.from;
       if (d.mode === "resize" && face) setPhotoDraft(resizePhoto(at, artFrame(face), d.grip, d.start, p));
-      else if (d.mode === "turn") setPhotoDraft(rotateText(at, p));
-      else setPhotoDraft({ ...at, x: at.x + p[0] - d.start[0], y: at.y + p[1] - d.start[1] });
+      else if (d.mode === "turn") setPhotoDraft(rotateText(at, p, freeHand(e)));
+      else setPhotoDraft(movedTo(at, d.start, p, freeHand(e)));
       return;
     }
     if (d) {
@@ -385,8 +393,8 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
       const el = d.from;
       if (d.mode === "resize") setDraft(resizeElement(el, d.grip, d.start, p));
       else if ((d.mode === "width" || d.mode === "height") && el.kind !== "text") setDraft(stretchElement(el, d.grip, p));
-      else if (d.mode === "turn") setDraft(rotateText(el, p));
-      else setDraft({ ...el, x: el.x + p[0] - d.start[0], y: el.y + p[1] - d.start[1] });
+      else if (d.mode === "turn") setDraft(rotateText(el, p, freeHand(e)));
+      else setDraft(movedTo(el, d.start, p, freeHand(e)));
       return;
     }
     const all = pointers.current;
@@ -588,7 +596,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
               glideTo(zoomAbout(c, c.s, nextQuarter(c.r), [w / 2, h / 2], w, h));
             }}
             onDialStart={() => (dialFrom.current = camRef.current.r)}
-            onDial={(dx) => turnTo(snapTurn(dialFrom.current + dx * DIAL))}
+            onDial={(dx, free) => turnTo(snapTurn(dialFrom.current + dx * DIAL, free))}
           />,
           controls,
         )}
@@ -683,7 +691,7 @@ function ElementBox({
             />
           ))}
           <line y1={-h / 2} y2={-h / 2 - handle * 2} stroke="#6A83A3" strokeWidth={LINE} vectorEffect="non-scaling-stroke" />
-          <Handle label={`Turn ${what}`} cx={0} cy={-h / 2 - handle * 3} r={handle} cursor={dragCursor("turn", turn)} onDrag={(e) => onDrag(e, "turn")}>
+          <Handle label={`Turn ${what}`} tip={`Turn ${what} · Ctrl for no snap`} cx={0} cy={-h / 2 - handle * 3} r={handle} cursor={dragCursor("turn", turn)} onDrag={(e) => onDrag(e, "turn")}>
             {/* A circling arrow, its head at the lower right: turn */}
             <g transform="rotate(-135)">
               <path d="M0 -4.5A4.5 4.5 0 1 1 -4.5 0" />
@@ -714,6 +722,7 @@ function ElementBox({
 
 function Handle({
   label,
+  tip = label,
   onDrag,
   cursor,
   cx,
@@ -722,6 +731,8 @@ function Handle({
   children,
 }: {
   label: string;
+  /** What its tooltip says; its label where left out. */
+  tip?: string;
   cx: number;
   cy: number;
   r: number;
@@ -734,7 +745,7 @@ function Handle({
     <g
       role="button"
       aria-label={label}
-      data-tip={label}
+      data-tip={tip}
       transform={`translate(${cx} ${cy}) scale(${r / HANDLE_PX})`}
       style={{ cursor }}
       onPointerDown={onDrag}

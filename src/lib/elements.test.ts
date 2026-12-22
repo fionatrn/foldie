@@ -130,6 +130,18 @@ describe("rotateText", () => {
     expect(rotateText(hello, [10 + Math.sin(Math.PI / 60) * 20, 5 - Math.cos(Math.PI / 60) * 20]).rotate).toBe(0);
   });
 
+  it("snaps to the steps of 45° between, too", () => {
+    // 42° right of straight up
+    const a = (42 * Math.PI) / 180;
+    expect(rotateText(hello, [10 + Math.sin(a) * 20, 5 - Math.cos(a) * 20]).rotate).toBe(45);
+  });
+
+  it("snaps nowhere when free", () => {
+    const at = (deg: number): [number, number] => [10 + Math.sin((deg * Math.PI) / 180) * 20, 5 - Math.cos((deg * Math.PI) / 180) * 20];
+    expect(rotateText(hello, at(3), true).rotate).toBe(3);
+    expect(rotateText(hello, at(42), true).rotate).toBe(42);
+  });
+
   it("turns in whole degrees", () => {
     // 30.4° right of straight up
     const a = (30.4 * Math.PI) / 180;

@@ -1,6 +1,6 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CUSTOM_NET_KEY } from "@/lib/design";
 import { loadSaved } from "@/lib/finish";
 import { setClosure } from "@/lib/closures";
@@ -20,6 +20,23 @@ globalThis.ResizeObserver ??= class {
 
 /** The cube's pages, in order: 1 top, 2 middle, 3, 4 down the column, 5 left, 6 right. */
 const page = (n: number) => screen.getByRole("button", { name: `Page ${n}` });
+
+/** jsdom does not place an SVG on the screen: here a px is a millimetre of the net. */
+const placeOnScreen = () => {
+  beforeEach(() => {
+    vi.stubGlobal("DOMPoint", class {
+      constructor(public x: number, public y: number) {}
+      matrixTransform() {
+        return this;
+      }
+    });
+    (SVGElement.prototype as SVGGraphicsElement).getScreenCTM = () => ({ inverse: () => null }) as unknown as DOMMatrix;
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete (SVGElement.prototype as Partial<SVGGraphicsElement>).getScreenCTM;
+  });
+};
 
 describe("windows on the finish screen", () => {
   beforeEach(() => {
@@ -107,6 +124,59 @@ describe("windows on the finish screen", () => {
     expect(Math.max(...xs)).toBeCloseTo(147, 1);
   });
 
+  describe("turned with the handle above it", () => {
+    placeOnScreen();
+
+    /** Pulls the turn handle to where it points `deg` clockwise from straight up; how far the window's frame is turned then. */
+    const turnTo = (deg: number, keys = {}) => {
+      const handle = screen.getByRole("button", { name: "Turn window" });
+      const placed = () => handle.parentElement!.getAttribute("transform")!.match(/-?[\d.]+/g)!.map(Number);
+      const [x, y] = placed();
+      const t = (deg * Math.PI) / 180;
+      fireEvent.pointerDown(handle, { button: 0, clientX: x, clientY: y - 20 });
+      fireEvent.pointerMove(window, { clientX: x + Math.sin(t) * 20, clientY: y - Math.cos(t) * 20, ...keys });
+      fireEvent.pointerUp(window);
+      return placed()[2];
+    };
+
+    it("settles on the steps of 45° nearby, and turns in whole degrees between them", async () => {
+      await withHeart();
+      expect(turnTo(42)).toBe(45);
+      expect(turnTo(93)).toBe(90);
+      expect(turnTo(30.4)).toBe(30);
+      expect(turnTo(-3)).toBe(0);
+    });
+
+    it.each(["ctrlKey", "metaKey", "altKey"])("settles nowhere with %s held", async (key) => {
+      await withHeart();
+      expect(turnTo(42, { [key]: true })).toBe(42);
+      expect(turnTo(3, { [key]: true })).toBe(3);
+    });
+  });
+
+  describe("dragged", () => {
+    placeOnScreen();
+
+    /** Drags the heart, from the middle of page 2 at (125, 125), by (dx, dy) mm; where its middle is then. */
+    const dragBy = (dx: number, dy: number, keys = {}) => {
+      fireEvent.pointerDown(windows()[0], { button: 0, clientX: 125, clientY: 125 });
+      fireEvent.pointerMove(window, { clientX: 125 + dx, clientY: 125 + dy, ...keys });
+      fireEvent.pointerUp(window);
+      return screen.getByRole("button", { name: "Turn window" }).parentElement!.getAttribute("transform")!.match(/-?[\d.]+/g)!.slice(0, 2).map(Number);
+    };
+
+    it("settles on the middle of its page, across and down each on its own", async () => {
+      await withHeart();
+      expect(dragBy(6, 1)).toEqual([131, 125]);
+      expect(dragBy(-5, -5)).toEqual([125, 120]);
+    });
+
+    it.each(["ctrlKey", "metaKey", "altKey"])("settles nowhere with %s held", async (key) => {
+      await withHeart();
+      expect(dragBy(6, 1, { [key]: true })).toEqual([131, 126]);
+    });
+  });
+
   it("saves the windows with the template", async () => {
     const user = await withHeart();
     await user.click(screen.getByRole("button", { name: "Save & design later" }));
@@ -166,6 +236,39 @@ describe("lines on the finish screen", () => {
     // The page ends at x 150; the line keeps 2 mm clear of it, and keeps its length.
     expect(Number(lines()[0].getAttribute("x2"))).toBeCloseTo(148, 1);
     expect(Number(lines()[0].getAttribute("x1"))).toBeCloseTo(123, 1);
+  });
+
+  describe("dragged", () => {
+    placeOnScreen();
+
+    /** Pulls `what`, from (x, y) by (dx, dy) mm; the ends of the slit then. It starts level across page 2, from (112.5, 125) to (137.5, 125). */
+    const pull = (what: Element, [x, y]: [number, number], dx: number, dy: number, keys = {}) => {
+      fireEvent.pointerDown(what, { button: 0, clientX: x, clientY: y });
+      fireEvent.pointerMove(window, { clientX: x + dx, clientY: y + dy, ...keys });
+      fireEvent.pointerUp(window);
+      return ["Start of line", "End of line"].map((name) => {
+        const end = screen.getByRole("button", { name });
+        return [Number(end.getAttribute("cx")), Number(end.getAttribute("cy"))];
+      });
+    };
+    const end = () => screen.getByRole("button", { name: "End of line" });
+
+    it("runs in a step of 45° when an end is pulled near one", async () => {
+      await withLine();
+      expect(pull(end(), [137.5, 125], 5, 1)).toEqual([[112.5, 125], [142.5, 125]]);
+      expect(pull(end(), [142.5, 125], 0, 10)).toEqual([[112.5, 125], [142.5, 135]]);
+    });
+
+    it("moved, settles its middle on the middle of its page", async () => {
+      await withLine();
+      expect(pull(lines()[0], [125, 125], 1, 10)).toEqual([[112.5, 135], [137.5, 135]]);
+    });
+
+    it.each(["ctrlKey", "metaKey", "altKey"])("settles nowhere with %s held", async (key) => {
+      await withLine();
+      expect(pull(end(), [137.5, 125], 5, 1, { [key]: true })).toEqual([[112.5, 125], [142.5, 126]]);
+      expect(pull(lines()[0], [125, 125], -2.5, 0.5, { [key]: true })).toEqual([[110, 125.5], [140, 126.5]]);
+    });
   });
 
   it("saves the lines with the template", async () => {
@@ -488,5 +591,133 @@ describe("a snap-lock bottom on the finish screen", () => {
     expect(container.querySelectorAll('[data-flap][data-kind="snap"]')).toHaveLength(4);
     await user.click(screen.getByRole("button", { name: "Save & design later" }));
     expect(loadSaved()[0].tabs.filter((t) => t.kind === "snap")).toHaveLength(4);
+  });
+});
+
+describe("undo on the finish screen", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem(CUSTOM_NET_KEY, JSON.stringify(cubeCustomNet()));
+  });
+
+  const windows = () => screen.queryAllByRole("button", { name: /^Window on page/ });
+  const undo = "{Control>}z{/Control}";
+
+  it("undoes the last change with Ctrl + Z, and the ones before with more", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<FinishTemplate />);
+    const flap = () => container.querySelector(`[data-flap="c2_4:2"]`);
+    await user.click(screen.getByRole("button", { name: "Page 4, edge 3" }));
+    await user.click(screen.getByRole("button", { name: "Add flap" }));
+    await user.click(page(2));
+    await user.click(screen.getByRole("button", { name: "Add window" }));
+    await user.keyboard(undo);
+    expect(windows()).toHaveLength(0);
+    expect(flap()).not.toBeNull();
+    await user.keyboard(undo);
+    expect(flap()).toBeNull();
+    // Nothing left to undo: the keys do nothing.
+    await user.keyboard(undo);
+    expect(page(6)).toBeInTheDocument();
+  });
+
+  it("brings an undone change back with Ctrl + Shift + Z or Ctrl + Y, until something else is changed", async () => {
+    const user = userEvent.setup();
+    render(<FinishTemplate />);
+    await user.click(page(2));
+    await user.click(screen.getByRole("button", { name: "Add window" }));
+    await user.keyboard(undo);
+    await user.keyboard("{Control>}{Shift>}z{/Shift}{/Control}");
+    expect(windows()).toHaveLength(1);
+    await user.keyboard(undo);
+    await user.keyboard("{Control>}y{/Control}");
+    expect(windows()).toHaveLength(1);
+    await user.keyboard(undo);
+    await user.click(screen.getByRole("button", { name: "Add line" }));
+    await user.keyboard("{Control>}y{/Control}");
+    expect(windows()).toHaveLength(0);
+  });
+
+  it("undoes a drag in one go, and the next drag on its own", async () => {
+    // The net's mm are the screen's pixels here.
+    const proto = SVGElement.prototype as unknown as { getScreenCTM?: unknown };
+    vi.stubGlobal("DOMPoint", class { constructor(public x: number, public y: number) {} matrixTransform() { return this; } });
+    proto.getScreenCTM = () => ({ inverse: () => null });
+    try {
+      const user = userEvent.setup();
+      render(<FinishTemplate />);
+      await user.click(page(2));
+      await user.click(screen.getByRole("button", { name: "Add window" }));
+      const shape = () => windows()[0].getAttribute("d");
+      const drag = (dx: number) => {
+        fireEvent.pointerDown(windows()[0], { clientX: 0, clientY: 0 });
+        fireEvent.pointerMove(window, { clientX: dx / 2, clientY: 0 });
+        fireEvent.pointerMove(window, { clientX: dx, clientY: 0 });
+        fireEvent.pointerUp(window);
+      };
+      const start = shape();
+      drag(6);
+      const between = shape();
+      expect(between).not.toBe(start);
+      drag(-10);
+      expect(shape()).not.toBe(between);
+      await user.keyboard(undo);
+      expect(shape()).toBe(between);
+      await user.keyboard(undo);
+      expect(shape()).toBe(start);
+      expect(windows()).toHaveLength(1);
+    } finally {
+      delete proto.getScreenCTM;
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("undoes a held arrow key in one go", async () => {
+    const user = userEvent.setup();
+    render(<FinishTemplate />);
+    await user.click(page(2));
+    await user.click(screen.getByRole("button", { name: "Add window" }));
+    const start = windows()[0].getAttribute("d");
+    await user.keyboard("{ArrowRight>4/}");
+    expect(windows()[0].getAttribute("d")).not.toBe(start);
+    await user.keyboard(undo);
+    expect(windows()[0].getAttribute("d")).toBe(start);
+  });
+
+  it("undoes a typed flap depth in one go", async () => {
+    const user = userEvent.setup();
+    render(<FinishTemplate />);
+    await user.click(screen.getByRole("button", { name: "Page 4, edge 3" }));
+    await user.click(screen.getByRole("button", { name: "Add flap" }));
+    const depth = () => screen.getByRole("spinbutton", { name: "Flap depth in mm" });
+    const before = (depth() as HTMLInputElement).value;
+    await user.clear(depth());
+    await user.type(depth(), "25");
+    await user.click(screen.getByRole("button", { name: "Page 4, edge 3" }));
+    expect(depth()).toHaveValue(25);
+    await user.keyboard(undo);
+    expect(depth()).toHaveValue(Number(before));
+  });
+
+  it("skips what changed nothing: a window pushed on against the page's margin", async () => {
+    const user = userEvent.setup();
+    render(<FinishTemplate />);
+    await user.click(page(2));
+    await user.click(screen.getByRole("button", { name: "Add window" }));
+    const start = windows()[0].getAttribute("d");
+    await user.keyboard("{Shift>}{ArrowRight>9/}{/Shift}");
+    await user.keyboard("{Shift>}{ArrowRight}{ArrowRight}{/Shift}");
+    await user.keyboard(undo);
+    expect(windows()[0].getAttribute("d")).toBe(start);
+  });
+
+  it("lets go of a window that undoing took away", async () => {
+    const user = userEvent.setup();
+    render(<FinishTemplate />);
+    await user.click(page(2));
+    await user.click(screen.getByRole("button", { name: "Add window" }));
+    await user.keyboard(undo);
+    await user.keyboard("{Control>}y{/Control}");
+    expect(windows()[0]).toHaveAttribute("aria-pressed", "false");
   });
 });
