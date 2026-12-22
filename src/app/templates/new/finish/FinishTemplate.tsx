@@ -22,7 +22,8 @@ import { AddWindowIcon, WindowBar, WindowHandles, type WindowDrag } from "./Wind
 import { AddFlapButton, EdgeBar, FlapBar, type FlapChoice } from "./EdgeTools";
 import { AddLineIcon, KIND_NAME, LineBar, LineHandles, type LineDrag } from "./LineTools";
 import { shapedPages, type EdgeProfile, type EdgeShape } from "@/lib/edges";
-import { lockSlots, slotOutline } from "@/lib/flaps";
+import { slotOutline, withLocks } from "@/lib/flaps";
+import { halfMoonLock } from "@/lib/moons";
 import { keepOn, LINE_STYLE, moveOn, newLine, type InnerLine } from "@/lib/lines";
 
 const INK = "#3A3836";
@@ -94,8 +95,7 @@ function Finish({ net }: { net: CustomNet }) {
   const stage = useRef<SVGSVGElement>(null);
 
   const cuts = innerCuts(shapeOnly);
-  const finished: NetTemplate = { ...shapeOnly, tabs, slots: slotsOf(cuts, sides), windows, lines, profiles };
-  const template = { ...finished, locks: lockSlots(finished) };
+  const template = withLocks<NetTemplate>({ ...shapeOnly, tabs, slots: slotsOf(cuts, sides), windows, lines, profiles });
   const shaped = shapedPages(template);
   const edges = classifyEdges(template);
   const faces = new Map(template.faces.map((f) => [f.id, f]));
@@ -131,11 +131,14 @@ function Finish({ net }: { net: CustomNet }) {
       }),
     );
   const toggleTab = (face: string, edge: number) =>
-    setTabs((ts) => (ts.some((t) => t.face === face && t.edge === edge) ? ts.filter((t) => !(t.face === face && t.edge === edge)) : [...ts, { face, edge }]));
+    setFlap(face, edge, template.tabs.some((t) => t.face === face && t.edge === edge) ? "none" : "glue");
+  /** Whether edge `edge` of page `face` has a half-moon lock: cut like any free edge, the lock just inside it. */
+  const isMoon = (face: string, edge: number) => template.tabs.some((t) => t.kind === "moon" && t.face === face && t.edge === edge);
 
   /** Keeps the template among the user's own; hands back its slug, or null where storage is full. */
   const save = () => {
-    const kept = keepCustomNet(net, { tabs, sides, windows, lines, profiles });
+    // The template's tabs: a lock that no longer lies on another page is not kept.
+    const kept = keepCustomNet(net, { tabs: template.tabs, sides, windows, lines, profiles });
     if (!kept) {
       setToast("No room left to save it in this browser");
       window.setTimeout(() => setToast(null), 2600);
@@ -442,7 +445,7 @@ function Finish({ net }: { net: CustomNet }) {
                   const k = edgeKey(e.face, e.edge);
                   const on = hover === k;
                   const has = e.kind === "tab";
-                  if (!has && !on) return null;
+                  if (!has && (!on || isMoon(e.face, e.edge))) return null;
                   const pieces = has ? flapPolygons(faces.get(e.face)!, tabOf(template, e), e.a, e.b) : [tabPolygon(faces.get(e.face)!, e.a, e.b)];
                   return (
                     <g
@@ -568,6 +571,7 @@ function Finish({ net }: { net: CustomNet }) {
                   const on = hover === k;
                   const has = e.kind === "tab";
                   const xy = { x1: e.a[0], y1: e.a[1], x2: e.b[0], y2: e.b[1] };
+                  const moon = isMoon(e.face, e.edge);
                   const tab = on ? (has ? flapPolygons(faces.get(e.face)!, tabOf(template, e), e.a, e.b)[0] : tabPolygon(faces.get(e.face)!, e.a, e.b)) : null;
                   const flip = () => toggleTab(e.face, e.edge);
                   const choose = () => pickEdge(e.face, e.edge);
@@ -579,7 +583,7 @@ function Finish({ net }: { net: CustomNet }) {
                       data-edge={`${e.face}:${e.edge}`}
                       data-profile={has ? undefined : profileOf(e.face, e.edge)}
                       aria-pressed={chosen}
-                      {...live(k, `Page ${pageNo(e.face)}, edge ${e.edge + 1}`, choose, has ? flip : undefined)}
+                      {...live(k, `Page ${pageNo(e.face)}, edge ${e.edge + 1}`, choose, has || moon ? flip : undefined)}
                       onPointerDown={choose}
                     >
                       {tab &&
@@ -587,6 +591,8 @@ function Finish({ net }: { net: CustomNet }) {
                           k,
                           has
                             ? knob(centroid(tab), BIN, "Delete flap", flip, "delete")
+                            : moon
+                            ? knob(centroid(tab), BIN, "Delete lock", flip, "delete")
                             : // Added, the edge is picked too: its bar offers the other flaps and the depth.
                               knob(centroid(tab), PLUS, "Add flap", () => (flip(), choose()), "add"),
                         )}
@@ -674,7 +680,15 @@ function Finish({ net }: { net: CustomNet }) {
                 });
               })}
 
-              {/* Slots for lock tabs, where each comes to rest: cut, as slits are. */}
+              {/* Half-moons where a half-moon lock's slit lands: cut along the curve, folded along the straight side. */}
+              {template.moons.map((m, i) => (
+                <g key={`moon-${i}`} className="pointer-events-none">
+                  <line x1={m.a[0]} y1={m.a[1]} x2={m.b[0]} y2={m.b[1]} stroke={DUSK} strokeDasharray="5 4" strokeLinecap="round" {...line} />
+                  <polyline data-moon={m.face} points={pts(m.curve)} fill="none" stroke={INK} strokeLinejoin="round" strokeLinecap="round" {...line} />
+                </g>
+              ))}
+
+              {/* Slots for lock tabs, where each comes to rest, and slits for half-moons: cut, as slits are. */}
               {template.locks.map((l, i) => (
                 <polygon key={`lock-${i}`} data-lock={l.face} points={pts(slotOutline(l))} fill="#F8F4EF" stroke={INK} strokeLinejoin="round" className="pointer-events-none" {...line} />
               ))}
@@ -696,7 +710,7 @@ function Finish({ net }: { net: CustomNet }) {
                     const edge = Number(n);
                     const at = edges.find((e) => e.face === f && e.edge === edge);
                     if (!at) return null;
-                    const tab = at.kind === "tab" ? tabOf(template, at) : null;
+                    const tab = template.tabs.find((t) => t.face === f && t.edge === edge);
                     const len = Math.hypot(at.b[0] - at.a[0], at.b[1] - at.a[1]);
                     return tab ? (
                       <FlapBar
@@ -706,6 +720,7 @@ function Finish({ net }: { net: CustomNet }) {
                         onDepth={(mm) => changeTab(f, edge, { depth: mm })}
                         onMirror={() => changeTab(f, edge, tab.mirror ? { mirror: undefined } : { mirror: true })}
                         lock={tab.lock}
+                        moon={!!halfMoonLock(template, tab)}
                         onLock={() => changeTab(f, edge, tab.lock ? { lock: undefined } : { lock: true })}
                         onDelete={() => setFlap(f, edge, "none")}
                       />

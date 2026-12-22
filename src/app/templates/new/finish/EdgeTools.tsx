@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { deleteHover, panel } from "@/components/appStyles";
+import { TechniqueIcon } from "@/components/TechniqueIcon";
 import { iconStroke } from "@/lib/line";
 import { EDGE_PROFILES, type EdgeProfile } from "@/lib/edges";
 
@@ -89,14 +90,14 @@ export function EdgeBar({ profile, cut, onProfile, children }: { profile: EdgePr
   );
 }
 
-/** The flaps an outer edge can carry. */
-export const FLAP_KINDS = ["glue", "tuck", "dust", "lock", "wall"] as const;
+/** What an outer edge can carry, the half-moon lock only where its page lies on another. */
+export const FLAP_KINDS = ["glue", "tuck", "dust", "lock", "wall", "moon"] as const;
 export type FlapChoice = (typeof FLAP_KINDS)[number];
 
-export const FLAP_NAME: Record<FlapChoice, string> = { glue: "Glue tab", tuck: "Tuck flap", dust: "Dust flap", lock: "Lock tab", wall: "Double wall" };
+export const FLAP_NAME: Record<FlapChoice, string> = { glue: "Glue tab", tuck: "Tuck flap", dust: "Dust flap", lock: "Lock tab", wall: "Double wall", moon: "Half-moon lock" };
 
 /** Each flap standing off the top of a small page. */
-const FLAP_ICONS: Record<FlapChoice, string> = {
+const FLAP_ICONS: Record<Exclude<FlapChoice, "moon">, string> = {
   glue: "M4 10H18V18H4ZM6 10L7.5 6H14.5L16 10",
   tuck: "M4 10H18V18H4ZM4.5 10V6.5Q4.5 3.5 8 3.5H14Q17.5 3.5 17.5 6.5V10",
   dust: "M4 10H18V18H4ZM4 10L5.5 5.5Q5.8 4.5 6.8 4.5H10L12.5 10",
@@ -105,6 +106,7 @@ const FLAP_ICONS: Record<FlapChoice, string> = {
 };
 
 export function FlapIcon({ flap, size = 22 }: { flap: FlapChoice; size?: number }) {
+  if (flap === "moon") return <TechniqueIcon name="halfMoonLock" size={size} />;
   return (
     <svg width={size} height={size} viewBox="0 0 22 22" fill="none" aria-hidden>
       <path d={FLAP_ICONS[flap]} stroke="currentColor" strokeWidth={iconStroke(size, 22)} strokeLinejoin="round" strokeLinecap="round" />
@@ -137,6 +139,7 @@ export function FlapBar({
   onMirror,
   lock,
   onLock,
+  moon,
   onDelete,
 }: {
   flap: FlapChoice;
@@ -148,6 +151,8 @@ export function FlapBar({
   /** Whether a double wall has lock tabs on its far edge; turned on and off. */
   lock?: boolean;
   onLock?: () => void;
+  /** Whether a half-moon lock can go here: the edge lies on another page once folded. */
+  moon?: boolean;
   onDelete: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -177,7 +182,7 @@ export function FlapBar({
         </button>
         {open && (
           <div role="group" aria-label="Flap kinds" className={`${panel} absolute left-0 top-full z-20 mt-2 flex w-max gap-2 p-3.5 motion-safe:animate-[pop_160ms_ease-out] origin-top-left`}>
-            {FLAP_KINDS.map((f) => (
+            {FLAP_KINDS.filter((f) => f !== "moon" || moon).map((f) => (
               <button
                 key={f}
                 type="button"
@@ -198,7 +203,7 @@ export function FlapBar({
           </div>
         )}
       </div>
-      <DepthInput depth={depth} onDepth={onDepth} />
+      {flap !== "moon" && <DepthInput depth={depth} onDepth={onDepth} />}
       {flap === "dust" && (
         <button type="button" aria-label="Mirror flap" data-tip="Mirror flap" onClick={onMirror} className={round}>
           <svg width="24" height="24" viewBox="0 0 22 22" fill="none" aria-hidden>

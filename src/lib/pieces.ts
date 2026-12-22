@@ -38,6 +38,7 @@ export function pieceNet(net: NetTemplate, root: string): NetTemplate {
     lines: own(net.lines),
     profiles: own(net.profiles),
     locks: own(net.locks),
+    moons: own(net.moons),
     pieces: undefined,
   };
 }
@@ -57,6 +58,7 @@ export function inView(net: NetTemplate, progress: number): NetTemplate {
     lines: kept(net.lines),
     profiles: kept(net.profiles),
     locks: kept(net.locks),
+    moons: kept(net.moons),
     pieces: net.pieces?.filter((p) => !flat.has(p.root)),
   };
 }

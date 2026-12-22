@@ -18,7 +18,9 @@ const BACK = 179;
  */
 export function withWallGaps(net: NetTemplate, gap?: number): NetTemplate {
   const tree = foldTree(net);
-  const backs = net.faces.filter((f) => (f.fold ?? 90) >= BACK && tree.get(f.id));
+  // Held together by a half-moon lock, the two lie on each other.
+  const locked = new Set(net.moons?.flatMap((m) => [m.lid, m.face]));
+  const backs = net.faces.filter((f) => (f.fold ?? 90) >= BACK && tree.get(f.id) && !locked.has(f.id));
   if (!backs.length) return net;
   const shift = new Map<string, Vec2>();
   const rims: NetTemplate["faces"] = [];
