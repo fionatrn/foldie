@@ -9,35 +9,31 @@ import { iconStroke } from "@/lib/line";
 
 /** What closes an end, as the bar shows it: "open" is nothing at all, as once it is taken away. */
 export type EndKind = ClosureKind | TopKind | BottomKind;
-/** `small`: its icon as the bar has it, drawn simply on the grid the bars' other icons have, a box from the front. */
-type Choice = { kind: EndKind; name: string; icon: TechniqueIconName; small: string };
+type Choice = { kind: EndKind; name: string; icon: TechniqueIconName };
 /** What a top can be closed with: each shown as the box of that kind is in the add menu. */
 export const TOPS: Choice[] = [
-  { kind: "tuck", name: "Tuck flap", icon: "tuckFlapBox", small: "M4.5 10h13v7.5h-13ZM4.5 10l2-5.5h9l2 5.5" },
-  { kind: "tuck-notch", name: "Tuck flap notch", icon: "tuckFlapNotchBox", small: "M4.5 10h13v7.5h-13ZM4.5 10l2-5.5h9l2 5.5M8.7 10a2.3 2.3 0 0 0 4.6 0" },
-  { kind: "gable", name: "Gable with handle", icon: "gableBox", small: "M3.5 9h15v8.5h-15ZM7 9V6a1.5 1.5 0 0 1 1.5-1.5h5A1.5 1.5 0 0 1 15 6v3" },
-  { kind: "mailer", name: "Mailer lid", icon: "mailerBox", small: "M4.5 12.5h13v5h-13ZM4.5 12.5l-1-8h15l-1 8" },
+  { kind: "tuck", name: "Tuck flap", icon: "tuckFlapBox" },
+  { kind: "tuck-notch", name: "Tuck flap notch", icon: "tuckFlapNotchBox" },
+  { kind: "gable", name: "Gable with handle", icon: "gableBox" },
+  { kind: "mailer", name: "Mailer lid", icon: "mailerBox" },
 ];
-const SNAP: Choice = { kind: "snap", name: "Snap-lock", icon: "snapLockBottom", small: "M4.5 4.5h13v6h-13ZM4.5 10.5v7h4v-4h5v4h4v-7" };
+const SNAP: Choice = { kind: "snap", name: "Snap-lock", icon: "snapLockBottom" };
 /** And a bottom, all of them pointing down. */
 export const BOTTOMS: Choice[] = [
   SNAP,
-  { kind: "tuck", name: "Tuck bottom", icon: "tuckDown", small: "M4.5 12h13V4.5h-13ZM4.5 12l2 5.5h9l2-5.5" },
-  { kind: "tuck-notch", name: "Tuck bottom notch", icon: "tuckNotchDown", small: "M4.5 12h13V4.5h-13ZM4.5 12l2 5.5h9l2-5.5M8.7 12a2.3 2.3 0 0 1 4.6 0" },
+  { kind: "tuck", name: "Tuck bottom", icon: "tuckDown" },
+  { kind: "tuck-notch", name: "Tuck bottom notch", icon: "tuckNotchDown" },
 ];
 /** An end of a box lying on its side can become either. */
 export const SIDES: Choice[] = [SNAP, ...TOPS];
 
-/** What an end can have without it being a choice there: what some objects come with, and a snap-lock kept on a top. */
-const AS_KEPT: Choice[] = [
+/** What an end can have without it being a choice there: a plain page, what some objects come with, and a snap-lock kept on a top. */
+const AS_KEPT: Omit<Choice, "icon">[] = [
   SNAP,
-  { kind: "plain", name: "Plain", icon: "blankPage", small: "M4.5 4.5h13v13h-13Z" },
-  { kind: "tray", name: "Plain", icon: "blankPage", small: "M4.5 4.5h13v13h-13Z" },
-  { kind: "bakery", name: "Bakery lid", icon: "bakeryBox", small: "M4.5 12.5h13v5h-13ZM4.5 12.5l-1-8h15l-1 8" },
+  { kind: "plain", name: "Plain" },
+  { kind: "tray", name: "Plain" },
+  { kind: "bakery", name: "Bakery lid" },
 ];
-
-/** Nothing on it: the box with its rim open. */
-const OPEN = "M4.5 5v12.5h13V5";
 
 const PALE = "#FBF0CF";
 const BUBBLE = "#F3DF9C";
@@ -72,10 +68,11 @@ export function ClosureBar({
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
           style={ground(open)}
-          className={`flex h-[34px] items-center gap-1.5 rounded-full px-2 max-sm:h-7 max-sm:px-2 ${bubble} ${open ? "bg-[#F3DF9C]" : ""}`}
+          className={`flex h-[34px] items-center gap-1.5 rounded-full px-2 max-sm:h-7 ${bubble} ${open ? "bg-[#F3DF9C]" : ""}`}
         >
           <Icon>
-            <path d={now?.small ?? OPEN} />
+            {/* The same whatever closes the end, which its menu marks: a box you see into. */}
+            <path d="M4 9 11 5.5 18 9 11 12.5ZM4 9v6L11 18.5 18 15V9M11 12.5v6M11 5.5v3.8" />
           </Icon>
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden>
             <path d="M3.5 6 8 10.5 12.5 6" stroke="currentColor" strokeWidth={iconStroke(14, 16)} strokeLinecap="round" strokeLinejoin="round" />
