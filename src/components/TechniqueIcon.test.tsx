@@ -14,6 +14,20 @@ describe("TechniqueIcon", () => {
     }
   });
 
+  it("fills its square when asked to, a wide box as big as a tall one, the line as fine as ever", () => {
+    // How much of the square, in shares of its side, the drawing's longer way takes up.
+    const share = (name: (typeof TECHNIQUE_ICONS)[number]) => {
+      const { container } = render(<TechniqueIcon name={name} size={56} fit />);
+      const svg = container.querySelector("svg")!;
+      const side = Number(svg.getAttribute("viewBox")!.split(" ")[2]);
+      expect(Number(svg.getAttribute("stroke-width")) * (56 / side)).toBeCloseTo(ICON_LINE);
+      return side;
+    };
+    // The gable box is 72.72 wide on its grid, the tuck box 87.06 high: each with a line's width of room.
+    expect(share("gableBox")).toBeCloseTo((72.72 * 56) / (56 - ICON_LINE), 0);
+    expect(share("tuckFlapBox")).toBeCloseTo((87.06 * 56) / (56 - ICON_LINE), 0);
+  });
+
   it("fills the faces with the ground it sits on, so they hide the lines behind them", () => {
     const { container } = render(<TechniqueIcon name="tuckFlap" />);
     const faces = container.querySelectorAll('path[fill="var(--icon-ground, #fff)"]');

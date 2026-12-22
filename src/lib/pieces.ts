@@ -1,6 +1,6 @@
 // Nets of more than one piece: each piece is cut out on its own and folded around its own root page.
 
-import { apply, centroid, classifyEdges, foldTransforms, foldTree, IDENTITY, mul, translation, type Mat, type NetTemplate, type Vec2, type Vec3 } from "./net";
+import { apply, centroid, classifyEdges, foldTransforms, foldTree, IDENTITY, mul, netBounds, translation, type Mat, type NetTemplate, type Vec2, type Vec3 } from "./net";
 import { customToTemplate, newId, type CustomNet } from "./templates";
 
 export type Piece = { root: string; name: string; faces: string[] };
@@ -38,6 +38,7 @@ export function pieceNet(net: NetTemplate, root: string): NetTemplate {
     lines: own(net.lines),
     profiles: own(net.profiles),
     locks: own(net.locks),
+    moons: own(net.moons),
     pieces: undefined,
   };
 }
@@ -57,6 +58,7 @@ export function inView(net: NetTemplate, progress: number): NetTemplate {
     lines: kept(net.lines),
     profiles: kept(net.profiles),
     locks: kept(net.locks),
+    moons: kept(net.moons),
     pieces: net.pieces?.filter((p) => !flat.has(p.root)),
   };
 }
@@ -64,14 +66,14 @@ export function inView(net: NetTemplate, progress: number): NetTemplate {
 /** Room (mm) between a custom net and a piece added beside it. */
 const BESIDE = 20;
 
-/** A custom net with a new piece: one square page, as big as the net's first page is wide, to the right of everything. */
+/** A custom net with a new piece: one square page, as big as the net's first page is wide, to the right of everything, flaps too. */
 export function addPiece(net: CustomNet): { net: CustomNet; id: string } {
   const all = Object.values(net.points);
-  const right = Math.max(...all.map((p) => p[0]));
+  const right = netBounds(customToTemplate(net)).maxX;
   const top = Math.min(...all.map((p) => p[1]));
   const first = Object.values(net.pages)[0]?.corners.map((c) => net.points[c]) ?? [];
   const size = first.length ? Math.round(Math.max(...first.map((p) => p[0])) - Math.min(...first.map((p) => p[0]))) || 50 : 50;
-  const x = right + BESIDE;
+  const x = Math.ceil(right) + BESIDE;
   const square: Vec2[] = [
     [x, top],
     [x + size, top],
@@ -122,7 +124,7 @@ export function placed(net: NetTemplate): Map<string, Mat> {
 }
 
 /** Where every page of `net` is folded, each piece where it was put in the editor: a glued-on one where its page is. */
-function posed(net: NetTemplate): Map<string, Mat> {
+export function posed(net: NetTemplate): Map<string, Mat> {
   const folded = foldTransforms(net, 1);
   const pieces = netPieces(net);
   const poseOf = (root: string, seen = new Set<string>()): Mat => {
@@ -160,18 +162,40 @@ export function foldAbout(net: CustomNet, page: string, neighbour: string): Cust
   const piece = netPieces(t).find((p) => p.faces.includes(page));
   const link = foldTree(t).get(neighbour);
   if (!piece || piece.root !== page || !link || link.parent !== page) return net;
-  // The neighbour stays where it is now; the page folds back towards it as far as the neighbour was folded from it.
+  // The neighbour stays where it is now.
   const now = posed(t).get(neighbour)!;
   const poses = Object.fromEntries(Object.entries(net.poses ?? {}).filter(([id]) => id !== page));
-  return {
+  const next: CustomNet = {
     ...net,
     root: net.root === page ? neighbour : net.root,
-    pages: {
-      ...net.pages,
-      [page]: { ...net.pages[page], fold: net.pages[neighbour].fold },
-    },
     poses: { ...poses, [neighbour]: now },
+    ...(net.stands && { stands: Object.fromEntries(Object.entries(net.stands).filter(([id]) => id !== page)) }),
   };
+  return keepFolds(net, next);
+}
+
+/**
+ * `next`, made from `net` by folding it round other pages or taking some away, every page of it standing as it did: one that
+ * hangs on another page now folds as far as the two stand to each other.
+ */
+export function keepFolds(net: CustomNet, next: CustomNet): CustomNet {
+  const [t, n] = [customToTemplate(net), customToTemplate(next)];
+  const [was, is] = [foldTree(t), foldTree(n)];
+  const world = foldTransforms(t, 1);
+  const pages = { ...next.pages };
+  for (const [id, link] of is) {
+    const [parent, child] = [link && world.get(link.parent), world.get(id)];
+    if (!link || !parent || !child || was.get(id)?.parent === link.parent) continue;
+    // The child's printed side as its parent has it: how far that turns about the fold, away from the parent's.
+    const seen = [0, 1, 2].map((k) => parent[k] * child[2] + parent[4 + k] * child[6] + parent[8 + k] * child[10]);
+    const len = Math.hypot(link.b[0] - link.a[0], link.b[1] - link.a[1]);
+    const u: Vec2 = [(link.b[0] - link.a[0]) / len, (link.b[1] - link.a[1]) / len];
+    const c = centroid(n.faces.find((f) => f.id === id)!.points);
+    const sign = u[0] * (c[1] - link.a[1]) - u[1] * (c[0] - link.a[0]) > 0 ? -1 : 1;
+    const deg = (sign * Math.atan2(u[1] * seen[0] - u[0] * seen[1], seen[2]) * 180) / Math.PI;
+    pages[id] = { ...pages[id], fold: Math.round((deg < -179.999 ? 180 : deg) * 1000) / 1000 };
+  }
+  return { ...next, pages };
 }
 
 /**

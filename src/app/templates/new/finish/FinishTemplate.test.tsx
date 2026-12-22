@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CUSTOM_NET_KEY } from "@/lib/design";
 import { loadSaved } from "@/lib/finish";
+import { setClosure } from "@/lib/closures";
+import { sleeve } from "@/lib/testNets";
 import { cubeCustomNet } from "@/lib/templates";
 import { FinishTemplate } from "./FinishTemplate";
 
@@ -390,5 +392,101 @@ describe("double walls on the finish screen", () => {
     expect(container.querySelectorAll(`[data-lock="base"]`)).toHaveLength(2);
     await user.click(screen.getByRole("button", { name: "Save & design later" }));
     expect(loadSaved()[0].tabs).toContainEqual({ face: "front", edge: 2, kind: "wall", lock: true });
+  });
+});
+
+describe("half-moon locks on the finish screen", () => {
+  /** A box in a strip, with a page (5) off its lid (4) that folds down over its front (1): that page's free edge is its edge 3. */
+  const box = {
+    name: "Box",
+    root: "base",
+    points: { a: [0, 0], b: [50, 0], c: [0, 50], d: [50, 50], e: [0, 100], f: [50, 100], g: [0, 150], h: [50, 150], i: [0, 200], j: [50, 200], k: [0, 230], l: [50, 230] },
+    pages: {
+      front: { corners: ["a", "b", "d", "c"], fold: 90 },
+      base: { corners: ["c", "d", "f", "e"], fold: 0 },
+      back: { corners: ["e", "f", "h", "g"], fold: 90 },
+      lid: { corners: ["g", "h", "j", "i"], fold: 90 },
+      over: { corners: ["i", "j", "l", "k"], fold: 90 },
+    },
+  };
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem(CUSTOM_NET_KEY, JSON.stringify(box));
+  });
+  const flapBar = () => screen.getByRole("toolbar", { name: "Flap" });
+  /** The flap menu of edge `edge` of page `n`, open. */
+  const menu = async (n: number, edge: number) => {
+    const user = userEvent.setup();
+    const view = render(<FinishTemplate />);
+    await user.click(screen.getByRole("button", { name: `Page ${n}, edge ${edge}` }));
+    await user.click(within(screen.getByRole("toolbar", { name: "Edge" })).getByRole("button", { name: "Add flap" }));
+    await user.click(within(flapBar()).getByRole("button", { name: "Flap: Glue tab" }));
+    return { user, ...view, kinds: within(screen.getByRole("group", { name: "Flap kinds" })) };
+  };
+  const locked = async () => {
+    const view = await menu(5, 3);
+    await view.user.click(view.kinds.getByRole("button", { name: "Half-moon lock" }));
+    return view;
+  };
+
+  it("offers the lock on an edge that lies on another page once folded", async () => {
+    const { kinds } = await menu(5, 3);
+    expect(kinds.getByRole("button", { name: "Half-moon lock" })).toBeInTheDocument();
+  });
+
+  it("does not offer it on an edge that lies on none", async () => {
+    const { kinds } = await menu(1, 2);
+    expect(kinds.getByRole("button", { name: "Lock tab" })).toBeInTheDocument();
+    expect(kinds.queryByRole("button", { name: "Half-moon lock" })).toBeNull();
+  });
+
+  it("cuts the slit in the page and the half-moon in the one beneath, no flap on the edge, and shows it folded", async () => {
+    const { container } = await locked();
+    expect(container.querySelector(`[data-lock="over"]`)).not.toBeNull();
+    expect(container.querySelector(`[data-moon="front"]`)).not.toBeNull();
+    expect(container.querySelector(`[data-flap="over:2"]`)).toBeNull();
+    expect(container.querySelector(`[data-side="front~moon0"]`)).not.toBeNull();
+    // Its bar stays, with its kind and the bin; a lock has no depth to set.
+    expect(within(flapBar()).getByRole("button", { name: "Flap: Half-moon lock" })).toBeInTheDocument();
+    expect(within(flapBar()).queryByRole("spinbutton")).toBeNull();
+  });
+
+  it("is saved with the template, and taken off with the bin", async () => {
+    const { user, container } = await locked();
+    await user.click(screen.getByRole("button", { name: "Save & design later" }));
+    expect(loadSaved()[0].tabs).toContainEqual({ face: "over", edge: 2, kind: "moon" });
+    await user.click(within(flapBar()).getByRole("button", { name: "Delete flap" }));
+    expect(container.querySelector("[data-moon], [data-lock]")).toBeNull();
+    expect(screen.getByRole("toolbar", { name: "Edge" })).toBeInTheDocument();
+  });
+
+  it("goes once there is no page beneath it: a window cut where the half-moon was", async () => {
+    const { user, container } = await locked();
+    await user.click(page(1));
+    await user.click(screen.getByRole("button", { name: "Add window" }));
+    expect(container.querySelector("[data-moon], [data-lock]")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Save & design later" }));
+    expect(loadSaved()[0].tabs.some((t) => t.kind === "moon")).toBe(false);
+  });
+});
+
+describe("a snap-lock bottom on the finish screen", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem(CUSTOM_NET_KEY, JSON.stringify(setClosure(sleeve(), { page: "w0", edge: 2 }, "snap")));
+  });
+
+  it("shows its four flaps, which stay together: none can be picked or taken off on its own", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<FinishTemplate />);
+    const flaps = container.querySelectorAll('[data-flap][data-kind="snap"]');
+    expect(flaps).toHaveLength(4);
+    expect(container.querySelector('[data-edge="w0:2"]')).not.toHaveAttribute("role");
+    await user.click(flaps[0]);
+    await user.click(container.querySelector('[data-edge="w0:2"]')!);
+    expect(screen.queryByRole("toolbar", { name: /Flap|Edge/ })).toBeNull();
+    expect(container.querySelectorAll('[data-flap][data-kind="snap"]')).toHaveLength(4);
+    await user.click(screen.getByRole("button", { name: "Save & design later" }));
+    expect(loadSaved()[0].tabs.filter((t) => t.kind === "snap")).toHaveLength(4);
   });
 });

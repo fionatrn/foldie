@@ -1,4 +1,4 @@
-import { iconStroke } from "@/lib/line";
+import { ICON_LINE, iconStroke } from "@/lib/line";
 
 /**
  * The icons for the folding techniques (issue 133), as drawn in Figma
@@ -53,16 +53,26 @@ const UPRIGHT: Part[] = [
   { d: "M48 43.64L78.55 28.36V48L48 63.27Z", face: true },
 ];
 
+/** The tuck box's flap at the bottom, hanging down behind the box. */
+const TUCK_DOWN: Part[] = [
+  { d: "M48 32.73L50.00 68.73L80.55 84.00L78.55 48Z", face: true },
+  { d: "M50.00 68.73L45.20 72.33C42.00 74.73 43.00 76.23 45.00 77.23L67.55 88.50C70.55 90.00 72.55 89.50 75.75 87.60L80.55 84.00Z", face: true },
+  ...UPRIGHT,
+];
+
 const ICONS = {
   // Closures: what an end of a box can close with
   tuckFlap: TUCK_TOP,
   gable: [
-    { d: "M34.91 28.58V15.93L63.27 28.58V41.02Z", face: true },
-    { d: "M41.89 25.31L53.89 30.55" },
-    { d: "M48 69.82L78.55 54.55L63.27 41.02Z", face: true },
-    { d: "M17.45 54.55L48 69.82L63.27 41.02L34.91 28.58Z", face: true },
-    { d: "M17.45 54.55L48 69.82V89.45L17.45 74.18Z", face: true },
-    { d: "M48 69.82L78.55 54.55V74.18L48 89.45Z", face: true },
+    { d: "M25.06 32.31L70.94 55.25L84.36 48.54L38.49 25.6Z", face: true },
+    { d: "M11.64 39.02L38.49 25.6" },
+    { d: "M11.64 39.02L57.51 61.96L70.94 55.25L25.06 32.31Z", face: true },
+    { d: "M32.62 36.09L34.33 21.51L34.62 20.51L34.87 20.17L35.18 19.96L35.57 19.87L36.03 19.89L37.15 20.28L58.85 31.13L59.45 31.48L60.43 32.29L61.13 33.31L61.56 34.51L63.38 51.47Z", face: true },
+    { d: "M39.16 33.51L38.28 32.85L37.92 32.01L37.97 31.36L38.84 27.47L39.08 26.91L39.46 26.61L39.99 26.59L40.68 26.83L55.32 34.16L56.01 34.59L56.75 35.48L57.06 36.21L58.03 41.39L58.08 42.09L58.01 42.33L57.72 42.57L57.19 42.51L56.84 42.36Z", face: true },
+    { d: "M57.51 61.96L60.86 42.52L61.14 41.73L61.62 41.28L62.33 41.14L63.25 41.33L84.36 48.54Z", face: true },
+    { d: "M70.94 55.25L65.75 47.46" },
+    { d: "M11.64 53.2L57.51 76.13L57.51 61.96L11.64 39.02Z", face: true },
+    { d: "M57.51 76.13L84.36 62.71L84.36 48.54L57.51 61.96Z", face: true },
   ],
   mailerLid: MAILER,
   snapLockBottom: [
@@ -76,6 +86,8 @@ const ICONS = {
     { d: "M46.04 85.96L41.89 92.51C39.93 95.56 43.85 94.47 46.04 93.6L67.42 83.56C69.38 82.25 70.47 82.04 72 79.42L75.49 71.56Z", face: true },
     { d: "M17.45 48L20.07 58.04L41.89 68.51L48 63.27Z", face: true },
   ],
+  tuckDown: TUCK_DOWN,
+  tuckNotchDown: [...TUCK_DOWN, { d: "M27.5 53.02C27.5 42.6 37.5 47.6 37.5 58.02" }],
   // A page another page folds over
   halfMoonLock: [{ d: "M32.73 43.64H63.27M37.09 43.64C44.36 56.73 51.64 56.73 58.91 43.64M17.45 17.45H78.55V78.55H17.45Z" }],
   // A free corner
@@ -106,30 +118,64 @@ const ICONS = {
     { d: "M46.93 72.89L55.11 81.78V88.18L67.38 81.78V76.44L71.82 60.44Z", face: true },
   ],
   gableBox: [
-    { d: "M34.91 17.24V4.58L63.27 17.24V29.67Z", face: true },
-    { d: "M41.89 13.96L53.89 19.2" },
-    { d: "M48 58.47L78.55 43.2L63.27 29.67Z", face: true },
-    { d: "M17.45 43.2L48 58.47L63.27 29.67L34.91 17.24Z", face: true },
-    { d: "M17.45 43.2L48 58.47V91.2L17.45 75.93Z", face: true },
-    { d: "M48 58.47L78.55 43.2V75.93L48 91.2Z", face: true },
+    { d: "M25.06 28.18L70.94 51.12L84.36 44.4L38.49 21.46Z", face: true },
+    { d: "M11.64 34.89L38.49 21.46Z", face: true },
+    { d: "M11.64 34.89L57.51 57.83L70.94 51.12L25.06 28.18Z", face: true },
+    { d: "M32.62 31.96L34.44 16.82L34.62 16.37L34.87 16.04L35.18 15.83L36.03 15.75L37.15 16.15L58.85 27L59.45 27.34L60.43 28.16L60.82 28.65L61.38 29.75L61.67 31.05L63.38 47.34Z", face: true },
+    { d: "M39.16 29.38L38.28 28.72L37.92 27.88L37.97 27.23L38.84 23.34L39.08 22.77L39.46 22.48L39.99 22.46L40.68 22.69L55.32 30.02L56.01 30.46L56.54 31.02L57.06 32.08L58.03 37.26L58.08 37.96L58.01 38.2L57.72 38.44L56.84 38.22Z", face: true },
+    { d: "M57.51 57.83L60.86 38.39L61.14 37.6L61.62 37.14L62.33 37L63.25 37.2L84.36 44.4Z", face: true },
+    { d: "M70.94 51.12L65.75 43.33" },
+    { d: "M11.64 57.33L57.51 80.26L57.51 57.83L11.64 34.89Z", face: true },
+    { d: "M57.51 80.26L84.36 66.84L84.36 44.4L57.51 57.83Z", face: true },
   ],
   mailerBox: MAILER,
+  // A tray, its lid standing open: a front and a side on it, the slit it locks by in the front
+  bakeryBox: [
+    { d: "M17.02 58.04L47.56 42.76L78.11 58.04L47.56 73.31Z", face: true },
+    { d: "M47.56 42.76V57.6M47.56 57.6L32.29 65.24M47.56 57.6L62.84 65.24" },
+    { d: "M47.56 42.76L44.29 17.45L36.44 21.38L39.05 43.64Z", face: true },
+    { d: "M47.56 42.76L44.29 17.45L74.84 32.73L78.11 58.04Z", face: true },
+    { d: "M44.29 17.45L36.44 25.31L67 40.58L74.84 32.73Z", face: true },
+    { d: "M46.69 28.36L56.73 33.38" },
+    { d: "M17.02 58.04L47.56 73.31V88.15L17.02 72.87Z", face: true },
+    { d: "M47.56 73.31L78.11 58.04V72.87L47.56 88.15Z", face: true },
+  ],
 } satisfies Record<string, Part[]>;
 
 export type TechniqueIconName = keyof typeof ICONS;
 export const TECHNIQUE_ICONS = Object.keys(ICONS) as TechniqueIconName[];
 
-/** One technique's icon, its line as fine as every other icon's whatever its size (56 px: a pattern tile). */
-export function TechniqueIcon({ name, size = 56 }: { name: TechniqueIconName; size?: number }) {
+/** The middle of an icon's drawing on its grid, and how long its longer way is. */
+function extent(parts: Part[]) {
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (const { d } of parts)
+    for (const [, cmd, rest] of d.matchAll(/([MLCHV])([^A-Z]*)/g)) {
+      const nums = rest.trim().split(/\s+/).map(Number);
+      if (cmd === "H") xs.push(...nums);
+      else if (cmd === "V") ys.push(...nums);
+      else nums.forEach((n, i) => (i % 2 ? ys : xs).push(n));
+    }
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, long: Math.max(x1 - x0, y1 - y0) };
+}
+
+/**
+ * One technique's icon, its line as fine as every other icon's whatever its size (56 px: a pattern tile). `fit`: drawn as
+ * big as its square lets it, with room for its line, instead of as it sits on its grid.
+ */
+export function TechniqueIcon({ name, size = 56, fit = false }: { name: TechniqueIconName; size?: number; fit?: boolean }) {
   const parts: Part[] = ICONS[name];
+  const at = extent(parts);
+  const side = fit ? (at.long * size) / (size - ICON_LINE) : 96;
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 96 96"
+      viewBox={fit ? `${at.x - side / 2} ${at.y - side / 2} ${side} ${side}` : "0 0 96 96"}
       fill="none"
       stroke="currentColor"
-      strokeWidth={iconStroke(size, 96)}
+      strokeWidth={iconStroke(size, side)}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden

@@ -44,7 +44,8 @@ html {
     --side: calc(2 * var(--edge));
   }
 }
-@media (min-width: 640px) {
+/* On screens only: a sheet of paper is as wide as one, and has to print at its true size. */
+@media screen and (min-width: 640px) {
   :root {
     --zoom: 0.8;
     zoom: var(--zoom);

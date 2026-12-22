@@ -1,13 +1,13 @@
 // Finishing a custom net: its glue tabs and the cuts inside pages where pages pass through each other,
 // and keeping the finished templates in this browser.
 
-import { apply, autoTabs, foldTransforms, foldTree, type Mat, type NetTemplate, type Slot, type Tab, type Vec2, type Vec3 } from "./net";
+import { apply, foldTransforms, foldTree, type Mat, type NetTemplate, type Slot, type Tab, type Vec2, type Vec3 } from "./net";
 import { CUSTOM_NET_KEY } from "./design";
 import { cubeCustomNet, customToTemplate, NAME_MAX, newId, readCustomNet, type CustomNet } from "./templates";
 import { fitsOn, type Window } from "./windows";
 import { isLineKind, keepOn, type InnerLine } from "./lines";
 import type { EdgeShape } from "./edges";
-import { lockSlots } from "./flaps";
+import { withLocks } from "./flaps";
 
 /**
  * Where two pages pass through each other once folded: the line they share there, on each page's flat outline.
@@ -19,7 +19,7 @@ export type InnerCut = {
   faces: [string, string];
   /** The cut on each of the two pages, in that page's own (flat net) coordinates. */
   on: Record<string, [Vec2, Vec2]>;
-  /** The page the cut goes on unless the user moves it: the one farther from the base. */
+  /** The page the cut goes on unless the user moves it: the one farther from the base, but never one it would cut in two while the other stays whole. */
   side: string;
 };
 
@@ -46,6 +46,14 @@ function distToSegment(p: Vec2, a: Vec2, b: Vec2) {
 }
 
 const onOutline = (p: Vec2, poly: Vec2[]) => poly.some((a, i) => distToSegment(p, a, poly[(i + 1) % poly.length]) < ON_EDGE);
+
+/** Whether a cut runs from edge to edge of a page, taking a part of it off. */
+const splits = (cut: [Vec2, Vec2], poly: Vec2[]) => cut.every((p) => onOutline(p, poly));
+
+const sameLine = ([a, b]: [Vec2, Vec2], [c, d]: [Vec2, Vec2]) => {
+  const near = (p: Vec2, q: Vec2) => Math.hypot(p[0] - q[0], p[1] - q[1]) < ON_EDGE;
+  return (near(a, c) && near(b, d)) || (near(a, d) && near(b, c));
+};
 
 /**
  * Every place two pages pass through each other once the net is folded. Pages that only touch — along a fold,
@@ -111,11 +119,16 @@ export function innerCuts(net: Pick<NetTemplate, "faces" | "tabs" | "root">): In
           // Along either page's outline it only rests there.
           if (onOutline(mid(onA), A.f.points) || onOutline(mid(onB), B.f.points)) continue;
           const [da, db] = [depth(A.f.id), depth(B.f.id)];
+          const [splitsA, splitsB] = [splits(onA, A.f.points), splits(onB, B.f.points)];
+          const onLater = splitsA !== splitsB ? splitsA : db > da || (db === da && B.i > A.i);
+          const side = onLater ? B.f.id : A.f.id;
+          // Pages lying on each other go through a third in one place: that is one cut.
+          if (cuts.some((c) => c.side === side && sameLine(c.on[side], onLater ? onB : onA))) continue;
           cuts.push({
             key: `${A.f.id}|${B.f.id}|${n++}`,
             faces: [A.f.id, B.f.id],
             on: { [A.f.id]: onA, [B.f.id]: onB },
-            side: db > da || (db === da && B.i > A.i) ? B.f.id : A.f.id,
+            side,
           });
         }
     }
@@ -237,8 +250,8 @@ export function loadCustomNet(): CustomNet | null {
 }
 export const newSavedId = () => newId("t");
 
-/** The net's shape alone, its name left out: a saved template keeps its tabs and cuts while this stays the same. */
-const shapeOf = (n: CustomNet) => JSON.stringify([n.root, n.points, Object.entries(n.pages).map(([id, p]) => [id, p.corners, p.fold])]);
+/** The net's shape alone and how its ends are closed, its name left out: a saved template keeps its tabs and cuts while this stays the same. */
+const shapeOf = (n: CustomNet) => JSON.stringify([n.root, n.points, Object.entries(n.pages).map(([id, p]) => [id, p.corners, p.fold]), n.closures?.length ? n.closures : null, ...(n.flaps?.length ? [n.flaps] : [])]);
 
 /**
  * The tabs, cut sides, windows, lines and edge profiles to start from: the tabs, sides and profiles saved with this net if its shape has not changed since,
@@ -248,10 +261,14 @@ export function finishFrom(net: CustomNet): Required<Finishing> {
   const saved = net.id ? getSaved(net.id) : null;
   const t = customToTemplate(net);
   const faces = new Map(t.faces.map((f) => [f.id, f]));
-  const windows = (saved?.windows ?? []).filter((w) => faces.has(w.face) && fitsOn(w, faces.get(w.face)!));
+  const same = !!saved && shapeOf(saved.net) === shapeOf(net);
+  // The holes its shape comes with are cut afresh with it, unless it is as it was saved.
+  const holes = same ? [] : (t.windows ?? []);
+  const mine = (saved?.windows ?? []).filter((w) => same || ![...(saved?.net.holes ?? []), ...holes].some((x) => x.id === w.id));
+  const windows = [...mine, ...holes].filter((w) => faces.has(w.face) && fitsOn(w, faces.get(w.face)!));
   const lines = (saved?.lines ?? []).filter((l) => faces.has(l.face)).map((l) => keepOn(l, faces.get(l.face)!));
-  if (saved && shapeOf(saved.net) === shapeOf(net)) return { tabs: saved.tabs, sides: saved.sides, windows, lines, profiles: saved.profiles };
-  return { tabs: autoTabs(t), sides: {}, windows, lines, profiles: [] };
+  if (saved && same) return { tabs: saved.tabs, sides: saved.sides, windows, lines, profiles: saved.profiles };
+  return { tabs: t.tabs, sides: {}, windows, lines, profiles: t.profiles ?? [] };
 }
 
 /**
@@ -278,8 +295,7 @@ export function savedToTemplate(s: SavedTemplate): NetTemplate {
 /** The net as it is designed and printed, finished as chosen. */
 export function finishedTemplate(net: CustomNet, finish: Finishing, slug = "custom"): NetTemplate {
   const t = customToTemplate(net);
-  const done = { ...t, slug, tabs: finish.tabs, slots: slotsOf(innerCuts(t), finish.sides), windows: finish.windows ?? [], lines: finish.lines ?? [], profiles: finish.profiles ?? [] };
-  return { ...done, locks: lockSlots(done) };
+  return withLocks({ ...t, slug, tabs: finish.tabs, slots: slotsOf(innerCuts(t), finish.sides), windows: finish.windows ?? [], lines: finish.lines ?? [], profiles: finish.profiles ?? [] });
 }
 
 /** Opens a new template in the editor, starting from a cube: nothing saved or worked on before carries over. */

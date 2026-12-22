@@ -19,7 +19,8 @@ export type InnerLine = {
 /** How near (mm) a line may come to its page's edges. */
 export const LINE_MARGIN = 2;
 
-const inside = ([x, y]: Vec2, poly: Vec2[]) => {
+/** Whether a point lies inside a polygon. */
+export const inside = ([x, y]: Vec2, poly: Vec2[]) => {
   let into = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     const [[xi, yi], [xj, yj]] = [poly[i], poly[j]];

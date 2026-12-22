@@ -9,7 +9,7 @@ import { WINDOW_SHAPES, windowPath, type Window, type WindowShape } from "@/lib/
 const DUSK = "#6A83A3";
 const INK = "#3A3836";
 
-export const SHAPE_NAME: Record<WindowShape, string> = { heart: "Heart", circle: "Circle", rounded: "Rounded square", arch: "Arch", star: "Star" };
+export const SHAPE_NAME: Record<WindowShape, string> = { heart: "Heart", circle: "Circle", rounded: "Rounded square", arch: "Arch", star: "Star", grip: "Handle" };
 
 /** A window shape on its own, drawn as a line icon `size` px across. */
 export function ShapeIcon({ shape, size = 22 }: { shape: WindowShape; size?: number }) {
