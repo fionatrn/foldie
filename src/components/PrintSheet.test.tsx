@@ -69,7 +69,7 @@ describe("PrintSheet, at 100 %", () => {
       const [x1, y1, x2, y2] = ["x1", "y1", "x2", "y2"].map((k) => Number(line.getAttribute(k)));
       return Math.hypot(x2 - x1, y2 - y1);
     };
-    expect([0, 1, 2, 3].map((e) => Math.round(length(e) * 100) / 100)).toEqual([75, 50, 75, 50]);
+    expect([0, 1, 2, 3].map((e) => Math.round(length(e) * 100) / 100)).toEqual([75, 55.9, 50, 50]);
   });
 });
 

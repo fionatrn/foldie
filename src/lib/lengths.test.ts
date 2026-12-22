@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { edgeLength, lengthText, readLength, sameLength, setEdgeLength, snapLengths } from "./lengths";
-import { foldedSize, type Vec2 } from "./net";
+import { type Vec2 } from "./net";
 import { addPiece, netPieces, placed } from "./pieces";
 import { addPageOn, cubeCustomNet, customToTemplate, emptyCustomNet, removePages, type CustomNet } from "./templates";
 
@@ -26,18 +26,13 @@ describe("an edge's length", () => {
     expect(edgeLength(card([0, 0], [30, 40], [0, 40]), "a", 0)).toBe(50);
   });
 
-  it("set, makes a square page a rectangle, growing from its far end", () => {
+  it("set, moves one corner along the edge: the side across from it stays as it is", () => {
     const one = emptyCustomNet();
-    const next = set(one, one.root, 0, 90);
-    expect(lengths(next, one.root)).toEqual([90, 50, 90, 50]);
-    // Its near end stays where it was.
-    expect(next.points[one.pages[one.root].corners[0]]).toEqual([100, 100]);
-    expect(one.points[one.pages[one.root].corners[1]]).toEqual([150, 100]);
-  });
-
-  it("shrinks it as well", () => {
-    const one = emptyCustomNet();
-    expect(lengths(set(one, one.root, 1, 25), one.root)).toEqual([50, 25, 50, 25]);
+    const [a, b, c, d] = one.pages[one.root].corners;
+    for (const mm of [90, 25]) {
+      const next = set(one, one.root, 0, mm);
+      expect(next.points).toEqual({ [a]: [100, 100], [b]: [100 + mm, 100], [c]: [150, 150], [d]: [100, 150] });
+    }
   });
 
   it("set on a slanted edge moves only the corner at its end", () => {
@@ -54,19 +49,26 @@ describe("an edge's length", () => {
     // Both edges running out from the fold, whichever way round they go.
     for (const edge of [1, 3]) {
       const next = set(net, id, edge, 80);
-      expect(lengths(next, id)).toEqual([50, 80, 50, 80]);
+      expect(edgeLength(next, id, edge)).toBeCloseTo(80);
+      expect(edgeLength(next, id, 4 - edge)).toBe(50);
       expect(lengths(next, cube.root)).toEqual([50, 50, 50, 50]);
     }
   });
 
-  it("takes the pages sharing that corner along: an open box widened stays a box", () => {
+  it("moves the corner asked for, the other end staying", () => {
+    const one = emptyCustomNet();
+    const [a, b, c, d] = one.pages[one.root].corners;
+    const by = (corner: string) => (setEdgeLength(one, one.root, 0, 80, corner) as CustomNet).points;
+    expect(by(a)).toEqual({ [a]: [70, 100], [b]: [150, 100], [c]: [150, 150], [d]: [100, 150] });
+    expect(by(b)).toEqual({ [a]: [100, 100], [b]: [180, 100], [c]: [150, 150], [d]: [100, 150] });
+  });
+
+  it("set on an open box, leaves every page but those at that corner as it was", () => {
     const open = removePages(cubeCustomNet(), ["c2_1"]);
     // The top edge of the box's front, once the lid is off.
     const next = set(open, "c2_2", 0, 80);
     expect(edgeLength(next, "c2_2", 0)).toBeCloseTo(80);
-    expect(foldedSize(customToTemplate(next)).map(Math.round).sort((a, b) => a - b)).toEqual([50, 50, 80]);
-    // The side wall beyond is carried along, as wide as it was.
-    for (const side of ["c1_2", "c3_2"]) expect(lengths(next, side)).toEqual([50, 50, 50, 50]);
+    for (const page of ["c2_3", "c2_4"]) expect(lengths(next, page)).toEqual([50, 50, 50, 50]);
   });
 
   it("can't be nothing", () => {
@@ -82,7 +84,7 @@ describe("an edge's length", () => {
       points: { ...a.points, m0: [60, 40], m1: [80, 40], m2: [80, 80], m3: [0, 80] },
       pages: { ...a.pages, b: { corners: ["k3", "k2", "m0", "m1", "m2", "m3"], fold: 90 } },
     };
-    expect(setEdgeLength(net, "a", 0, 90)).toBe("It would lie over another page on the flat net");
+    expect(setEdgeLength(net, "a", 0, 120)).toBe("It would lie over another page on the flat net");
   });
 
   it("keeps a loose piece beside it apart on the flat net, without moving it on the table", () => {
@@ -97,7 +99,7 @@ describe("an edge's length", () => {
     for (const mm of [70, 95]) {
       const next = set(net, one.root, 0, mm);
       expect(netPieces(customToTemplate(next))).toHaveLength(2);
-      expect(lengths(next, one.root)).toEqual([mm, 50, mm, 50]);
+      expect(edgeLength(next, one.root, 0)).toBeCloseTo(mm);
       expect(lengths(next, id)).toEqual([50, 50, 50, 50]);
       expect(at(next)[0]).toBeCloseTo(at(net)[0]);
       expect(at(next)[1]).toBeCloseTo(at(net)[1]);
@@ -142,12 +144,11 @@ describe("a dragged corner settling on lengths", () => {
 
 describe("edges as long as a dragged corner's", () => {
   it("are found together with it, each once", () => {
-    const one = emptyCustomNet();
-    const { net } = addPageOn(set(one, one.root, 0, 80), one.root, 1)!;
+    const { net } = addPageOn(card([0, 0], [80, 0], [80, 50], [0, 50]), "a", 1)!;
     // 80 mm: the page's two long edges. The corner's other edge, the fold, is 50, as are the square's four.
-    const long = sameLength(net, one.pages[one.root].corners[0]).filter((e) => Math.round(e.length) === 80);
+    const long = sameLength(net, "k0").filter((e) => Math.round(e.length) === 80);
     expect(long).toHaveLength(2);
-    const short = sameLength(net, one.pages[one.root].corners[0]).filter((e) => Math.round(e.length) === 50);
+    const short = sameLength(net, "k0").filter((e) => Math.round(e.length) === 50);
     expect(short).toHaveLength(5);
   });
 

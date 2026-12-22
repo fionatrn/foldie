@@ -1,6 +1,6 @@
 // The lengths of a custom net's edges, in mm: read, set, and what a dragged corner settles on so its edges come out right.
 
-import { centroid, foldTree, type Vec2 } from "./net";
+import { foldTree, type Vec2 } from "./net";
 import { shiftPiece } from "./objects";
 import { netPieces, type Piece } from "./pieces";
 import { cross, customToTemplate, overlap, type CustomNet } from "./templates";
@@ -45,42 +45,6 @@ function farEnd(net: CustomNet, page: string, edge: number): { near: string; far
   return first ? { near: b, far: a } : { near: a, far: b };
 }
 
-/**
- * The corners that go along when corner `far` of page `page` moves away from `near`: those square across from it, so right
- * angles stay right and pages in line grow alike (a box stays a box), and every corner of the pages beyond, carried whole.
- */
-function follow(net: CustomNet, page: string, near: string, far: string): Set<string> {
-  const at = (c: string) => net.points[c];
-  const way = sub(at(far), at(near));
-  const square = (p: string, q: string) => {
-    const d = sub(at(q), at(p));
-    return Math.abs(dot(d, way)) < 1e-3 * Math.hypot(...d) * Math.hypot(...way);
-  };
-  const moved = new Set([far]);
-  const carried = new Set<string>();
-  const pages = Object.entries(net.pages).map(([id, { corners }]) => ({
-    id,
-    corners,
-    sides: corners.map((c, i) => [c, corners[(i + 1) % corners.length]] as const),
-    mid: centroid(corners.map(at)),
-  }));
-  for (let before = -1; before !== moved.size + carried.size; ) {
-    before = moved.size + carried.size;
-    for (const { id, corners, sides, mid } of pages) {
-      for (const [p, q] of sides) if (moved.has(p) !== moved.has(q) && square(p, q)) [p, q].forEach((c) => c !== near && moved.add(c));
-      if (id === page || carried.has(id) || corners.includes(near)) continue;
-      const across = sides.filter(([p, q]) => moved.has(p) && moved.has(q) && square(p, q));
-      const beyond = across.some(([p]) => dot(sub(mid, at(p)), way) > 0);
-      const hanging = !across.length && sides.some(([p, q]) => pages.some((o) => carried.has(o.id) && o.corners.includes(p) && o.corners.includes(q)));
-      if (beyond || hanging) {
-        carried.add(id);
-        corners.forEach((c) => moved.add(c));
-      }
-    }
-  }
-  return moved;
-}
-
 /** Whether the pages `ids` lie over one another on the flat net, or one of them crosses itself. */
 function tangled(net: CustomNet, ids: string[]): boolean {
   const polys = ids.map((id) => net.pages[id].corners.map((c) => net.points[c]));
@@ -109,21 +73,18 @@ function makeRoom(net: CustomNet, ids: string[], others: Piece[]): CustomNet {
 }
 
 /**
- * The net with edge `edge` of page `page` made `mm` long, or why it can't be. The page grows or shrinks from its far end,
- * the end at its fold staying; pages sharing the corners that move follow.
+ * The net with edge `edge` of page `page` made `mm` long, or why it can't be. Only one of its corners moves, along the edge,
+ * on every page it is on: `corner` where it is one of the two, else the one at its far end, the end at the page's fold staying.
  */
-export function setEdgeLength(net: CustomNet, page: string, edge: number, mm: number): CustomNet | string {
+export function setEdgeLength(net: CustomNet, page: string, edge: number, mm: number, corner?: string): CustomNet | string {
   if (!(mm >= SHORTEST)) return "That is too short";
   const was = edgeLength(net, page, edge);
   if (!was || Math.abs(was - mm) < 1e-9) return net;
-  const { near, far } = farEnd(net, page, edge);
-  const way = sub(net.points[far], net.points[near]);
-  const by: Vec2 = [(way[0] / was) * (mm - was), (way[1] / was) * (mm - was)];
-  const moved = follow(net, page, near, far);
-  const next: CustomNet = {
-    ...net,
-    points: Object.fromEntries(Object.entries(net.points).map(([c, p]) => [c, moved.has(c) ? [p[0] + by[0], p[1] + by[1]] : p])),
-  };
+  const [a, b] = ends(net, page, edge);
+  const { near, far } = corner === a ? { near: b, far: a } : corner === b ? { near: a, far: b } : farEnd(net, page, edge);
+  const from = net.points[near];
+  const way = sub(net.points[far], from);
+  const next: CustomNet = { ...net, points: { ...net.points, [far]: [from[0] + (way[0] / was) * mm, from[1] + (way[1] / was) * mm] } };
   // As they were before: grown right up to another, two pieces would pass for one.
   const pieces = netPieces(customToTemplate(net));
   const mine = pieces.find((p) => p.faces.includes(page))?.faces ?? [page];
