@@ -571,7 +571,8 @@ export function NetEditor() {
               {endRef && (
                 <ClosureBar
                   key={`${endRef.page}:${endRef.edge}`}
-                  closure={closure}
+                  closure={closure ?? (end?.cover ? "plain" : null)}
+                  turns={!!closure}
                   choices={endChoices}
                   onChoose={(kind) => chooseEnd(endRef, kind)}
                   onTurn={() => closeEnd(endRef, turnClosure(net, endRef))}

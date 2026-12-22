@@ -519,6 +519,36 @@ describe("building a template: whole objects", () => {
     expect(within(screen.getByRole("group", { name: "Closures" })).queryByRole("button", { name: "Snap-lock" })).toBeNull();
   });
 
+  it("shows what closes the end as big as the bar's other icons", () => {
+    begin("Tuck box");
+    click(stage().querySelector(`[data-page="${kept().objects![0].id}-top"]`)!);
+    const icon = (bar: HTMLElement, name: RegExp) => {
+      const svg = within(bar).getByRole("button", { name }).querySelector("svg")!;
+      return [svg.getAttribute("width"), svg.getAttribute("viewBox"), svg.getAttribute("class")];
+    };
+    expect(icon(yellow()!, /^Closure: /)).toEqual(icon(boxBar()!, /^Delete top$/));
+  });
+
+  it("has one icon whatever closes the end, naming what does", () => {
+    start(cubeCustomNet());
+    render(<NetEditor />);
+    const drawn = () => within(yellow()!).getByRole("button", { name: /^Closure: / }).querySelector("path")!.getAttribute("d");
+    // The page it stands on, picked from the start: nothing there to turn.
+    expect(within(yellow()!).getByRole("button", { name: "Closure: Plain" })).toBeInTheDocument();
+    expect(within(yellow()!).queryByRole("button", { name: "Turn closure" })).toBeNull();
+    const icon = drawn();
+    click(screen.getAllByRole("button", { name: "Page 1" })[0]);
+    fireEvent.keyDown(window, { key: "Delete" });
+    click(screen.getAllByRole("button", { name: "Page 2" })[0]);
+    click(screen.getByRole("button", { name: "Open end" }));
+    expect(within(yellow()!).getByRole("button", { name: "Closure: none" })).toBeInTheDocument();
+    expect(drawn()).toBe(icon);
+    fireEvent.click(within(yellow()!).getByRole("button", { name: "Closure: none" }));
+    fireEvent.click(screen.getByRole("button", { name: "Gable with handle" }));
+    expect(within(yellow()!).getByRole("button", { name: "Closure: Gable with handle" })).toBeInTheDocument();
+    expect(drawn()).toBe(icon);
+  });
+
   it("takes away what closes the end picked, by its bin or Delete, the box staying", () => {
     begin("Tuck box");
     const id = kept().objects![0].id;
