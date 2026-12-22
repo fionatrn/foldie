@@ -42,7 +42,7 @@ export type FlapKind = "glue" | "tuck" | "dust" | "lock" | "wall" | "moon" | "sn
 /** A flap on an outer edge of a page: a glue tab unless `kind` says otherwise, `depth` mm deep where not its own size. */
 /** `lock`: a double wall's far edge carries lock nubs. */
 /** `shape`: a tuck or dust flap cut square (an ear, as wide as its edge all the way out) or tapered (both sides slanting in alike). */
-export type Tab = { face: string; edge: number; kind?: FlapKind; depth?: number; mirror?: boolean; lock?: boolean; shape?: FlapShape; part?: SnapPart; /** Of a half-moon lock: the widest (mm) its half-moon may be. */ across?: number };
+export type Tab = { face: string; edge: number; kind?: FlapKind; depth?: number; mirror?: boolean; lock?: boolean; shape?: FlapShape; part?: SnapPart; /** Of a tapered flap: how far (mm) its sides come in by its tip, at its edge's start and end; left out, both alike. */ taper?: [number, number]; /** Of a half-moon lock: the widest (mm) its half-moon may be. */ across?: number };
 
 /** Shapes a tuck or dust flap can be cut in besides its own. */
 export type FlapShape = "square" | "taper";
@@ -296,8 +296,9 @@ export function flapPolygon(face: Face, tab: Tab, a: Vec2, b: Vec2): Vec2[] {
   if (kind === "snap") return [a, b, ...snapOutline(tab.part ?? "side", len, tab.across ?? len, tab.mirror).slice(1, -1).map(([s, h]) => at(s, h))];
   if (tab.shape === "square") return roundCorners([a, b, at(len, d), at(0, d)], [2, 3], Math.min(d * 0.15, len * 0.1, 2));
   if (tab.shape === "taper") {
-    const k = Math.min(d * 0.6, len * 0.2);
-    return roundCorners([a, b, at(len - k, d), at(k, d)], [2, 3], Math.min(d * 0.3, (len - 2 * k) * 0.3));
+    const even = Math.min(d * 0.6, len * 0.2);
+    const [from, to] = tab.taper ?? [even, even];
+    return roundCorners([a, b, at(len - to, d), at(from, d)], [2, 3], Math.min(d * 0.3, (len - from - to) * 0.3));
   }
   if (kind === "tuck") {
     // Shoulders: just off the fold the tongue steps in a little each side, and catches once tucked in.
