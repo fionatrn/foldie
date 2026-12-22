@@ -205,7 +205,17 @@ export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSe
         );
       })}
 
-      {/* Slots for lock tabs: cut, solid, as slits are. */}
+      {/* Half-moons for half-moon locks: cut along the curve, folded along the straight side. */}
+      {net.moons?.map((m, i) => (
+        <g key={`moon-${m.face}-${i}`}>
+          {folds && (
+            <line data-moon-fold={m.face} data-fold="" x1={m.a[0]} y1={m.a[1]} x2={m.b[0]} y2={m.b[1]} strokeDasharray={foldDash} strokeLinecap="round" {...line} {...fold} />
+          )}
+          <polyline data-moon={m.face} points={m.curve.map((p) => p.join(",")).join(" ")} fill="none" stroke={INK} strokeLinejoin="round" strokeLinecap="round" {...line} />
+        </g>
+      ))}
+
+      {/* Slots for lock tabs and slits for half-moons: cut, solid, as slits are. */}
       {net.locks?.map((s, i) => (
         <polygon key={`lock-${s.face}-${i}`} data-lock={s.face} points={slotOutline(s).map((p) => p.join(",")).join(" ")} fill="none" stroke={INK} strokeLinejoin="round" {...line} />
       ))}

@@ -7,7 +7,7 @@ import { cubeCustomNet, customToTemplate, NAME_MAX, newId, readCustomNet, type C
 import { fitsOn, type Window } from "./windows";
 import { isLineKind, keepOn, type InnerLine } from "./lines";
 import type { EdgeShape } from "./edges";
-import { lockSlots } from "./flaps";
+import { withLocks } from "./flaps";
 
 /**
  * Where two pages pass through each other once folded: the line they share there, on each page's flat outline.
@@ -278,8 +278,7 @@ export function savedToTemplate(s: SavedTemplate): NetTemplate {
 /** The net as it is designed and printed, finished as chosen. */
 export function finishedTemplate(net: CustomNet, finish: Finishing, slug = "custom"): NetTemplate {
   const t = customToTemplate(net);
-  const done = { ...t, slug, tabs: finish.tabs, slots: slotsOf(innerCuts(t), finish.sides), windows: finish.windows ?? [], lines: finish.lines ?? [], profiles: finish.profiles ?? [] };
-  return { ...done, locks: lockSlots(done) };
+  return withLocks({ ...t, slug, tabs: finish.tabs, slots: slotsOf(innerCuts(t), finish.sides), windows: finish.windows ?? [], lines: finish.lines ?? [], profiles: finish.profiles ?? [] });
 }
 
 /** Opens a new template in the editor, starting from a cube: nothing saved or worked on before carries over. */

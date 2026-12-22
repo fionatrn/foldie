@@ -283,8 +283,8 @@ export function TemplatePicker() {
               <dl className="mt-5 border-b-[length:var(--line)] border-dashed border-ink-soft/40">
                 <Fact label="Pages" value={selected.faces.length} />
                 <Fact label="Glue tabs" value={selected.tabs.filter((t) => (t.kind ?? "glue") === "glue").length} />
-                {selected.tabs.some((t) => (t.kind ?? "glue") !== "glue") && (
-                  <Fact label="Flaps" value={selected.tabs.filter((t) => (t.kind ?? "glue") !== "glue").length} />
+                {selected.tabs.some((t) => !["glue", "moon"].includes(t.kind ?? "glue")) && (
+                  <Fact label="Flaps" value={selected.tabs.filter((t) => !["glue", "moon"].includes(t.kind ?? "glue")).length} />
                 )}
                 {!!selected.slots?.length && <Fact label="Inner cuts" value={selected.slots.length} />}
               </dl>

@@ -3,6 +3,7 @@
 
 import { apply, centroid, classifyEdges, flapDepth, flapPolygons, foldTransforms, lockSpans, pageHeight, type Mat, type NetTemplate, type Slot, type Vec2, type Vec3 } from "./net";
 
+import { halfMoonLock } from "./moons";
 import { withWallGaps } from "./walls";
 
 export { flapDepth, flapPolygon, flapPolygons, SHOULDER } from "./net";
@@ -153,6 +154,17 @@ function slotsFor(net: NetTemplate, edges: { face: string; a: Vec2; b: Vec2 }[])
       return [];
     });
   });
+}
+
+/**
+ * The net with what its locks cut worked out from its folded shape: the lock tabs' slots, and the half-moon locks' slits and
+ * half-moons. A half-moon lock that no longer lies on another page is taken off.
+ */
+export function withLocks<T extends NetTemplate>(net: T): T & Required<Pick<NetTemplate, "locks" | "moons">> {
+  const lying = new Map(net.tabs.filter((t) => t.kind === "moon").map((t) => [t, halfMoonLock(net, t)]));
+  const moons = [...lying.values()].filter((m) => m !== null);
+  const slits = moons.map((m): Slot => ({ face: m.lid, a: m.slit[0], b: m.slit[1] }));
+  return { ...net, tabs: net.tabs.filter((t) => lying.get(t) !== null), locks: [...lockSlots(net), ...slits], moons };
 }
 
 /** A slot's outline: a rectangle `width` wide about its line where it has a width, else the line itself. */

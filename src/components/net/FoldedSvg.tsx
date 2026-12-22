@@ -11,6 +11,7 @@ import { apply, artFrame, camera, foldTransforms, mul, type Mat, type NetTemplat
 import { LINE } from "@/lib/line";
 import { shapedPages } from "@/lib/edges";
 import { isFlap, withFlaps } from "@/lib/flaps";
+import { liftLocked, moonSides, withMoons } from "@/lib/moons";
 import { withWallGaps } from "@/lib/walls";
 import { LINE_STYLE } from "@/lib/lines";
 import { cm } from "@/lib/paper";
@@ -146,14 +147,16 @@ export function FoldedSvg({
   // Tuck, dust and lock flaps and double walls fold in as sides of their own.
   // A wall folded back stands a card's thickness off the one before it, so the double wall shows.
   // Pieces that would only lie loose about the folded shape are left out once it folds.
-  const net = withWallGaps(withFlaps(inView(flat, progress)));
+  // A half-moon that locks is a side of its own too, coming up through its slit.
+  const net = withWallGaps(withFlaps(withMoons(inView(flat, progress))));
+  const moons = moonSides(net);
   /** A side's design: a flap or rim is printed in its page's colour and pattern, and nothing more. */
   const ownerOf = (id: string) => (isFlap(id) ? id.slice(0, id.indexOf("~")) : id);
   const designOf = (id: string) => {
     const own = design[ownerOf(id)] ?? BLANK_FACE;
     return isFlap(id) ? { ...BLANK_FACE, fill: own.fill, pattern: own.pattern } : own;
   };
-  const transforms = foldTransforms(net, progress);
+  const transforms = liftLocked(net, foldTransforms(net, progress), progress);
   const cam = view ?? camera(yaw, pitch);
 
   // Centre on the folded object, sized by its bounding sphere so rotating never zooms.
@@ -186,9 +189,12 @@ export function FoldedSvg({
   const flipY: Mat3 = [1, 0, 0, 0, -1, 0, 0, 0, 1];
 
   const shaped = shapedPages(net);
-  const drawn = net.faces.map((face) => {
-    const m = mul(cam, transforms.get(face.id)!);
-    const pts = face.points.map((p) => apply(m, [p[0], p[1], 0]));
+  const drawn = net.faces.map((side) => {
+    const m = mul(cam, transforms.get(side.id)!);
+    // A half-moon is a part of its page: the page's own art shows on it, cut to its outline.
+    const moonOn = moons.get(side.id);
+    const face = net.faces.find((f) => f.id === moonOn) ?? side;
+    const pts = side.points.map((p) => apply(m, [p[0], p[1], 0]));
     // Normal of the printed side (+z in net space), rotation part only.
     const n: Vec3 = [m[2], m[6], m[10]];
     const middle: Vec3 = [0, 1, 2].map((i) => pts.reduce((s, p) => s + p[i], 0) / pts.length) as Vec3;
@@ -196,12 +202,16 @@ export function FoldedSvg({
     const front = n[0] * toEye[0] + n[1] * toEye[1] + n[2] * toEye[2] > 0.001;
     const light = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
     // Its windows on screen, each a ring of points: holes in the side.
-    const holes = (net.windows ?? []).filter((w) => w.face === face.id).map((w) => ({ id: w.id, screen: windowOutline(w).map((p) => toScreen(apply(m, [p[0], p[1], 0]))) }));
+    const onScreen = (ps: Vec2[]) => ps.map((p) => toScreen(apply(m, [p[0], p[1], 0])));
+    const holes = (net.windows ?? []).filter((w) => w.face === side.id).map((w) => ({ id: w.id, screen: onScreen(windowOutline(w)) }));
+    // And where a half-moon is cut in it: that part is a side of its own.
+    for (const f of net.faces) if (moons.get(f.id) === side.id) holes.push({ id: f.id, screen: onScreen(f.points) });
     // Its lines inside, on screen: slits, perforations and half cuts.
-    const inner = (net.lines ?? []).filter((l) => l.face === face.id).map((l) => ({ id: l.id, kind: l.kind, a: toScreen(apply(m, [l.a[0], l.a[1], 0])), b: toScreen(apply(m, [l.b[0], l.b[1], 0])) }));
+    const slits = (net.locks ?? []).filter((s) => !s.width).map((s, i) => ({ ...s, id: `slit-${i}`, kind: "slit" as const }));
+    const inner = [...(net.lines ?? []), ...slits].filter((l) => l.face === side.id).map((l) => ({ id: l.id, kind: l.kind, a: toScreen(apply(m, [l.a[0], l.a[1], 0])), b: toScreen(apply(m, [l.b[0], l.b[1], 0])) }));
     // Its outline as cut, where its edges are shaped: notches and rounded corners left open.
-    const outline = shaped.get(face.id)?.outline.map((p) => toScreen(apply(m, [p[0], p[1], 0])));
-    return { face, m, pts, screen: pts.map(toScreen), front, light, holes, inner, outline };
+    const outline = moonOn ? onScreen(side.points) : shaped.get(side.id)?.outline.map((p) => toScreen(apply(m, [p[0], p[1], 0])));
+    return { sideId: side.id, face, m, pts, screen: pts.map(toScreen), front, light, holes, inner, outline };
   });
   // A side another goes through is drawn in parts, each in front of what it covers.
   const { pieces, crossings } = depthOrder(
@@ -219,7 +229,7 @@ export function FoldedSvg({
       d: drawn[piece.side],
       first: piece.clip === null,
       // Which part of its side, counted from the first: ids and keys that stay put as the shape turns.
-      id: piece.clip ? `${drawn[piece.side].face.id}-${pieces.slice(0, k).filter((p) => p.side === piece.side).length}` : drawn[piece.side].face.id,
+      id: piece.clip ? `${drawn[piece.side].sideId}-${pieces.slice(0, k).filter((p) => p.side === piece.side).length}` : drawn[piece.side].sideId,
     }))
     .sort((a, b) => Number(b.first) - Number(a.first) || a.piece.side - b.piece.side || a.k - b.k);
   const toPxPoint = (p: Vec2) => through(toPx, p);
@@ -328,7 +338,7 @@ export function FoldedSvg({
   return (
     <div className={className}>
       <div ref={stage} className="relative isolate size-full">
-        {layers.map(({ piece, k, id, d: { face, m, screen, front, light, holes, inner, outline: shape } }) => {
+        {layers.map(({ piece, k, id, d: { sideId, face, m, screen, front, light, holes, inner, outline: shape } }) => {
           const poly = screen.map((p) => p.join(",")).join(" ");
           const art = front ? artPlace(face, m) : null;
           const whole = piece.edges.every(Boolean);
@@ -341,7 +351,7 @@ export function FoldedSvg({
           return (
             <div
               key={id}
-              data-side={face.id}
+              data-side={sideId}
               className="pointer-events-none absolute inset-0"
               style={{ zIndex: k + 1 }}
             >

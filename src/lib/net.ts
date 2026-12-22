@@ -6,6 +6,7 @@
 
 import type { EdgeShape } from "./edges";
 import type { InnerLine } from "./lines";
+import type { HalfMoon } from "./moons";
 import type { Window } from "./windows";
 
 export type Vec2 = [number, number];
@@ -28,9 +29,10 @@ export type Face = {
 
 /**
  * What an outer edge carries: a glue tab, a tuck flap (a tongue that tucks into the box), a dust flap (under a tuck flap)
- * or a lock tab (a small tab in the middle of the edge that goes through a slot in another page).
+ * or a lock tab (a small tab in the middle of the edge that goes through a slot in another page). A half-moon lock ("moon")
+ * is no flap at all: its edge stays cut, a slit just inside it (see `halfMoonLock`).
  */
-export type FlapKind = "glue" | "tuck" | "dust" | "lock" | "wall";
+export type FlapKind = "glue" | "tuck" | "dust" | "lock" | "wall" | "moon";
 
 /** A flap on an outer edge of a page: a glue tab unless `kind` says otherwise, `depth` mm deep where not its own size. */
 /** `lock`: a double wall's far edge carries lock nubs. */
@@ -79,6 +81,8 @@ export type NetTemplate = {
   profiles?: EdgeShape[];
   /** Slots cut for lock tabs, where each comes to rest once folded: cut solid, as slits are. */
   locks?: Slot[];
+  /** Half-moons cut for half-moon locks, each on the page beneath; the slits they go through are among `locks`. */
+  moons?: HalfMoon[];
   /** Pieces cut out on their own, beside the one with the root: their names, and where each is glued once folded. */
   pieces?: PieceInfo[];
 };
@@ -107,7 +111,8 @@ export function classifyEdges(net: Pick<NetTemplate, "faces" | "tabs">): EdgeInf
       byKey.set(k, [...(byKey.get(k) ?? []), e]);
     }
   }
-  const tabSet = new Set(net.tabs.map((t) => `${t.face}:${t.edge}`));
+  // A half-moon lock's edge carries no flap: it stays cut.
+  const tabSet = new Set(net.tabs.filter((t) => t.kind !== "moon").map((t) => `${t.face}:${t.edge}`));
   const out: EdgeInfo[] = [];
   for (const refs of byKey.values()) {
     if (refs.length >= 2) out.push({ ...refs[0], kind: "fold", other: refs[1] });
