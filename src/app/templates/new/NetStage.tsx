@@ -7,6 +7,7 @@ import { ViewControls } from "@/app/design/ViewControls";
 import { arcMiddle, cornerRadii, fullRadius, radiusToward, SHARP } from "@/lib/corners";
 import { depthOrder } from "@/lib/depthOrder";
 import { shapedPages } from "@/lib/edges";
+import { snapLengths } from "@/lib/lengths";
 import { LINE } from "@/lib/line";
 import {
   apply,
@@ -25,6 +26,7 @@ import { farEdge, foldsAgainst, netPieces, placed, turnedAbout, withPose } from 
 import { cm } from "@/lib/paper";
 import { EYE_DISTANCE, perspective, type Mat3 } from "@/lib/perspective";
 import { cssBox, cssPoint } from "@/lib/zoom";
+import { LengthChip } from "./LengthChip";
 
 /** An open edge of a page, where a new page can grow. */
 export type Spot = { face: string; edge: number; a: Vec2; b: Vec2 };
@@ -49,6 +51,8 @@ type Props = {
   edge: string | null;
   /** An open edge clicked: it is picked. */
   onEdge: (spot: Spot) => void;
+  /** The picked edge's length typed, in mm. */
+  onLength: (spot: Spot, mm: number) => void;
   /** An open edge double-clicked: a square page grows on it. */
   onAdd: (spot: Spot) => void;
   /** The net with a page added on `spot`, to show where it would go; null where it can't go. */
@@ -71,7 +75,12 @@ type Props = {
   snapTargets: (point: string) => {
     corners: { at: Vec2; page: string }[];
     edges: { a: Vec2; b: Vec2; page: string }[];
+    /** The corners its edges run to, and the lengths (mm) of the net's other edges, for its own to settle on. */
+    ends: Vec2[];
+    lengths: number[];
   };
+  /** The edges at corner `point`, and those as long as one of them (`same`), to light up while it is dragged. */
+  lengthsAt: (point: string) => { page: string; a: Vec2; b: Vec2; own: boolean; same: boolean }[];
   /** The whole piece that `page` is on moved `by` mm over the table; one drag undoes as one. */
   onMovePiece: (page: string, by: Vec2, group: string) => void;
   /** A piece just added, hanging on the pointer until a click sets it down (`onPlaced`). */
@@ -99,6 +108,8 @@ const SNAP = 4;
 const EDGE_SIDEWAYS = 24;
 /** A dragged corner settles on another within this many px of it. */
 const CORNER_SNAP = 10;
+/** The farthest (mm) a corner is from having both its edges whole or half cm long, but for very sharp or flat corners. */
+const HALF_CM_REACH = 4;
 /** Ctrl/⌘ or Alt held: a drag goes exactly where the pointer is, settling nowhere. */
 const freeHand = (e: { ctrlKey: boolean; metaKey: boolean; altKey: boolean }) => e.ctrlKey || e.metaKey || e.altKey;
 /** The table a loose piece stands on: the flat net's own plane. */
@@ -266,6 +277,7 @@ export function NetStage(props: Props) {
     spots,
     edge,
     onEdge,
+    onLength,
     onAdd,
     preview,
     corners,
@@ -277,6 +289,7 @@ export function NetStage(props: Props) {
     onMoveEdge,
     onInsertCorner,
     snapTargets,
+    lengthsAt,
     onMovePiece,
     placing,
     onPlaced,
@@ -433,6 +446,8 @@ export function NetStage(props: Props) {
   const lastEdgeClick = useRef<{ key: string; t: number } | null>(null);
   /** The fold angle left standing by a page after it is dragged or clicked, where the pointer let go (px from the page's middle). */
   const [angle, setAngle] = useState<{ id: string; off: Vec2 } | null>(null);
+  /** The edge ("page:edge") whose length is being typed: it is drawn thicker. */
+  const [measuring, setMeasuring] = useState<string | null>(null);
   /** The angle being typed, while its field has the focus. */
   const [typed, setTyped] = useState<string | null>(null);
   // A press anywhere but on the angle lets it go, on the page or beside it; a drag or click on a page brings it back.
@@ -545,7 +560,7 @@ export function NetStage(props: Props) {
       }
     }
     const el = e.target as Element;
-    if (el.closest("[data-angle]")) return;
+    if (el.closest("[data-angle], [data-field]")) return;
     // A piece hanging on the pointer: a press sets it down there.
     if (placing) {
       follow(e.clientX, e.clientY);
@@ -830,14 +845,36 @@ export function NetStage(props: Props) {
             .sort((u, v) => u[2] - v[2]);
       let found: Vec2 | undefined = atPoint;
       let used: Guide[] = [];
-      for (let i = 0; !found && i < nearGuides.length; i++)
-        for (let j = i + 1; !found && j < nearGuides.length; j++) {
-          const q = crossing(nearGuides[i][0], nearGuides[j][0]);
-          if (q && onScreen(q) <= reach * 1.5) {
-            found = q;
-            used = [nearGuides[i][0], nearGuides[j][0]];
+      const cross = (near: typeof nearGuides) => {
+        for (let i = 0; !found && i < near.length; i++)
+          for (let j = i + 1; !found && j < near.length; j++) {
+            const q = crossing(near[i][0], near[j][0]);
+            if (q && onScreen(q) <= reach * 1.5) {
+              found = q;
+              used = [near[i][0], near[j][0]];
+            }
           }
+      };
+      // Lengths go before the grid, but after other pages' edges, straight lines and right angles: along one of those the corner
+      // settles where its edge is a whole or half cm long, or as long as another.
+      const shaped = nearGuides.filter(([g]) => g.kind !== "grid");
+      cross(shaped);
+      if (!found && targets) {
+        const settled = snapLengths({
+          at: [x, y],
+          ends: targets.ends,
+          lines: shaped.map(([g]) => g),
+          lengths: targets.lengths,
+          // From anywhere between two half cm, however near the shape is.
+          reach: Math.max(reach, onScreen([x + HALF_CM_REACH, y]), onScreen([x, y + HALF_CM_REACH])),
+          off: onScreen,
+        });
+        if (settled && (settled.line || !shaped.length)) {
+          found = settled.at;
+          used = settled.line ? [settled.line] : [];
         }
+      }
+      if (!found) cross(nearGuides);
       if (!found && nearGuides.length) {
         found = nearGuides[0][1];
         used = [nearGuides[0][0]];
@@ -1023,6 +1060,18 @@ export function NetStage(props: Props) {
         />
       );
     });
+  };
+
+  /** Where the length of the edge a–b of page `page` stands: its middle on the drawing, and the way out from the page across it. */
+  const beside = (page: string, a: Vec2, b: Vec2): { at: Vec2; out: Vec2 } => {
+    const m = transforms.get(page)!;
+    const [p, q] = [project(m, a), project(m, b)];
+    const mid = project(m, centroid(net.faces.find((f) => f.id === page)!.points));
+    const at: Vec2 = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+    const n: Vec2 = [(q[1] - p[1]) / l, (p[0] - q[0]) / l];
+    const side = (at[0] - mid[0]) * n[0] + (at[1] - mid[1]) * n[1] < 0 ? -1 : 1;
+    return { at, out: [n[0] * side, n[1] * side] };
   };
 
   const pts = (p: Vec3[]) => p.map((q) => `${q[0]},${q[1]}`).join(" ");
@@ -1285,12 +1334,13 @@ export function NetStage(props: Props) {
               return (
                 <line
                   key="edge"
+                  data-picked-edge={edge}
                   x1={a[0]}
                   y1={a[1]}
                   x2={b[0]}
                   y2={b[1]}
                   stroke="#4F6A8C"
-                  strokeWidth={line * 3.2}
+                  strokeWidth={line * (measuring === edge ? 5 : 3.2)}
                   strokeLinecap="round"
                   pointerEvents="none"
                 />
@@ -1376,7 +1426,7 @@ export function NetStage(props: Props) {
             (() => {
               const m = transforms.get(roundAt.face.id)!;
               const q = project(m, arcMiddle(roundAt.face.points, roundAt.j, roundAt.r));
-              const text = `r ${cm(roundAt.r)} cm`;
+              const text = `r ${cm(roundAt.r).replace(".", ",")} cm`;
               const w = (22 + text.length * 8) * unit;
               return (
                 <g>
@@ -1403,6 +1453,27 @@ export function NetStage(props: Props) {
                 </g>
               );
             })()}
+
+          {/* While a corner is dragged: how long its edges are, and every edge as long as one of them lit up with it. */}
+          {dragging && "snapped" in dragging && corner && (() => {
+            const edges = lengthsAt(corner);
+            return (
+              <g pointerEvents="none">
+                {edges
+                  .filter((e) => e.same)
+                  .map((e, i) => {
+                    const m = transforms.get(e.page)!;
+                    const [p1, p2] = [project(m, e.a), project(m, e.b)];
+                    return <line key={i} data-same-length="" x1={p1[0]} y1={p1[1]} x2={p2[0]} y2={p2[1]} stroke="#6A83A3" strokeWidth={line * 3.2} strokeLinecap="round" />;
+                  })}
+                {edges
+                  .filter((e) => e.own)
+                  .map((e, i) => (
+                    <LengthChip key={i} {...beside(e.page, e.a, e.b)} unit={unit} mm={Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1])} />
+                  ))}
+              </g>
+            );
+          })()}
 
           {/* What a dragged corner has settled against: the other page's edges, glowing while it stays there. */}
           {dragging &&
@@ -1523,6 +1594,20 @@ export function NetStage(props: Props) {
                 </g>
               );
             })()}
+          {/* The picked edge's length beside it; a click types another. */}
+          {!dragging &&
+            spots
+              .filter((s) => edge === `${s.face}:${s.edge}`)
+              .map((s) => (
+                <LengthChip
+                  key={`length-${edge}`}
+                  {...beside(s.face, s.a, s.b)}
+                  unit={unit}
+                  mm={Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1])}
+                  onSet={(mm) => onLength(s, mm)}
+                  onTyping={(typing) => setMeasuring(typing ? edge : null)}
+                />
+              ))}
           {/* The picked page's piece, to move over the table: a handle floating above it, at its left. */}
           {!placing &&
             (!dragging || "piece" in dragging) &&

@@ -712,7 +712,7 @@ function inside([x, y]: Vec2, poly: Vec2[]) {
 }
 
 /** Whether segments p1p2 and q1q2 cross. */
-function cross(p1: Vec2, p2: Vec2, q1: Vec2, q2: Vec2) {
+export function cross(p1: Vec2, p2: Vec2, q1: Vec2, q2: Vec2) {
   const d = (a: Vec2, b: Vec2, c: Vec2) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
   const d1 = d(q1, q2, p1);
   const d2 = d(q1, q2, p2);
