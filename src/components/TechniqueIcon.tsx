@@ -114,6 +114,17 @@ const ICONS = {
     { d: "M48 58.47L78.55 43.2V75.93L48 91.2Z", face: true },
   ],
   mailerBox: MAILER,
+  // A tray, its lid standing open: a front and a side on it, the slit it locks by in the front
+  bakeryBox: [
+    { d: "M17.02 58.04L47.56 42.76L78.11 58.04L47.56 73.31Z", face: true },
+    { d: "M47.56 42.76V57.6M47.56 57.6L32.29 65.24M47.56 57.6L62.84 65.24" },
+    { d: "M47.56 42.76L44.29 17.45L36.44 21.38L39.05 43.64Z", face: true },
+    { d: "M47.56 42.76L44.29 17.45L74.84 32.73L78.11 58.04Z", face: true },
+    { d: "M44.29 17.45L36.44 25.31L67 40.58L74.84 32.73Z", face: true },
+    { d: "M46.69 28.36L56.73 33.38" },
+    { d: "M17.02 58.04L47.56 73.31V88.15L17.02 72.87Z", face: true },
+    { d: "M47.56 73.31L78.11 58.04V72.87L47.56 88.15Z", face: true },
+  ],
 } satisfies Record<string, Part[]>;
 
 export type TechniqueIconName = keyof typeof ICONS;

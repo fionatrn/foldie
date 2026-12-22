@@ -27,7 +27,10 @@ import {
 import { farEdge, foldsAgainst, netPieces, placed, turnedAbout, withPose } from "@/lib/pieces";
 import { cm } from "@/lib/paper";
 import { EYE_DISTANCE, perspective, type Mat3 } from "@/lib/perspective";
+import { windowOutline } from "@/lib/windows";
 import { cssBox, cssPoint } from "@/lib/zoom";
+import { LARGEST, type Size } from "@/lib/cartons";
+import { axisOf, objectFrame, type CartonSide } from "@/lib/objects";
 import { LengthChip } from "./LengthChip";
 
 /** An open edge of a page, where a new page can grow. */
@@ -35,11 +38,11 @@ export type Spot = { face: string; edge: number; a: Vec2; b: Vec2 };
 /** A corner of a picked page, to drag or pick. */
 export type Corner = { point: string; page: string; at: Vec2 };
 
-/** An end of a box: its walls' edges ("page:edge"), the page that closes it, if any, and its corners in order. */
+/** An end of a box: its walls' edges ("page:edge"), the pages that close it, if any, and its corners in order. */
 export type End = {
   key: string;
   edges: string[];
-  cover: string | null;
+  covers: string[];
   corners: { face: string; at: Vec2 }[];
   /** Marked in yellow, as anything of its box is picked; and picked itself. */
   marked: boolean;
@@ -102,12 +105,20 @@ type Props = {
   /** A piece just added, hanging on the pointer until a click sets it down (`onPlaced`). */
   placing: string | null;
   onPlaced: () => void;
+  /** The object picked, if one is: its id, a page of it, its size, and whether its sides can be pulled now. */
+  object: { id: string; page: string; size: Size; pulls: boolean } | null;
+  /** An object's side pulled until it measures `mm` that way, or that typed; one drag undoes as one. */
+  onSize: (id: string, side: CartonSide, mm: number, group?: string) => void;
 };
 
 /** Where the view starts: turned a little, looking down onto the base. */
 const START = { yaw: -32, pitch: 34, zoom: 1, pan: [0, 0] as Vec2 };
 const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 5;
+/** An object's sides settle on whole and half cm as they are pulled. */
+const PULL_STEP = 5;
+/** What each of an object's measures is called. */
+const MEASURES = ["Width", "Depth", "Height"];
 /** Movement (px) before a press becomes a drag rather than a click. */
 const SLOP = 4;
 /** Degrees the shape turns per pixel dragged on the background or the turn dial. */
@@ -168,6 +179,8 @@ type Glow = { page: string; a: Vec2; b: Vec2 };
 type Guide = { a: Vec2; b: Vec2; kind: "edge" | "line" | "grid"; glow?: Glow };
 /** A piece being moved over the table: where it stood when the drag began, on the ground (mm). */
 type PieceDrag = { piece: string; from: Vec2[] };
+/** A side of an object being pulled. */
+type PullDrag = { pull: CartonSide };
 /** A corner being dragged: whether it settled, on which page's plane, the grid there and the guides it settled on. */
 type CornerDrag = { snapped: boolean; page: string; at: Vec2; step: number; guides: Guide[]; free: boolean; glow: Glow[] };
 
@@ -219,7 +232,7 @@ type Press = {
   x: number;
   y: number;
   moved: boolean;
-  kind: "fold" | "tip" | "turn" | "move" | "corner" | "edge" | "piece" | "round";
+  kind: "fold" | "tip" | "turn" | "move" | "corner" | "edge" | "piece" | "round" | "pull";
   id?: string;
   spot?: Spot;
   /** The corner pressed, the page whose plane it is dragged in, and the new corner's edge when it is yet to be made. */
@@ -249,6 +262,8 @@ type Press = {
   tip?: { edge: number; from: NetTemplate; deg: number };
   /** A piece being moved: where the pointer was on the ground when the drag began, and how far it has moved the piece. */
   ground?: { pointer: Vec2; moved: Vec2 };
+  /** An object's side being pulled: where its handle was in space, the way out from it, and how big the object was that way. */
+  pull?: { side: CartonSide; from: Vec3; way: Vec3; mm: number };
 };
 
 /** The outline round `pts`, the way round they go. */
@@ -317,15 +332,18 @@ export function NetStage(props: Props) {
     onMovePiece,
     placing,
     onPlaced,
+    object,
+    onSize,
   } = props;
   const [view, setView] = useState(START);
   const svg = useRef<SVGSVGElement>(null);
   /** The spot under the pointer: its new page shows where it would fold to. */
   const [hover, setHover] = useState<Spot | null>(null);
 
-  const transforms = placed(net);
+  const transforms = liftLayers(net, placed(net), 1);
   // The closures' flaps as sides of their own, folded with the pages, which stay where they are without them.
-  const flapped = withFlaps(net);
+  // A double wall's nubs go down through the base, out of sight.
+  const flapped = withFlaps({ ...net, tabs: net.tabs.map((t) => (t.lock ? { ...t, lock: undefined } : t)) });
   const flaps = flapped.faces.filter((f) => isFlap(f.id));
   if (flaps.length) {
     const all = liftLayers(flapped, placed(flapped), 1);
@@ -362,6 +380,37 @@ export function NetStage(props: Props) {
     const s = eye.project(q);
     return [s[0], -s[1], q[2]];
   };
+  /** A point in space on the drawing. */
+  const show = (p: Vec3): Vec2 => {
+    const s = eye.project(apply(cam, p));
+    return [s[0], -s[1]];
+  };
+  /** The picked object's corners, and a handle on its top and on the one of its left and right, and front and back, facing you. */
+  const pulls = (() => {
+    if (!object) return null;
+    const { at, right, up, into } = objectFrame(net, transforms, object.id);
+    const [w, d, h] = object.size;
+    const point = (x: number, y: number, z: number) => at.map((v, i) => v + right[i] * x * w + into[i] * y * d + up[i] * z * h) as Vec3;
+    const back = (v: Vec3) => v.map((k) => -k) as Vec3;
+    const sides: { side: CartonSide; from: Vec3; way: Vec3 }[] = [
+      { side: "top", from: point(0.5, 0.5, 1), way: up },
+      { side: "right", from: point(1, 0.5, 0.5), way: right },
+      { side: "left", from: point(0, 0.5, 0.5), way: back(right) },
+      { side: "front", from: point(0.5, 0, 0.5), way: back(into) },
+      { side: "back", from: point(0.5, 1, 0.5), way: into },
+    ];
+    /** How squarely a side faces the eye. */
+    const facing = ({ from, way }: { from: Vec3; way: Vec3 }) => {
+      const [p, n] = [apply(cam, from), apply(cam, way)];
+      return n.reduce((s, v, i) => s + v * (eye.eye[i] - p[i]), 0);
+    };
+    const nearer = (a: number, b: number) => (facing(sides[a]) >= facing(sides[b]) ? sides[a] : sides[b]);
+    return {
+      corners: [0, 1].flatMap((x) => [0, 1].flatMap((y) => [0, 1].map((z) => point(x, y, z)))),
+      sides,
+      handles: [sides[0], nearer(1, 2), nearer(3, 4)],
+    };
+  })();
   /** A point on the drawing taken back onto page `m`'s plane, in mm on the flat net. */
   const unproject = (m: Mat, at: Vec2): Vec2 => {
     const r = mul(cam, m);
@@ -439,20 +488,24 @@ export function NetStage(props: Props) {
       const label = project(m, centroid(face.points));
       const world = outline.map((p) => apply(r, [p[0], p[1], 0]));
       const flap = isFlap(face.id);
-      const of = flap ? face.id.split("~").slice(0, 2).join(":") : null;
-      const end = ends.find((e) => (flap ? e.edges.includes(of!) || (!!e.cover && of!.startsWith(`${e.cover}:`)) : e.cover === face.id)) ?? null;
-      return { face, m, pts, world, depth, front, light, label, end, kind: flap ? ("flap" as const) : ("page" as const) };
+      /** The holes cut in it, as a handle has. */
+      const holes = (net.windows ?? []).filter((h) => h.face === face.id).map((h) => windowOutline(h).map((q): Vec2 => [project(m, q)[0], project(m, q)[1]]));
+      const [on, at] = face.id.split("~");
+      // A double wall is a part of its wall, not of what closes the end over it.
+      const double = flap && net.tabs.some((t) => t.kind === "wall" && t.face === on && t.edge === Number(at));
+      const end = (!double && ends.find((e) => e.covers.includes(on) || (flap && e.edges.includes(`${on}:${at}`)))) || null;
+      return { face, m, pts, world, depth, front, light, label, end, holes, kind: flap ? ("flap" as const) : ("page" as const) };
     });
   /** An end's corners in space, and on the drawing. */
   const ringOf = (end: End) => end.corners.map((k) => ({ world: apply(mul(cam, transforms.get(k.face)!), [k.at[0], k.at[1], 0]), at: project(transforms.get(k.face)!, k.at) }));
   // An end with nothing on it, marked: a side to click where a page would close it.
   const open = ends
-    .filter((e) => e.marked && !e.cover && !pages.some((p) => p.end === e))
+    .filter((e) => e.marked && !e.covers.length && !pages.some((p) => p.end === e))
     .map((end) => {
       const ring = ringOf(end);
       const face = { id: `open-${end.key}`, name: "Open end", points: [] as Vec2[] };
       const depth = ring.reduce((s, r) => s + r.at[2], 0) / ring.length;
-      return { face, m: TABLE, pts: ring.map((r) => r.at), world: ring.map((r) => r.world), depth, front: true, light: 1, label: [0, 0, 0] as Vec3, end, kind: "open" as const };
+      return { face, m: TABLE, pts: ring.map((r) => r.at), world: ring.map((r) => r.world), depth, front: true, light: 1, label: [0, 0, 0] as Vec3, end, holes: [] as Vec2[][], kind: "open" as const };
     });
   const faces = [...pages, ...open].sort((a, b) => a.depth - b.depth);
   // A page another goes through is drawn in parts, each in front of what it covers.
@@ -473,7 +526,7 @@ export function NetStage(props: Props) {
       ...f,
       piece,
       k,
-      key: part ? `${f.face.id}-${part}` : f.face.id,
+      key: part ? `${f.face.id}~part${part}` : f.face.id,
       // Its number goes on the part it is on; its grips on the part drawn last.
       labelled: mine.length === 1 || mine.find((p) => inside2([f.label[0], f.label[1]], p.screen)) === piece || (!mine.some((p) => inside2([f.label[0], f.label[1]], p.screen)) && part === 0),
       top: part === mine.length - 1,
@@ -513,7 +566,7 @@ export function NetStage(props: Props) {
     const [cx, cy] = project(transforms.get(id)!, centroid(face.points));
     return [(at[0] - cx) / unit, (at[1] - cy) / unit];
   };
-  const [dragging, setDragging] = useState<{ deg: number; at: Vec2; meets: boolean; seams: Set<string> } | CornerDrag | PieceDrag | { round: string } | null>(null);
+  const [dragging, setDragging] = useState<{ deg: number; at: Vec2; meets: boolean; seams: Set<string> } | CornerDrag | PieceDrag | { round: string } | PullDrag | null>(null);
 
   /** The rounding corner's page, its corners in mm, its number round the page and the radius it is cut with now. */
   const roundAt = (() => {
@@ -634,6 +687,14 @@ export function NetStage(props: Props) {
       };
       return;
     }
+    const pullSide = el.closest("[data-pull]")?.getAttribute("data-pull");
+    const pulled = pulls?.handles.find((s) => s.side === pullSide);
+    if (pulled && object) {
+      const [px, py] = toDrawing(e.clientX, e.clientY);
+      const [x, y] = show(pulled.from);
+      press.current = { ...base, kind: "pull", id: object.id, offset: [x - px, y - py], pull: { ...pulled, mm: object.size[axisOf(pulled.side)] } };
+      return;
+    }
     if (el.closest("[data-round]") && rounding) {
       press.current = { ...base, kind: "round", point: rounding.point, page: rounding.page };
       return;
@@ -741,6 +802,10 @@ export function NetStage(props: Props) {
       setHover(null);
       if (p.kind === "fold" || p.kind === "tip" || p.kind === "corner" || p.kind === "edge" || p.kind === "piece") setHeld({ mid, radius });
       if (p.kind === "piece" && p.id) setDragging({ piece: p.id, from: footprint(p.id) });
+      if (p.kind === "pull" && p.pull) {
+        setHeld({ mid, radius });
+        setDragging({ pull: p.pull.side });
+      }
       if (p.kind === "round" && p.point) {
         setHeld({ mid, radius });
         setDragging({ round: p.point });
@@ -766,6 +831,26 @@ export function NetStage(props: Props) {
       let r = radiusToward(face.points, j, unproject(transforms.get(face.id)!, toDrawing(e.clientX, e.clientY)));
       if (!freeHand(e)) r = full - r < Math.max(1, full * 0.04) ? full : Math.round(r);
       onRound(p.point, r < SHARP ? 0 : r, `round:${p.group}`);
+      return;
+    }
+    if (p.kind === "pull" && p.id && p.pull) {
+      // As far out along its side's own way as brings the handle nearest the pointer, step by step since what is nearer shows bigger.
+      const { side, from, way, mm } = p.pull;
+      const [px, py] = toDrawing(e.clientX, e.clientY);
+      const target: Vec2 = [px + p.offset![0], py + p.offset![1]];
+      const at = (t: number) => show(from.map((v, i) => v + way[i] * t) as Vec3);
+      let t = 0;
+      for (let i = 0; i < 12; i++) {
+        const [q, r] = [at(t), at(t + 0.5)];
+        const v = [(r[0] - q[0]) * 2, (r[1] - q[1]) * 2];
+        const l2 = v[0] * v[0] + v[1] * v[1];
+        // Seen end on, there is no telling how far.
+        if (l2 < 1e-4) break;
+        const step = ((target[0] - q[0]) * v[0] + (target[1] - q[1]) * v[1]) / l2;
+        t = Math.max(-mm, Math.min(LARGEST - mm, t + Math.max(-60, Math.min(60, step))));
+      }
+      const step = freeHand(e) ? 1 : PULL_STEP;
+      onSize(p.id, side, Math.round((mm + t) / step) * step, `pull:${p.group}`);
       return;
     }
     if (p.kind === "piece" && p.id && p.ground) {
@@ -1129,6 +1214,7 @@ export function NetStage(props: Props) {
   };
 
   const pts = (p: Vec3[]) => p.map((q) => `${q[0]},${q[1]}`).join(" ");
+  const cutOut = (p: Vec3[], holes: Vec2[][]) => [p, ...holes].map((r) => `M${r.map((q) => `${q[0]},${q[1]}`).join("L")}Z`).join("");
   const line = LINE * unit;
   /** The open edges of the picked pages, each with a dot halfway along for a new corner. */
   const inserts = dragging ? [] : spots.filter((s) => picked.includes(s.face));
@@ -1177,7 +1263,7 @@ export function NetStage(props: Props) {
                 }
               }
             }
-            const editing = picked.length > 0 || (!!dragging && !("piece" in dragging));
+            const editing = picked.length > 0 || (!!dragging && !("piece" in dragging) && !("pull" in dragging));
             return (
               <>
                 <defs>
@@ -1211,7 +1297,7 @@ export function NetStage(props: Props) {
               </>
             );
           })()}
-          {layers.map(({ face, pts: p, front, light, label, piece, k, key, labelled, top, end, kind }) => {
+          {layers.map(({ face, pts: p, front, light, label, piece, k, key, labelled, top, end, kind, holes }) => {
             const on = picked.includes(face.id);
             const clip = piece.clip && `${clipKey}-${key}`;
             const yellow = end?.picked ? END_PICKED : end?.marked ? END : null;
@@ -1229,13 +1315,18 @@ export function NetStage(props: Props) {
                   {...(kind === "page" ? { "data-page": face.id, "aria-label": `Page ${labels.get(face.id)}`, "aria-pressed": on } : {})}
                   {...(kind !== "page" && end ? { "data-end": end.key, "aria-label": kind === "open" ? "Open end" : "Closed end", "aria-pressed": end.picked } : {})}
                   data-flap={kind === "flap" ? face.id : undefined}
+                  // A flap that closes no end is picked as the page it is on.
+                  {...(kind === "flap" && !end ? { "data-page": face.id.split("~")[0], "aria-label": "Flap" } : {})}
                   role="button"
                   data-tip={!on || dragging || placing ? undefined : "Drag to fold · Ctrl for no snap"}
                   className={!on ? "cursor-pointer" : undefined}
                   style={on ? { cursor: CURSORS.turn } : undefined}
                 >
-                  <polygon points={pts(p)} fill={on ? PICKED : (yellow ?? (front ? "#FFFFFF" : "#F3F1EE"))} fillOpacity={kind === "open" ? 0.7 : undefined} />
-                  <polygon points={pts(p)} fill="#3A3836" fillOpacity={(1 - light) * (front ? 0.2 : 0.12)} />
+                  <path d={cutOut(p, holes)} fillRule="evenodd" fill={on ? PICKED : (yellow ?? (front ? "#FFFFFF" : "#F3F1EE"))} fillOpacity={kind === "open" ? 0.7 : undefined} />
+                  <path d={cutOut(p, holes)} fillRule="evenodd" fill="#3A3836" fillOpacity={(1 - light) * (front ? 0.2 : 0.12)} />
+                  {holes.map((hole, i) => (
+                    <polygon key={i} data-hole={face.id} points={hole.map((q) => q.join(",")).join(" ")} fill="none" stroke="#3A3836" strokeWidth={line} strokeLinejoin="round" pointerEvents="none" />
+                  ))}
                   {/* Numbered on both sides: inside a box is worked on as much as outside. */}
                   {labelled && kind === "page" && (
                     <text
@@ -1397,6 +1488,19 @@ export function NetStage(props: Props) {
                   pointerEvents="none"
                 />
               ))}
+
+          {/* The picked object's outline, as a picked page's. */}
+          {pulls && !placing && (
+            <polygon
+              data-object={object!.id}
+              points={hull(pulls.corners.map(show)).map((q) => q.join(",")).join(" ")}
+              fill="none"
+              stroke="#4F6A8C"
+              strokeWidth={line * 1.6}
+              strokeLinejoin="round"
+              pointerEvents="none"
+            />
+          )}
 
           {/* The picked edge, on top like a picked page's outline. */}
           {spots
@@ -1681,12 +1785,45 @@ export function NetStage(props: Props) {
                   onTyping={(typing) => setMeasuring(typing ? edge : null)}
                 />
               ))}
+          {/* The picked object's sides: a round handle on each, its arrow the way it goes, the size beside it. A click on that types another. */}
+          {pulls &&
+            object!.pulls &&
+            !placing &&
+            (!dragging || "pull" in dragging) &&
+            (dragging && "pull" in dragging ? pulls.sides.filter((s) => s.side === dragging.pull) : pulls.handles)
+              .map(({ side, from, way }) => {
+                const [x, y] = show(from);
+                const [x2, y2] = show(from.map((v, i) => v + way[i]) as Vec3);
+                const turn = (Math.atan2(y2 - y, x2 - x) * 180) / Math.PI;
+                const moving = !!dragging;
+                const k = axisOf(side);
+                // Clear of the box: the top's to the right, the others on the side they face.
+                const out: Vec2 = [side === "top" || x2 >= x ? 1 : -1, 0];
+                return (
+                  <g key={`pull-${side}`}>
+                    <g data-pull={side} role="button" aria-label={`Pull ${side}`} data-tip={moving ? undefined : "Drag to size · Ctrl for whole mm"} style={{ cursor: resizeCursor((turn + 360) % 180) }}>
+                      <circle cx={x} cy={y} r={17 * unit} fill={moving ? "#6A83A3" : "#FFFFFF"} stroke="#6A83A3" strokeWidth={line} />
+                      <path
+                        d="M-7 0H7M-4 -3L-7 0L-4 3M4 -3L7 0L4 3"
+                        transform={`translate(${x} ${y}) rotate(${turn}) scale(${unit})`}
+                        fill="none"
+                        stroke={moving ? "#FFFFFF" : "#6A83A3"}
+                        strokeWidth={1.8}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        pointerEvents="none"
+                      />
+                    </g>
+                    <LengthChip at={[x, y]} out={out} off={54} label={MEASURES[k]} unit={unit} mm={object!.size[k]} onSet={moving ? undefined : (mm) => onSize(object!.id, side, mm)} />
+                  </g>
+                );
+              })}
           {/* The picked page's piece, to move over the table: a handle floating above it, at its left. */}
           {!placing &&
             (!dragging || "piece" in dragging) &&
-            picked.length > 0 &&
+            (picked.length > 0 || object) &&
             (() => {
-              const page = dragging && "piece" in dragging ? dragging.piece : picked.at(-1)!;
+              const page = dragging && "piece" in dragging ? dragging.piece : (picked.at(-1) ?? object!.page);
               const drawn = (pieceOf(page)?.faces ?? []).flatMap((id) => {
                 const face = net.faces.find((f) => f.id === id);
                 const m = transforms.get(id);

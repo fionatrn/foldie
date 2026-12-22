@@ -2,8 +2,8 @@
 // and the walls stay where they are.
 
 import { boxesOf, endWith, flapsOf, type BoxEnd, type Closure, type ClosureKind } from "./boxes";
-import { classifyEdges, foldTree, type Mat, type Vec2 } from "./net";
-import { netPieces, posed } from "./pieces";
+import { classifyEdges, type Vec2 } from "./net";
+import { keepFolds, netPieces, posed } from "./pieces";
 import { SNAP_SMALLEST } from "./snapLock";
 import { customToTemplate, fillHole, newId, overlap, removePages, type CustomNet } from "./templates";
 
@@ -70,15 +70,7 @@ function cleared(net: CustomNet, end: BoxEnd): CustomNet | string {
     next = { ...next, ...(net.root === mine.root && { root }), poses: { ...poses, [root]: world.get(root)! } };
   }
   // Each page's fold is from the page it now hangs on: the angle the two stand at.
-  const tree = foldTree(customToTemplate(next));
-  const angle = (a: Mat, b: Mat) => (Math.acos(Math.max(-1, Math.min(1, a[2] * b[2] + a[6] * b[6] + a[10] * b[10]))) * 180) / Math.PI;
-  const pages = Object.fromEntries(
-    Object.entries(next.pages).map(([id, page]) => {
-      const link = mine.faces.includes(id) ? tree.get(id) : null;
-      return [id, link ? { ...page, fold: Math.round(angle(world.get(id)!, world.get(link.parent)!) * 1000) / 1000 } : page];
-    }),
-  );
-  return { ...next, pages };
+  return keepFolds(net, next);
 }
 
 /**

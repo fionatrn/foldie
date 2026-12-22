@@ -3,11 +3,12 @@ import type { LabelId } from "./labels";
 import heartBox from "./examples/heart-box.json";
 import { PHOTO_BOOTH, photoBoothDesign } from "./photobooth";
 import { TICKET_DISPENSER, ticketDispenserDesign } from "./tickets";
-import { apply, artFrame, autoTabs, classifyEdges, foldTransforms, seamEdges, type Face, type Mat, type NetTemplate, type Vec2, type Vec3 } from "./net";
+import { apply, artFrame, autoTabs, classifyEdges, foldTransforms, seamEdges, type Face, type FlapKind, type Mat, type NetTemplate, type Tab, type Vec2, type Vec3 } from "./net";
 import { withClosures, type Closure } from "./boxes";
+import type { Carton } from "./cartons";
 import { clampRadius, fullRadius } from "./corners";
 import type { StickerId } from "./stickers";
-import type { Window, WindowShape } from "./windows";
+import { fitsOn, type Window, type WindowShape } from "./windows";
 
 const rect = (x: number, y: number, w: number, h: number): Vec2[] => [
   [x, y],
@@ -556,7 +557,10 @@ export function exampleDesign(slug: string): Design {
 // moved moves on every page it belongs to and the fold between them holds.
 
 /** A page: its corners (ids into the net's points), clockwise on screen, and how far it folds from the page it hangs on. */
-export type Page = { corners: string[]; fold: number; name?: string };
+export type Page = { corners: string[]; fold: number; name?: string; /** Folded, how many layers out it lies over a page in one plane with it. */ layer?: number };
+
+/** A flap put on the edge between two corners of a page, in place of a glue tab; "none" keeps that edge free of one. */
+export type PageFlap = Omit<Tab, "face" | "edge" | "kind"> & { page: string; from: string; to: string; kind?: FlapKind | "none" };
 
 export type CustomNet = {
   name: string;
@@ -573,6 +577,14 @@ export type CustomNet = {
   rounds?: Record<string, number>;
   /** How ends of its boxes are closed: their flaps are worked out from the walls (see `withClosures`). */
   closures?: Closure[];
+  /** Flaps its edges carry of their own, in place of the glue tabs worked out from the folded shape. */
+  flaps?: PageFlap[];
+  /** Holes cut in its pages from the start, as in a handle: finishing it begins with them. */
+  holes?: Window[];
+  /** The line (flat net, mm) a piece without a base stands on once folded, by its root page: as if a base folded there. */
+  stands?: Record<string, [Vec2, Vec2]>;
+  /** The objects in it still worked out from their size: see `Carton`. */
+  objects?: Carton[];
 };
 
 let made = 0;
@@ -581,7 +593,18 @@ export const newId = (prefix: string) => `${prefix}${Date.now().toString(36)}${(
 
 export function customToTemplate(net: CustomNet): NetTemplate {
   const t = customShape(net);
-  return withClosures({ ...t, tabs: autoTabs(t) }, net.closures);
+  const own = ownFlaps(net);
+  const tabs = [...autoTabs(t, new Set(own.map((f) => `${f.face}:${f.edge}`))), ...own.flatMap(({ kind, ...f }) => (kind === "none" ? [] : [{ ...f, ...(kind && { kind }) }]))];
+  return withClosures({ ...t, tabs }, net.closures);
+}
+
+/** The net's own flaps, each on its page's edge; one whose edge is gone, or has a corner more now, is left out. */
+function ownFlaps(net: CustomNet) {
+  return (net.flaps ?? []).flatMap(({ page, from, to, ...flap }) => {
+    const corners = net.pages[page]?.corners ?? [];
+    const edge = corners.findIndex((k, i) => k === from && corners[(i + 1) % corners.length] === to);
+    return edge < 0 ? [] : [{ face: page, edge, ...flap }];
+  });
 }
 
 /** A custom net's pages as a template, without its glue tabs. */
@@ -596,15 +619,21 @@ function customShape(net: CustomNet): NetTemplate {
       points: page.corners.map((c) => net.points[c]),
       fold: page.fold,
       ...(round.some(Boolean) && { round }),
+      ...(page.layer && { layer: page.layer }),
     };
   });
+  const holes = net.holes?.filter((w) => faces.some((f) => f.id === w.face && fitsOn(w, f)));
+  const placed = [...new Set([...Object.keys(net.poses ?? {}), ...Object.keys(net.stands ?? {})])].filter((id) => net.pages[id]);
   return {
     slug: "custom",
     name: net.name || TEMPLATE_DEFAULT,
     blurb: "Your own net.",
     root: net.pages[net.root] ? net.root : ids[0],
     faces,
-    ...(net.poses && { pieces: Object.entries(net.poses).flatMap(([root, pose]) => (net.pages[root] ? [{ root, pose }] : [])) }),
+    ...((net.poses || net.stands) && {
+      pieces: placed.map((root) => ({ root, ...(net.poses?.[root] && { pose: net.poses[root] }), ...(net.stands?.[root] && { stands: net.stands[root] }) })),
+    }),
+    ...(holes?.length && { windows: holes }),
     // Glue tabs come from the folded shape: wherever two cut edges meet.
     tabs: [],
   };
@@ -1029,5 +1058,9 @@ export function removePages(net: CustomNet, ids: string[]): CustomNet {
   for (const id of ids) delete pages[id];
   const used = new Set(Object.values(pages).flatMap((pg) => pg.corners));
   const points = Object.fromEntries(Object.entries(net.points).filter(([id]) => used.has(id)));
-  return { ...withoutRound(net, Object.keys(net.points).filter((id) => !used.has(id))), pages, points, root: pages[net.root] ? net.root : Object.keys(pages)[0] };
+  const kept = {
+    ...(net.flaps && { flaps: net.flaps.filter((f) => pages[f.page]) }),
+    ...(net.holes && { holes: net.holes.filter((w) => pages[w.face]) }),
+  };
+  return { ...withoutRound(net, Object.keys(net.points).filter((id) => !used.has(id))), ...kept, pages, points, root: pages[net.root] ? net.root : Object.keys(pages)[0] };
 }

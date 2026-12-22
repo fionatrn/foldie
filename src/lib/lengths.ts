@@ -1,6 +1,7 @@
 // The lengths of a custom net's edges, in mm: read, set, and what a dragged corner settles on so its edges come out right.
 
-import { centroid, foldTree, IDENTITY, mul, translation, type Vec2 } from "./net";
+import { centroid, foldTree, type Vec2 } from "./net";
+import { shiftPiece } from "./objects";
 import { netPieces, type Piece } from "./pieces";
 import { cross, customToTemplate, overlap, type CustomNet } from "./templates";
 
@@ -102,12 +103,7 @@ function makeRoom(net: CustomNet, ids: string[], others: Piece[]): CustomNet {
     const b = box(piece.faces, net);
     if (b[0] > mine[2] + 1 || b[2] < mine[0] - 1 || b[1] > mine[3] + 1 || b[3] < mine[1] - 1) continue;
     const by = Math.ceil(Math.max(...Object.values(out.points).map((p) => p[0])) + BESIDE - b[0]);
-    const corners = new Set(piece.faces.flatMap((id) => net.pages[id].corners));
-    out = {
-      ...out,
-      points: Object.fromEntries(Object.entries(out.points).map(([c, p]) => [c, corners.has(c) ? [p[0] + by, p[1]] : p])),
-      poses: { ...out.poses, [piece.root]: mul(out.poses?.[piece.root] ?? IDENTITY, translation([-by, 0, 0])) },
-    };
+    out = shiftPiece(out, piece, by);
   }
   return out;
 }

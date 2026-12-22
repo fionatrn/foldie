@@ -42,7 +42,7 @@ export type FlapKind = "glue" | "tuck" | "dust" | "lock" | "wall" | "moon" | "sn
 /** A flap on an outer edge of a page: a glue tab unless `kind` says otherwise, `depth` mm deep where not its own size. */
 /** `lock`: a double wall's far edge carries lock nubs. */
 /** `shape`: a tuck or dust flap cut square (an ear, as wide as its edge all the way out) or tapered (both sides slanting in alike). */
-export type Tab = { face: string; edge: number; kind?: FlapKind; depth?: number; mirror?: boolean; lock?: boolean; shape?: FlapShape; part?: SnapPart; across?: number };
+export type Tab = { face: string; edge: number; kind?: FlapKind; depth?: number; mirror?: boolean; lock?: boolean; shape?: FlapShape; part?: SnapPart; /** Of a half-moon lock: the widest (mm) its half-moon may be. */ across?: number };
 
 /** Shapes a tuck or dust flap can be cut in besides its own. */
 export type FlapShape = "square" | "taper";
@@ -64,6 +64,8 @@ export type PieceInfo = {
   on?: Mount;
   /** Where it was put in the editor when not glued anywhere: its root page's transform from the flat net; left out, where it lies. */
   pose?: Mat;
+  /** It has no base: folded, its root page stands up from this line on the flat net, as if one folded there. */
+  stands?: [Vec2, Vec2];
   /** Shown only while the net lies flat (and printed): folded, it would just lie loose about the shape. */
   flatOnly?: boolean;
 };
@@ -442,22 +444,24 @@ export function foldTransforms(net: Pick<NetTemplate, "faces" | "tabs" | "root" 
     const cached = out.get(id);
     if (cached) return cached;
     const link = tree.get(id);
-    if (!link) {
+    const stands = !link && net.pieces?.find((p) => p.root === id)?.stands;
+    if (!link && !stands) {
       // A piece's root: where it is glued, on the page it is glued to, or where it lies on the flat net.
       const on = net.pieces?.find((p) => p.root === id)?.on;
       const m = on && faces.has(on.face) && on.face !== id ? mul(visit(on.face), mountOf(faces.get(id)!, on)) : IDENTITY;
       out.set(id, m);
       return m;
     }
-    const parent = visit(link.parent);
+    const parent = link ? visit(link.parent) : IDENTITY;
     const face = faces.get(id)!;
-    const len = Math.hypot(link.b[0] - link.a[0], link.b[1] - link.a[1]);
-    const u: Vec2 = [(link.b[0] - link.a[0]) / len, (link.b[1] - link.a[1]) / len];
+    const [a, b] = link ? [link.a, link.b] : (stands as [Vec2, Vec2]);
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const u: Vec2 = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
     const c = centroid(face.points);
-    const cross = u[0] * (c[1] - link.a[1]) - u[1] * (c[0] - link.a[0]);
+    const cross = u[0] * (c[1] - a[1]) - u[1] * (c[0] - a[0]);
     const sign = cross > 0 ? -1 : 1;
-    const th = (sign * (face.fold ?? 90) * progress * Math.PI) / 180;
-    const m = mul(parent, hinge(link.a, u, th));
+    const th = (sign * (link ? (face.fold ?? 90) : 90) * progress * Math.PI) / 180;
+    const m = mul(parent, hinge(a, u, th));
     out.set(id, m);
     return m;
   };
@@ -545,9 +549,10 @@ export function seamEdges(net: Pick<NetTemplate, "faces" | "root">): Set<string>
 /**
  * Glue tabs for a net, worked out from its folded shape: every two cut edges that meet once folded
  * are glued, the tab going on the page farther from the base (the later one when as far).
- * A cut edge that meets none stays open, as the top of a box without a lid.
+ * A cut edge that meets none stays open, as the top of a box without a lid. So do two that meet where either is among
+ * `taken` ("face:edge"): it has a flap of its own, or is to have none.
  */
-export function autoTabs(net: Pick<NetTemplate, "faces" | "root">): Tab[] {
+export function autoTabs(net: Pick<NetTemplate, "faces" | "root">, taken: Set<string> = new Set()): Tab[] {
   const tree = foldTree({ ...net, tabs: [] });
   const depth = (id: string): number => {
     const link = tree.get(id);
@@ -555,7 +560,8 @@ export function autoTabs(net: Pick<NetTemplate, "faces" | "root">): Tab[] {
   };
   const order = new Map(net.faces.map((f, i) => [f.id, i]));
   const later = (x: EdgeInfo) => [depth(x.face), order.get(x.face)!] as const;
-  return seams(net).map(([mate, e]) => {
+  const free = seams(net).filter((pair) => !pair.some((e) => taken.has(`${e.face}:${e.edge}`)));
+  return free.map(([mate, e]) => {
     const [dm, om] = later(mate);
     const [de, oe] = later(e);
     const carrier = de > dm || (de === dm && oe > om) ? e : mate;
