@@ -8,6 +8,7 @@ import { arcMiddle, cornerRadii, fullRadius, radiusToward, SHARP } from "@/lib/c
 import { depthOrder } from "@/lib/depthOrder";
 import { shapedPages } from "@/lib/edges";
 import { snapLengths } from "@/lib/lengths";
+import { freeHand, snapAngle } from "@/lib/snap";
 import { isFlap, liftLayers, withFlaps } from "@/lib/flaps";
 import { LINE } from "@/lib/line";
 import {
@@ -132,17 +133,12 @@ const DIAL = 0.6;
 const MEET_SNAP = 22;
 /** An angle as shown: whole degrees, or to a tenth where it settled between them. */
 const angleText = (deg: number) => String(Math.round(deg * 10) / 10);
-/** A dragged page settles on a multiple of SNAP_STEP degrees when it comes within SNAP of one. */
-const SNAP_STEP = 45;
-const SNAP = 4;
 /** A dragged edge goes straight out from itself unless pulled more than this many px sideways: going aslant takes a will. */
 const EDGE_SIDEWAYS = 24;
 /** A dragged corner settles on another within this many px of it. */
 const CORNER_SNAP = 10;
 /** The farthest (mm) a corner is from having both its edges whole or half cm long, but for very sharp or flat corners. */
 const HALF_CM_REACH = 4;
-/** Ctrl/⌘ or Alt held: a drag goes exactly where the pointer is, settling nowhere. */
-const freeHand = (e: { ctrlKey: boolean; metaKey: boolean; altKey: boolean }) => e.ctrlKey || e.metaKey || e.altKey;
 /** The table a loose piece stands on: the flat net's own plane. */
 const TABLE: Mat = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
 
@@ -169,13 +165,6 @@ const through = (h: Mat3, [x, y]: Vec2): Vec2 => {
   return [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w];
 };
 const FLIP_Y: Mat3 = [1, 0, 0, 0, -1, 0, 0, 0, 1];
-
-/** A fold angle settled on the nearest multiple of 45° when close to one. */
-export function snapFold(deg: number, free = false) {
-  if (free) return Math.round(deg);
-  const near = Math.round(deg / SNAP_STEP) * SNAP_STEP;
-  return Math.abs(deg - near) <= SNAP ? near : Math.round(deg);
-}
 
 /** A line a dragged corner can settle along, in mm on its page: another page's edge (a segment), one of its own edges carried on, or a grid line. */
 /** An edge of a page, in mm on that page: what a dragged corner has settled against, lit up while it stays there. */
@@ -643,7 +632,7 @@ export function NetStage(props: Props) {
       const k = at(d);
       if (k < cost) [best, cost] = [d, k];
     }
-    return { deg: snapFold(best, free), meets: false };
+    return { deg: snapAngle(best, free), meets: false };
   };
 
   // ---- Two fingers on a touch screen: a pinch zooms about where they are, and moving them together moves the shape ----
@@ -1084,7 +1073,7 @@ export function NetStage(props: Props) {
       // It settles at the steps of its tilt against the table, not of how far this drag has turned it.
       const tilt = (d: number) => (Math.acos(Math.max(-1, Math.min(1, at(d).turned.pose[10]))) * 180) / Math.PI;
       const way = tilt(Math.min(180, best + 1)) >= tilt(Math.max(0, best - 1)) ? 1 : -1;
-      const deg = Math.max(0, Math.min(180, best + way * (snapFold(tilt(best), freeHand(e)) - tilt(best))));
+      const deg = Math.max(0, Math.min(180, best + way * (snapAngle(tilt(best), freeHand(e)) - tilt(best))));
       p.tip.deg = deg;
       const { turned } = at(deg);
       setDragging({ deg, at: target, meets: false, seams: new Set() });

@@ -1,6 +1,6 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CUSTOM_NET_KEY } from "@/lib/design";
 import { loadSaved } from "@/lib/finish";
 import { setClosure } from "@/lib/closures";
@@ -105,6 +105,49 @@ describe("windows on the finish screen", () => {
     // The cube's page is 50 mm wide from x 100; the heart 25 mm, kept 3 mm from the right edge: its right edge stops at 147.
     const xs = after!.match(/-?\d+\.\d+/g)!.map(Number).filter((_, i) => i % 2 === 0);
     expect(Math.max(...xs)).toBeCloseTo(147, 1);
+  });
+
+  describe("turned with the handle above it", () => {
+    // jsdom does not place an SVG on the screen: here a px is a millimetre of the net.
+    beforeEach(() => {
+      vi.stubGlobal("DOMPoint", class {
+        constructor(public x: number, public y: number) {}
+        matrixTransform() {
+          return this;
+        }
+      });
+      (SVGElement.prototype as SVGGraphicsElement).getScreenCTM = () => ({ inverse: () => null }) as unknown as DOMMatrix;
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      delete (SVGElement.prototype as Partial<SVGGraphicsElement>).getScreenCTM;
+    });
+
+    /** Pulls the turn handle to where it points `deg` clockwise from straight up; how far the window's frame is turned then. */
+    const turnTo = (deg: number, keys = {}) => {
+      const handle = screen.getByRole("button", { name: "Turn window" });
+      const placed = () => handle.parentElement!.getAttribute("transform")!.match(/-?[\d.]+/g)!.map(Number);
+      const [x, y] = placed();
+      const t = (deg * Math.PI) / 180;
+      fireEvent.pointerDown(handle, { button: 0, clientX: x, clientY: y - 20 });
+      fireEvent.pointerMove(window, { clientX: x + Math.sin(t) * 20, clientY: y - Math.cos(t) * 20, ...keys });
+      fireEvent.pointerUp(window);
+      return placed()[2];
+    };
+
+    it("settles on the steps of 45° nearby, and turns in whole degrees between them", async () => {
+      await withHeart();
+      expect(turnTo(42)).toBe(45);
+      expect(turnTo(93)).toBe(90);
+      expect(turnTo(30.4)).toBe(30);
+      expect(turnTo(-3)).toBe(0);
+    });
+
+    it.each(["ctrlKey", "metaKey", "altKey"])("settles nowhere with %s held", async (key) => {
+      await withHeart();
+      expect(turnTo(42, { [key]: true })).toBe(42);
+      expect(turnTo(3, { [key]: true })).toBe(3);
+    });
   });
 
   it("saves the windows with the template", async () => {

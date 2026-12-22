@@ -47,6 +47,9 @@ describe("camera", () => {
     expect(snapTurn(186)).toBe(180);
     expect(snapTurn(272)).toBe(-90);
     expect(snapTurn(40)).toBe(40);
+    // Free, it stays where it is.
+    expect(snapTurn(84, true)).toBe(84);
+    expect(snapTurn(272, true)).toBe(-88);
   });
 
   it("turns a quarter on clockwise, straightening a crooked turn first", () => {

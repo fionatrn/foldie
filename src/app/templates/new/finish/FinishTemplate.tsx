@@ -25,6 +25,7 @@ import { shapedPages, type EdgeProfile, type EdgeShape } from "@/lib/edges";
 import { slotOutline, withLocks } from "@/lib/flaps";
 import { halfMoonLock } from "@/lib/moons";
 import { keepOn, LINE_STYLE, moveOn, newLine, type InnerLine } from "@/lib/lines";
+import { freeHand, snapAngle } from "@/lib/snap";
 
 const INK = "#3A3836";
 const DUSK = "#6A83A3";
@@ -324,7 +325,7 @@ function Finish({ net }: { net: CustomNet }) {
       };
       reshape(s.id, () => {
         if (mode === "move") return { ...s, x: s.x + p[0] - from[0], y: s.y + p[1] - from[1] };
-        if (mode === "turn") return { ...s, rotate: (Math.atan2(p[1] - s.y, p[0] - s.x) * 180) / Math.PI + 90 };
+        if (mode === "turn") return { ...s, rotate: snapAngle((Math.atan2(p[1] - s.y, p[0] - s.x) * 180) / Math.PI + 90, freeHand(ev)) };
         if (mode === "resize") {
           const k = Math.hypot(p[0] - s.x, p[1] - s.y) / Math.max(Math.hypot(from[0] - s.x, from[1] - s.y), 1e-6);
           const grow = Math.max(k, WINDOW_MIN / Math.min(s.w, s.h));
