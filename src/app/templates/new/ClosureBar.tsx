@@ -71,8 +71,8 @@ export function ClosureBar({
           className={`flex h-[34px] items-center gap-1.5 rounded-full px-2 max-sm:h-7 ${bubble} ${open ? "bg-[#F3DF9C]" : ""}`}
         >
           <Icon>
-            {/* The same whatever closes the end, which its menu marks: a box you see into. */}
-            <path d="M4 9 11 5.5 18 9 11 12.5ZM4 9v6L11 18.5 18 15V9M11 12.5v6M11 5.5v3.8" />
+            {/* The same whatever closes the end, which its menu marks: a flat box, its flap up. */}
+            <path d="M3.5 11.8 10.2 8.5 17 11.8 10.2 15.2ZM3.5 11.8v3L10.2 18.2 17 14.8v-3M10.2 15.2v3M10.2 8.5 11.8 3.2 18.6 6.5 17 11.8" />
           </Icon>
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden>
             <path d="M3.5 6 8 10.5 12.5 6" stroke="currentColor" strokeWidth={iconStroke(14, 16)} strokeLinecap="round" strokeLinejoin="round" />
