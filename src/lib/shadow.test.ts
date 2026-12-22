@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Vec2, Vec3 } from "./net";
-import { shadowOnTable, tableUnder } from "./shadow";
+import { hangsBelow, shadowOnTable } from "./shadow";
 
 /** Twice nothing: the area a ring goes round, its sign saying which way round. */
 const area = (r: Vec2[]) => r.reduce((s, [x, y], i) => s + x * r[(i + 1) % r.length][1] - r[(i + 1) % r.length][0] * y, 0) / 2;
@@ -20,17 +20,10 @@ describe("shadows on the table", () => {
     expect(xs(shadowOnTable([{ outline: wall(0, 30), holes: [] }], [0.5, 0])[0])).toEqual([0, 15]);
   });
 
-  it("fall on the table lowered under what hangs down from an open box, clear of the box", () => {
-    const flap = wall(-20, 0);
-    expect(tableUnder([lying(0), wall(0, 30)])).toBe(0);
-    expect(tableUnder([lying(0), wall(0, 30), flap])).toBe(20);
-    expect(xs(shadowOnTable([{ outline: lying(0), holes: [] }], [0.5, 0], Infinity, 20)[0])).toEqual([10, 20]);
-    expect(xs(shadowOnTable([{ outline: flap, holes: [] }], [0.5, 0], Infinity, 20)[0])).toEqual([0, 10]);
-  });
-
-  it("leave out what hangs below the table", () => {
-    expect(shadowOnTable([{ outline: wall(-30, -5), holes: [] }], [0.5, 0])).toEqual([]);
-    expect(xs(shadowOnTable([{ outline: wall(-30, 10), holes: [] }], [0.5, 0])[0])).toEqual([0, 5]);
+  it("have no table to fall on while something hangs down below it, more than a layer of card", () => {
+    expect(hangsBelow([lying(0), wall(0, 30)])).toBe(false);
+    expect(hangsBelow([lying(-0.1), wall(0, 30)])).toBe(false);
+    expect(hangsBelow([lying(0), wall(-20, 0)])).toBe(true);
   });
 
   it("take in only what is near the table, when asked to", () => {
