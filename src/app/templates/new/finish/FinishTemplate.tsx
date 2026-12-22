@@ -16,6 +16,7 @@ import { finishFrom, innerCuts, keepCustomNet, loadCustomNet, savedSlug, slotsOf
 import { ICON_LINE, LINE } from "@/lib/line";
 import { bounds, centroid, classifyEdges, edgeParts, flapDepth, flapPolygons, netBounds, pageHeight, tabOf, tabPolygon, tabSides, type NetTemplate, type Tab, type Vec2 } from "@/lib/net";
 import { customToTemplate, newId, type CustomNet } from "@/lib/templates";
+import { useHistory } from "@/lib/useHistory";
 import { newWindow, towards, windowPath, type Window } from "@/lib/windows";
 import { NUMBER } from "../NetStage";
 import { AddWindowIcon, WindowBar, WindowHandles, type WindowDrag } from "./WindowTools";
@@ -69,18 +70,22 @@ export function FinishTemplate() {
 function Finish({ net }: { net: CustomNet }) {
   const router = useRouter();
   const shapeOnly = customToTemplate(net);
-  const [start] = useState(() => finishFrom(net));
-  const [tabs, setTabs] = useState<Tab[]>(start.tabs);
-  const [sides, setSides] = useState<CutSides>(start.sides);
+  /** All that is chosen here, kept together so each change is one step to undo. */
+  const { value: made, change, undo, redo } = useHistory(() => finishFrom(net));
+  const { tabs, sides, windows, lines, profiles } = made;
+  /** Counts drags and arrow keys held down, so each undoes as one. */
+  const runs = useRef(0);
+  const setTabs = (next: (ts: Tab[]) => Tab[], group?: string) => change((m) => ({ ...m, tabs: next(m.tabs) }), group);
+  const setSides = (next: CutSides) => change((m) => ({ ...m, sides: next }));
+  const setWindows = (next: (ws: Window[]) => Window[], group?: string) => change((m) => ({ ...m, windows: next(m.windows) }), group);
+  const setLines = (next: (ls: InnerLine[]) => InnerLine[], group?: string) => change((m) => ({ ...m, lines: next(m.lines) }), group);
+  const setProfiles = (next: (ps: EdgeShape[]) => EdgeShape[]) => change((m) => ({ ...m, profiles: next(m.profiles) }));
   /** The edge, tab or cut under the pointer (or keyboard focus): what it can do shows right there. */
   const [hover, setHover] = useState<string | null>(null);
   const [turned, setTurned] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-  const [windows, setWindows] = useState<Window[]>(start.windows);
-  const [lines, setLines] = useState<InnerLine[]>(start.lines);
   /** The line picked: its bar and end handles show. */
   const [pickedLineId, setPickedLine] = useState<string | null>(null);
-  const [profiles, setProfiles] = useState<EdgeShape[]>(start.profiles);
   /** The edge picked, as "face:edge": its bar shows. */
   const [pickedEdge, setPickedEdge] = useState<string | null>(null);
   /** The page picked: a window can be added to it. */
@@ -121,14 +126,15 @@ function Finish({ net }: { net: CustomNet }) {
       return [...rest, { face, edge, ...(kind !== "glue" && { kind }), ...(depth && { depth }) }];
     });
   /** Changes the flap on edge `edge` of page `face`, its kind kept; a field set to undefined is dropped. */
-  const changeTab = (face: string, edge: number, change: Partial<Tab>) =>
+  const changeTab = (face: string, edge: number, to: Partial<Tab>, group?: string) =>
     setTabs((ts) =>
       ts.map((t) => {
         if (t.face !== face || t.edge !== edge) return t;
-        const next: Tab = { ...t, ...change };
+        const next: Tab = { ...t, ...to };
         for (const k of Object.keys(next) as (keyof Tab)[]) if (next[k] === undefined) delete next[k];
         return next;
       }),
+      group,
     );
   const toggleTab = (face: string, edge: number) =>
     setFlap(face, edge, template.tabs.some((t) => t.face === face && t.edge === edge) ? "none" : "glue");
@@ -226,8 +232,8 @@ function Finish({ net }: { net: CustomNet }) {
   // ---- Windows: added to the page picked, moved, turned and sized as a sticker is, kept inside the page's margin.
   const pickedWin = windows.find((w) => w.id === picked) ?? null;
   /** The window as `next` asks, as far as it gets before leaving its page's margin. */
-  const reshape = (id: string, next: (w: Window) => Window) =>
-    setWindows((ws) => ws.map((w) => (w.id === id ? towards(w, next(w), faces.get(w.face)!) : w)));
+  const reshape = (id: string, next: (w: Window) => Window, group?: string) =>
+    setWindows((ws) => ws.map((w) => (w.id === id ? towards(w, next(w), faces.get(w.face)!) : w)), group);
   const pick = (w: Window | null) => {
     setPicked(w?.id ?? null);
     if (w) {
@@ -247,7 +253,7 @@ function Finish({ net }: { net: CustomNet }) {
       setPickedEdge(null);
     }
   };
-  const changeLine = (id: string, next: (l: InnerLine) => InnerLine) => setLines((ls) => ls.map((l) => (l.id === id ? next(l) : l)));
+  const changeLine = (id: string, next: (l: InnerLine) => InnerLine, group?: string) => setLines((ls) => ls.map((l) => (l.id === id ? next(l) : l)), group);
   const addLine = (faceId: string, like?: InnerLine) => {
     const face = faces.get(faceId);
     if (!face) return;
@@ -268,10 +274,11 @@ function Finish({ net }: { net: CustomNet }) {
     const from = toNet(e);
     const face = faces.get(l.face);
     if (!from || !face) return;
+    const group = `drag:${++runs.current}`;
     const move = (ev: PointerEvent) => {
       const p = toNet(ev);
       if (!p) return;
-      changeLine(l.id, () => (mode === "move" ? moveOn(l, p[0] - from[0], p[1] - from[1], face) : keepOn({ ...l, [mode]: p }, face)));
+      changeLine(l.id, () => (mode === "move" ? moveOn(l, p[0] - from[0], p[1] - from[1], face) : keepOn({ ...l, [mode]: p }, face)), group);
     };
     const up = () => {
       window.removeEventListener("pointermove", move);
@@ -313,6 +320,7 @@ function Finish({ net }: { net: CustomNet }) {
     pick(win);
     const from = toNet(e);
     if (!from) return;
+    const group = `drag:${++runs.current}`;
     const s = win;
     const move = (ev: PointerEvent) => {
       const p = toNet(ev);
@@ -332,7 +340,7 @@ function Finish({ net }: { net: CustomNet }) {
         }
         if (mode === "width") return { ...s, w: Math.max(WINDOW_MIN, Math.abs(local(p)[0]) * 2) };
         return { ...s, h: Math.max(WINDOW_MIN, Math.abs(local(p)[1]) * 2) };
-      });
+      }, group);
     };
     const up = () => {
       window.removeEventListener("pointermove", move);
@@ -342,12 +350,19 @@ function Finish({ net }: { net: CustomNet }) {
     window.addEventListener("pointerup", up);
   };
 
+  // Ctrl/⌘ + Z undoes the last change, Ctrl/⌘ + Shift + Z or Ctrl + Y brings it back.
   // Keys for the window picked: Delete takes it away, arrows move it, Escape lets go; Ctrl/⌘ + C and V copy it.
   const onKey = (e: KeyboardEvent) => {
     if ((e.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable='true']")) return;
     const mod = e.ctrlKey || e.metaKey;
     const k = e.key.toLowerCase();
-    if (mod && k === "c" && (pickedWin || pickedLine)) {
+    if (mod && !e.altKey && (k === "z" || (k === "y" && !e.shiftKey))) {
+      e.preventDefault();
+      const to = k === "z" && !e.shiftKey ? undo() : redo();
+      // The window or line picked may not be there any more.
+      if (to && !to.windows.some((w) => w.id === picked)) setPicked(null);
+      if (to && !to.lines.some((l) => l.id === pickedLineId)) setPickedLine(null);
+    } else if (mod && k === "c" && (pickedWin || pickedLine)) {
       copied.current = pickedWin ?? pickedLine;
       e.preventDefault();
     } else if (mod && k === "v" && copied.current) {
@@ -360,16 +375,18 @@ function Finish({ net }: { net: CustomNet }) {
       e.preventDefault();
     } else if (!mod && pickedLine && e.key.startsWith("Arrow")) {
       const step = e.shiftKey ? NUDGE * 5 : NUDGE;
+      if (!e.repeat) runs.current++;
       const [dx, dy] = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key] ?? [0, 0];
-      changeLine(pickedLine.id, (l) => moveOn(l, dx, dy, faces.get(l.face)!));
+      changeLine(pickedLine.id, (l) => moveOn(l, dx, dy, faces.get(l.face)!), `nudge:${runs.current}`);
       e.preventDefault();
     } else if (!mod && pickedWin && (e.key === "Delete" || e.key === "Backspace")) {
       deleteWindow(pickedWin.id);
       e.preventDefault();
     } else if (!mod && pickedWin && e.key.startsWith("Arrow")) {
       const step = e.shiftKey ? NUDGE * 5 : NUDGE;
+      if (!e.repeat) runs.current++;
       const [dx, dy] = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key] ?? [0, 0];
-      reshape(pickedWin.id, (w) => ({ ...w, x: w.x + dx, y: w.y + dy }));
+      reshape(pickedWin.id, (w) => ({ ...w, x: w.x + dx, y: w.y + dy }), `nudge:${runs.current}`);
       e.preventDefault();
     } else if (e.key === "Escape" && (picked || pickedLineId || pickedEdge || page)) {
       setPicked(null);
@@ -724,7 +741,7 @@ function Finish({ net }: { net: CustomNet }) {
                         flap={(tab.kind as FlapChoice | undefined) ?? "glue"}
                         depth={flapDepth(tab, len, pageHeight(faces.get(f)!, at.a, at.b))}
                         onFlap={(kind) => setFlap(f, edge, kind)}
-                        onDepth={(mm) => changeTab(f, edge, { depth: mm })}
+                        onDepth={(mm) => changeTab(f, edge, { depth: mm }, `depth:${pickedEdge}`)}
                         onMirror={() => changeTab(f, edge, tab.mirror ? { mirror: undefined } : { mirror: true })}
                         lock={tab.lock}
                         moon={!!halfMoonLock(template, tab)}
