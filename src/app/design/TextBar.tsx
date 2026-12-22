@@ -38,15 +38,15 @@ const ALIGN_ICON = {
 const ALIGN_NAME = { left: "Left", center: "Centre", right: "Right" };
 
 /**
- * An amount from `min` to `max`, kept between the two: slid along (not on a phone, where the field is easier to hit) or
- * written in a field, its unit behind.
+ * An amount from `min` to `max`, kept between the two, in a popup: slid along (not on a phone, where the field is easier to hit) or
+ * written in a field, its unit behind. An outline's width, a corner's radius.
  */
-export function AmountFields({ name, unit, value, min, max, step, slider = "w-[160px]", onValue }: { name: string; unit: string; value: number; min: number; max: number; step: number; slider?: string; onValue: (value: number) => void }) {
+export function AmountPopup({ name, unit, value, min, max, step, onValue }: { name: string; unit: string; value: number; min: number; max: number; step: number; onValue: (value: number) => void }) {
   // What is written stays as written while it is being written ("1." on the way to "1.5").
   const [draft, setDraft] = useState<string | null>(null);
   const clamp = (v: number) => Math.round(Math.min(max, Math.max(min, v)) * 100) / 100;
   return (
-    <>
+    <div className={`${popover} flex w-max items-center gap-3`}>
       <input
         type="range"
         aria-label={name}
@@ -58,7 +58,7 @@ export function AmountFields({ name, unit, value, min, max, step, slider = "w-[1
           setDraft(null);
           onValue(clamp(Number(e.target.value)));
         }}
-        className={`foldie-range ${slider} max-sm:hidden`}
+        className="foldie-range w-[160px] max-sm:hidden"
       />
       <label className="flex items-center gap-1.5 whitespace-nowrap">
         <input
@@ -80,15 +80,6 @@ export function AmountFields({ name, unit, value, min, max, step, slider = "w-[1
         />
         {unit}
       </label>
-    </>
-  );
-}
-
-/** A length in mm, in a popup: an outline's width, a corner's radius. */
-function MillimetresPopup({ name, mm, min, max, onMm }: { name: string; mm: number; min: number; max: number; onMm: (mm: number) => void }) {
-  return (
-    <div className={`${popover} flex w-max items-center gap-3`}>
-      <AmountFields name={name} unit="mm" value={mm} min={min} max={max} step={0.1} onValue={onMm} />
     </div>
   );
 }
@@ -388,7 +379,7 @@ export function TextBar({
                   </Icon>
                 </button>
                 {open === "line" && (
-                  <MillimetresPopup name="Outline width" mm={shapeLine(el)} min={SHAPE_LINE_MIN} max={SHAPE_LINE_MAX} onMm={(line) => onStyle({ line }, "line")} />
+                  <AmountPopup name="Outline width" unit="mm" step={0.1} value={shapeLine(el)} min={SHAPE_LINE_MIN} max={SHAPE_LINE_MAX} onValue={(line) => onStyle({ line }, "line")} />
                 )}
               </div>
             </>
@@ -411,7 +402,7 @@ export function TextBar({
                   </Icon>
                 </button>
                 {open === "corners" && (
-                  <MillimetresPopup name="Corner radius" mm={el.radius ?? 0} min={0} max={maxRadius(el.w, el.h)} onMm={(radius) => onStyle({ radius: radius || undefined }, "radius")} />
+                  <AmountPopup name="Corner radius" unit="mm" step={0.1} value={el.radius ?? 0} min={0} max={maxRadius(el.w, el.h)} onValue={(radius) => onStyle({ radius: radius || undefined }, "radius")} />
                 )}
               </div>
             </>

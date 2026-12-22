@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { StartOverDialog } from "@/app/design/StartOverDialog";
-import { AmountFields, barShell, Divider, Icon as BarIcon, toggle } from "@/app/design/TextBar";
+import { AmountPopup, barShell, Divider, Icon as BarIcon, toggle } from "@/app/design/TextBar";
 import { deleteHover, appGrid, appPage, backPill, foldViewer, nextPill, panel, text, title } from "@/components/appStyles";
 import { DrawnArrow } from "@/components/DrawnArrow";
 import { EraserIcon } from "@/components/EraserIcon";
@@ -320,6 +320,8 @@ export function NetEditor() {
       const next = roundCorner(n, point, r);
       return typeof next === "string" ? n : next;
     }, group);
+  /** The corner whose radius is open under the bar; another one picked starts closed. */
+  const [radiusOpen, setRadiusOpen] = useState<string | null>(null);
   /** How round the picked corner is, in % of the way from sharp to full. */
   const roundness = full > 0 ? Math.round(Math.min(1, radius / full) * 100) : 0;
 
@@ -361,6 +363,7 @@ export function NetEditor() {
       }
       if (e.key === "Escape") {
         if (placing) cancelPlacing();
+        else if (corner && radiusOpen === corner) setRadiusOpen(null);
         else if (corner) setCorner(null);
         else if (edge) setEdge(null);
         else if (endPick) setEndPick(null);
@@ -501,35 +504,34 @@ export function NetEditor() {
                   </>
                 )}
                 {bar === "Corner" && corner && full > 0 && (
-                  <>
+                  <div className="relative">
                     <button
                       type="button"
                       aria-label="Round corner"
-                      aria-pressed={radius > 0}
                       data-tip="Round corner"
-                      // Rounded a third of the way to full to start with, at most 1 cm: its dot then pulls it rounder or back to sharp.
-                      onClick={() => setRadius(corner, radius ? 0 : Math.min(10, full / 3))}
-                      className={toggle(radius > 0)}
+                      aria-haspopup="true"
+                      aria-expanded={radiusOpen === corner}
+                      onClick={() => setRadiusOpen(radiusOpen === corner ? null : corner)}
+                      className={`${toggle(false)} ${radiusOpen === corner ? "bg-[#E7EDF3]" : ""}`}
                     >
                       <BarIcon>
                         <path d="M6 17v-5a6 6 0 0 1 6-6h5" />
                       </BarIcon>
                     </button>
-                    <div key={corner} className={`flex items-center gap-3 pl-2 pr-1.5 max-sm:pl-1 ${text}`}>
-                      <AmountFields
+                    {/* Stays open while the dot on the curve is dragged, its value going along. */}
+                    {radiusOpen === corner && (
+                      <AmountPopup
                         name="Corner radius"
                         unit="%"
                         value={roundness}
                         min={0}
                         max={100}
                         step={1}
-                        slider="w-[120px]"
                         // Any step off 0 is round enough to see, on a small page too.
                         onValue={(pct) => setRadius(corner, pct ? Math.max(SHARP, (full * pct) / 100) : 0, `roundness:${corner}`)}
                       />
-                    </div>
-                    <Divider />
-                  </>
+                    )}
+                  </div>
                 )}
                 {bar === "Corner" && (
                   <button type="button" aria-label="Delete corner" data-tip="Delete corner · Del" onClick={removePickedCorner} className={`${toggle(false)} ${deleteHover}`}>
@@ -638,7 +640,12 @@ export function NetEditor() {
             }}
             corners={corners}
             corner={corner}
-            onCorner={(c) => (setCorner(c), setEdge(null), setEndPick(null))}
+            onCorner={(c) => {
+              if (c !== corner) setRadiusOpen(null);
+              setCorner(c);
+              setEdge(null);
+              setEndPick(null);
+            }}
             rounding={corner && full > 0 ? { point: corner, page: pagesAt(net, corner)[0] } : null}
             onRound={setRadius}
             snapTargets={(point) => {

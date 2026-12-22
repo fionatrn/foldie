@@ -173,11 +173,17 @@ describe("building a template: rounding a corner", () => {
     pickCorner(one.pages[one.root].corners[0]);
     expect(screen.getByRole("button", { name: "Delete corner" })).toBeInTheDocument();
     const round = screen.getByRole("button", { name: "Round corner" });
-    expect(round).toHaveAttribute("aria-pressed", "false");
+    // Its slider and field come with a click on it and go with the next; the corner stays as it was.
+    const slider = () => screen.queryByRole("slider", { name: "Corner radius" });
+    expect(slider()).toBeNull();
     fireEvent.click(round);
-    expect(screen.getByRole("button", { name: "Round corner" })).toHaveAttribute("aria-pressed", "true");
-    // How round it is stands in the bar alone, not a second time beside the curve.
-    expect(screen.queryByText(/^r [\d.,]+ cm$/)).toBeNull();
+    expect(slider()).toHaveValue("0");
+    fireEvent.click(round);
+    expect(slider()).toBeNull();
+    fireEvent.click(round);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(slider()).toBeNull();
+    expect(round).toBeInTheDocument();
   });
 
   it("offers nothing to round where pages meet", () => {
@@ -193,6 +199,11 @@ describe("building a template: rounding a corner", () => {
     const slider = () => screen.getByRole("slider", { name: "Corner radius" });
     const field = () => screen.getByRole("spinbutton", { name: "Corner radius in %" });
     const saved = () => (JSON.parse(localStorage.getItem(CUSTOM_NET_KEY)!) as CustomNet).rounds ?? {};
+    /** Picks corner `point` and opens its radius. */
+    const open = (point: string) => {
+      pickCorner(point);
+      fireEvent.click(screen.getByRole("button", { name: "Round corner" }));
+    };
     /** One page, 80 × 80 mm. */
     const page80 = () => {
       const one = emptyCustomNet();
@@ -205,7 +216,7 @@ describe("building a template: rounding a corner", () => {
 
     it("sets how round the picked corner is, from sharp at 0 to all the way at 100", () => {
       const [a] = page80();
-      pickCorner(a);
+      open(a);
       expect(slider()).toHaveValue("0");
       expect(slider()).toHaveAttribute("max", "100");
       fireEvent.change(slider(), { target: { value: "50" } });
@@ -219,13 +230,13 @@ describe("building a template: rounding a corner", () => {
 
     it("keeps a percentage of its own for each corner", () => {
       const [a, b] = page80();
-      pickCorner(a);
+      open(a);
       fireEvent.change(slider(), { target: { value: "25" } });
-      pickCorner(b);
+      open(b);
       expect(field()).toHaveValue(0);
       fireEvent.change(slider(), { target: { value: "75" } });
       expect(saved()).toEqual({ [a]: expect.closeTo(20), [b]: expect.closeTo(60) });
-      pickCorner(a);
+      open(a);
       expect(field()).toHaveValue(25);
     });
 
@@ -235,14 +246,14 @@ describe("building a template: rounding a corner", () => {
       const at = [[0, 0], [20, 0], [20, 20], [0, 20]] as const;
       start({ ...one, points: Object.fromEntries(corners.map((c, i) => [c, [...at[i]]])) as CustomNet["points"] });
       render(<NetEditor />);
-      pickCorner(corners[0]);
+      open(corners[0]);
       fireEvent.change(slider(), { target: { value: "1" } });
       expect(saved()).toEqual({ [corners[0]]: 0.5 });
     });
 
     it("undoes a slide as one, the slider still in hand", () => {
       const [a] = page80();
-      pickCorner(a);
+      open(a);
       slider().focus();
       for (const value of ["10", "30", "60"]) fireEvent.change(slider(), { target: { value } });
       fireEvent.keyDown(slider(), { key: "z", ctrlKey: true });
