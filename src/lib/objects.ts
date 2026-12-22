@@ -1,8 +1,10 @@
 // Objects in a custom net: cartons still worked out from their size and ends (see `Carton`). Each is a piece of its own; a
 // change lays all of it out again, its pages keeping their ids, and puts it back where it stood.
 
+import { boxesOf, type Box, type BoxEnd, type EndEdge } from "./boxes";
 import { cartonPage, FRONT, LARGEST, layCarton, newCarton, smallest, wallPage, type BottomKind, type Carton, type CartonStyle, type TopKind } from "./cartons";
-import { apply, IDENTITY, mul, netBounds, translation, type Mat, type NetTemplate, type Vec2, type Vec3 } from "./net";
+import { closureOn, type EndRef } from "./closures";
+import { apply, classifyEdges, foldTree, IDENTITY, mul, netBounds, translation, type Mat, type NetTemplate, type Vec2, type Vec3 } from "./net";
 import { netPieces, pieceNet, posed, type Piece } from "./pieces";
 import { customToTemplate, newId, removePages, type CustomNet } from "./templates";
 
@@ -50,9 +52,9 @@ function shifted(part: CustomNet, by: Vec2): CustomNet {
   };
 }
 
-type Box = ReturnType<typeof netBounds>;
-const boxOf = (t: NetTemplate, root: string): Box => netBounds(pieceNet(t, root));
-const meet = (a: Box, b: Box) => a.minX < b.maxX + 1 && b.minX < a.maxX + 1 && a.minY < b.maxY + 1 && b.minY < a.maxY + 1;
+type Bounds = ReturnType<typeof netBounds>;
+const boxOf = (t: NetTemplate, root: string): Bounds => netBounds(pieceNet(t, root));
+const meet = (a: Bounds, b: Bounds) => a.minX < b.maxX + 1 && b.minX < a.maxX + 1 && a.minY < b.maxY + 1 && b.minY < a.maxY + 1;
 
 /** `net` with piece `piece` laid `by` mm further right on the flat net; on the table it stays put. */
 export function shiftPiece(net: CustomNet, piece: Piece, by: number): CustomNet {
@@ -103,6 +105,7 @@ function joined(net: CustomNet, part: CustomNet, pose: Mat): CustomNet {
     ...net,
     points: { ...net.points, ...part.points },
     pages: { ...net.pages, ...part.pages },
+    ...((net.rounds || part.rounds) && { rounds: { ...net.rounds, ...part.rounds } }),
     ...((net.closures || closures.length) && { closures }),
     ...((net.flaps || flaps.length) && { flaps }),
     ...((net.holes || holes.length) && { holes }),
@@ -139,25 +142,108 @@ function relaid(net: CustomNet, next: Carton, by: Vec2 = [0, 0]): CustomNet {
   const front = wallPage(next.id, FRONT);
   const was = standing(t, posed(t).get(front)!, next.id);
   const old = boxOf(t, netPieces(t).find((p) => p.faces.includes(front))!.root);
+  const rest = without(net, next.id);
+  const all = laidIn(rest, next, was, old, by);
+  // Its pages and corners in the order they were, new ones last: numbers stay on the pages they were on.
+  const kept = Object.keys(net.pages).filter((k) => all.pages[k]);
+  const pages = Object.fromEntries([...kept, ...Object.keys(all.pages).filter((k) => !net.pages[k])].map((k) => [k, all.pages[k]]));
+  const objects = net.objects!.map((o) => (o.id === next.id ? next : o));
+  return makeRoom({ ...all, pages, objects }, next.id);
+}
+
+/**
+ * `rest`, a net without object `next`, with it in: its front's bottom left corner `by` mm right and in from where `was` says,
+ * standing the same way, and on the flat net where the box `old` was.
+ */
+function laidIn(rest: CustomNet, next: Carton, was: ReturnType<typeof standing>, old: Bounds, by: Vec2 = [0, 0]): CustomNet {
   const laid = layCarton(next);
   const own = netBounds(customToTemplate(laid));
   const part = shifted(laid, [Math.round(old.minX - own.minX), Math.round(old.minY - own.minY)]);
   const pt = customToTemplate(part);
-  const now = standing(pt, posed(pt).get(front)!, next.id);
+  const now = standing(pt, posed(pt).get(wallPage(next.id, FRONT))!, next.id);
   // The turn that takes the ways right, up and in as laid out to those it stood at, then the corner to its place.
   const turn = [0, 1, 2].map((i) => [0, 1, 2].map((j) => was.right[i] * now.right[j] + was.up[i] * now.up[j] + was.into[i] * now.into[j]));
   const pose = [0, 1, 2].flatMap((i) => {
     const to = was.at[i] + was.right[i] * by[0] + was.into[i] * by[1];
     return [...turn[i], to - turn[i].reduce((sum, v, j) => sum + v * now.at[j], 0)];
   });
-  const rest = without(net, next.id);
-  const mine = net.root.startsWith(cartonPage(next.id, ""));
   const all = joined(rest, part, pose);
-  // Its pages and corners in the order they were, new ones last: numbers stay on the pages they were on.
-  const kept = Object.keys(net.pages).filter((k) => all.pages[k]);
-  const pages = Object.fromEntries([...kept, ...Object.keys(all.pages).filter((k) => !net.pages[k])].map((k) => [k, all.pages[k]]));
-  const objects = net.objects!.map((o) => (o.id === next.id ? next : o));
-  return makeRoom({ ...all, pages, objects, root: mine ? part.root : net.root }, next.id);
+  return { ...all, root: rest.pages[rest.root] ? rest.root : part.root };
+}
+
+/**
+ * The net with the box that edge `at` is on the end of made an object, on that end a lid no
+ * closure is worked out for: a gable with a handle or a mailer's; or why it can't be.
+ * Its size and what closes its other end are read off it, and its walls stay where they stand.
+ */
+export function lidOn(net: CustomNet, at: EndRef, kind: "gable" | "mailer"): { net: CustomNet; id: string } | string {
+  const t = customToTemplate(net);
+  const is = (e: EndEdge) => e.face === at.page && e.edge === at.edge;
+  const box = boxesOf(t).find((b) => b.ends.some((e) => e.edges.some(is)));
+  if (!box) return "It needs four walls round it";
+  const [top, below] = box.ends[0].edges.some(is) ? box.ends : [box.ends[1], box.ends[0]];
+  const pages = boxPages(t, box, top, below);
+  if (!pages) return "Another page hangs on this box";
+
+  const world = posed(t);
+  const point = (face: string, p: Vec2) => apply(world.get(face)!, [p[0], p[1], 0]);
+  const middle = (e: EndEdge): Vec3 => {
+    const [a, b] = [point(e.face, e.a), point(e.face, e.b)];
+    return a.map((v, i) => (v + b[i]) / 2) as Vec3;
+  };
+  const minus = (a: Vec3, b: Vec3) => a.map((v, i) => v - b[i]) as Vec3;
+  const unit = (v: Vec3) => v.map((x) => x / Math.hypot(...v)) as Vec3;
+  /** The walls' edges round an end, wall by wall in the ring's order, and the ways out from the box through each wall. */
+  const round = (end: BoxEnd) => box.walls.map((id) => end.edges.find((e) => e.face === id)!);
+  const [rim, foot] = [round(top), round(below)];
+  const across = (i: number) => minus(middle(foot[i]), middle(foot[(i + 2) % 4]));
+  // The front is the wall that faces the way an object just added does.
+  const front = [0, 1, 2, 3].reduce((x, y) => (unit(across(y))[1] > unit(across(x))[1] + 1e-6 ? y : x));
+  const up = unit(minus(middle(rim[front]), middle(foot[front])));
+  const out = unit(across(front));
+  // To the right as seen from outside; the flat net's y runs down, so out goes before up.
+  const right: Vec3 = [out[1] * up[2] - out[2] * up[1], out[2] * up[0] - out[0] * up[2], out[0] * up[1] - out[1] * up[0]];
+  const along = (p: Vec3) => p[0] * right[0] + p[1] * right[1] + p[2] * right[2];
+  const { face, a, b } = foot[front];
+  const corner = [point(face, a), point(face, b)].sort((p, q) => along(p) - along(q))[0];
+  const was = { at: corner, right, up, into: out.map((v) => -v) as Vec3 };
+
+  /** Which wall of the object wall `id` becomes: round from the back by the left. */
+  const step = along(middle(foot[(front + 1) % 4])) > along(middle(foot[front])) ? 1 : -1;
+  const sideOf = (id: string) => (FRONT + step * (box.walls.indexOf(id) - front) + 8) % 4;
+  const closed = closureOn(net, { page: foot[0].face, edge: foot[0].edge });
+  const tree = foldTree(t);
+  const hangs = below.edges.find((e) => tree.get(below.cover ?? "")?.parent === e.face)?.face;
+  const bottom: Carton["bottom"] = closed
+    ? { kind: closed.kind, side: sideOf(closed.page) }
+    : { kind: below.cover ? "plain" : "open", side: hangs ? sideOf(hangs) : FRONT };
+
+  const mm = (v: Vec3) => Math.round(Math.hypot(...v) * 1000) / 1000;
+  const id = newId("o");
+  const made: Carton = { ...newCarton(kind, id, [mm(across((front + 1) % 4)), mm(across(front)), mm(minus(middle(rim[front]), middle(foot[front])))]), bottom };
+  const least = smallest(made);
+  const next = { ...made, size: made.size.map((v, i) => Math.max(v, least[i])) as Carton["size"] };
+  const piece = netPieces(t).find((p) => p.faces.includes(face))!;
+  const gone = removePages(net, pages);
+  const mine = new Set(pages);
+  const poses = Object.fromEntries(Object.entries(net.poses ?? {}).filter(([k]) => !mine.has(k)));
+  const stands = Object.fromEntries(Object.entries(net.stands ?? {}).filter(([k]) => !mine.has(k)));
+  const rest: CustomNet = { ...gone, ...(net.closures && { closures: net.closures.filter((c) => !mine.has(c.page)) }), ...(net.poses && { poses }), ...(net.stands && { stands }) };
+  return { net: makeRoom(laidIn(rest, next, was, boxOf(t, piece.root)), id), id };
+}
+
+/** Every page of the piece `box` is: its walls, what closes its ends and all that hangs on `top`; null where anything else hangs on it. */
+function boxPages(t: NetTemplate, box: Box, top: BoxEnd, below: BoxEnd): string[] | null {
+  const piece = netPieces(t).find((p) => p.faces.includes(box.walls[0]))!;
+  const mine = new Set([...box.walls, ...[top, below].flatMap((e) => (e.cover ? [e.cover] : []))]);
+  const folds = classifyEdges(t).flatMap((e) => (e.kind === "fold" && e.other ? [[e, e.other], [e.other, e]] : []));
+  const over = folds.filter(([e]) => top.edges.some((x) => x.face === e.face && x.edge === e.edge)).map(([, o]) => o.face);
+  for (const id of over) {
+    mine.add(id);
+    // What hangs on that in turn.
+    for (const [e, o] of folds) if (e.face === id && !mine.has(o.face)) over.push(o.face);
+  }
+  return piece.faces.every((id) => mine.has(id)) ? [...mine] : null;
 }
 
 /** The net with object `id` pulled at `side` until it measures `mm` that way, as near as it can be made; the side across stays. */
@@ -183,7 +269,7 @@ export function setObjectEnd(net: CustomNet, id: string, end: "top" | "bottom", 
   return relaid(net, { ...next, size: next.size.map((v, i) => Math.max(v, least[i])) as Carton["size"] });
 }
 
-/** Whether what closes object `o` at its top or bottom can be turned: a gable's ridge only runs along the long walls. */
+/** Whether what closes object `o` at its top or bottom can be turned: a gable's handle only runs along the long walls. */
 export function turnsEnd(o: Carton, end: "top" | "bottom"): boolean {
   if (o[end].kind === "gable") return o.size[0] === o.size[1];
   return !["plain", "open", "tray"].includes(o[end].kind);

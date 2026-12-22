@@ -17,10 +17,10 @@ import { iconStroke } from "@/lib/line";
 import { CUSTOM_NET_KEY, textOn, type Design } from "@/lib/design";
 import { boxOf, endCorners, type ClosureKind } from "@/lib/boxes";
 import { cartonPage, FRONT, wallPage, type BottomKind, type Carton, type TopKind } from "@/lib/cartons";
-import { closureAt, endAt, setClosure, settleClosures, turnClosure, type EndRef } from "@/lib/closures";
+import { closureAt, endAt, facing, setClosure, settleClosures, turnClosure, type EndRef } from "@/lib/closures";
 import { classifyEdges, foldTree, seamEdges, tabOf } from "@/lib/net";
 import { netLengths, sameLength, setEdgeLength } from "@/lib/lengths";
-import { addObject, freeObject, objectOf, removeObject, resizeObject, setObjectEnd, turnObjectEnd, turnsEnd } from "@/lib/objects";
+import { addObject, freeObject, lidOn, objectOf, removeObject, resizeObject, setObjectEnd, turnObjectEnd, turnsEnd } from "@/lib/objects";
 import { openingAt } from "@/lib/opening";
 import { addPiece, holdStill, keepFolds, movePiece, netPieces } from "@/lib/pieces";
 import {
@@ -41,7 +41,7 @@ import {
 } from "@/lib/templates";
 import { keepCustomNet, loadCustomNet } from "@/lib/finish";
 import { AddMenu, type Addition } from "./AddMenu";
-import { ClosureBar, CLOSURES, TOPS } from "./ClosureBar";
+import { BOTTOMS, ClosureBar, SIDES, TOPS, type EndKind } from "./ClosureBar";
 import { NetStage, NUMBER, PICKED, type Corner, type End, type Spot } from "./NetStage";
 
 /** A field has the keys: the shortcuts here leave them to it. */
@@ -246,6 +246,8 @@ export function NetEditor() {
   const end = box?.ends.find((e) => (endPick ? e.edges.some(has(endPick)) : one && !corner && !edge && e.cover === one)) ?? null;
   const endRef: EndRef | null = end && { page: end.edges[0].face, edge: end.edges[0].edge };
   const closure = endRef && closureAt(net, endRef);
+  /** What the end picked can be closed with, by the way it faces. */
+  const endChoices = end && box ? { up: TOPS, down: BOTTOMS, side: SIDES }[facing(template, box, end)] : SIDES;
   /** Every end to draw something for: both ends of that box, and any with a snap-lock, which can be picked at any time. An object's are its own, below. */
   const builtEnds: End[] = [
     ...(box?.ends ?? []),
@@ -289,9 +291,24 @@ export function NetEditor() {
     setCorner(null);
     setEdge(null);
   };
+  /** The end picked closed by `kind`: a gable or a mailer's lid makes the box an object, that end picked still. */
+  const chooseEnd = (at: EndRef, kind: EndKind) => {
+    if (kind !== "gable" && kind !== "mailer") return closeEnd(at, setClosure(net, at, kind as ClosureKind));
+    const made = lidOn(net, at, kind);
+    if (typeof made === "string") return flash(made);
+    setNet(made.net);
+    pickObject(made.id, "top");
+  };
+  /** What closes the picked end of the object, taken away; the end stays picked, to be closed again. */
+  const objectEnd = object && objectPick!.end;
+  const endIsOpen = !!objectEnd && object[objectEnd].kind === "open";
+  const removeObjectEnd = () => {
+    if (!object || !objectEnd || endIsOpen) return;
+    setNet(objectEnd === "top" ? setObjectEnd(net, object.id, "top", "open") : setObjectEnd(net, object.id, "bottom", "open"));
+  };
   const removeSnap = () => endRef && closeEnd(endRef, setClosure(net, endRef, null));
 
-  const remove = () => (object ? removeWhole() : corner ? removePickedCorner() : cells.length ? removePicked() : removeSnap());
+  const remove = () => (objectEnd ? removeObjectEnd() : object ? removeWhole() : corner ? removePickedCorner() : cells.length ? removePicked() : removeSnap());
 
   /** How round the picked corner can be (0: not at all, pages meet there) and how round it is. */
   const full = corner ? fullRound(net, corner) : 0;
@@ -468,7 +485,14 @@ export function NetEditor() {
                         <path d="M14.5 4.5l3 3L8 17l-4 1 1-4z M12.5 6.5l3 3" />
                       </BarIcon>
                     </button>
-                    <button type="button" aria-label="Delete box" data-tip="Delete box · Del" onClick={removeWhole} className={`${toggle(false)} ${deleteHover}`}>
+                    <button
+                      type="button"
+                      aria-label={objectEnd ? `Delete ${objectEnd}` : "Delete box"}
+                      data-tip={objectEnd ? `Delete ${objectEnd} · Del` : "Delete box · Del"}
+                      disabled={endIsOpen}
+                      onClick={remove}
+                      className={`${toggle(false)} ${deleteHover} disabled:pointer-events-none disabled:opacity-35`}
+                    >
                       <BarIcon>{BIN}</BarIcon>
                     </button>
                   </>
@@ -544,7 +568,8 @@ export function NetEditor() {
                 <ClosureBar
                   key={`${endRef.page}:${endRef.edge}`}
                   closure={closure}
-                  onChoose={(kind) => closeEnd(endRef, setClosure(net, endRef, kind as ClosureKind))}
+                  choices={endChoices}
+                  onChoose={(kind) => chooseEnd(endRef, kind)}
                   onTurn={() => closeEnd(endRef, turnClosure(net, endRef))}
                 />
               )}
@@ -552,7 +577,7 @@ export function NetEditor() {
                 <ClosureBar
                   key={`${object.id}|${objectPick.end}`}
                   closure={object[objectPick.end].kind}
-                  choices={objectPick.end === "top" ? TOPS : CLOSURES}
+                  choices={objectPick.end === "top" ? TOPS : BOTTOMS}
                   turns={turnsEnd(object, objectPick.end)}
                   onChoose={(kind) => setNet(objectPick.end === "top" ? setObjectEnd(net, object.id, "top", kind as TopKind) : setObjectEnd(net, object.id, "bottom", kind as BottomKind))}
                   onTurn={() => setNet(turnObjectEnd(net, object.id, objectPick.end!))}

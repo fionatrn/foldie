@@ -7,34 +7,39 @@ import type { ClosureKind } from "@/lib/boxes";
 import type { BottomKind, TopKind } from "@/lib/cartons";
 import { iconStroke } from "@/lib/line";
 
-/** What closes an end, as the bar shows it: "open" is nothing at all. */
+/** What closes an end, as the bar shows it: "open" is nothing at all, as once it is taken away. */
 export type EndKind = ClosureKind | TopKind | BottomKind;
-type Choice = { kind: EndKind; name: string; icon: TechniqueIconName | null };
-/** What an end can be closed with, as the bar offers it: any end of a box built by hand, or the bottom of an object. */
-export const CLOSURES: Choice[] = [
-  { kind: "snap", name: "Snap-lock", icon: "snapLockBottom" },
-  { kind: "tuck", name: "Tuck flap", icon: "tuckBottom" },
-];
-/** And the top of an object. */
+type Choice = { kind: EndKind; name: string; icon: TechniqueIconName };
+/** What a top can be closed with: each shown as the box of that kind is in the add menu. */
 export const TOPS: Choice[] = [
-  { kind: "tuck", name: "Tuck flap", icon: "tuckFlap" },
-  { kind: "gable", name: "Gable with handle", icon: "gable" },
-  { kind: "mailer", name: "Mailer lid", icon: "mailerLid" },
-  { kind: "open", name: "Open", icon: null },
+  { kind: "tuck", name: "Tuck flap", icon: "tuckFlapBox" },
+  { kind: "tuck-notch", name: "Tuck flap notch", icon: "tuckFlapNotchBox" },
+  { kind: "gable", name: "Gable with handle", icon: "gableBox" },
+  { kind: "mailer", name: "Mailer lid", icon: "mailerBox" },
 ];
+const SNAP: Choice = { kind: "snap", name: "Snap-lock", icon: "snapLockBottom" };
+/** And a bottom, all of them pointing down. */
+export const BOTTOMS: Choice[] = [
+  SNAP,
+  { kind: "tuck", name: "Tuck bottom", icon: "tuckDown" },
+  { kind: "tuck-notch", name: "Tuck bottom notch", icon: "tuckNotchDown" },
+];
+/** An end of a box lying on its side can become either. */
+export const SIDES: Choice[] = [SNAP, ...TOPS];
 
-/** What some objects come with, not to be chosen for others. */
-const AS_ADDED: Choice[] = [
+/** What an end can have without it being a choice there: what some objects come with, and a snap-lock kept on a top. */
+const AS_KEPT: Choice[] = [
+  SNAP,
   { kind: "plain", name: "Plain", icon: "blankPage" },
   { kind: "tray", name: "Plain", icon: "blankPage" },
   { kind: "bakery", name: "Bakery lid", icon: "bakeryBox" },
 ];
 
 /** A closure's icon; without one, the box with its rim open. */
-function ClosureIcon({ icon, size }: { icon?: TechniqueIconName | null; size: number }) {
-  if (icon) return <TechniqueIcon name={icon} size={size} />;
+function ClosureIcon({ icon, size }: { icon?: TechniqueIconName; size: number }) {
+  if (icon) return <TechniqueIcon name={icon} size={size} fit />;
   return (
-    <svg width={size} height={size} viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth={iconStroke(size, 22)} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg width={size} height={size} viewBox="3 4 16 16" fill="none" stroke="currentColor" strokeWidth={iconStroke(size, 16)} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M4 9 11 5.5 18 9 11 12.5ZM4 9v6L11 18.5 18 15V9M11 12.5v6" />
     </svg>
   );
@@ -49,19 +54,19 @@ const bubble = "text-ink transition-colors hover:bg-[#F3DF9C] hover:[--icon-grou
 /** The yellow bar for a marked end of a box: what closes it, opening the closures there are, and turning it to the next wall. */
 export function ClosureBar({
   closure,
-  choices = CLOSURES,
+  choices,
   turns = !!closure,
   onChoose,
   onTurn,
 }: {
   closure: EndKind | null;
-  choices?: Choice[];
+  choices: Choice[];
   turns?: boolean;
   onChoose: (kind: EndKind) => void;
   onTurn: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const now = choices.find((c) => c.kind === closure) ?? AS_ADDED.find((c) => c.kind === closure);
+  const now = choices.find((c) => c.kind === closure) ?? AS_KEPT.find((c) => c.kind === closure);
   return (
     <div role="toolbar" aria-label="Closure" onMouseDown={(e) => e.preventDefault()} className={`${barShell} bg-[#FBF0CF]!`}>
       <div className="relative">
@@ -73,9 +78,9 @@ export function ClosureBar({
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
           style={ground(open)}
-          className={`flex h-[34px] items-center gap-1.5 rounded-full px-3 max-sm:h-7 max-sm:px-2 ${bubble} ${open ? "bg-[#F3DF9C]" : ""}`}
+          className={`flex h-[34px] items-center gap-1.5 rounded-full px-3 max-sm:h-7 max-sm:px-2 max-sm:[&>svg:first-child]:size-6 ${bubble} ${open ? "bg-[#F3DF9C]" : ""}`}
         >
-          <ClosureIcon icon={now?.icon} size={26} />
+          <ClosureIcon icon={now?.icon} size={30} />
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden>
             <path d="M3.5 6 8 10.5 12.5 6" stroke="currentColor" strokeWidth={iconStroke(14, 16)} strokeLinecap="round" strokeLinejoin="round" />
           </svg>
@@ -84,7 +89,7 @@ export function ClosureBar({
           <div
             role="group"
             aria-label="Closures"
-            className="absolute left-0 top-full z-20 mt-2 flex w-max origin-top-left gap-2 rounded-[16px] bg-[#FBF0CF] p-3 shadow-[0_18px_40px_-24px_rgba(58,56,54,0.35)] motion-safe:animate-[pop_160ms_ease-out]"
+            className="absolute left-0 top-full z-20 mt-2 flex w-max origin-top-left gap-1 rounded-[18px] bg-[#FBF0CF] p-2 shadow-[0_18px_40px_-24px_rgba(58,56,54,0.35)] motion-safe:animate-[pop_160ms_ease-out]"
           >
             {choices.map(({ kind, name, icon }) => (
               <button
@@ -98,9 +103,9 @@ export function ClosureBar({
                   if (closure !== kind) onChoose(kind);
                 }}
                 style={ground(closure === kind)}
-                className={`grid size-[42px] place-items-center rounded-full ${bubble} ${closure === kind ? "bg-[#F3DF9C]" : ""}`}
+                className={`grid size-[60px] place-items-center rounded-[14px] ${bubble} ${closure === kind ? "bg-[#F3DF9C]" : ""}`}
               >
-                <ClosureIcon icon={icon} size={30} />
+                <ClosureIcon icon={icon} size={44} />
               </button>
             ))}
           </div>

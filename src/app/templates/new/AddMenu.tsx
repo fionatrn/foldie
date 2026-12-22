@@ -13,16 +13,16 @@ const TILES: { kind: Addition; name: string; icon: TechniqueIconName | null }[] 
   { kind: "page", name: "Page", icon: "blankPage" },
   { kind: "cube", name: "Cube", icon: null },
   { kind: "tuck", name: "Tuck box", icon: "tuckFlapBox" },
+  { kind: "tuck-notch", name: "Tuck notch box", icon: "tuckFlapNotchBox" },
   { kind: "snap", name: "Snap-lock box", icon: "snapLockBox" },
   { kind: "gable", name: "Gable box", icon: "gableBox" },
   { kind: "mailer", name: "Mailer box", icon: "mailerBox" },
-  { kind: "bakery", name: "Bakery box", icon: "bakeryBox" },
 ];
 
-/** A cube, drawn by hand like the rubber beside it. */
-function Cube({ size }: { size: number }) {
+/** A cube, drawn by hand like the rubber beside it; `fit`: filling its square. */
+function Cube({ size, fit = false }: { size: number; fit?: boolean }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth={iconStroke(size, 32)} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg width={size} height={size} viewBox={fit ? "4.4 4.8 23.2 23.2" : "0 0 32 32"} fill="none" stroke="currentColor" strokeWidth={iconStroke(size, fit ? 23.2 : 32)} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M16 5.4C19.6 7.2 23.1 9 26.6 10.8C26.5 14.6 26.7 18.4 26.6 22.1C23.1 23.9 19.6 25.6 16 27.4C12.5 25.7 8.9 23.9 5.4 22.1C5.5 18.4 5.3 14.6 5.4 10.8C8.9 9 12.5 7.2 16 5.4Z" />
       <path d="M5.4 10.8C8.9 12.6 12.5 14.4 16 16.2C19.6 14.4 23.1 12.6 26.6 10.8M16 16.2C15.9 19.9 16.1 23.7 16 27.4" />
     </svg>
@@ -73,9 +73,9 @@ export function AddMenu({ className, onAdd }: { className: string; onAdd: (kind:
                 setOpen(false);
                 onAdd(kind);
               }}
-              className="flex h-[92px] w-[96px] cursor-pointer flex-col items-center justify-center gap-2 rounded-[12px] text-[15px] leading-[18px] text-ink transition-colors [--icon-ground:#fff] hover:bg-[#E7EDF3] hover:text-dusk hover:[--icon-ground:#E7EDF3] max-sm:h-[76px] max-sm:w-[80px] max-sm:gap-1 max-sm:text-[13px] max-sm:[&_svg]:size-9!"
+              className="flex h-[104px] w-[108px] cursor-pointer flex-col items-center justify-center gap-2 rounded-[12px] text-[15px] leading-[18px] text-ink transition-colors [--icon-ground:#fff] hover:bg-[#E7EDF3] hover:text-dusk hover:[--icon-ground:#E7EDF3] max-sm:h-[84px] max-sm:w-[92px] max-sm:gap-1 max-sm:text-[13px] whitespace-nowrap [&_svg]:shrink-0 max-sm:[&_svg]:size-12!"
             >
-              {icon ? <TechniqueIcon name={icon} size={44} /> : <Cube size={44} />}
+              {icon ? <TechniqueIcon name={icon} size={64} fit /> : <Cube size={64} fit />}
               {name}
             </button>
           ))}

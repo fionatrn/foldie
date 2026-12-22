@@ -1,8 +1,8 @@
 // Closing the ends of a custom net's boxes: a snap-lock, or a page with a tuck flap. What closed the end before gives way,
 // and the walls stay where they are.
 
-import { boxesOf, endWith, flapsOf, type BoxEnd, type Closure, type ClosureKind } from "./boxes";
-import { classifyEdges, type Vec2 } from "./net";
+import { boxesOf, endWith, flapsOf, type Box, type BoxEnd, type Closure, type ClosureKind } from "./boxes";
+import { apply, classifyEdges, type NetTemplate, type Vec2, type Vec3 } from "./net";
 import { keepFolds, netPieces, posed } from "./pieces";
 import { SNAP_SMALLEST } from "./snapLock";
 import { customToTemplate, fillHole, newId, overlap, removePages, type CustomNet } from "./templates";
@@ -135,7 +135,7 @@ export function setClosure(net: CustomNet, at: EndRef, kind: ClosureKind | null,
     const next = { ...n, closures: [...others, c] };
     return flapsOf(customToTemplate({ ...n, closures: [] }), c) && settleClosures(next).closures?.length === next.closures.length ? next : null;
   };
-  if (kind === "tuck" && !move) {
+  if (kind !== "snap" && !move) {
     const kept = end.cover && end.edges.map((e) => made(net, e.face, e.edge)).find(Boolean);
     if (kept) return kept;
   }
@@ -149,7 +149,7 @@ export function setClosure(net: CustomNet, at: EndRef, kind: ClosureKind | null,
   }
   // The wall asked for first, or the one across from where the other end's tuck flap hangs, then the next ones round, wherever
   // its page has room on the flat net.
-  const other = move ? -1 : end.edges.findIndex((e) => others.some((c) => c.kind === "tuck" && c.page === e.face));
+  const other = move ? -1 : end.edges.findIndex((e) => others.some((c) => c.kind !== "snap" && c.page === e.face));
   const from = other < 0 ? 0 : other + 2;
   for (const { face, edge } of [0, 1, 2, 3].map((k) => end.edges[(from + k) % 4])) {
     const filled = fillHole(open, face, edge);
@@ -169,4 +169,17 @@ export function turnClosure(net: CustomNet, at: EndRef): CustomNet | string {
     if (typeof next !== "string" && !next.closures!.some((c) => c.page === now.page && c.edge === now.edge)) return next;
   }
   return NO_ROOM;
+}
+
+/** Which way `end` of `box` faces as the net stands in the editor, up being -z: to the side for a box that lies. */
+export function facing(net: NetTemplate, box: Box, end: BoxEnd): "up" | "down" | "side" {
+  const m = posed(net);
+  const middle = (e: BoxEnd) => {
+    const ps = e.edges.flatMap((x) => [x.a, x.b].map((p) => apply(m.get(x.face)!, [p[0], p[1], 0])));
+    return [0, 1, 2].map((i) => ps.reduce((s, p) => s + p[i], 0) / ps.length) as Vec3;
+  };
+  const [to, from] = [middle(end), middle(box.ends.find((e) => e !== end)!)];
+  const way = to.map((v, i) => v - from[i]);
+  const down = way[2] / Math.hypot(...way);
+  return down > 0.5 ? "down" : down < -0.5 ? "up" : "side";
 }

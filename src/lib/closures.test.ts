@@ -156,3 +156,24 @@ it("leaves alone what is no box's end", () => {
   expect(endAt(sleeve([80, 50, 80]), bottom)).toBeNull();
   expect(typeof setClosure(sleeve([80, 50, 80]), bottom, "snap")).toBe("string");
 });
+
+describe("a tuck flap with a notch to pull it out by", () => {
+  const thumbs = (net: CustomNet) => customToTemplate(net).profiles?.map((p) => `${p.face}:${p.edge} ${p.profile}`) ?? [];
+
+  it("closes as a tuck flap does, a thumb notch in the wall its tongue goes in behind", () => {
+    const [plain, notched] = (["tuck", "tuck-notch"] as const).map((kind) => ok(setClosure(sleeve(), bottom, kind)));
+    expect(kinds(notched).map((k) => k.split(" ")[1])).toEqual(kinds(plain).map((k) => k.split(" ")[1]));
+    // Its page hangs on w0; the tongue goes in at w2, across from it.
+    expect(thumbs(plain)).toEqual([]);
+    expect(thumbs(notched)).toEqual(["w2:2 thumb"]);
+    expect(closureAt(notched, bottom)).toBe("tuck-notch");
+  });
+
+  it("goes on in place of a plain tuck flap, the page staying, and moves on with it as it is turned", () => {
+    const plain = ok(setClosure(sleeve(), bottom, "tuck"));
+    const net = ok(setClosure(plain, bottom, "tuck-notch"));
+    expect(net.pages).toEqual(plain.pages);
+    expect(net.closures).toHaveLength(1);
+    expect(thumbs(ok(turnClosure(net, bottom)))).toEqual(["w3:2 thumb"]);
+  });
+});
