@@ -21,6 +21,7 @@ import {
   cubeCustomNet,
   customToTemplate,
   emptyCustomNet,
+  fullRound,
   growPage,
   insertCorner,
   NAME_MAX,
@@ -28,6 +29,7 @@ import {
   pagesAt,
   removeCorner,
   removePages,
+  roundCorner,
   type CustomNet,
   type Page,
 } from "@/lib/templates";
@@ -187,6 +189,16 @@ export function NetEditor() {
   };
   const remove = () => (corner ? removePickedCorner() : removePicked());
 
+  /** How round the picked corner can be (0: not at all, pages meet there) and how round it is. */
+  const full = corner ? fullRound(net, corner) : 0;
+  const radius = (corner && net.rounds?.[corner]) || 0;
+  /** Round the picked corner `r` mm; drags in one `group` undo as one. */
+  const setRadius = (point: string, r: number, group?: string) =>
+    change((n) => {
+      const next = roundCorner(n, point, r);
+      return typeof next === "string" ? n : next;
+    }, group);
+
   // Ctrl/⌘ + Z undoes the last change, Ctrl/⌘ + Shift + Z or Ctrl + Y brings it back, Ctrl/⌘ + A picks every page;
   // Delete or Backspace takes the picked corner or pages away and Escape lets them go. While typing, the keys stay with the field.
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
@@ -331,6 +343,21 @@ export function NetEditor() {
           {bar && (
             <div className="pointer-events-none absolute inset-x-0 top-[138px] z-20 flex justify-start sm:top-[226px] lg:top-[calc(var(--edge)-16px)] lg:justify-center lg:px-2">
               <div role="toolbar" aria-label={bar} onMouseDown={(e) => e.preventDefault()} className={barShell}>
+                {bar === "Corner" && corner && full > 0 && (
+                  <button
+                    type="button"
+                    aria-label="Round corner"
+                    aria-pressed={radius > 0}
+                    data-tip="Round corner"
+                    // Rounded a third of the way to full to start with, at most 1 cm: its dot then pulls it rounder or back to sharp.
+                    onClick={() => setRadius(corner, radius ? 0 : Math.min(10, full / 3))}
+                    className={toggle(radius > 0)}
+                  >
+                    <BarIcon>
+                      <path d="M6 17v-5a6 6 0 0 1 6-6h5" />
+                    </BarIcon>
+                  </button>
+                )}
                 {bar === "Corner" && (
                   <button type="button" aria-label="Delete corner" data-tip="Delete corner · Del" onClick={removePickedCorner} className={`${toggle(false)} ${deleteHover}`}>
                     <BarIcon>{BIN}</BarIcon>
@@ -400,6 +427,8 @@ export function NetEditor() {
             corners={corners}
             corner={corner}
             onCorner={(c) => (setCorner(c), setEdge(null))}
+            rounding={corner && full > 0 ? { point: corner, page: pagesAt(net, corner)[0] } : null}
+            onRound={setRadius}
             snapTargets={(point) => {
               // The corner's own pages are left out: settling on one of them would fold a page onto itself.
               const mine = pagesAt(net, point);

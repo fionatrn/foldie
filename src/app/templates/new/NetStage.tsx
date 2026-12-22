@@ -4,7 +4,9 @@ import { useEffect, useId, useRef, useState, type PointerEvent, type SVGProps } 
 import { panel } from "@/components/appStyles";
 import { CURSORS, resizeCursor } from "@/components/cursors";
 import { ViewControls } from "@/app/design/ViewControls";
+import { arcMiddle, cornerRadii, fullRadius, radiusToward, SHARP } from "@/lib/corners";
 import { depthOrder } from "@/lib/depthOrder";
+import { shapedPages } from "@/lib/edges";
 import { LINE } from "@/lib/line";
 import {
   apply,
@@ -20,6 +22,7 @@ import {
   type Vec3,
 } from "@/lib/net";
 import { farEdge, foldsAgainst, netPieces, placed, turnedAbout, withPose } from "@/lib/pieces";
+import { cm } from "@/lib/paper";
 import { EYE_DISTANCE, perspective, type Mat3 } from "@/lib/perspective";
 import { cssBox, cssPoint } from "@/lib/zoom";
 
@@ -54,6 +57,10 @@ type Props = {
   corners: Corner[];
   corner: string | null;
   onCorner: (point: string | null) => void;
+  /** The picked corner, where it can be rounded: its dot on the curve sets the radius. */
+  rounding: { point: string; page: string } | null;
+  /** Corner `point` rounded `r` mm (0: sharp); one drag undoes as one. */
+  onRound: (point: string, r: number, group: string) => void;
   /** A corner dragged to `to` (mm on the flat net); one drag undoes as one. */
   onMoveCorner: (point: string, to: Vec2, group: string) => void;
   /** An edge of a picked page dragged: both its corners moved, to `toA` and `toB`; one drag undoes as one. */
@@ -181,7 +188,7 @@ type Press = {
   x: number;
   y: number;
   moved: boolean;
-  kind: "fold" | "tip" | "turn" | "move" | "corner" | "edge" | "piece";
+  kind: "fold" | "tip" | "turn" | "move" | "corner" | "edge" | "piece" | "round";
   id?: string;
   spot?: Spot;
   /** The corner pressed, the page whose plane it is dragged in, and the new corner's edge when it is yet to be made. */
@@ -264,6 +271,8 @@ export function NetStage(props: Props) {
     corners,
     corner,
     onCorner,
+    rounding,
+    onRound,
     onMoveCorner,
     onMoveEdge,
     onInsertCorner,
@@ -366,10 +375,13 @@ export function NetStage(props: Props) {
     return () => ro.disconnect();
   }, [half]);
 
+  // Each page drawn as it is cut: its rounded corners curves.
+  const shaped = shapedPages(net);
   const faces = net.faces
     .map((face) => {
       const m = transforms.get(face.id)!;
-      const pts = face.points.map((p) => project(m, p));
+      const outline = shaped.get(face.id)?.outline ?? face.points;
+      const pts = outline.map((p) => project(m, p));
       const depth = pts.reduce((s, p) => s + p[2], 0) / pts.length;
       const r = mul(cam, m);
       const n: Vec3 = [r[2], r[6], r[10]];
@@ -378,7 +390,7 @@ export function NetStage(props: Props) {
       const front = n[0] * toEye[0] + n[1] * toEye[1] + n[2] * toEye[2] > 0;
       const light = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
       const label = project(m, centroid(face.points));
-      const world = face.points.map((p) => apply(r, [p[0], p[1], 0]));
+      const world = outline.map((p) => apply(r, [p[0], p[1], 0]));
       return { face, m, pts, world, depth, front, light, label };
     })
     .sort((a, b) => a.depth - b.depth);
@@ -438,7 +450,16 @@ export function NetStage(props: Props) {
     const [cx, cy] = project(transforms.get(id)!, centroid(face.points));
     return [(at[0] - cx) / unit, (at[1] - cy) / unit];
   };
-  const [dragging, setDragging] = useState<{ deg: number; at: Vec2; meets: boolean; seams: Set<string> } | CornerDrag | PieceDrag | null>(null);
+  const [dragging, setDragging] = useState<{ deg: number; at: Vec2; meets: boolean; seams: Set<string> } | CornerDrag | PieceDrag | { round: string } | null>(null);
+
+  /** The rounding corner's page, its corners in mm, its number round the page and the radius it is cut with now. */
+  const roundAt = (() => {
+    if (!rounding) return null;
+    const face = net.faces.find((f) => f.id === rounding.page);
+    const j = corners.filter((c) => c.page === rounding.page).findIndex((c) => c.point === rounding.point);
+    if (!face || j < 0) return null;
+    return { face, j, r: cornerRadii(face.points, face.round ?? [])[j] };
+  })();
 
   /** A piece just added follows the pointer over the table, its middle under it. */
   const follow = (x: number, y: number) => {
@@ -550,6 +571,10 @@ export function NetStage(props: Props) {
       };
       return;
     }
+    if (el.closest("[data-round]") && rounding) {
+      press.current = { ...base, kind: "round", point: rounding.point, page: rounding.page };
+      return;
+    }
     const cornerEl = el.closest("[data-corner]");
     if (cornerEl) {
       press.current = {
@@ -648,6 +673,10 @@ export function NetStage(props: Props) {
       setHover(null);
       if (p.kind === "fold" || p.kind === "tip" || p.kind === "corner" || p.kind === "edge" || p.kind === "piece") setHeld({ mid, radius });
       if (p.kind === "piece" && p.id) setDragging({ piece: p.id, from: footprint(p.id) });
+      if (p.kind === "round" && p.point) {
+        setHeld({ mid, radius });
+        setDragging({ round: p.point });
+      }
       // A corner or edge of a page not picked yet: grabbing it picks the page, so its grid and outline show.
       if ((p.kind === "corner" || p.kind === "edge") && p.page && !picked.includes(p.page)) onPick(p.page, false);
       if (p.kind === "corner" && p.insert !== undefined) p.point = onInsertCorner(p.page!, p.insert, `corner:${p.group}`);
@@ -660,6 +689,16 @@ export function NetStage(props: Props) {
           ? [(half[0][0] + half[1][0]) / 2, (half[0][1] + half[1][1]) / 2]
           : corners.find((c) => c.point === p.point && c.page === p.page)?.at;
       }
+    }
+    if (p.kind === "round" && p.point && roundAt) {
+      // Along the line halving the corner: back onto the corner it is sharp, all the way out it is full. A whole mm at a time,
+      // settling on full near it; Ctrl/⌘ for any radius.
+      const { face, j } = roundAt;
+      const full = fullRadius(face.points, j);
+      let r = radiusToward(face.points, j, unproject(transforms.get(face.id)!, toDrawing(e.clientX, e.clientY)));
+      if (!freeHand(e)) r = full - r < Math.max(1, full * 0.04) ? full : Math.round(r);
+      onRound(p.point, r < SHARP ? 0 : r, `round:${p.group}`);
+      return;
     }
     if (p.kind === "piece" && p.id && p.ground) {
       // Over the table, a grid step at a time; Ctrl/⌘ for anywhere.
@@ -1329,6 +1368,41 @@ export function NetStage(props: Props) {
                 </g>
               );
             })}
+
+          {/* The rounded corner's dot on its curve: drag it to round the corner more or less, back onto the corner to make it sharp.
+              Its radius beside it. */}
+          {roundAt &&
+            (roundAt.r > 0 || (dragging && "round" in dragging)) &&
+            (() => {
+              const m = transforms.get(roundAt.face.id)!;
+              const q = project(m, arcMiddle(roundAt.face.points, roundAt.j, roundAt.r));
+              const text = `r ${cm(roundAt.r)} cm`;
+              const w = (22 + text.length * 8) * unit;
+              return (
+                <g>
+                  <g data-round={rounding!.point} data-tip={dragging ? undefined : "Drag to round · Ctrl for no snap"} className="cursor-move">
+                    <circle cx={q[0]} cy={q[1]} r={10 * unit} fill="transparent" />
+                    <circle cx={q[0]} cy={q[1]} r={6 * unit} fill="#6A83A3" stroke="#FFFFFF" strokeWidth={line * 1.2} />
+                  </g>
+                  {roundAt.r > 0 && (
+                    <g pointerEvents="none" transform={`translate(${q[0] + 16 * unit} ${q[1] - 16 * unit})`}>
+                      <rect x={0} y={-15 * unit} width={w} height={30 * unit} rx={15 * unit} fill="#FFFFFF" stroke="#E4DFD9" strokeWidth={line} />
+                      <text
+                        x={w / 2}
+                        y={0}
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        fontSize={16 * unit}
+                        fill="#3A3836"
+                        style={{ fontFamily: "var(--font-swanky)" }}
+                      >
+                        {text}
+                      </text>
+                    </g>
+                  )}
+                </g>
+              );
+            })()}
 
           {/* What a dragged corner has settled against: the other page's edges, glowing while it stays there. */}
           {dragging &&

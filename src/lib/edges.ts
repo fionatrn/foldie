@@ -2,6 +2,7 @@
 // A profile only ever cuts into its page, so the page stays within its own straight outline
 // and everything that folds, glues or cuts through it is worked out from that outline as before.
 
+import { cornerArc, cornerRadii } from "./corners";
 import { centroid, classifyEdges, type Face, type NetTemplate, type Vec2 } from "./net";
 
 /** The profiles a cut edge can have, in the order they are offered. */
@@ -87,10 +88,16 @@ export function edgeRuns(face: Face, shapes: EdgeShape[], cut: Set<number>): Vec
     if (!round) return 0;
     return Math.min(CORNER, len(pts[prev], pts[j]) * 0.2, len(pts[j], pts[(j + 1) % count]) * 0.2);
   };
-  const radii = pts.map((_, j) => radius(j));
+  // A corner rounded on its own (in the template editor) where both its edges are cut, else as its edges' profiles ask.
+  const own = cornerRadii(
+    pts,
+    pts.map((_, j) => (cut.has((j - 1 + count) % count) && cut.has(j) ? (face.round?.[j] ?? 0) : 0)),
+  );
+  const radii = pts.map((_, j) => (own[j] ? 0 : radius(j)));
   /** Corner j as cut: the corner itself, or a curve from r back along the edge before, about it, to r along the edge after. */
   const corner = (j: number): Vec2[] => {
     const p = pts[j];
+    if (own[j]) return cornerArc(pts, j, own[j]);
     const r = radii[j];
     if (!r) return [p];
     const back = dir(p, pts[(j - 1 + count) % count]);
@@ -106,13 +113,15 @@ export function edgeRuns(face: Face, shapes: EdgeShape[], cut: Set<number>): Vec
     });
   };
   const corners = pts.map((_, j) => corner(j));
-  const half = STEPS / 2;
+  /** How far along its edges corner j's curve reaches, so a profile keeps clear of it. */
+  const reach = (j: number) => (corners[j].length > 1 ? len(pts[j], corners[j][0]) : 0);
   return pts.map((p, j) => {
     const k = (j + 1) % count;
     const q = pts[k];
-    const margin = Math.max(radii[j], radii[k], Math.min(5, len(p, q) * 0.1));
-    const from = corners[j].length > 1 ? corners[j].slice(half) : corners[j];
-    const to = corners[k].length > 1 ? corners[k].slice(0, half + 1) : corners[k];
+    const margin = Math.max(reach(j), reach(k), Math.min(5, len(p, q) * 0.1));
+    // Each curve has an even number of steps: its middle point is where one edge's cut ends and the next one's begins.
+    const from = corners[j].slice((corners[j].length - 1) / 2);
+    const to = corners[k].slice(0, (corners[k].length - 1) / 2 + 1);
     return [...from, ...along(profiles[j], p, q, inward(p, q), margin), ...to];
   });
 }
@@ -131,14 +140,15 @@ function cutEdges(net: Pick<NetTemplate, "faces" | "tabs">) {
   return out;
 }
 
-/** Every page of `net` that has a shaped edge, with its edges as cut (see `edgeRuns`) and its whole outline. */
+/** Every page of `net` that has a shaped edge or a rounded corner, with its edges as cut (see `edgeRuns`) and its whole outline. */
 export function shapedPages(net: Pick<NetTemplate, "faces" | "tabs" | "profiles">): Map<string, { runs: Vec2[][]; outline: Vec2[] }> {
   const out = new Map<string, { runs: Vec2[][]; outline: Vec2[] }>();
   const shapes = (net.profiles ?? []).filter((s) => s.profile !== "straight");
-  if (!shapes.length) return out;
+  const rounded = (f: Face) => f.round?.some(Boolean) ?? false;
+  if (!shapes.length && !net.faces.some(rounded)) return out;
   const cut = cutEdges(net);
   for (const f of net.faces) {
-    if (!shapes.some((s) => s.face === f.id)) continue;
+    if (!shapes.some((s) => s.face === f.id) && !rounded(f)) continue;
     const runs = edgeRuns(f, shapes, cut.get(f.id)!);
     if (runs.every((r) => r.length === 2)) continue;
     out.set(f.id, { runs, outline: runs.flatMap((r) => r.slice(0, -1)) });
