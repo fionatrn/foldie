@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arcMiddle, clampRadius, fullRadius, radiusToward, roundedOutline } from "./corners";
+import { arcMiddle, clampRadius, fullRadius, radiusToward, roundedOutline, settledRadius } from "./corners";
 import type { Vec2 } from "./net";
 
 /** A 50 mm square, clockwise on screen (y down), its first corner top left. */
@@ -98,5 +98,14 @@ describe("roundedOutline", () => {
     // The top edge is all curve: each corner takes half of it.
     for (const p of out.filter((q) => q[1] < 25 && q[0] < 25)) expect(dist(p, [25, 25])).toBeCloseTo(25, 6);
     for (const p of out.filter((q) => q[1] < 25 && q[0] > 25)) expect(dist(p, [25, 25])).toBeCloseTo(25, 6);
+  });
+});
+
+describe("settledRadius", () => {
+  it("settles a dragged radius on steps of 5 % of full, sharp and full among them", () => {
+    expect(settledRadius(SQUARE, 0, 1)).toBe(0);
+    expect(settledRadius(SQUARE, 0, 13)).toBeCloseTo(12.5);
+    expect(settledRadius(SQUARE, 0, 26)).toBeCloseTo(25);
+    expect(settledRadius(SQUARE, 0, 49)).toBe(fullRadius(SQUARE, 0));
   });
 });

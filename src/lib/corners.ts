@@ -123,3 +123,12 @@ export function radiusToward(points: Vec2[], j: number, at: Vec2): number {
   const d = (at[0] - c.p[0]) * c.bis[0] + (at[1] - c.p[1]) * c.bis[1];
   return Math.max(0, Math.min(fullRadius(points, j), d / c.per));
 }
+
+/** Steps from sharp to full a dragged radius settles on: 5 % each. */
+const STEPS = 20;
+
+/** Radius `r` of corner j settled on the nearest step on the way from sharp (0) to full. */
+export function settledRadius(points: Vec2[], j: number, r: number): number {
+  const full = fullRadius(points, j);
+  return full && full * (Math.round((r / full) * STEPS) / STEPS);
+}

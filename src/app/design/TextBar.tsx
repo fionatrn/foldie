@@ -38,10 +38,10 @@ const ALIGN_ICON = {
 const ALIGN_NAME = { left: "Left", center: "Centre", right: "Right" };
 
 /**
- * A length in mm, in a popup: written in a field, or slid along from `min` to `max` (the slider not
- * on a phone, where the field is easier to hit). Kept between the two. An outline's width, a corner's radius.
+ * An amount from `min` to `max`, kept between the two, in a popup: slid along (not on a phone, where the field is easier to hit) or
+ * written in a field, its unit behind. An outline's width, a corner's radius.
  */
-function MillimetresPopup({ name, mm, min, max, onMm }: { name: string; mm: number; min: number; max: number; onMm: (mm: number) => void }) {
+export function AmountPopup({ name, unit, value, min, max, step, onValue }: { name: string; unit: string; value: number; min: number; max: number; step: number; onValue: (value: number) => void }) {
   // What is written stays as written while it is being written ("1." on the way to "1.5").
   const [draft, setDraft] = useState<string | null>(null);
   const clamp = (v: number) => Math.round(Math.min(max, Math.max(min, v)) * 100) / 100;
@@ -52,33 +52,33 @@ function MillimetresPopup({ name, mm, min, max, onMm }: { name: string; mm: numb
         aria-label={name}
         min={min}
         max={max}
-        step={0.1}
-        value={mm}
+        step={step}
+        value={value}
         onChange={(e) => {
           setDraft(null);
-          onMm(clamp(Number(e.target.value)));
+          onValue(clamp(Number(e.target.value)));
         }}
         className="foldie-range w-[160px] max-sm:hidden"
       />
       <label className="flex items-center gap-1.5 whitespace-nowrap">
         <input
           type="number"
-          aria-label={`${name} in mm`}
+          aria-label={`${name} in ${unit}`}
           min={min}
           max={max}
-          step={0.1}
+          step={step}
           inputMode="decimal"
-          value={draft ?? mm}
+          value={draft ?? value}
           onChange={(e) => {
             setDraft(e.target.value);
             const v = Number(e.target.value.replace(",", "."));
-            if (e.target.value.trim() && Number.isFinite(v) && v >= 0) onMm(clamp(v));
+            if (e.target.value.trim() && Number.isFinite(v) && v >= 0) onValue(clamp(v));
           }}
           onBlur={() => setDraft(null)}
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
           className="w-[64px] rounded-[10px] border-[length:var(--line)] border-ink-soft/30 bg-[#FFFCFA] px-2 py-1 text-center outline-none focus:border-dusk"
         />
-        mm
+        {unit}
       </label>
     </div>
   );
@@ -379,7 +379,7 @@ export function TextBar({
                   </Icon>
                 </button>
                 {open === "line" && (
-                  <MillimetresPopup name="Outline width" mm={shapeLine(el)} min={SHAPE_LINE_MIN} max={SHAPE_LINE_MAX} onMm={(line) => onStyle({ line }, "line")} />
+                  <AmountPopup name="Outline width" unit="mm" step={0.1} value={shapeLine(el)} min={SHAPE_LINE_MIN} max={SHAPE_LINE_MAX} onValue={(line) => onStyle({ line }, "line")} />
                 )}
               </div>
             </>
@@ -402,7 +402,7 @@ export function TextBar({
                   </Icon>
                 </button>
                 {open === "corners" && (
-                  <MillimetresPopup name="Corner radius" mm={el.radius ?? 0} min={0} max={maxRadius(el.w, el.h)} onMm={(radius) => onStyle({ radius: radius || undefined }, "radius")} />
+                  <AmountPopup name="Corner radius" unit="mm" step={0.1} value={el.radius ?? 0} min={0} max={maxRadius(el.w, el.h)} onValue={(radius) => onStyle({ radius: radius || undefined }, "radius")} />
                 )}
               </div>
             </>
