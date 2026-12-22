@@ -21,6 +21,7 @@ import { closureAt, endAt, setClosure, settleClosures, turnClosure, type EndRef 
 import { classifyEdges, foldTree, seamEdges, tabOf } from "@/lib/net";
 import { netLengths, sameLength, setEdgeLength } from "@/lib/lengths";
 import { addObject, freeObject, objectOf, removeObject, resizeObject, setObjectEnd, turnObjectEnd, turnsEnd } from "@/lib/objects";
+import { openingAt } from "@/lib/opening";
 import { addPiece, holdStill, keepFolds, movePiece, netPieces } from "@/lib/pieces";
 import {
   cubeCustomNet,
@@ -245,11 +246,11 @@ export function NetEditor() {
   const end = box?.ends.find((e) => (endPick ? e.edges.some(has(endPick)) : one && !corner && !edge && e.cover === one)) ?? null;
   const endRef: EndRef | null = end && { page: end.edges[0].face, edge: end.edges[0].edge };
   const closure = endRef && closureAt(net, endRef);
-  /** Every end to draw something for: both ends of that box, and any with a snap-lock, which can be picked at any time. */
+  /** Every end to draw something for: both ends of that box, and any with a snap-lock, which can be picked at any time. An object's are its own, below. */
   const builtEnds: End[] = [
     ...(box?.ends ?? []),
     ...(net.closures ?? []).flatMap((c) => {
-      const e = c.kind === "snap" && endAt(net, c);
+      const e = c.kind === "snap" && !objectOf(net, c.page) && endAt(net, c);
       return e && closureAt(net, c) && !box?.ends.some((x) => x.edges.some(has(c))) ? [e] : [];
     }),
   ].map((e) => ({
@@ -276,6 +277,8 @@ export function NetEditor() {
       })
     : [];
   const ends = [...builtEnds, ...objectEnds];
+  /** What closes the end picked stands open meanwhile, so it shows where it hangs. */
+  const pickedEnd = endRef ?? (object && objectPick!.end ? { page: wallPage(object.id, FRONT), edge: objectPick!.end === "top" ? 0 : 2 } : null);
   /** The end changed as `made` says, and picked still: with its page where one closes it now. */
   const closeEnd = (at: EndRef, made: CustomNet | string) => {
     if (typeof made === "string") return flash(made);
@@ -563,6 +566,7 @@ export function NetEditor() {
             picked={cells}
             onPick={(id, add) => (id ? pick(id, add) : letGo())}
             ends={ends}
+            opening={pickedEnd && openingAt(net, pickedEnd)}
             onEnd={(key) => {
               const [id, which] = key.split("|");
               if (which) return pickObject(id, which as "top" | "bottom");

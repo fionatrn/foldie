@@ -136,6 +136,14 @@ describe("a tuck flap closing an end", () => {
     expect(Object.keys(net.pages)).toHaveLength(5);
   });
 
+  it("hangs from the wall across from the other end's, a second one, whichever wall was asked about", () => {
+    for (const [first, page] of [["w0", "w2"], ["w1", "w3"]]) {
+      const one = ok(setClosure(sleeve([50, 50, 50, 50]), { page: first, edge: 0 }, "tuck"));
+      const both = ok(setClosure(one, bottom, "tuck"));
+      expect(both.closures!.map((c) => `${c.page}:${c.edge}`), first).toEqual([`${first}:0`, `${page}:2`]);
+    }
+  });
+
   it("goes with its page", () => {
     const net = ok(setClosure(sleeve(), bottom, "tuck"));
     const page = endAt(net, bottom)!.cover!;

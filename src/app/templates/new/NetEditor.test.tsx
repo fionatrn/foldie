@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CUSTOM_NET_KEY } from "@/lib/design";
 import { cubeCustomNet, emptyCustomNet, type CustomNet } from "@/lib/templates";
+import { setClosure } from "@/lib/closures";
 import { edgeLength } from "@/lib/lengths";
 import { sleeve } from "@/lib/testNets";
 import { NetEditor } from "./NetEditor";
@@ -302,6 +303,70 @@ describe("building a template: closing a box's ends", () => {
   });
 });
 
+describe("building a template: an end standing open", () => {
+  beforeEach(() => localStorage.clear());
+
+  const kept = (): CustomNet => JSON.parse(localStorage.getItem(CUSTOM_NET_KEY)!);
+  const stage = () => screen.getByLabelText(/, folded$/);
+  const at = (clientX: number, clientY: number) => ({ pointerId: 1, pointerType: "mouse", button: 0, clientX, clientY });
+  const click = (el: Element) => (fireEvent.pointerDown(el, at(10, 10)), fireEvent.pointerUp(el, at(10, 10)));
+  const outline = (page: string) => stage().querySelector(`[data-page="${page}"] path`)!.getAttribute("d")!;
+  const middle = (page: string) => {
+    const ps = [...outline(page).matchAll(/(-?[\d.e-]+),(-?[\d.e-]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+    return [0, 1].map((k) => ps.reduce((s, p) => s + p[k], 0) / ps.length);
+  };
+  /** A cube whose top, c2_1, is a tuck flap hung from its front, c2_2; its page picked. */
+  const begin = () => {
+    start(setClosure(cubeCustomNet(), { page: "c2_2", edge: 0 }, "tuck") as CustomNet);
+    render(<NetEditor />);
+    const closed = middle("c2_1");
+    click(stage().querySelector('[data-page="c2_1"]')!);
+    return closed;
+  };
+
+  it("stands open on a box built by hand as well, and hangs from the next edge with Turn", () => {
+    const closed = begin();
+    const open = middle("c2_1");
+    expect(open[1]).toBeLessThan(closed[1] - 5);
+    fireEvent.click(screen.getByRole("button", { name: "Turn closure" }));
+    const c = kept().closures![0];
+    expect(c.page).not.toBe("c2_2");
+    const lid = Object.keys(kept().pages).at(-1)!;
+    expect(Math.hypot(...middle(lid).map((v, k) => v - open[k]))).toBeGreaterThan(5);
+  });
+
+  it("is dragged on from where it stands, not from where it closes", () => {
+    begin();
+    const open = middle("c2_1");
+    stage().setPointerCapture = () => {};
+    const page = stage().querySelector('[data-page="c2_1"]')!;
+    fireEvent.pointerDown(page, at(open[0], open[1]));
+    fireEvent.pointerMove(stage(), { ...at(open[0] - 5, open[1]), ctrlKey: true });
+    // As near upright as a fold goes: 0 is straight on from its wall.
+    expect(kept().pages.c2_1.fold).toBeLessThan(20);
+    fireEvent.pointerUp(stage(), at(open[0] - 5, open[1]));
+  });
+
+  it("a corner of it dragged stays under the pointer", () => {
+    begin();
+    stage().setPointerCapture = () => {};
+    // Its first corner is on the tongue's edge, no wall's.
+    const grip = stage().querySelector('[data-corner][data-on="c2_1"] circle')!;
+    const [x, y] = [Number(grip.getAttribute("cx")), Number(grip.getAttribute("cy"))];
+    const point = grip.closest("[data-corner]")!.getAttribute("data-corner")!;
+    const was = kept().points[point];
+    fireEvent.pointerDown(grip, at(x, y));
+    fireEvent.pointerMove(stage(), { ...at(x + 6, y), ctrlKey: true });
+    fireEvent.pointerMove(stage(), { ...at(x + 6, y), ctrlKey: true });
+    const now = kept().points[point];
+    expect(Math.hypot(now[0] - was[0], now[1] - was[1])).toBeLessThan(15);
+    const after = [...stage().querySelectorAll(`[data-corner="${point}"][data-on="c2_1"] circle`)].at(-1)!;
+    expect(Number(after.getAttribute("cx"))).toBeCloseTo(x + 6, 0);
+    expect(Number(after.getAttribute("cy"))).toBeCloseTo(y, 0);
+    fireEvent.pointerUp(stage(), at(x + 6, y));
+  });
+});
+
 describe("building a template: whole objects", () => {
   beforeEach(() => localStorage.clear());
 
@@ -411,6 +476,39 @@ describe("building a template: whole objects", () => {
     click(stage().querySelector(`[data-page="${id}-top"]`)!);
     fireEvent.click(within(yellow()!).getByRole("button", { name: "Turn closure" }));
     expect(kept().objects![0].top.side).toBe(1);
+  });
+
+  /** How high on the stage a page is drawn: the least y of its outline. */
+  const topOf = (page: string) => Math.min(...[...stage().querySelector(`[data-page="${page}"] path`)!.getAttribute("d")!.matchAll(/,(-?[\d.e-]+)/g)].map((m) => Number(m[1])));
+
+  it("shows what closes an end standing open while that end is picked, and only then", () => {
+    begin("Tuck box");
+    const id = kept().objects![0].id;
+    const net = localStorage.getItem(CUSTOM_NET_KEY);
+    const [lid, front] = [topOf(`${id}-top`), topOf(`${id}-front`)];
+    click(stage().querySelector(`[data-page="${id}-top"]`)!);
+    expect(topOf(`${id}-top`)).toBeLessThan(lid - 20);
+    expect(topOf(`${id}-front`)).toBeCloseTo(front);
+    // Only shown so: the net is as it was, and the bottom is closed.
+    expect(localStorage.getItem(CUSTOM_NET_KEY)).toBe(net);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(topOf(`${id}-top`)).toBeCloseTo(lid);
+  });
+
+  it("turns its snap-lock as the object's own: a click on a flap picks the object, a second one its bottom", () => {
+    begin("Snap-lock box");
+    const id = kept().objects![0].id;
+    const flap = () => stage().querySelector(`[data-flap="${id}-front~2"]`)!;
+    fireEvent.keyDown(window, { key: "Escape" });
+    click(flap());
+    expect(boxBar()).toBeInTheDocument();
+    expect(yellow()).toBeNull();
+    click(flap());
+    expect(flap()).toHaveAttribute("aria-pressed", "true");
+    const { bottom } = kept().objects![0];
+    fireEvent.click(within(yellow()!).getByRole("button", { name: "Turn closure" }));
+    expect(kept().objects![0].bottom).toEqual({ ...bottom, side: (bottom.side + 2) % 4 });
+    expect(boxBar()).toBeInTheDocument();
   });
 
   it("becomes plain pages with Edit freely: a page picks and folds on its own again", () => {

@@ -1,9 +1,11 @@
 import { cleanup, render } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
-import { setClosure } from "@/lib/closures";
+import { cartonNet } from "@/lib/cartons";
+import { setClosure, turnClosure } from "@/lib/closures";
 import type { Design } from "@/lib/design";
 import { finishFrom, finishedTemplate, getSaved, keepCustomNet, savedToTemplate } from "@/lib/finish";
 import { apply, foldTransforms, type NetTemplate, type Vec2, type Vec3 } from "@/lib/net";
+import { turnObjectEnd } from "@/lib/objects";
 import { sleeve } from "@/lib/testNets";
 import { cubeCustomNet, type CustomNet } from "@/lib/templates";
 import { PrintSheet } from "../PrintSheet";
@@ -62,6 +64,48 @@ describe("a snap-lock bottom on the print sheet", () => {
     expect(container.querySelectorAll(`[data-kind="tuck"]`)).toHaveLength(1);
     expect(container.querySelectorAll(`[data-kind="dust"]`)).toHaveLength(2);
     expect(container.querySelectorAll(`[data-kind="glue"]`)).toHaveLength(1);
+  });
+});
+
+describe("a turned closure on the print sheet", () => {
+  // A tuck box 50 × 30 × 80 mm: its walls in a row from the left, the back 0–50, the left side –80, the front –130, the right –160.
+  const WALLS = { back: 25, left: 65, front: 105, right: 145 };
+  /** Which wall each printed tongue and dust flap is over or under, the top's and the bottom's. */
+  const printed = (net: CustomNet) => {
+    const { container } = render(<PrintSheet net={finishedTemplate(net, finishFrom(net))} design={{}} />);
+    const on = (kind: string) => {
+      const names = [...container.querySelectorAll(`[data-kind="${kind}"] polyline`)].map((el) => {
+        const ps = points(el);
+        const [x, y] = [0, 1].map((k) => (Math.min(...ps.map((p) => p[k])) + Math.max(...ps.map((p) => p[k]))) / 2);
+        return `${y < 40 ? "top" : "bottom"} ${Object.entries(WALLS).find(([, at]) => Math.abs(at - x) < 5)?.[0]}`;
+      });
+      return names.sort();
+    };
+    const found = { tongues: on("tuck"), dust: on("dust") };
+    cleanup();
+    return found;
+  };
+  const turned = (net: CustomNet, end: "top" | "bottom", times: number) => Array.from({ length: times }).reduce<CustomNet>((n) => turnObjectEnd(n, "o", end), net);
+  const sides = ["bottom left", "bottom right", "top left", "top right"];
+
+  it("top and bottom hang from opposite walls to start with, and from the same one once either is turned round", () => {
+    const box = cartonNet("tuck", [50, 30, 80]);
+    expect(printed(box)).toEqual({ tongues: ["bottom front", "top back"], dust: sides });
+    expect(printed(turned(box, "top", 2))).toEqual({ tongues: ["bottom front", "top front"], dust: sides });
+    expect(printed(turned(turned(box, "top", 2), "bottom", 2))).toEqual({ tongues: ["bottom back", "top front"], dust: sides });
+  });
+
+  it("the dust flaps go with it, onto the walls either side", () => {
+    const box = turned(cartonNet("tuck", [50, 30, 80]), "top", 1);
+    expect(printed(box)).toEqual({ tongues: ["bottom front", "top left"], dust: ["bottom left", "bottom right", "top back", "top front"] });
+  });
+
+  it("so does the page of a box built by hand", () => {
+    const at = { page: "w0", edge: 2 };
+    const net = turnClosure(setClosure(sleeve([50, 30, 50, 30]), at, "tuck") as CustomNet, at) as CustomNet;
+    const { tongues, dust } = printed(net);
+    expect(tongues).toEqual(["bottom left"]);
+    expect(dust).toEqual(["bottom back", "bottom front"]);
   });
 });
 
