@@ -1,4 +1,4 @@
-import { iconStroke } from "@/lib/line";
+import { ICON_LINE, iconStroke } from "@/lib/line";
 
 /**
  * The icons for the folding techniques (issue 133), as drawn in Figma
@@ -53,6 +53,13 @@ const UPRIGHT: Part[] = [
   { d: "M48 43.64L78.55 28.36V48L48 63.27Z", face: true },
 ];
 
+/** The tuck box's flap at the bottom, hanging down behind the box. */
+const TUCK_DOWN: Part[] = [
+  { d: "M48 32.73L50.00 68.73L80.55 84.00L78.55 48Z", face: true },
+  { d: "M50.00 68.73L45.20 72.33C42.00 74.73 43.00 76.23 45.00 77.23L67.55 88.50C70.55 90.00 72.55 89.50 75.75 87.60L80.55 84.00Z", face: true },
+  ...UPRIGHT,
+];
+
 const ICONS = {
   // Closures: what an end of a box can close with
   tuckFlap: TUCK_TOP,
@@ -79,6 +86,8 @@ const ICONS = {
     { d: "M46.04 85.96L41.89 92.51C39.93 95.56 43.85 94.47 46.04 93.6L67.42 83.56C69.38 82.25 70.47 82.04 72 79.42L75.49 71.56Z", face: true },
     { d: "M17.45 48L20.07 58.04L41.89 68.51L48 63.27Z", face: true },
   ],
+  tuckDown: TUCK_DOWN,
+  tuckNotchDown: [...TUCK_DOWN, { d: "M27.5 53.02C27.5 42.6 37.5 47.6 37.5 58.02" }],
   // A page another page folds over
   halfMoonLock: [{ d: "M32.73 43.64H63.27M37.09 43.64C44.36 56.73 51.64 56.73 58.91 43.64M17.45 17.45H78.55V78.55H17.45Z" }],
   // A free corner
@@ -136,17 +145,37 @@ const ICONS = {
 export type TechniqueIconName = keyof typeof ICONS;
 export const TECHNIQUE_ICONS = Object.keys(ICONS) as TechniqueIconName[];
 
-/** One technique's icon, its line as fine as every other icon's whatever its size (56 px: a pattern tile). */
-export function TechniqueIcon({ name, size = 56 }: { name: TechniqueIconName; size?: number }) {
+/** The middle of an icon's drawing on its grid, and how long its longer way is. */
+function extent(parts: Part[]) {
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (const { d } of parts)
+    for (const [, cmd, rest] of d.matchAll(/([MLCHV])([^A-Z]*)/g)) {
+      const nums = rest.trim().split(/\s+/).map(Number);
+      if (cmd === "H") xs.push(...nums);
+      else if (cmd === "V") ys.push(...nums);
+      else nums.forEach((n, i) => (i % 2 ? ys : xs).push(n));
+    }
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, long: Math.max(x1 - x0, y1 - y0) };
+}
+
+/**
+ * One technique's icon, its line as fine as every other icon's whatever its size (56 px: a pattern tile). `fit`: drawn as
+ * big as its square lets it, with room for its line, instead of as it sits on its grid.
+ */
+export function TechniqueIcon({ name, size = 56, fit = false }: { name: TechniqueIconName; size?: number; fit?: boolean }) {
   const parts: Part[] = ICONS[name];
+  const at = extent(parts);
+  const side = fit ? (at.long * size) / (size - ICON_LINE) : 96;
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 96 96"
+      viewBox={fit ? `${at.x - side / 2} ${at.y - side / 2} ${side} ${side}` : "0 0 96 96"}
       fill="none"
       stroke="currentColor"
-      strokeWidth={iconStroke(size, 96)}
+      strokeWidth={iconStroke(size, side)}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden

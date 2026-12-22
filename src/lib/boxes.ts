@@ -2,6 +2,7 @@
 // closed by flaps worked out from the opening.
 
 import { overlap } from "./depthOrder";
+import type { EdgeShape } from "./edges";
 import { apply, classifyEdges, flapDepth, flapPolygon, foldTransforms, foldTree, IDENTITY, mul, type Mat, type NetTemplate, type Tab, type Vec2, type Vec3 } from "./net";
 import { SNAP_SMALLEST } from "./snapLock";
 
@@ -128,8 +129,8 @@ export function boxOf(net: NetTemplate, page: string): Box | null {
   return boxes.reduce((x, y) => (score(y) > score(x) ? y : x));
 }
 
-/** What an end of a box can be closed with. */
-export type ClosureKind = "snap" | "tuck";
+/** What an end of a box can be closed with; a tuck flap with a notch has one in the wall its tongue goes in behind, to pull it out by. */
+export type ClosureKind = "snap" | "tuck" | "tuck-notch";
 /**
  * How an end is closed, kept with the net: the wall's edge it hangs from. A snap-lock's flap with the recess goes there; a
  * tuck flap's page hangs there. The flaps themselves are always worked out from the walls (see `closureTabs`).
@@ -157,7 +158,7 @@ export function flapsOf(net: NetTemplate, c: Closure): Tab[] | null {
   const at = (e: { face: string; edge: number }) => kindOf.get(`${e.face}:${e.edge}`)!;
   /** Whether edge `e` starts at `beside`: mirrored, a flap there slants from its start. */
   const starts = (e: EndEdge, beside: EndEdge) => same(e.from, beside.from) || same(e.from, beside.to);
-  if (c.kind === "tuck") {
+  if (c.kind !== "snap") {
     // Its page folds on the first wall alone, its far edge free for the tongue.
     const page = net.faces.find((f) => f.id === end.cover);
     if (!page) return null;
@@ -190,17 +191,20 @@ export function flapsOf(net: NetTemplate, c: Closure): Tab[] | null {
   return clear ? tabs : null;
 }
 
-/** `net` with its closures' flaps, and no glue tabs where they close it: a closure that does not fit the walls adds none. */
+/** `net` with its closures' flaps and notches, and no glue tabs where they close it: a closure that does not fit the walls adds none. */
 export function withClosures(net: NetTemplate, closures: Closure[] = []): NetTemplate {
   let tabs = net.tabs;
+  const notches: EdgeShape[] = [];
   for (const c of closures) {
     const made = flapsOf(net, c);
     if (!made) continue;
     const end = endWith(net, c.page, c.edge)!;
     const free = new Set(end.edges.map((e) => `${e.face}:${e.edge}`));
+    // Across from the wall its page hangs on.
+    if (c.kind === "tuck-notch") notches.push({ face: end.edges[2].face, edge: end.edges[2].edge, profile: "thumb" });
     tabs = [...tabs.filter((t) => t.face !== end.cover && !free.has(`${t.face}:${t.edge}`)), ...made];
   }
-  return tabs === net.tabs ? net : { ...net, tabs };
+  return tabs === net.tabs ? net : { ...net, tabs, ...(notches.length && { profiles: [...(net.profiles ?? []), ...notches] }) };
 }
 
 /** The four corners of an end, in order round it, each on the page of a wall that has it. */

@@ -10,7 +10,7 @@ import { addPiece, holdStill, keepFolds, netPieces, pieceNet, placed } from "./p
 import { cubeCustomNet, customToTemplate, emptyCustomNet, removePages, type CustomNet } from "./templates";
 import { sleeve } from "./testNets";
 
-const STYLES: CartonStyle[] = ["cube", "tuck", "snap", "gable", "mailer", "bakery"];
+const STYLES: CartonStyle[] = ["cube", "tuck", "tuck-notch", "snap", "gable", "mailer", "bakery"];
 /** The box round page ids matching `which`, as it stands in the editor: lowest and highest corner. */
 const box = (net: CustomNet, which: RegExp): [Vec3, Vec3] => {
   const t = customToTemplate(net);

@@ -15,6 +15,7 @@ const made = (style: CartonStyle, size: Size) => {
 const STYLES: [CartonStyle, Size, Record<string, number>, { holes?: number; slits?: number; slots?: number; moons?: number }][] = [
   ["cube", [50, 50, 50], { glue: 7 }, {}],
   ["tuck", [50, 30, 80], { glue: 1, tuck: 2, dust: 4 }, {}],
+  ["tuck-notch", [50, 30, 80], { glue: 1, tuck: 2, dust: 4 }, {}],
   ["snap", [60, 40, 80], { glue: 1, tuck: 1, dust: 2, snap: 4 }, {}],
   ["gable", [90, 60, 30], { glue: 1, snap: 4 }, { holes: 2, slits: 2 }],
   ["mailer", [90, 70, 25], { wall: 2, tuck: 1, dust: 6 }, { slots: 4 }],

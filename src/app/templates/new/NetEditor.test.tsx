@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CUSTOM_NET_KEY } from "@/lib/design";
-import { cubeCustomNet, emptyCustomNet, type CustomNet } from "@/lib/templates";
-import { setClosure } from "@/lib/closures";
+import { cubeCustomNet, customToTemplate, emptyCustomNet, type CustomNet } from "@/lib/templates";
+import { boxOf } from "@/lib/boxes";
+import { facing, setClosure } from "@/lib/closures";
 import { edgeLength } from "@/lib/lengths";
 import { sleeve } from "@/lib/testNets";
 import { NetEditor } from "./NetEditor";
@@ -267,7 +268,7 @@ describe("building a template: closing a box's ends", () => {
   it("makes the page that closed the end give way to a snap-lock", () => {
     start(cubeCustomNet());
     render(<NetEditor />);
-    click(page(1));
+    // The page it stands on, picked from the start.
     choose("Snap-lock");
     expect(Object.keys(kept().pages)).toHaveLength(5);
     expect(flaps().length).toBeGreaterThanOrEqual(4);
@@ -400,7 +401,7 @@ describe("building a template: whole objects", () => {
     expect(screen.queryByRole("group", { name: "Objects" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     const names = within(screen.getByRole("group", { name: "Objects" })).getAllByRole("button").map((b) => b.textContent);
-    expect(names).toEqual(["Page", "Cube", "Tuck box", "Snap-lock box", "Gable box", "Mailer box", "Bakery box"]);
+    expect(names).toEqual(["Page", "Cube", "Tuck box", "Tuck notch box", "Snap-lock box", "Gable box", "Mailer box"]);
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByRole("group", { name: "Objects" })).toBeNull();
   });
@@ -457,7 +458,7 @@ describe("building a template: whole objects", () => {
     expect(within(yellow()!).getByRole("button", { name: "Closure: Tuck flap" })).toBeInTheDocument();
     fireEvent.click(within(yellow()!).getByRole("button", { name: /^Closure: / }));
     const names = () => within(screen.getByRole("group", { name: "Closures" })).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
-    expect(names()).toEqual(["Tuck flap", "Gable with handle", "Mailer lid"]);
+    expect(names()).toEqual(["Tuck flap", "Tuck flap notch", "Gable with handle"]);
     fireEvent.click(screen.getByRole("button", { name: "Gable with handle" }));
     expect(pages()).toContain(`${id}-handle-a`);
     // Still picked, its bar beside the box's own.
@@ -467,7 +468,29 @@ describe("building a template: whole objects", () => {
     click(stage().querySelector(`[data-flap^="${id}-"][data-end]`)!);
     expect(within(yellow()!).getByRole("button", { name: "Closure: Snap-lock" })).toBeInTheDocument();
     fireEvent.click(within(yellow()!).getByRole("button", { name: /^Closure: / }));
-    expect(names()).toEqual(["Snap-lock", "Tuck flap"]);
+    expect(names()).toEqual(["Snap-lock", "Tuck bottom", "Tuck bottom notch"]);
+    fireEvent.click(screen.getByRole("button", { name: "Tuck bottom notch" }));
+    expect(kept().objects![0].bottom.kind).toBe("tuck-notch");
+    expect(within(yellow()!).getByRole("button", { name: "Closure: Tuck bottom notch" })).toBeInTheDocument();
+  });
+
+  it("still names a mailer's lid, though it is no choice for a top", () => {
+    begin("Mailer box");
+    const id = kept().objects![0].id;
+    click(stage().querySelector(`[data-page="${id}-top"]`)!);
+    expect(within(yellow()!).getByRole("button", { name: "Closure: Mailer lid" })).toBeInTheDocument();
+  });
+
+  it("still names a snap-lock kept on top of a box, though it is no choice there any more", () => {
+    const cube = cubeCustomNet();
+    const net = customToTemplate(cube);
+    const box = net.faces.map((f) => boxOf(net, f.id)).find((b) => b)!;
+    const [{ face, edge }] = box.ends.find((e) => facing(net, box, e) === "up")!.edges;
+    start(setClosure(cube, { page: face, edge }, "snap") as CustomNet);
+    render(<NetEditor />);
+    click(stage().querySelector("[data-flap]")!);
+    fireEvent.click(within(yellow()!).getByRole("button", { name: "Closure: Snap-lock" }));
+    expect(within(screen.getByRole("group", { name: "Closures" })).queryByRole("button", { name: "Snap-lock" })).toBeNull();
   });
 
   it("takes away what closes the end picked, by its bin or Delete, the box staying", () => {
@@ -500,13 +523,13 @@ describe("building a template: whole objects", () => {
       return within(screen.getByRole("group", { name: "Closures" })).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
     };
     // The page it stands on, picked from the start, can't have a handle under it.
-    expect(choose()).toEqual(["Snap-lock", "Tuck flap"]);
+    expect(choose()).toEqual(["Snap-lock", "Tuck bottom", "Tuck bottom notch"]);
     click(screen.getAllByRole("button", { name: "Page 1" })[0]);
     fireEvent.keyDown(window, { key: "Delete" });
     expect(pages()).toHaveLength(5);
     click(screen.getAllByRole("button", { name: "Page 2" })[0]);
     click(screen.getByRole("button", { name: "Open end" }));
-    expect(choose()).toEqual(["Snap-lock", "Tuck flap", "Gable with handle"]);
+    expect(choose()).toEqual(["Tuck flap", "Tuck flap notch", "Gable with handle"]);
     fireEvent.click(screen.getByRole("button", { name: "Gable with handle" }));
     const [o] = kept().objects!;
     expect(o).toMatchObject({ size: [50, 50, 50], top: { kind: "gable" } });
@@ -572,7 +595,7 @@ describe("building a template: whole objects", () => {
   });
 
   it("is taken away whole by its bin or the Delete key", () => {
-    begin("Bakery box");
+    begin("Mailer box");
     const id = kept().objects![0].id;
     fireEvent.click(within(boxBar()!).getByRole("button", { name: "Delete box" }));
     expect(pages()).toHaveLength(1);

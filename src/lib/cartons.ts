@@ -7,13 +7,13 @@ import { SNAP_SMALLEST } from "./snapLock";
 import { TEMPLATE_DEFAULT, type CustomNet, type Page, type PageFlap } from "./templates";
 import type { Window } from "./windows";
 
-export type CartonStyle = "cube" | "tuck" | "snap" | "gable" | "mailer" | "bakery";
+export type CartonStyle = "cube" | "tuck" | "tuck-notch" | "snap" | "gable" | "mailer" | "bakery";
 /** Width (along the front), depth and height, in mm. */
 export type Size = [number, number, number];
-/** What can be on top: a glued page, a tuck flap, a gable with a handle, a mailer's or a bakery box's lid, or nothing. */
-export type TopKind = "plain" | "tuck" | "gable" | "mailer" | "bakery" | "open";
+/** What can be on top: a glued page, a tuck flap (with a notch to pull it out by), a gable with a handle, a mailer's or a bakery box's lid, or nothing. */
+export type TopKind = "plain" | "tuck" | "tuck-notch" | "gable" | "mailer" | "bakery" | "open";
 /** What can be below: a glued page, a tuck flap, a snap-lock, a base the walls hang on, or nothing. */
-export type BottomKind = "plain" | "tuck" | "snap" | "tray" | "open";
+export type BottomKind = "plain" | "tuck" | "tuck-notch" | "snap" | "tray" | "open";
 /** An end, and the wall it hangs from: 0 the back, 1 the left, 2 the front, 3 the right. */
 export type CartonEnd<K> = { kind: K; side: number };
 
@@ -23,11 +23,14 @@ export type Carton = { id: string; style: CartonStyle; size: Size; top: CartonEn
 const STYLES: Record<CartonStyle, { size: Size; top: TopKind; bottom: BottomKind }> = {
   cube: { size: [50, 50, 50], top: "plain", bottom: "plain" },
   tuck: { size: [50, 30, 80], top: "tuck", bottom: "tuck" },
+  "tuck-notch": { size: [50, 30, 80], top: "tuck-notch", bottom: "tuck" },
   snap: { size: [60, 40, 80], top: "tuck", bottom: "snap" },
   gable: { size: [90, 60, 30], top: "gable", bottom: "snap" },
   mailer: { size: [90, 70, 25], top: "mailer", bottom: "tray" },
   bakery: { size: [80, 80, 35], top: "bakery", bottom: "tray" },
 };
+
+const isTuck = (kind: TopKind | BottomKind): kind is "tuck" | "tuck-notch" => kind === "tuck" || kind === "tuck-notch";
 
 export const BACK = 0;
 export const FRONT = 2;
@@ -144,9 +147,9 @@ export function layCarton(c: Carton): CustomNet {
   }
 
   // Below.
-  if (c.bottom.kind === "plain" || c.bottom.kind === "tuck") {
+  if (c.bottom.kind === "plain" || isTuck(c.bottom.kind)) {
     hang("bottom", wall(c.bottom.side), 2, across(c.bottom.side));
-    if (c.bottom.kind === "tuck") closures.push({ kind: "tuck", page: page(wall(c.bottom.side)), edge: 2 });
+    if (isTuck(c.bottom.kind)) closures.push({ kind: c.bottom.kind, page: page(wall(c.bottom.side)), edge: 2 });
   } else if (c.bottom.kind === "snap") {
     // Its recess goes on a long wall.
     const side = along(c.bottom.side) >= across(c.bottom.side) ? c.bottom.side : c.bottom.side + 1;
@@ -167,7 +170,7 @@ export function layCarton(c: Carton): CustomNet {
   else if (c.top.kind !== "open") {
     // A mailer's lid lies on the rims of the double walls.
     hang("top", wall(s), 0, deep, 90, c.top.kind === "mailer" ? 1 : undefined);
-    if (c.top.kind === "tuck") closures.push({ kind: "tuck", page: page(wall(s)), edge: 0 });
+    if (isTuck(c.top.kind)) closures.push({ kind: c.top.kind, page: page(wall(s)), edge: 0 });
     if (c.top.kind === "mailer") {
       // A tongue in behind the front, and ears down either side.
       flap("top", 2, "tuck", { depth: Math.min(h - 1, TONGUE) });

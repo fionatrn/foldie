@@ -17,7 +17,7 @@ import { iconStroke } from "@/lib/line";
 import { CUSTOM_NET_KEY, textOn, type Design } from "@/lib/design";
 import { boxOf, endCorners, type ClosureKind } from "@/lib/boxes";
 import { cartonPage, FRONT, wallPage, type BottomKind, type Carton, type TopKind } from "@/lib/cartons";
-import { closureAt, endAt, facesDown, setClosure, settleClosures, turnClosure, type EndRef } from "@/lib/closures";
+import { closureAt, endAt, facing, setClosure, settleClosures, turnClosure, type EndRef } from "@/lib/closures";
 import { classifyEdges, foldTree, seamEdges, tabOf } from "@/lib/net";
 import { netLengths, sameLength, setEdgeLength } from "@/lib/lengths";
 import { addObject, freeObject, gableOn, objectOf, removeObject, resizeObject, setObjectEnd, turnObjectEnd, turnsEnd } from "@/lib/objects";
@@ -41,7 +41,7 @@ import {
 } from "@/lib/templates";
 import { keepCustomNet, loadCustomNet } from "@/lib/finish";
 import { AddMenu, type Addition } from "./AddMenu";
-import { ClosureBar, CLOSURES, TOPS, UPPER_CLOSURES, type EndKind } from "./ClosureBar";
+import { BOTTOMS, ClosureBar, SIDES, TOPS, type EndKind } from "./ClosureBar";
 import { NetStage, NUMBER, PICKED, type Corner, type End, type Spot } from "./NetStage";
 
 /** A field has the keys: the shortcuts here leave them to it. */
@@ -246,8 +246,8 @@ export function NetEditor() {
   const end = box?.ends.find((e) => (endPick ? e.edges.some(has(endPick)) : one && !corner && !edge && e.cover === one)) ?? null;
   const endRef: EndRef | null = end && { page: end.edges[0].face, edge: end.edges[0].edge };
   const closure = endRef && closureAt(net, endRef);
-  /** Whether a handle can go on the end picked: anywhere but under the box. */
-  const canGable = !!end && !!box && !facesDown(template, box, end);
+  /** What the end picked can be closed with, by the way it faces. */
+  const endChoices = end && box ? { up: TOPS, down: BOTTOMS, side: SIDES }[facing(template, box, end)] : SIDES;
   /** Every end to draw something for: both ends of that box, and any with a snap-lock, which can be picked at any time. An object's are its own, below. */
   const builtEnds: End[] = [
     ...(box?.ends ?? []),
@@ -568,7 +568,7 @@ export function NetEditor() {
                 <ClosureBar
                   key={`${endRef.page}:${endRef.edge}`}
                   closure={closure}
-                  choices={canGable ? UPPER_CLOSURES : CLOSURES}
+                  choices={endChoices}
                   onChoose={(kind) => chooseEnd(endRef, kind)}
                   onTurn={() => closeEnd(endRef, turnClosure(net, endRef))}
                 />
@@ -577,7 +577,7 @@ export function NetEditor() {
                 <ClosureBar
                   key={`${object.id}|${objectPick.end}`}
                   closure={object[objectPick.end].kind}
-                  choices={objectPick.end === "top" ? TOPS : CLOSURES}
+                  choices={objectPick.end === "top" ? TOPS : BOTTOMS}
                   turns={turnsEnd(object, objectPick.end)}
                   onChoose={(kind) => setNet(objectPick.end === "top" ? setObjectEnd(net, object.id, "top", kind as TopKind) : setObjectEnd(net, object.id, "bottom", kind as BottomKind))}
                   onTurn={() => setNet(turnObjectEnd(net, object.id, objectPick.end!))}

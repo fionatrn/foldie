@@ -19,7 +19,7 @@ const page = (net: NetTemplate, id: string) => {
   return [len(p[0], p[1]), len(p[1], p[2])];
 };
 
-const STYLES: CartonStyle[] = ["cube", "tuck", "snap", "gable", "mailer", "bakery"];
+const STYLES: CartonStyle[] = ["cube", "tuck", "tuck-notch", "snap", "gable", "mailer", "bakery"];
 
 describe("a carton worked out from its width, depth and height", () => {
   it("tuck box: four walls and a lid and base on opposite walls, a tongue on each and dust flaps beside", () => {
@@ -31,6 +31,12 @@ describe("a carton worked out from its width, depth and height", () => {
     // The lid folds on the back wall, the base on the front one.
     const folds = classifyEdges(net).flatMap((e) => (e.kind === "fold" ? [[e.face, e.other!.face].map((f) => f.replace(/^.*-/, "")).sort().join()] : []));
     expect(folds).toEqual(expect.arrayContaining(["back,top", "bottom,front"]));
+  });
+
+  it("tuck notch box: a tuck box with a thumb notch in the front, at the top", () => {
+    const net = style("tuck-notch", [60, 40, 90]);
+    expect(flaps(net)).toEqual(flaps(style("tuck", [60, 40, 90])));
+    expect(net.profiles).toEqual([{ face: "o-front", edge: 0, profile: "thumb" }]);
   });
 
   it("snap-lock box: a tuck flap on top, the four flaps of a snap-lock below, its recess on a long wall", () => {

@@ -268,7 +268,7 @@ export function finishFrom(net: CustomNet): Required<Finishing> {
   const windows = [...mine, ...holes].filter((w) => faces.has(w.face) && fitsOn(w, faces.get(w.face)!));
   const lines = (saved?.lines ?? []).filter((l) => faces.has(l.face)).map((l) => keepOn(l, faces.get(l.face)!));
   if (saved && same) return { tabs: saved.tabs, sides: saved.sides, windows, lines, profiles: saved.profiles };
-  return { tabs: t.tabs, sides: {}, windows, lines, profiles: [] };
+  return { tabs: t.tabs, sides: {}, windows, lines, profiles: t.profiles ?? [] };
 }
 
 /**
