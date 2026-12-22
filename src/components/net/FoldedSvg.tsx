@@ -10,7 +10,7 @@ import { flattenPath } from "@/lib/flatten";
 import { apply, artFrame, camera, foldTransforms, mul, type Mat, type NetTemplate, type Vec2, type Vec3 } from "@/lib/net";
 import { LINE } from "@/lib/line";
 import { shapedPages } from "@/lib/edges";
-import { isFlap, withFlaps } from "@/lib/flaps";
+import { isFlap, liftLayers, withFlaps } from "@/lib/flaps";
 import { liftLocked, moonSides, withMoons } from "@/lib/moons";
 import { withWallGaps } from "@/lib/walls";
 import { LINE_STYLE } from "@/lib/lines";
@@ -156,7 +156,7 @@ export function FoldedSvg({
     const own = design[ownerOf(id)] ?? BLANK_FACE;
     return isFlap(id) ? { ...BLANK_FACE, fill: own.fill, pattern: own.pattern } : own;
   };
-  const transforms = liftLocked(net, foldTransforms(net, progress), progress);
+  const transforms = liftLayers(net, liftLocked(net, foldTransforms(net, progress), progress), progress);
   const cam = view ?? camera(yaw, pitch);
 
   // Centre on the folded object, sized by its bounding sphere so rotating never zooms.

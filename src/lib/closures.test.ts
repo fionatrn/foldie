@@ -1,0 +1,150 @@
+import { describe, expect, it } from "vitest";
+import { boxOf } from "./boxes";
+import { closureAt, endAt, setClosure, settleClosures, turnClosure } from "./closures";
+import { apply, classifyEdges, type Tab, type Vec3 } from "./net";
+import { netPieces, placed } from "./pieces";
+import { sleeve } from "./testNets";
+import { cubeCustomNet, customToTemplate, overlaps, type CustomNet } from "./templates";
+
+const ok = (net: CustomNet | string): CustomNet => {
+  if (typeof net === "string") throw new Error(net);
+  return net;
+};
+const kinds = (net: CustomNet) => customToTemplate(net).tabs.filter((t) => t.kind).map((t) => `${t.face}:${t.edge} ${t.part ?? t.kind}`).sort();
+const glued = (net: CustomNet) => customToTemplate(net).tabs.filter((t) => !t.kind);
+/** Where the corners of page `id` are in the editor, folded. */
+const where = (net: CustomNet, id: string): Vec3[] => {
+  const t = customToTemplate(net);
+  return t.faces.find((f) => f.id === id)!.points.map((p) => apply(placed(t).get(id)!, [p[0], p[1], 0]));
+};
+const stay = (was: CustomNet, now: CustomNet, ids: string[]) => {
+  for (const id of ids) {
+    const [p, q] = [where(was, id), where(now, id)];
+    p.forEach((c) => expect(Math.min(...q.map((d) => Math.hypot(c[0] - d[0], c[1] - d[1], c[2] - d[2]))), id).toBeLessThan(0.05));
+  }
+};
+const bottom = { page: "w0", edge: 2 };
+
+describe("a snap-lock on an open end", () => {
+  it("puts a flap on each wall: recess and tongue on the long ones, facing each other, the short ones between", () => {
+    const net = ok(setClosure(sleeve(), bottom, "snap"));
+    expect(kinds(net)).toEqual(["w0:2 notch", "w1:2 side", "w2:2 tongue", "w3:2 side"]);
+    expect(Object.keys(net.pages)).toEqual(["w0", "w1", "w2", "w3"]);
+    expect(closureAt(net, bottom)).toBe("snap");
+    // Still glued into a ring; the other end left open.
+    expect(glued(net)).toHaveLength(1);
+    expect(closureAt(net, { page: "w0", edge: 0 })).toBeNull();
+  });
+
+  it("slants each short flap on the side of the recess", () => {
+    const tabs = customToTemplate(ok(setClosure(sleeve(), bottom, "snap"))).tabs;
+    // Along the bottom edges, right to left: w1 has the recess's wall at its left, its edge's end; w3 at its right.
+    expect(tabs.find((t: Tab) => t.face === "w1")!.mirror ?? false).toBe(false);
+    expect(tabs.find((t: Tab) => t.face === "w3" && t.kind)!.mirror).toBe(true);
+  });
+
+  it("goes on the long walls, whichever wall was asked about", () => {
+    expect(kinds(ok(setClosure(sleeve(), { page: "w1", edge: 2 }, "snap"))).filter((k) => /notch|tongue/.test(k)).map((k) => k[1])).toEqual(expect.arrayContaining(["0", "2"]));
+  });
+
+  it("turns so that recess and tongue change places", () => {
+    const net = ok(turnClosure(ok(setClosure(sleeve(), bottom, "snap")), bottom));
+    expect(kinds(net)).toEqual(["w0:2 tongue", "w1:2 side", "w2:2 notch", "w3:2 side"]);
+  });
+
+  it("comes off again", () => {
+    const net = ok(setClosure(ok(setClosure(sleeve(), bottom, "snap")), bottom, null));
+    expect(net.closures ?? []).toEqual([]);
+    expect(kinds(net)).toEqual([]);
+  });
+
+  it("is worked out again as the walls change, and goes where they no longer fit", () => {
+    const net = ok(setClosure(sleeve(), bottom, "snap"));
+    const wider = { ...sleeve([90, 50, 90, 50]), closures: net.closures };
+    expect(customToTemplate(wider).tabs.find((t) => t.part === "side")!.across).toBeCloseTo(90);
+    const off = { ...net, points: { ...net.points, b4: [260, 70] as [number, number] } };
+    expect(kinds(off)).toEqual([]);
+    expect(settleClosures(off).closures ?? []).toEqual([]);
+    expect(settleClosures(net)).toBe(net);
+  });
+
+  it("is not made on an opening too small to cut its hooks out", () => {
+    expect(typeof setClosure(sleeve([80, 15, 80, 15]), bottom, "snap")).toBe("string");
+  });
+});
+
+describe("a snap-lock where a page closes the end", () => {
+  it("makes the page give way, the rest staying where it is", () => {
+    const cube = cubeCustomNet();
+    const net = ok(setClosure(cube, { page: "c2_2", edge: 0 }, "snap"));
+    expect(net.pages.c2_1).toBeUndefined();
+    expect(kinds(net)).toHaveLength(4);
+    stay(cube, net, ["c2_2", "c2_3", "c2_4", "c1_2", "c3_2"]);
+  });
+
+  it("also where the walls hang on that page: the wall cut loose is hung on its neighbour, in one piece still", () => {
+    const cube = cubeCustomNet();
+    expect(endAt(cube, { page: "c2_2", edge: 2 })!.cover).toBe("c2_3");
+    const net = ok(setClosure(cube, { page: "c2_2", edge: 2 }, "snap"));
+    expect(net.pages.c2_3).toBeUndefined();
+    const t = customToTemplate(net);
+    expect(netPieces(t)).toHaveLength(1);
+    expect(overlaps(net)).toBe(false);
+    expect(kinds(net)).toHaveLength(4);
+    // A row of four walls, folded at three corners and glued at one, the top on one of them.
+    expect(classifyEdges(t).filter((e) => e.kind === "fold")).toHaveLength(4);
+    stay(cube, net, ["c2_1", "c2_2", "c2_4", "c1_2", "c3_2"]);
+    expect(boxOf(t, "c2_2")!.ends.map((e) => e.cover).sort()).toEqual([null, "c2_1"].sort());
+  });
+
+  it("closes both ends of a cube, one after the other", () => {
+    const one = ok(setClosure(cubeCustomNet(), { page: "c2_2", edge: 2 }, "snap"));
+    const net = ok(setClosure(one, { page: "c2_2", edge: 0 }, "snap"));
+    expect(Object.keys(net.pages).sort()).toEqual(["c1_2", "c2_2", "c2_4", "c3_2"]);
+    expect(kinds(net)).toHaveLength(8);
+  });
+});
+
+describe("a tuck flap closing an end", () => {
+  it("hangs a page on one wall, a tongue on its far edge and a dust flap on the wall at either side", () => {
+    const net = ok(setClosure(sleeve(), bottom, "tuck"));
+    const page = endAt(net, bottom)!.cover!;
+    expect(page).toBeTruthy();
+    expect(kinds(net)).toEqual([expect.stringMatching(new RegExp(`^${page}:\\d tuck$`)), "w1:2 dust", "w3:2 dust"].sort((a, b) => String(a).localeCompare(String(b))));
+    // Nothing of it is glued: only the walls' own seam.
+    expect(glued(net)).toHaveLength(1);
+    expect(closureAt(net, bottom)).toBe("tuck");
+  });
+
+  it("keeps the page that already closes the end from one wall", () => {
+    const net = ok(setClosure(cubeCustomNet(), { page: "c2_2", edge: 0 }, "tuck"));
+    expect(net.pages.c2_1).toEqual(cubeCustomNet().pages.c2_1);
+    expect(kinds(net)).toEqual(["c1_2:0 dust", "c2_1:0 tuck", "c3_2:0 dust"]);
+  });
+
+  it("takes the place of a snap-lock, and the other way round", () => {
+    const snap = ok(setClosure(sleeve(), bottom, "snap"));
+    const tuck = ok(setClosure(snap, bottom, "tuck"));
+    expect(tuck.closures).toHaveLength(1);
+    expect(closureAt(tuck, bottom)).toBe("tuck");
+    expect(kinds(ok(setClosure(tuck, bottom, "snap")))).toEqual(kinds(snap));
+  });
+
+  it("turns on to the next wall, its page and dust flaps with it", () => {
+    const net = ok(turnClosure(ok(setClosure(sleeve(), bottom, "tuck")), bottom));
+    expect(kinds(net).filter((k) => k.endsWith("dust")).map((k) => k.slice(0, 2)).sort()).toEqual(["w0", "w2"]);
+    expect(Object.keys(net.pages)).toHaveLength(5);
+  });
+
+  it("goes with its page", () => {
+    const net = ok(setClosure(sleeve(), bottom, "tuck"));
+    const page = endAt(net, bottom)!.cover!;
+    const pages = Object.fromEntries(Object.entries(net.pages).filter(([id]) => id !== page));
+    expect(kinds({ ...net, pages })).toEqual([]);
+  });
+});
+
+it("leaves alone what is no box's end", () => {
+  expect(endAt(sleeve([80, 50, 80]), bottom)).toBeNull();
+  expect(typeof setClosure(sleeve([80, 50, 80]), bottom, "snap")).toBe("string");
+});

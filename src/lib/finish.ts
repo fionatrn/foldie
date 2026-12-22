@@ -1,7 +1,7 @@
 // Finishing a custom net: its glue tabs and the cuts inside pages where pages pass through each other,
 // and keeping the finished templates in this browser.
 
-import { apply, autoTabs, foldTransforms, foldTree, type Mat, type NetTemplate, type Slot, type Tab, type Vec2, type Vec3 } from "./net";
+import { apply, foldTransforms, foldTree, type Mat, type NetTemplate, type Slot, type Tab, type Vec2, type Vec3 } from "./net";
 import { CUSTOM_NET_KEY } from "./design";
 import { cubeCustomNet, customToTemplate, NAME_MAX, newId, readCustomNet, type CustomNet } from "./templates";
 import { fitsOn, type Window } from "./windows";
@@ -237,8 +237,8 @@ export function loadCustomNet(): CustomNet | null {
 }
 export const newSavedId = () => newId("t");
 
-/** The net's shape alone, its name left out: a saved template keeps its tabs and cuts while this stays the same. */
-const shapeOf = (n: CustomNet) => JSON.stringify([n.root, n.points, Object.entries(n.pages).map(([id, p]) => [id, p.corners, p.fold])]);
+/** The net's shape alone and how its ends are closed, its name left out: a saved template keeps its tabs and cuts while this stays the same. */
+const shapeOf = (n: CustomNet) => JSON.stringify([n.root, n.points, Object.entries(n.pages).map(([id, p]) => [id, p.corners, p.fold]), n.closures?.length ? n.closures : null]);
 
 /**
  * The tabs, cut sides, windows, lines and edge profiles to start from: the tabs, sides and profiles saved with this net if its shape has not changed since,
@@ -251,7 +251,7 @@ export function finishFrom(net: CustomNet): Required<Finishing> {
   const windows = (saved?.windows ?? []).filter((w) => faces.has(w.face) && fitsOn(w, faces.get(w.face)!));
   const lines = (saved?.lines ?? []).filter((l) => faces.has(l.face)).map((l) => keepOn(l, faces.get(l.face)!));
   if (saved && shapeOf(saved.net) === shapeOf(net)) return { tabs: saved.tabs, sides: saved.sides, windows, lines, profiles: saved.profiles };
-  return { tabs: autoTabs(t), sides: {}, windows, lines, profiles: [] };
+  return { tabs: t.tabs, sides: {}, windows, lines, profiles: [] };
 }
 
 /**

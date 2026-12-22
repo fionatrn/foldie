@@ -7,6 +7,7 @@
 import type { EdgeShape } from "./edges";
 import type { InnerLine } from "./lines";
 import type { HalfMoon } from "./moons";
+import { snapOutline, type SnapPart } from "./snapLock";
 import type { Window } from "./windows";
 
 export type Vec2 = [number, number];
@@ -25,19 +26,23 @@ export type Face = {
   round?: number[];
   /** Where a face that shares no whole edge with another hangs off one: its parent and the line it folds about. */
   hinge?: { parent: string; a: Vec2; b: Vec2 };
+  /** Folded, how many layers out it lies among sides in one plane with it (see `liftLayers`). */
+  layer?: number;
 };
 
 /**
  * What an outer edge carries: a glue tab, a tuck flap (a tongue that tucks into the box), a dust flap (under a tuck flap)
  * or a lock tab (a small tab in the middle of the edge that goes through a slot in another page). A half-moon lock ("moon")
- * is no flap at all: its edge stays cut, a slit just inside it (see `halfMoonLock`).
+ * is no flap at all: its edge stays cut, a slit just inside it (see `halfMoonLock`). A snap-lock flap ("snap") is one of the
+ * four that close an end of a box together (see `closureTabs`).
  */
-export type FlapKind = "glue" | "tuck" | "dust" | "lock" | "wall" | "moon";
+export type FlapKind = "glue" | "tuck" | "dust" | "lock" | "wall" | "moon" | "snap";
 
+/** `part`: which of a snap-lock's four flaps it is, `across` mm the opening's size away from its edge. */
 /** A flap on an outer edge of a page: a glue tab unless `kind` says otherwise, `depth` mm deep where not its own size. */
 /** `lock`: a double wall's far edge carries lock nubs. */
 /** `shape`: a tuck or dust flap cut square (an ear, as wide as its edge all the way out) or tapered (both sides slanting in alike). */
-export type Tab = { face: string; edge: number; kind?: FlapKind; depth?: number; mirror?: boolean; lock?: boolean; shape?: FlapShape };
+export type Tab = { face: string; edge: number; kind?: FlapKind; depth?: number; mirror?: boolean; lock?: boolean; shape?: FlapShape; part?: SnapPart; across?: number };
 
 /** Shapes a tuck or dust flap can be cut in besides its own. */
 export type FlapShape = "square" | "taper";
@@ -236,7 +241,7 @@ export function edgeParts(tab: Tab, len: number): { from: number; to: number; fo
 }
 
 /** The corners at `at` of `poly` rounded off with radius `r`, each as a curve. */
-function roundCorners(poly: Vec2[], at: number[], r: number): Vec2[] {
+export function roundCorners(poly: Vec2[], at: number[], r: number): Vec2[] {
   const n = poly.length;
   const STEPS = 8;
   return poly.flatMap((p, i) => {
@@ -286,6 +291,7 @@ export function flapPolygon(face: Face, tab: Tab, a: Vec2, b: Vec2): Vec2[] {
       : [];
     return [a, b, at(len - inset, d), ...nubs, at(inset, d)];
   }
+  if (kind === "snap") return [a, b, ...snapOutline(tab.part ?? "side", len, tab.across ?? len, tab.mirror).slice(1, -1).map(([s, h]) => at(s, h))];
   if (tab.shape === "square") return roundCorners([a, b, at(len, d), at(0, d)], [2, 3], Math.min(d * 0.15, len * 0.1, 2));
   if (tab.shape === "taper") {
     const k = Math.min(d * 0.6, len * 0.2);

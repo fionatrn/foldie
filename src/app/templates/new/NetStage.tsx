@@ -8,6 +8,7 @@ import { arcMiddle, cornerRadii, fullRadius, radiusToward, SHARP } from "@/lib/c
 import { depthOrder } from "@/lib/depthOrder";
 import { shapedPages } from "@/lib/edges";
 import { snapLengths } from "@/lib/lengths";
+import { isFlap, liftLayers, withFlaps } from "@/lib/flaps";
 import { LINE } from "@/lib/line";
 import {
   apply,
@@ -17,6 +18,7 @@ import {
   meetingFolds,
   mul,
   seamEdges,
+  translation,
   type Mat,
   type NetTemplate,
   type Vec2,
@@ -33,8 +35,22 @@ export type Spot = { face: string; edge: number; a: Vec2; b: Vec2 };
 /** A corner of a picked page, to drag or pick. */
 export type Corner = { point: string; page: string; at: Vec2 };
 
+/** An end of a box: its walls' edges ("page:edge"), the page that closes it, if any, and its corners in order. */
+export type End = {
+  key: string;
+  edges: string[];
+  cover: string | null;
+  corners: { face: string; at: Vec2 }[];
+  /** Marked in yellow, as anything of its box is picked; and picked itself. */
+  marked: boolean;
+  picked: boolean;
+};
+
 type Props = {
   net: NetTemplate;
+  ends: End[];
+  /** An end no page closes clicked, by its key. */
+  onEnd: (key: string) => void;
   /** What each page shows: its number. */
   labels: Map<string, string>;
   picked: string[];
@@ -159,6 +175,10 @@ type CornerDrag = { snapped: boolean; page: string; at: Vec2; step: number; guid
 const GLOW = "#E58AA6";
 /** A picked page: the same here as on the net beside. */
 export const PICKED = "#9FB5D0";
+/** The ends of a box: butter yellow while marked, deeper while picked, their outline over everything. */
+const END = "#FBF0D3";
+const END_PICKED = "#F5E3A9";
+const END_LINE = "#D9B44A";
 /** Page numbers: dark grey. */
 export const NUMBER = "#55524E";
 const GLOW_CLASS = "motion-safe:animate-[snap-glow_0.9s_ease-in-out_infinite]";
@@ -223,6 +243,8 @@ type Press = {
   /** A fold drag on a page just hung on this neighbour: it takes up from there once the net shows it so. */
   against?: string;
   group: string;
+  /** The end of a box pressed, by its key: a click picks it, a drag turns the view. */
+  end?: string;
   /** A page on its own being stood up: the edge it turns about, across from the grip, and the net as it was when gripped. */
   tip?: { edge: number; from: NetTemplate; deg: number };
   /** A piece being moved: where the pointer was on the ground when the drag began, and how far it has moved the piece. */
@@ -268,6 +290,8 @@ const TABLE_SEGS = 14;
 export function NetStage(props: Props) {
   const {
     net,
+    ends,
+    onEnd,
     labels,
     picked,
     onPick,
@@ -300,6 +324,17 @@ export function NetStage(props: Props) {
   const [hover, setHover] = useState<Spot | null>(null);
 
   const transforms = placed(net);
+  // The closures' flaps as sides of their own, folded with the pages, which stay where they are without them.
+  const flapped = withFlaps(net);
+  const flaps = flapped.faces.filter((f) => isFlap(f.id));
+  if (flaps.length) {
+    const all = liftLayers(flapped, placed(flapped), 1);
+    for (const f of flaps) {
+      const page = f.id.slice(0, f.id.indexOf("~"));
+      const [now, was] = [transforms.get(page)!, all.get(page)!];
+      transforms.set(f.id, mul(translation([now[3] - was[3], now[7] - was[7], now[11] - was[11]]), all.get(f.id)!));
+    }
+  }
   /** The pages that fold: every page joined to another, the one its piece folds round as well. */
   const foldable = new Set([...foldTree(net)].flatMap(([id, l]) => (l ? [id, l.parent] : [])));
   const live = sphere(net, transforms);
@@ -390,8 +425,7 @@ export function NetStage(props: Props) {
 
   // Each page drawn as it is cut: its rounded corners curves.
   const shaped = shapedPages(net);
-  const faces = net.faces
-    .map((face) => {
+  const pages = [...net.faces, ...flaps].map((face) => {
       const m = transforms.get(face.id)!;
       const outline = shaped.get(face.id)?.outline ?? face.points;
       const pts = outline.map((p) => project(m, p));
@@ -404,9 +438,23 @@ export function NetStage(props: Props) {
       const light = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
       const label = project(m, centroid(face.points));
       const world = outline.map((p) => apply(r, [p[0], p[1], 0]));
-      return { face, m, pts, world, depth, front, light, label };
-    })
-    .sort((a, b) => a.depth - b.depth);
+      const flap = isFlap(face.id);
+      const of = flap ? face.id.split("~").slice(0, 2).join(":") : null;
+      const end = ends.find((e) => (flap ? e.edges.includes(of!) || (!!e.cover && of!.startsWith(`${e.cover}:`)) : e.cover === face.id)) ?? null;
+      return { face, m, pts, world, depth, front, light, label, end, kind: flap ? ("flap" as const) : ("page" as const) };
+    });
+  /** An end's corners in space, and on the drawing. */
+  const ringOf = (end: End) => end.corners.map((k) => ({ world: apply(mul(cam, transforms.get(k.face)!), [k.at[0], k.at[1], 0]), at: project(transforms.get(k.face)!, k.at) }));
+  // An end with nothing on it, marked: a side to click where a page would close it.
+  const open = ends
+    .filter((e) => e.marked && !e.cover && !pages.some((p) => p.end === e))
+    .map((end) => {
+      const ring = ringOf(end);
+      const face = { id: `open-${end.key}`, name: "Open end", points: [] as Vec2[] };
+      const depth = ring.reduce((s, r) => s + r.at[2], 0) / ring.length;
+      return { face, m: TABLE, pts: ring.map((r) => r.at), world: ring.map((r) => r.world), depth, front: true, light: 1, label: [0, 0, 0] as Vec3, end, kind: "open" as const };
+    });
+  const faces = [...pages, ...open].sort((a, b) => a.depth - b.depth);
   // A page another goes through is drawn in parts, each in front of what it covers.
   const { pieces, crossings } = depthOrder(
     faces.map((f) => f.world),
@@ -622,6 +670,11 @@ export function NetStage(props: Props) {
     if (insertEl) {
       const [page, edge] = insertEl.getAttribute("data-insert")!.split(":");
       press.current = { ...base, kind: "corner", page, insert: Number(edge) };
+      return;
+    }
+    const endKey = el.closest("[data-end]")?.getAttribute("data-end");
+    if (endKey) {
+      press.current = { ...base, kind: e.button === 1 || e.button === 2 || e.shiftKey ? "move" : "turn", end: endKey };
       return;
     }
     const id = el.closest("[data-page]")?.getAttribute("data-page") ?? undefined;
@@ -984,7 +1037,8 @@ export function NetStage(props: Props) {
         lastEdgeClick.current = null;
         onAdd(p.spot);
       } else onEdge(p.spot);
-    } else onPick(p.id ?? null, add);
+    } else if (p.end) onEnd(p.end);
+    else onPick(p.id ?? null, add);
   };
 
   // A mouse wheel or a pinch zooms; a trackpad's two fingers move the shape. The page itself stays put.
@@ -1157,9 +1211,10 @@ export function NetStage(props: Props) {
               </>
             );
           })()}
-          {layers.map(({ face, pts: p, front, light, label, piece, k, key, labelled, top }) => {
+          {layers.map(({ face, pts: p, front, light, label, piece, k, key, labelled, top, end, kind }) => {
             const on = picked.includes(face.id);
             const clip = piece.clip && `${clipKey}-${key}`;
+            const yellow = end?.picked ? END_PICKED : end?.marked ? END : null;
             return (
               <g key={key}>
                 {clip && (
@@ -1171,18 +1226,18 @@ export function NetStage(props: Props) {
                 )}
                 <g
                   clipPath={clip ? `url(#${clip})` : undefined}
-                  data-page={face.id}
+                  {...(kind === "page" ? { "data-page": face.id, "aria-label": `Page ${labels.get(face.id)}`, "aria-pressed": on } : {})}
+                  {...(kind !== "page" && end ? { "data-end": end.key, "aria-label": kind === "open" ? "Open end" : "Closed end", "aria-pressed": end.picked } : {})}
+                  data-flap={kind === "flap" ? face.id : undefined}
                   role="button"
-                  aria-label={`Page ${labels.get(face.id)}`}
-                  aria-pressed={on}
                   data-tip={!on || dragging || placing ? undefined : "Drag to fold · Ctrl for no snap"}
                   className={!on ? "cursor-pointer" : undefined}
                   style={on ? { cursor: CURSORS.turn } : undefined}
                 >
-                  <polygon points={pts(p)} fill={on ? PICKED : front ? "#FFFFFF" : "#F3F1EE"} />
+                  <polygon points={pts(p)} fill={on ? PICKED : (yellow ?? (front ? "#FFFFFF" : "#F3F1EE"))} fillOpacity={kind === "open" ? 0.7 : undefined} />
                   <polygon points={pts(p)} fill="#3A3836" fillOpacity={(1 - light) * (front ? 0.2 : 0.12)} />
                   {/* Numbered on both sides: inside a box is worked on as much as outside. */}
-                  {labelled && (
+                  {labelled && kind === "page" && (
                     <text
                       x={label[0]}
                       y={label[1]}
@@ -1198,7 +1253,7 @@ export function NetStage(props: Props) {
                   )}
                 </g>
                 {/* Its own edges, the cuts left out, and where pages go through each other. */}
-                <g fill="none" stroke="#3A3836" strokeWidth={line} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none">
+                <g fill="none" stroke={kind === "open" ? "none" : "#3A3836"} strokeWidth={line} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none">
                   {piece.edges.every(Boolean) ? (
                     <polygon points={piece.screen.map((q) => q.join(",")).join(" ")} />
                   ) : (
@@ -1216,7 +1271,7 @@ export function NetStage(props: Props) {
                 </g>
                 {/* Its edges and corners, grabbed straight away: a drag moves them (and picks the page), a click on an open edge
                     picks the edge. In the page's own layer, so a page in front covers them. A picked page has them on top instead. */}
-                {top && !dragging && !on && edgeGrips(face.id)}
+                {top && kind === "page" && !dragging && !on && edgeGrips(face.id)}
                 {top &&
                   !dragging &&
                   !on &&
@@ -1324,6 +1379,24 @@ export function NetStage(props: Props) {
               pointerEvents="none"
             />
           )}
+
+          {/* The ends of the picked part's box, marked over everything, so the one behind shows as well. */}
+          {!dragging &&
+            ends
+              .filter((e) => e.marked)
+              .map((e) => (
+                <polygon
+                  key={`end-${e.key}`}
+                  data-end-mark={e.key}
+                  points={pts(ringOf(e).map((r) => r.at))}
+                  fill="none"
+                  stroke={END_LINE}
+                  strokeWidth={line * (e.picked ? 2.4 : 1.6)}
+                  strokeDasharray={e.picked ? undefined : `${5 * unit} ${4 * unit}`}
+                  strokeLinejoin="round"
+                  pointerEvents="none"
+                />
+              ))}
 
           {/* The picked edge, on top like a picked page's outline. */}
           {spots

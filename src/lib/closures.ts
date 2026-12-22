@@ -1,0 +1,177 @@
+// Closing the ends of a custom net's boxes: a snap-lock, or a page with a tuck flap. What closed the end before gives way,
+// and the walls stay where they are.
+
+import { boxesOf, endWith, flapsOf, type BoxEnd, type Closure, type ClosureKind } from "./boxes";
+import { classifyEdges, foldTree, type Mat, type Vec2 } from "./net";
+import { netPieces, posed } from "./pieces";
+import { SNAP_SMALLEST } from "./snapLock";
+import { customToTemplate, fillHole, newId, overlap, removePages, type CustomNet } from "./templates";
+
+/** An edge of a wall along an end: it names that end. */
+export type EndRef = { page: string; edge: number };
+
+const NO_ROOM = "It would lie over another page on the flat net";
+
+/** The end that edge is on, its edges from that one on; null where it is on none. */
+export const endAt = (net: CustomNet, at: EndRef): BoxEnd | null => endWith(customToTemplate(net), at.page, at.edge);
+
+const on = (end: BoxEnd) => (c: Closure) => end.edges.some((e) => e.face === c.page && e.edge === c.edge);
+
+/** The closure on the end that edge is on, if it fits. */
+function closureOn(net: CustomNet, at: EndRef): Closure | null {
+  if (!net.closures?.length) return null;
+  const t = customToTemplate(net);
+  const end = endWith(t, at.page, at.edge);
+  return (end && net.closures.find((c) => on(end)(c) && flapsOf(t, c))) ?? null;
+}
+
+/** What the end that edge is on is closed with, a plain page or nothing being null. */
+export const closureAt = (net: CustomNet, at: EndRef): ClosureKind | null => closureOn(net, at)?.kind ?? null;
+
+/** `net` without the closures that no longer fit its walls. */
+export function settleClosures(net: CustomNet): CustomNet {
+  if (!net.closures?.length) return net;
+  const t = customToTemplate(net);
+  const closures = net.closures.filter((c) => flapsOf(t, c));
+  return closures.length === net.closures.length ? net : { ...net, closures };
+}
+
+/** The net without what closes `end`, its pages and flaps, every other page staying where it is; or why that can't be. */
+function cleared(net: CustomNet, end: BoxEnd): CustomNet | string {
+  const walls = new Set(end.edges.map((e) => e.face));
+  const edges = new Set(end.edges.map((e) => `${e.face}:${e.edge}`));
+  const t = customToTemplate(net);
+  const gone = new Set(end.cover ? [end.cover] : []);
+  for (const e of classifyEdges(t)) {
+    if (e.kind !== "fold" || !e.other) continue;
+    if (edges.has(`${e.face}:${e.edge}`)) gone.add(e.other.face);
+    if (edges.has(`${e.other.face}:${e.other.edge}`)) gone.add(e.face);
+  }
+  const open = { ...net, closures: net.closures?.filter((c) => !on(end)(c)) };
+  if (!gone.size) return open;
+  const world = posed(t);
+  const { walls: ring, joints } = boxesOf(t).find((b) => b.ends.some((x) => x.edges.every((e) => edges.has(`${e.face}:${e.edge}`))))!;
+  const seams = ring.map((page, i) => [{ page, edge: joints[i].edge }, { page: ring[(i + 1) % 4], edge: joints[i].next }] as const);
+  const mine = netPieces(t).find((p) => p.faces.includes(end.edges[0].face))!;
+  let next = removePages(open, [...gone]);
+
+  // Walls that hung on what is gone hang on the wall beside them instead, where the two are glued.
+  const loose = () => netPieces(customToTemplate(next)).filter((p) => p.faces.some((id) => mine.faces.includes(id)));
+  for (let parts = loose(); parts.length > 1; parts = loose()) {
+    if (parts.some((p) => !p.faces.some((id) => walls.has(id)))) return "That would cut the net in two";
+    const hung = hang(next, parts.map((p) => p.faces), end.edges[0].face, seams);
+    if (!hung) return NO_ROOM;
+    next = hung;
+  }
+  // Folded round one of its walls from now on, unless the page it folded round is still there.
+  if (!next.pages[mine.root]) {
+    const root = end.edges[0].face;
+    const poses = Object.fromEntries(Object.entries(next.poses ?? {}).filter(([id]) => id !== mine.root));
+    next = { ...next, ...(net.root === mine.root && { root }), poses: { ...poses, [root]: world.get(root)! } };
+  }
+  // Each page's fold is from the page it now hangs on: the angle the two stand at.
+  const tree = foldTree(customToTemplate(next));
+  const angle = (a: Mat, b: Mat) => (Math.acos(Math.max(-1, Math.min(1, a[2] * b[2] + a[6] * b[6] + a[10] * b[10]))) * 180) / Math.PI;
+  const pages = Object.fromEntries(
+    Object.entries(next.pages).map(([id, page]) => {
+      const link = mine.faces.includes(id) ? tree.get(id) : null;
+      return [id, link ? { ...page, fold: Math.round(angle(world.get(id)!, world.get(link.parent)!) * 1000) / 1000 } : page];
+    }),
+  );
+  return { ...next, pages };
+}
+
+/**
+ * The net with one of `parts` hung on the one with page `main`, where a wall of each meets the other's once folded (`seams`);
+ * null where there is no room for any.
+ */
+function hang(net: CustomNet, parts: string[][], main: string, seams: (readonly [EndRef, EndRef])[]): CustomNet | null {
+  const still = parts.find((p) => p.includes(main))!;
+  for (const [stay, off] of seams.flatMap(([p, q]) => [[p, q], [q, p]])) {
+    const move = parts.find((p) => p.includes(off.page))!;
+    if (!still.includes(stay.page) || move === still) continue;
+    const ends = (e: EndRef) => {
+      const { corners } = net.pages[e.page];
+      return [corners[e.edge], corners[(e.edge + 1) % corners.length]];
+    };
+    // Two pages, both printed side up, run along the edge they share opposite ways.
+    const [[a, b], [d, c]] = [ends(stay), ends(off)];
+    const [A, B, C, D] = [a, b, c, d].map((p) => net.points[p]);
+    const turn = Math.atan2(B[1] - A[1], B[0] - A[0]) - Math.atan2(D[1] - C[1], D[0] - C[0]);
+    const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+    const round = (v: number) => Math.round(v * 100) / 100;
+    const to = ([x, y]: Vec2): Vec2 => [round(A[0] + (x - C[0]) * cos - (y - C[1]) * sin), round(A[1] + (x - C[0]) * sin + (y - C[1]) * cos)];
+    // Corners of their own: one that other pages share stays with them.
+    const ids = new Map([[c, a], [d, b]]);
+    const points = { ...net.points };
+    const rounds = { ...net.rounds };
+    const pages = { ...net.pages };
+    for (const id of move)
+      pages[id] = {
+        ...net.pages[id],
+        corners: net.pages[id].corners.map((k) => {
+          if (!ids.has(k)) {
+            const made = newId("p");
+            ids.set(k, made);
+            points[made] = to(net.points[k]);
+            if (rounds[k]) rounds[made] = rounds[k];
+          }
+          return ids.get(k)!;
+        }),
+      };
+    const outline = (id: string) => pages[id].corners.map((k) => points[k]);
+    if (move.some((id) => Object.keys(pages).some((o) => !move.includes(o) && overlap(outline(id), outline(o))))) continue;
+    const used = new Set(Object.values(pages).flatMap((p) => p.corners));
+    const kept = <T,>(all: Record<string, T>) => Object.fromEntries(Object.entries(all).filter(([k]) => used.has(k)));
+    return { ...net, points: kept(points), pages, ...(net.rounds && { rounds: kept(rounds) }) };
+  }
+  return null;
+}
+
+/**
+ * The net with the end that edge is on closed by `kind`, or by nothing; or why it can't be. The closure hangs from the wall
+ * asked for where it can: a snap-lock's recess goes on a long wall, and a tuck flap keeps the page already closing the end
+ * from one wall unless `move` asks for another.
+ */
+export function setClosure(net: CustomNet, at: EndRef, kind: ClosureKind | null, move = false): CustomNet | string {
+  const end = endAt(net, at);
+  if (!end) return "It needs four walls round it";
+  const others = net.closures?.filter((c) => !on(end)(c)) ?? [];
+  if (!kind) return closureOn(net, at)?.kind === "snap" ? { ...net, closures: others } : cleared(net, end);
+  const made = (n: CustomNet, page: string, edge: number): CustomNet | null => {
+    const c: Closure = { kind, page, edge };
+    const next = { ...n, closures: [...others, c] };
+    return flapsOf(customToTemplate({ ...n, closures: [] }), c) && settleClosures(next).closures?.length === next.closures.length ? next : null;
+  };
+  if (kind === "tuck" && !move) {
+    const kept = end.cover && end.edges.map((e) => made(net, e.face, e.edge)).find(Boolean);
+    if (kept) return kept;
+  }
+  const open = cleared(net, end);
+  if (typeof open === "string") return open;
+  if (kind === "snap") {
+    const long = (i: number) => Math.hypot(end.edges[i].b[0] - end.edges[i].a[0], end.edges[i].b[1] - end.edges[i].a[1]);
+    if (Math.min(long(0), long(1)) < SNAP_SMALLEST) return "That end is too small for a snap-lock";
+    const { face, edge } = end.edges[long(0) >= long(1) - 0.05 ? 0 : 1];
+    return made(open, face, edge) ?? NO_ROOM;
+  }
+  // The wall asked for first, then the next ones round, wherever its page has room on the flat net.
+  for (const { face, edge } of end.edges) {
+    const filled = fillHole(open, face, edge);
+    const next = filled && made(filled.net, face, edge);
+    if (next) return next;
+  }
+  return NO_ROOM;
+}
+
+/** The net with the closure on the end that edge is on moved round to hang from the next wall it can; or why it can't be. */
+export function turnClosure(net: CustomNet, at: EndRef): CustomNet | string {
+  const now = closureOn(net, at);
+  if (!now) return net;
+  const end = endAt(net, now)!;
+  for (const e of end.edges.slice(1)) {
+    const next = setClosure(net, { page: e.face, edge: e.edge }, now.kind, true);
+    if (typeof next !== "string" && !next.closures!.some((c) => c.page === now.page && c.edge === now.edge)) return next;
+  }
+  return NO_ROOM;
+}
