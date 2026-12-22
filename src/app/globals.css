@@ -159,6 +159,16 @@ body {
   padding-bottom: 6px;
 }
 
+/* Number fields are typed in: none of the browser's little up and down arrows. */
+input[type="number"] {
+  appearance: textfield;
+}
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
 .foldie-range {
   appearance: none;
   height: var(--line);
