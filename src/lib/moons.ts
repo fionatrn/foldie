@@ -62,12 +62,12 @@ const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
  * The half-moon lock on edge `edge` of page `face`, worked out from the folded shape; null where the edge is not free, or
  * the slit and half-moon do not land whole, on paper, on another page.
  */
-export function halfMoonLock(net: NetTemplate, { face, edge }: { face: string; edge: number }): HalfMoon | null {
+export function halfMoonLock(net: NetTemplate, { face, edge, across = WIDEST }: { face: string; edge: number; across?: number }): HalfMoon | null {
   const lid = net.faces.find((f) => f.id === face);
   const e = classifyEdges(net).find((x) => x.kind !== "fold" && x.face === face && x.edge === edge);
   if (!lid || !e) return null;
   const len = Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]);
-  const w = Math.min(len * SHARE, WIDEST);
+  const w = Math.min(len * SHARE, WIDEST, across);
   if (w < NARROWEST) return null;
   const d = w * DEEP;
   const u: Vec2 = [(e.b[0] - e.a[0]) / len, (e.b[1] - e.a[1]) / len];
@@ -124,7 +124,7 @@ const moonId = (face: string, i: number) => `${face}~moon${i}`;
 /** The net with each half-moon as a side of its own, hanging off its straight side, so it comes up through its slit as the net folds. */
 export function withMoons(net: NetTemplate): NetTemplate {
   if (!net.moons?.length) return net;
-  const added = net.moons.map((m, i): Face => ({ id: moonId(m.face, i), name: "Half-moon", points: m.curve, fold: m.fold, hinge: { parent: m.face, a: m.a, b: m.b } }));
+  const added = net.moons.map((m, i): Face => ({ id: moonId(m.face, i), name: "Half-moon", layer: net.faces.find((f) => f.id === m.lid)?.layer, points: m.curve, fold: m.fold, hinge: { parent: m.face, a: m.a, b: m.b } }));
   return { ...net, faces: [...net.faces, ...added] };
 }
 

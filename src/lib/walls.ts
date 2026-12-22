@@ -20,7 +20,9 @@ export function withWallGaps(net: NetTemplate, gap?: number): NetTemplate {
   const tree = foldTree(net);
   // Held together by a half-moon lock, the two lie on each other.
   const locked = new Set(net.moons?.flatMap((m) => [m.lid, m.face]));
-  const backs = net.faces.filter((f) => (f.fold ?? 90) >= BACK && tree.get(f.id) && !locked.has(f.id));
+  // So does a page with a layer of its own (a flap's id has a ~: a double wall's stands off its page).
+  const flush = (f: (typeof net.faces)[number]) => !!f.layer && !f.id.includes("~");
+  const backs = net.faces.filter((f) => (f.fold ?? 90) >= BACK && tree.get(f.id) && !locked.has(f.id) && !flush(f));
   if (!backs.length) return net;
   const shift = new Map<string, Vec2>();
   const rims: NetTemplate["faces"] = [];

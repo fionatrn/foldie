@@ -301,3 +301,152 @@ describe("building a template: closing a box's ends", () => {
     expect(kept().closures![0].page).toBe("w1");
   });
 });
+
+describe("building a template: whole objects", () => {
+  beforeEach(() => localStorage.clear());
+
+  const kept = (): CustomNet => JSON.parse(localStorage.getItem(CUSTOM_NET_KEY)!);
+  const stage = () => screen.getByLabelText(/, folded$/);
+  const to = (clientX: number, clientY: number) => ({ pointerId: 1, pointerType: "mouse", button: 0, clientX, clientY });
+  const click = (el: Element) => {
+    fireEvent.pointerDown(el, to(10, 10));
+    fireEvent.pointerUp(el, to(10, 10));
+  };
+  const boxBar = () => screen.queryByRole("toolbar", { name: "Box" });
+  const yellow = () => screen.queryByRole("toolbar", { name: "Closure" });
+  const pull = (side: string) => stage().querySelector(`[data-pull="${side}"]`);
+  const pages = () => Object.keys(kept().pages);
+  /** Picks `name` in the add menu, then sets it down with a click on the stage. */
+  const add = (name: string) => {
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Objects" })).getByRole("button", { name }));
+    fireEvent.pointerDown(stage(), to(30, 30));
+    fireEvent.pointerUp(stage(), to(30, 30));
+  };
+  const begin = (name: string) => {
+    start(emptyCustomNet());
+    render(<NetEditor />);
+    add(name);
+  };
+
+  it("offers a page, a cube and the known cartons under Add", () => {
+    start(emptyCustomNet());
+    render(<NetEditor />);
+    expect(screen.queryByRole("group", { name: "Objects" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    const names = within(screen.getByRole("group", { name: "Objects" })).getAllByRole("button").map((b) => b.textContent);
+    expect(names).toEqual(["Page", "Cube", "Tuck box", "Snap-lock box", "Gable box", "Mailer box", "Bakery box"]);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("group", { name: "Objects" })).toBeNull();
+  });
+
+  it("adds a single page as a piece of its own", () => {
+    begin("Page");
+    expect(pages()).toHaveLength(2);
+    expect(kept().objects ?? []).toEqual([]);
+    expect(screen.getByRole("toolbar", { name: "Page" })).toBeInTheDocument();
+  });
+
+  it("adds a tuck box, picked; pulled at a side its size changes, shown in cm, and undoes as one", () => {
+    begin("Tuck box");
+    expect(kept().objects).toHaveLength(1);
+    expect(kept().objects![0].size).toEqual([50, 30, 80]);
+    expect(boxBar()).toBeInTheDocument();
+    // Its three measures beside a handle each, its two ends marked.
+    for (const [name, value] of [["Width", "5"], ["Depth", "3"], ["Height", "8"]]) expect(screen.getByRole("textbox", { name: `${name} in cm` })).toHaveValue(value);
+    expect(stage().querySelectorAll("[data-end-mark]")).toHaveLength(2);
+
+    stage().setPointerCapture = () => {};
+    const grip = stage().querySelector('[data-pull="top"] circle')!;
+    const [x, y] = [Number(grip.getAttribute("cx")), Number(grip.getAttribute("cy"))];
+    fireEvent.pointerDown(grip, to(x, y));
+    fireEvent.pointerMove(stage(), to(x, y - 10));
+    fireEvent.pointerMove(stage(), to(x, y - 25));
+    const [w, d, h] = kept().objects![0].size;
+    expect([w, d]).toEqual([50, 30]);
+    expect(h).toBeGreaterThan(90);
+    expect(h % 5).toBe(0);
+    expect(screen.getByText(`${String(h / 10).replace(".", ",")} cm`)).toBeInTheDocument();
+    fireEvent.pointerUp(stage(), to(x, y - 25));
+    // The pages follow: the front is as high as the box.
+    const id = kept().objects![0].id;
+    expect(edgeLength(kept(), `${id}-front`, 1)).toBeCloseTo(h);
+    fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+    expect(kept().objects![0].size).toEqual([50, 30, 80]);
+    expect(boxBar()).toBeInTheDocument();
+  });
+
+  it("takes a size typed beside its handle", () => {
+    begin("Mailer box");
+    const field = screen.getByRole("textbox", { name: "Width in cm" });
+    act(() => field.focus());
+    fireEvent.change(field, { target: { value: "12,5" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(kept().objects![0].size[0]).toBe(125);
+  });
+
+  it("swaps its top in the yellow bar, the bottom having its own choices", () => {
+    begin("Snap-lock box");
+    const id = kept().objects![0].id;
+    click(stage().querySelector(`[data-page="${id}-top"]`)!);
+    expect(within(yellow()!).getByRole("button", { name: "Closure: Tuck flap" })).toBeInTheDocument();
+    fireEvent.click(within(yellow()!).getByRole("button", { name: /^Closure: / }));
+    const names = () => within(screen.getByRole("group", { name: "Closures" })).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
+    expect(names()).toEqual(["Tuck flap", "Gable with handle", "Mailer lid", "Open"]);
+    fireEvent.click(screen.getByRole("button", { name: "Gable with handle" }));
+    expect(pages()).toContain(`${id}-handle-a`);
+    // Still picked, its bar beside the box's own.
+    expect(within(yellow()!).getByRole("button", { name: "Closure: Gable with handle" })).toBeInTheDocument();
+    expect(boxBar()).toBeInTheDocument();
+
+    click(stage().querySelector(`[data-flap^="${id}-"][data-end]`)!);
+    expect(within(yellow()!).getByRole("button", { name: "Closure: Snap-lock" })).toBeInTheDocument();
+    fireEvent.click(within(yellow()!).getByRole("button", { name: /^Closure: / }));
+    expect(names()).toEqual(["Snap-lock", "Tuck flap"]);
+  });
+
+  it("turns what closes an end on to the next wall", () => {
+    begin("Tuck box");
+    const id = kept().objects![0].id;
+    click(stage().querySelector(`[data-page="${id}-top"]`)!);
+    fireEvent.click(within(yellow()!).getByRole("button", { name: "Turn closure" }));
+    expect(kept().objects![0].top.side).toBe(1);
+  });
+
+  it("becomes plain pages with Edit freely: a page picks and folds on its own again", () => {
+    begin("Tuck box");
+    const id = kept().objects![0].id;
+    const before = pages();
+    expect(stage().querySelectorAll(`[data-corner][data-on^="${id}-"]`)).toHaveLength(0);
+    fireEvent.click(within(boxBar()!).getByRole("button", { name: "Edit freely" }));
+    expect(kept().objects).toEqual([]);
+    expect(pages()).toEqual(before);
+    expect(boxBar()).toBeNull();
+    expect(pull("top")).toBeNull();
+    click(stage().querySelector(`[data-page="${id}-front"]`)!);
+    expect(screen.getByRole("toolbar", { name: "Page" })).toBeInTheDocument();
+    expect(stage().querySelectorAll(`[data-corner][data-on^="${id}-"]`).length).toBeGreaterThan(0);
+  });
+
+  it("is taken away whole by its bin or the Delete key", () => {
+    begin("Bakery box");
+    const id = kept().objects![0].id;
+    fireEvent.click(within(boxBar()!).getByRole("button", { name: "Delete box" }));
+    expect(pages()).toHaveLength(1);
+    fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(boxBar()).toBeNull();
+    click(stage().querySelector(`[data-page="${id}-front"]`)!);
+    fireEvent.keyDown(window, { key: "Delete" });
+    expect(pages()).toHaveLength(1);
+    expect(boxBar()).toBeNull();
+  });
+
+  it("stays whole when every page is picked and deleted", () => {
+    begin("Cube");
+    fireEvent.keyDown(window, { key: "a", ctrlKey: true });
+    fireEvent.keyDown(window, { key: "Delete" });
+    expect(pages()).toHaveLength(6);
+    expect(kept().objects).toHaveLength(1);
+  });
+});

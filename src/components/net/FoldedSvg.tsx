@@ -229,7 +229,7 @@ export function FoldedSvg({
       d: drawn[piece.side],
       first: piece.clip === null,
       // Which part of its side, counted from the first: ids and keys that stay put as the shape turns.
-      id: piece.clip ? `${drawn[piece.side].sideId}-${pieces.slice(0, k).filter((p) => p.side === piece.side).length}` : drawn[piece.side].sideId,
+      id: piece.clip ? `${drawn[piece.side].sideId}~part${pieces.slice(0, k).filter((p) => p.side === piece.side).length}` : drawn[piece.side].sideId,
     }))
     .sort((a, b) => Number(b.first) - Number(a.first) || a.piece.side - b.piece.side || a.k - b.k);
   const toPxPoint = (p: Vec2) => through(toPx, p);

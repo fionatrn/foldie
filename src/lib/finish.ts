@@ -238,7 +238,7 @@ export function loadCustomNet(): CustomNet | null {
 export const newSavedId = () => newId("t");
 
 /** The net's shape alone and how its ends are closed, its name left out: a saved template keeps its tabs and cuts while this stays the same. */
-const shapeOf = (n: CustomNet) => JSON.stringify([n.root, n.points, Object.entries(n.pages).map(([id, p]) => [id, p.corners, p.fold]), n.closures?.length ? n.closures : null]);
+const shapeOf = (n: CustomNet) => JSON.stringify([n.root, n.points, Object.entries(n.pages).map(([id, p]) => [id, p.corners, p.fold]), n.closures?.length ? n.closures : null, ...(n.flaps?.length ? [n.flaps] : [])]);
 
 /**
  * The tabs, cut sides, windows, lines and edge profiles to start from: the tabs, sides and profiles saved with this net if its shape has not changed since,
@@ -248,9 +248,13 @@ export function finishFrom(net: CustomNet): Required<Finishing> {
   const saved = net.id ? getSaved(net.id) : null;
   const t = customToTemplate(net);
   const faces = new Map(t.faces.map((f) => [f.id, f]));
-  const windows = (saved?.windows ?? []).filter((w) => faces.has(w.face) && fitsOn(w, faces.get(w.face)!));
+  const same = !!saved && shapeOf(saved.net) === shapeOf(net);
+  // The holes its shape comes with are cut afresh with it, unless it is as it was saved.
+  const holes = same ? [] : (t.windows ?? []);
+  const mine = (saved?.windows ?? []).filter((w) => same || ![...(saved?.net.holes ?? []), ...holes].some((x) => x.id === w.id));
+  const windows = [...mine, ...holes].filter((w) => faces.has(w.face) && fitsOn(w, faces.get(w.face)!));
   const lines = (saved?.lines ?? []).filter((l) => faces.has(l.face)).map((l) => keepOn(l, faces.get(l.face)!));
-  if (saved && shapeOf(saved.net) === shapeOf(net)) return { tabs: saved.tabs, sides: saved.sides, windows, lines, profiles: saved.profiles };
+  if (saved && same) return { tabs: saved.tabs, sides: saved.sides, windows, lines, profiles: saved.profiles };
   return { tabs: t.tabs, sides: {}, windows, lines, profiles: [] };
 }
 

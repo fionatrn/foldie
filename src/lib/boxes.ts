@@ -2,7 +2,7 @@
 // closed by flaps worked out from the opening.
 
 import { overlap } from "./depthOrder";
-import { apply, classifyEdges, flapPolygon, foldTransforms, foldTree, IDENTITY, mul, type Mat, type NetTemplate, type Tab, type Vec2, type Vec3 } from "./net";
+import { apply, classifyEdges, flapDepth, flapPolygon, foldTransforms, foldTree, IDENTITY, mul, type Mat, type NetTemplate, type Tab, type Vec2, type Vec3 } from "./net";
 import { SNAP_SMALLEST } from "./snapLock";
 
 /** A wall's edge along an end of its box, a→b as its page has it, on the flat net and folded. */
@@ -164,9 +164,13 @@ export function flapsOf(net: NetTemplate, c: Closure): Tab[] | null {
     const hinge = at(first);
     const own = hinge.kind === "fold" ? [hinge, hinge.other!].find((e) => e.face === page.id) : undefined;
     if (!own || [1, 2, 3].some((k) => at({ face: page.id, edge: (own.edge + k) % 4 }).kind === "fold")) return null;
+    // No deeper than there is room: the dust flaps as far as each other, the tongue as far as the wall it goes down goes.
+    const wall = net.faces.find((f) => f.id === across.face)!.points;
+    const high = Math.hypot(wall[(across.edge + 2) % 4][0] - wall[(across.edge + 1) % 4][0], wall[(across.edge + 2) % 4][1] - wall[(across.edge + 1) % 4][1]);
+    const fit = (tab: Tab, len: number, room: number): Tab => (flapDepth(tab, len) > room ? { ...tab, depth: room } : tab);
     return [
-      { face: page.id, edge: (own.edge + 2) % 4, kind: "tuck" },
-      ...[left, right].map((e): Tab => ({ face: e.face, edge: e.edge, kind: "dust", ...(starts(e, first) ? {} : { mirror: true }) })),
+      fit({ face: page.id, edge: (own.edge + 2) % 4, kind: "tuck" }, length(across), high - 1),
+      ...[left, right].map((e) => fit({ face: e.face, edge: e.edge, kind: "dust", ...(starts(e, first) ? {} : { mirror: true }) }, length(e), length(first) / 2 - 0.5)),
     ];
   }
   const [long, short] = [length(first), length(left)];
