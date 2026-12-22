@@ -88,6 +88,9 @@ export function NetEditor() {
   });
   /** The corner picked on a picked page, to take away with Delete. */
   const [corner, setCorner] = useState<string | null>(null);
+  /** The corners picked or dragged so far, the last one first: a length typed for an edge moves the end that comes first here. */
+  const lastCorners = useRef<string[]>([]);
+  const touch = (point: string) => (lastCorners.current = [point, ...lastCorners.current.filter((p) => p !== point)]);
   /** The open edge picked, as "page:edge": the bar above then grows pages or corners on it. */
   const [edge, setEdge] = useState<string | null>(null);
   /** The end of a box picked where no page closes it, by an edge of one of its walls: open, or closed by a snap-lock. */
@@ -409,6 +412,7 @@ export function NetEditor() {
     setEdge(null);
     setPicked([spot.face]);
     setCorner(made.point);
+    touch(made.point);
   };
 
   /** `patch` on each of `ids`. */
@@ -608,7 +612,9 @@ export function NetEditor() {
             edge={edge}
             onEdge={(spot) => (letGo(), setEdge(`${spot.face}:${spot.edge}`))}
             onLength={(spot, mm) => {
-              const next = setEdgeLength(netRef.current, spot.face, spot.edge, mm);
+              const { corners: ring } = netRef.current.pages[spot.face];
+              const last = lastCorners.current.find((p) => p === ring[spot.edge] || p === ring[(spot.edge + 1) % ring.length]);
+              const next = setEdgeLength(netRef.current, spot.face, spot.edge, mm, last);
               if (typeof next === "string") flash(next);
               else setNet(next);
             }}
@@ -619,7 +625,7 @@ export function NetEditor() {
             }}
             corners={corners}
             corner={corner}
-            onCorner={(c) => (setCorner(c), setEdge(null), setEndPick(null))}
+            onCorner={(c) => (setCorner(c), c && touch(c), setEdge(null), setEndPick(null))}
             rounding={corner && full > 0 ? { point: corner, page: pagesAt(net, corner)[0] } : null}
             onRound={setRadius}
             snapTargets={(point) => {

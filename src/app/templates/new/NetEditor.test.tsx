@@ -72,11 +72,32 @@ describe("building a template: an edge's length", () => {
     expect(screen.getByRole("textbox", { name: "Length in cm" })).toHaveValue("7,5");
     fireEvent.keyDown(field, { key: "Enter" });
     expect(edgeLength(kept(), one.root, 0)).toBeCloseTo(75);
-    expect(edgeLength(kept(), one.root, 2)).toBeCloseTo(75);
+    // The side across from it as it was.
+    expect(edgeLength(kept(), one.root, 2)).toBe(50);
     // Still picked, showing its new length.
     expect(screen.getByRole("textbox", { name: "Length in cm" })).toHaveValue("7,5");
     fireEvent.keyDown(window, { key: "z", ctrlKey: true });
     expect(edgeLength(kept(), one.root, 0)).toBe(50);
+  });
+
+  it("moves the end of the edge picked last, whichever other corner was picked since", () => {
+    const one = emptyCustomNet();
+    const [a, b, c] = one.pages[one.root].corners;
+    for (const [picks, moves] of [
+      [[b, a], a],
+      [[a, b], b],
+      [[b, a, c], a],
+    ] as const) {
+      start(one);
+      const { unmount } = render(<NetEditor />);
+      picks.forEach(pickCorner);
+      pickEdge(`${one.root}:0`);
+      fireEvent.keyDown(type("8"), { key: "Enter" });
+      expect(edgeLength(kept(), one.root, 0)).toBeCloseTo(80);
+      const moved = Object.keys(one.points).filter((k) => kept().points[k].some((v, i) => Math.abs(v - one.points[k][i]) > 0.01));
+      expect(moved).toEqual([moves]);
+      unmount();
+    }
   });
 
   it("lets what was typed go with Escape", () => {
