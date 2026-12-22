@@ -15,6 +15,7 @@ export const TOPS: Choice[] = [
   { kind: "tuck", name: "Tuck flap", icon: "tuckFlapBox" },
   { kind: "tuck-notch", name: "Tuck flap notch", icon: "tuckFlapNotchBox" },
   { kind: "gable", name: "Gable with handle", icon: "gableBox" },
+  { kind: "mailer", name: "Mailer lid", icon: "mailerBox" },
 ];
 const SNAP: Choice = { kind: "snap", name: "Snap-lock", icon: "snapLockBottom" };
 /** And a bottom, all of them pointing down. */
@@ -29,7 +30,6 @@ export const SIDES: Choice[] = [SNAP, ...TOPS];
 /** What an end can have without it being a choice there: what some objects come with, and a snap-lock kept on a top. */
 const AS_KEPT: Choice[] = [
   SNAP,
-  { kind: "mailer", name: "Mailer lid", icon: "mailerLid" },
   { kind: "plain", name: "Plain", icon: "blankPage" },
   { kind: "tray", name: "Plain", icon: "blankPage" },
   { kind: "bakery", name: "Bakery lid", icon: "bakeryBox" },

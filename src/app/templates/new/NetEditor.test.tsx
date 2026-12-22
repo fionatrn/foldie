@@ -458,7 +458,7 @@ describe("building a template: whole objects", () => {
     expect(within(yellow()!).getByRole("button", { name: "Closure: Tuck flap" })).toBeInTheDocument();
     fireEvent.click(within(yellow()!).getByRole("button", { name: /^Closure: / }));
     const names = () => within(screen.getByRole("group", { name: "Closures" })).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
-    expect(names()).toEqual(["Tuck flap", "Tuck flap notch", "Gable with handle"]);
+    expect(names()).toEqual(["Tuck flap", "Tuck flap notch", "Gable with handle", "Mailer lid"]);
     fireEvent.click(screen.getByRole("button", { name: "Gable with handle" }));
     expect(pages()).toContain(`${id}-handle-a`);
     // Still picked, its bar beside the box's own.
@@ -474,10 +474,15 @@ describe("building a template: whole objects", () => {
     expect(within(yellow()!).getByRole("button", { name: "Closure: Tuck bottom notch" })).toBeInTheDocument();
   });
 
-  it("still names a mailer's lid, though it is no choice for a top", () => {
-    begin("Mailer box");
-    const id = kept().objects![0].id;
-    click(stage().querySelector(`[data-page="${id}-top"]`)!);
+  it.each(["w0:0", "w0:2"])("offers a mailer's lid on a box lying on its side too, at either end (%s), and puts it on", (end) => {
+    start(sleeve());
+    render(<NetEditor />);
+    click(stage().querySelector(`[data-end="${end}"]`)!);
+    fireEvent.click(within(yellow()!).getByRole("button", { name: /^Closure: / }));
+    const names = within(screen.getByRole("group", { name: "Closures" })).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
+    expect(names).toEqual(["Snap-lock", "Tuck flap", "Tuck flap notch", "Gable with handle", "Mailer lid"]);
+    fireEvent.click(screen.getByRole("button", { name: "Mailer lid" }));
+    expect(kept().objects![0].top.kind).toBe("mailer");
     expect(within(yellow()!).getByRole("button", { name: "Closure: Mailer lid" })).toBeInTheDocument();
   });
 
@@ -529,7 +534,7 @@ describe("building a template: whole objects", () => {
     expect(pages()).toHaveLength(5);
     click(screen.getAllByRole("button", { name: "Page 2" })[0]);
     click(screen.getByRole("button", { name: "Open end" }));
-    expect(choose()).toEqual(["Tuck flap", "Tuck flap notch", "Gable with handle"]);
+    expect(choose()).toEqual(["Tuck flap", "Tuck flap notch", "Gable with handle", "Mailer lid"]);
     fireEvent.click(screen.getByRole("button", { name: "Gable with handle" }));
     const [o] = kept().objects!;
     expect(o).toMatchObject({ size: [50, 50, 50], top: { kind: "gable" } });

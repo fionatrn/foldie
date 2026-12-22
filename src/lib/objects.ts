@@ -172,10 +172,11 @@ function laidIn(rest: CustomNet, next: Carton, was: ReturnType<typeof standing>,
 }
 
 /**
- * The net with the box that edge `at` is on the end of made an object, a gable with a handle on that end; or why it can't be.
+ * The net with the box that edge `at` is on the end of made an object, on that end a lid no
+ * closure is worked out for: a gable with a handle or a mailer's; or why it can't be.
  * Its size and what closes its other end are read off it, and its walls stay where they stand.
  */
-export function gableOn(net: CustomNet, at: EndRef): { net: CustomNet; id: string } | string {
+export function lidOn(net: CustomNet, at: EndRef, kind: "gable" | "mailer"): { net: CustomNet; id: string } | string {
   const t = customToTemplate(net);
   const is = (e: EndEdge) => e.face === at.page && e.edge === at.edge;
   const box = boxesOf(t).find((b) => b.ends.some((e) => e.edges.some(is)));
@@ -219,7 +220,7 @@ export function gableOn(net: CustomNet, at: EndRef): { net: CustomNet; id: strin
 
   const mm = (v: Vec3) => Math.round(Math.hypot(...v) * 1000) / 1000;
   const id = newId("o");
-  const made: Carton = { ...newCarton("gable", id, [mm(across((front + 1) % 4)), mm(across(front)), mm(minus(middle(rim[front]), middle(foot[front])))]), bottom };
+  const made: Carton = { ...newCarton(kind, id, [mm(across((front + 1) % 4)), mm(across(front)), mm(minus(middle(rim[front]), middle(foot[front])))]), bottom };
   const least = smallest(made);
   const next = { ...made, size: made.size.map((v, i) => Math.max(v, least[i])) as Carton["size"] };
   const piece = netPieces(t).find((p) => p.faces.includes(face))!;

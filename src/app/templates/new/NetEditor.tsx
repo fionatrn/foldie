@@ -20,7 +20,7 @@ import { cartonPage, FRONT, wallPage, type BottomKind, type Carton, type TopKind
 import { closureAt, endAt, facing, setClosure, settleClosures, turnClosure, type EndRef } from "@/lib/closures";
 import { classifyEdges, foldTree, seamEdges, tabOf } from "@/lib/net";
 import { netLengths, sameLength, setEdgeLength } from "@/lib/lengths";
-import { addObject, freeObject, gableOn, objectOf, removeObject, resizeObject, setObjectEnd, turnObjectEnd, turnsEnd } from "@/lib/objects";
+import { addObject, freeObject, lidOn, objectOf, removeObject, resizeObject, setObjectEnd, turnObjectEnd, turnsEnd } from "@/lib/objects";
 import { openingAt } from "@/lib/opening";
 import { addPiece, holdStill, keepFolds, movePiece, netPieces } from "@/lib/pieces";
 import {
@@ -291,10 +291,10 @@ export function NetEditor() {
     setCorner(null);
     setEdge(null);
   };
-  /** The end picked closed by `kind`: a gable makes the box an object, that end picked still. */
+  /** The end picked closed by `kind`: a gable or a mailer's lid makes the box an object, that end picked still. */
   const chooseEnd = (at: EndRef, kind: EndKind) => {
-    if (kind !== "gable") return closeEnd(at, setClosure(net, at, kind as ClosureKind));
-    const made = gableOn(net, at);
+    if (kind !== "gable" && kind !== "mailer") return closeEnd(at, setClosure(net, at, kind as ClosureKind));
+    const made = lidOn(net, at, kind);
     if (typeof made === "string") return flash(made);
     setNet(made.net);
     pickObject(made.id, "top");
