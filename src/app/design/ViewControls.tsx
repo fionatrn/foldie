@@ -2,6 +2,7 @@
 
 import { useRef, type ReactNode } from "react";
 import { iconStroke } from "@/lib/line";
+import { freeHand } from "@/lib/snap";
 
 /** Movement (px) before a press on the turn dial becomes a drag rather than a click. */
 const SLOP = 4;
@@ -57,8 +58,8 @@ export function ViewControls({
   fitLabel: string;
   onQuarter: () => void;
   onDialStart: () => void;
-  /** The dial dragged `dx` pixels sideways since it was pressed. */
-  onDial: (dx: number) => void;
+  /** The dial dragged `dx` pixels sideways since it was pressed; `free` with Ctrl/⌘ or Alt held: settling nowhere. */
+  onDial: (dx: number, free: boolean) => void;
 }) {
   const dial = useRef<{ x: number; dragged: boolean } | null>(null);
   return (
@@ -91,7 +92,7 @@ export function ViewControls({
           const dx = e.clientX - d.x;
           if (!d.dragged && Math.abs(dx) < SLOP) return;
           d.dragged = true;
-          onDial(dx);
+          onDial(dx, freeHand(e));
         }}
         onPointerCancel={() => (dial.current = null)}
         onClick={() => {

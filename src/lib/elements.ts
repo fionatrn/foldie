@@ -4,6 +4,7 @@
 import { artFrame, type Face, type Vec2 } from "./net";
 import { fontOf, newElementId, PHOTO_COVER, PHOTO_ID, type FaceDesign, type FaceElement, type LabelElement, type PhotoPlace, type TextElement } from "./design";
 import { labelOf } from "./labels";
+import { snapAngle } from "./snap";
 
 /** Smallest font size a resize can reach, in mm: still legible once printed. */
 export const MIN_TEXT_SIZE = 2;
@@ -149,17 +150,12 @@ export function labelText(el: LabelElement): TextElement {
   };
 }
 
-/** Within this many degrees of a right angle, a turn snaps straight. */
-const SNAP = 4;
-
 /**
  * Drag the turn handle (straight above the text) to `pointer`: the text turns
- * to face it, in whole degrees, snapping straight near 0°, 90°, 180° and -90°.
+ * to face it, in whole degrees, snapping to the steps of 45° nearby; `free` leaves it where the pointer is.
  */
-export function rotateText<T extends { x: number; y: number; rotate: number }>(el: T, pointer: Vec2): T {
-  let deg = Math.round((Math.atan2(pointer[0] - el.x, el.y - pointer[1]) * 180) / Math.PI);
-  const straight = Math.round(deg / 90) * 90;
-  if (Math.abs(deg - straight) <= SNAP) deg = straight;
+export function rotateText<T extends { x: number; y: number; rotate: number }>(el: T, pointer: Vec2, free = false): T {
+  let deg = snapAngle((Math.atan2(pointer[0] - el.x, el.y - pointer[1]) * 180) / Math.PI, free);
   if (deg <= -180) deg += 360;
   return { ...el, rotate: deg };
 }

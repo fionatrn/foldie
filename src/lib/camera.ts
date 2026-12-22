@@ -72,10 +72,10 @@ export const wrap = (deg: number) => {
 /** How close (degrees) a turn must come to a straight one (0, 90, 180, 270) to settle on it. */
 export const SNAP = 8;
 
-/** A turn, settled on the nearest straight one when it comes within SNAP of it. */
-export function snapTurn(deg: number) {
+/** A turn, settled on the nearest straight one when it comes within SNAP of it; `free` leaves it where it is. */
+export function snapTurn(deg: number, free = false) {
   const straight = Math.round(deg / 90) * 90;
-  return wrap(Math.abs(deg - straight) <= SNAP ? straight : deg);
+  return wrap(!free && Math.abs(deg - straight) <= SNAP ? straight : deg);
 }
 
 /** The next straight turn clockwise from `deg`: a quarter on from a straight turn, or the nearest ahead from a crooked one. */

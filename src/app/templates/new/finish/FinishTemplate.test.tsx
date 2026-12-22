@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CUSTOM_NET_KEY } from "@/lib/design";
 import { loadSaved } from "@/lib/finish";
 import { setClosure } from "@/lib/closures";
@@ -20,6 +20,23 @@ globalThis.ResizeObserver ??= class {
 
 /** The cube's pages, in order: 1 top, 2 middle, 3, 4 down the column, 5 left, 6 right. */
 const page = (n: number) => screen.getByRole("button", { name: `Page ${n}` });
+
+/** jsdom does not place an SVG on the screen: here a px is a millimetre of the net. */
+const placeOnScreen = () => {
+  beforeEach(() => {
+    vi.stubGlobal("DOMPoint", class {
+      constructor(public x: number, public y: number) {}
+      matrixTransform() {
+        return this;
+      }
+    });
+    (SVGElement.prototype as SVGGraphicsElement).getScreenCTM = () => ({ inverse: () => null }) as unknown as DOMMatrix;
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete (SVGElement.prototype as Partial<SVGGraphicsElement>).getScreenCTM;
+  });
+};
 
 describe("windows on the finish screen", () => {
   beforeEach(() => {
@@ -107,6 +124,59 @@ describe("windows on the finish screen", () => {
     expect(Math.max(...xs)).toBeCloseTo(147, 1);
   });
 
+  describe("turned with the handle above it", () => {
+    placeOnScreen();
+
+    /** Pulls the turn handle to where it points `deg` clockwise from straight up; how far the window's frame is turned then. */
+    const turnTo = (deg: number, keys = {}) => {
+      const handle = screen.getByRole("button", { name: "Turn window" });
+      const placed = () => handle.parentElement!.getAttribute("transform")!.match(/-?[\d.]+/g)!.map(Number);
+      const [x, y] = placed();
+      const t = (deg * Math.PI) / 180;
+      fireEvent.pointerDown(handle, { button: 0, clientX: x, clientY: y - 20 });
+      fireEvent.pointerMove(window, { clientX: x + Math.sin(t) * 20, clientY: y - Math.cos(t) * 20, ...keys });
+      fireEvent.pointerUp(window);
+      return placed()[2];
+    };
+
+    it("settles on the steps of 45° nearby, and turns in whole degrees between them", async () => {
+      await withHeart();
+      expect(turnTo(42)).toBe(45);
+      expect(turnTo(93)).toBe(90);
+      expect(turnTo(30.4)).toBe(30);
+      expect(turnTo(-3)).toBe(0);
+    });
+
+    it.each(["ctrlKey", "metaKey", "altKey"])("settles nowhere with %s held", async (key) => {
+      await withHeart();
+      expect(turnTo(42, { [key]: true })).toBe(42);
+      expect(turnTo(3, { [key]: true })).toBe(3);
+    });
+  });
+
+  describe("dragged", () => {
+    placeOnScreen();
+
+    /** Drags the heart, from the middle of page 2 at (125, 125), by (dx, dy) mm; where its middle is then. */
+    const dragBy = (dx: number, dy: number, keys = {}) => {
+      fireEvent.pointerDown(windows()[0], { button: 0, clientX: 125, clientY: 125 });
+      fireEvent.pointerMove(window, { clientX: 125 + dx, clientY: 125 + dy, ...keys });
+      fireEvent.pointerUp(window);
+      return screen.getByRole("button", { name: "Turn window" }).parentElement!.getAttribute("transform")!.match(/-?[\d.]+/g)!.slice(0, 2).map(Number);
+    };
+
+    it("settles on the middle of its page, across and down each on its own", async () => {
+      await withHeart();
+      expect(dragBy(6, 1)).toEqual([131, 125]);
+      expect(dragBy(-5, -5)).toEqual([125, 120]);
+    });
+
+    it.each(["ctrlKey", "metaKey", "altKey"])("settles nowhere with %s held", async (key) => {
+      await withHeart();
+      expect(dragBy(6, 1, { [key]: true })).toEqual([131, 126]);
+    });
+  });
+
   it("saves the windows with the template", async () => {
     const user = await withHeart();
     await user.click(screen.getByRole("button", { name: "Save & design later" }));
@@ -166,6 +236,39 @@ describe("lines on the finish screen", () => {
     // The page ends at x 150; the line keeps 2 mm clear of it, and keeps its length.
     expect(Number(lines()[0].getAttribute("x2"))).toBeCloseTo(148, 1);
     expect(Number(lines()[0].getAttribute("x1"))).toBeCloseTo(123, 1);
+  });
+
+  describe("dragged", () => {
+    placeOnScreen();
+
+    /** Pulls `what`, from (x, y) by (dx, dy) mm; the ends of the slit then. It starts level across page 2, from (112.5, 125) to (137.5, 125). */
+    const pull = (what: Element, [x, y]: [number, number], dx: number, dy: number, keys = {}) => {
+      fireEvent.pointerDown(what, { button: 0, clientX: x, clientY: y });
+      fireEvent.pointerMove(window, { clientX: x + dx, clientY: y + dy, ...keys });
+      fireEvent.pointerUp(window);
+      return ["Start of line", "End of line"].map((name) => {
+        const end = screen.getByRole("button", { name });
+        return [Number(end.getAttribute("cx")), Number(end.getAttribute("cy"))];
+      });
+    };
+    const end = () => screen.getByRole("button", { name: "End of line" });
+
+    it("runs in a step of 45° when an end is pulled near one", async () => {
+      await withLine();
+      expect(pull(end(), [137.5, 125], 5, 1)).toEqual([[112.5, 125], [142.5, 125]]);
+      expect(pull(end(), [142.5, 125], 0, 10)).toEqual([[112.5, 125], [142.5, 135]]);
+    });
+
+    it("moved, settles its middle on the middle of its page", async () => {
+      await withLine();
+      expect(pull(lines()[0], [125, 125], 1, 10)).toEqual([[112.5, 135], [137.5, 135]]);
+    });
+
+    it.each(["ctrlKey", "metaKey", "altKey"])("settles nowhere with %s held", async (key) => {
+      await withLine();
+      expect(pull(end(), [137.5, 125], 5, 1, { [key]: true })).toEqual([[112.5, 125], [142.5, 126]]);
+      expect(pull(lines()[0], [125, 125], -2.5, 0.5, { [key]: true })).toEqual([[110, 125.5], [140, 126.5]]);
+    });
   });
 
   it("saves the lines with the template", async () => {

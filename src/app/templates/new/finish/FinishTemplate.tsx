@@ -14,7 +14,7 @@ import { TurnHint } from "@/components/TurnHint";
 import { textOn, type Design } from "@/lib/design";
 import { finishFrom, innerCuts, keepCustomNet, loadCustomNet, savedSlug, slotsOf, type CutSides } from "@/lib/finish";
 import { ICON_LINE, LINE } from "@/lib/line";
-import { bounds, centroid, classifyEdges, edgeParts, flapDepth, flapPolygons, netBounds, pageHeight, tabOf, tabPolygon, tabSides, type NetTemplate, type Tab, type Vec2 } from "@/lib/net";
+import { artFrame, bounds, centroid, classifyEdges, edgeParts, flapDepth, flapPolygons, netBounds, pageHeight, tabOf, tabPolygon, tabSides, type Face, type NetTemplate, type Tab, type Vec2 } from "@/lib/net";
 import { customToTemplate, newId, type CustomNet } from "@/lib/templates";
 import { useHistory } from "@/lib/useHistory";
 import { newWindow, towards, windowPath, type Window } from "@/lib/windows";
@@ -26,6 +26,7 @@ import { shapedPages, type EdgeProfile, type EdgeShape } from "@/lib/edges";
 import { slotOutline, withLocks } from "@/lib/flaps";
 import { halfMoonLock } from "@/lib/moons";
 import { keepOn, LINE_STYLE, moveOn, newLine, type InnerLine } from "@/lib/lines";
+import { freeHand, MIDDLE_SNAP, snapAngle, snapEnd, snapMiddle } from "@/lib/snap";
 
 const INK = "#3A3836";
 const DUSK = "#6A83A3";
@@ -229,6 +230,12 @@ function Finish({ net }: { net: CustomNet }) {
     );
   };
 
+  /** Where something whose middle is moved to `at` on `face` comes to lie: on the page's own middle when near it. */
+  const settle = (at: Vec2, face: Face, free: boolean) => {
+    const { cx, cy } = artFrame(face);
+    return snapMiddle(at, [cx, cy], MIDDLE_SNAP / px, free);
+  };
+
   // ---- Windows: added to the page picked, moved, turned and sized as a sticker is, kept inside the page's margin.
   const pickedWin = windows.find((w) => w.id === picked) ?? null;
   /** The window as `next` asks, as far as it gets before leaving its page's margin. */
@@ -278,7 +285,13 @@ function Finish({ net }: { net: CustomNet }) {
     const move = (ev: PointerEvent) => {
       const p = toNet(ev);
       if (!p) return;
-      changeLine(l.id, () => (mode === "move" ? moveOn(l, p[0] - from[0], p[1] - from[1], face) : keepOn({ ...l, [mode]: p }, face)), group);
+      const free = freeHand(ev);
+      changeLine(l.id, () => {
+        if (mode !== "move") return keepOn({ ...l, [mode]: snapEnd(mode === "a" ? l.b : l.a, p, free) }, face);
+        const [x, y] = mid([l.a, l.b]);
+        const to = settle([x + p[0] - from[0], y + p[1] - from[1]], face, free);
+        return moveOn(l, to[0] - x, to[1] - y, face);
+      }, group);
     };
     const up = () => {
       window.removeEventListener("pointermove", move);
@@ -331,8 +344,11 @@ function Finish({ net }: { net: CustomNet }) {
         return [dx * Math.cos(a) - dy * Math.sin(a), dx * Math.sin(a) + dy * Math.cos(a)];
       };
       reshape(s.id, () => {
-        if (mode === "move") return { ...s, x: s.x + p[0] - from[0], y: s.y + p[1] - from[1] };
-        if (mode === "turn") return { ...s, rotate: (Math.atan2(p[1] - s.y, p[0] - s.x) * 180) / Math.PI + 90 };
+        if (mode === "move") {
+          const [x, y] = settle([s.x + p[0] - from[0], s.y + p[1] - from[1]], faces.get(s.face)!, freeHand(ev));
+          return { ...s, x, y };
+        }
+        if (mode === "turn") return { ...s, rotate: snapAngle((Math.atan2(p[1] - s.y, p[0] - s.x) * 180) / Math.PI + 90, freeHand(ev)) };
         if (mode === "resize") {
           const k = Math.hypot(p[0] - s.x, p[1] - s.y) / Math.max(Math.hypot(from[0] - s.x, from[1] - s.y), 1e-6);
           const grow = Math.max(k, WINDOW_MIN / Math.min(s.w, s.h));
