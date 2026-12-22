@@ -593,3 +593,131 @@ describe("a snap-lock bottom on the finish screen", () => {
     expect(loadSaved()[0].tabs.filter((t) => t.kind === "snap")).toHaveLength(4);
   });
 });
+
+describe("undo on the finish screen", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem(CUSTOM_NET_KEY, JSON.stringify(cubeCustomNet()));
+  });
+
+  const windows = () => screen.queryAllByRole("button", { name: /^Window on page/ });
+  const undo = "{Control>}z{/Control}";
+
+  it("undoes the last change with Ctrl + Z, and the ones before with more", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<FinishTemplate />);
+    const flap = () => container.querySelector(`[data-flap="c2_4:2"]`);
+    await user.click(screen.getByRole("button", { name: "Page 4, edge 3" }));
+    await user.click(screen.getByRole("button", { name: "Add flap" }));
+    await user.click(page(2));
+    await user.click(screen.getByRole("button", { name: "Add window" }));
+    await user.keyboard(undo);
+    expect(windows()).toHaveLength(0);
+    expect(flap()).not.toBeNull();
+    await user.keyboard(undo);
+    expect(flap()).toBeNull();
+    // Nothing left to undo: the keys do nothing.
+    await user.keyboard(undo);
+    expect(page(6)).toBeInTheDocument();
+  });
+
+  it("brings an undone change back with Ctrl + Shift + Z or Ctrl + Y, until something else is changed", async () => {
+    const user = userEvent.setup();
+    render(<FinishTemplate />);
+    await user.click(page(2));
+    await user.click(screen.getByRole("button", { name: "Add window" }));
+    await user.keyboard(undo);
+    await user.keyboard("{Control>}{Shift>}z{/Shift}{/Control}");
+    expect(windows()).toHaveLength(1);
+    await user.keyboard(undo);
+    await user.keyboard("{Control>}y{/Control}");
+    expect(windows()).toHaveLength(1);
+    await user.keyboard(undo);
+    await user.click(screen.getByRole("button", { name: "Add line" }));
+    await user.keyboard("{Control>}y{/Control}");
+    expect(windows()).toHaveLength(0);
+  });
+
+  it("undoes a drag in one go, and the next drag on its own", async () => {
+    // The net's mm are the screen's pixels here.
+    const proto = SVGElement.prototype as unknown as { getScreenCTM?: unknown };
+    vi.stubGlobal("DOMPoint", class { constructor(public x: number, public y: number) {} matrixTransform() { return this; } });
+    proto.getScreenCTM = () => ({ inverse: () => null });
+    try {
+      const user = userEvent.setup();
+      render(<FinishTemplate />);
+      await user.click(page(2));
+      await user.click(screen.getByRole("button", { name: "Add window" }));
+      const shape = () => windows()[0].getAttribute("d");
+      const drag = (dx: number) => {
+        fireEvent.pointerDown(windows()[0], { clientX: 0, clientY: 0 });
+        fireEvent.pointerMove(window, { clientX: dx / 2, clientY: 0 });
+        fireEvent.pointerMove(window, { clientX: dx, clientY: 0 });
+        fireEvent.pointerUp(window);
+      };
+      const start = shape();
+      drag(6);
+      const between = shape();
+      expect(between).not.toBe(start);
+      drag(-10);
+      expect(shape()).not.toBe(between);
+      await user.keyboard(undo);
+      expect(shape()).toBe(between);
+      await user.keyboard(undo);
+      expect(shape()).toBe(start);
+      expect(windows()).toHaveLength(1);
+    } finally {
+      delete proto.getScreenCTM;
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("undoes a held arrow key in one go", async () => {
+    const user = userEvent.setup();
+    render(<FinishTemplate />);
+    await user.click(page(2));
+    await user.click(screen.getByRole("button", { name: "Add window" }));
+    const start = windows()[0].getAttribute("d");
+    await user.keyboard("{ArrowRight>4/}");
+    expect(windows()[0].getAttribute("d")).not.toBe(start);
+    await user.keyboard(undo);
+    expect(windows()[0].getAttribute("d")).toBe(start);
+  });
+
+  it("undoes a typed flap depth in one go", async () => {
+    const user = userEvent.setup();
+    render(<FinishTemplate />);
+    await user.click(screen.getByRole("button", { name: "Page 4, edge 3" }));
+    await user.click(screen.getByRole("button", { name: "Add flap" }));
+    const depth = () => screen.getByRole("spinbutton", { name: "Flap depth in mm" });
+    const before = (depth() as HTMLInputElement).value;
+    await user.clear(depth());
+    await user.type(depth(), "25");
+    await user.click(screen.getByRole("button", { name: "Page 4, edge 3" }));
+    expect(depth()).toHaveValue(25);
+    await user.keyboard(undo);
+    expect(depth()).toHaveValue(Number(before));
+  });
+
+  it("skips what changed nothing: a window pushed on against the page's margin", async () => {
+    const user = userEvent.setup();
+    render(<FinishTemplate />);
+    await user.click(page(2));
+    await user.click(screen.getByRole("button", { name: "Add window" }));
+    const start = windows()[0].getAttribute("d");
+    await user.keyboard("{Shift>}{ArrowRight>9/}{/Shift}");
+    await user.keyboard("{Shift>}{ArrowRight}{ArrowRight}{/Shift}");
+    await user.keyboard(undo);
+    expect(windows()[0].getAttribute("d")).toBe(start);
+  });
+
+  it("lets go of a window that undoing took away", async () => {
+    const user = userEvent.setup();
+    render(<FinishTemplate />);
+    await user.click(page(2));
+    await user.click(screen.getByRole("button", { name: "Add window" }));
+    await user.keyboard(undo);
+    await user.keyboard("{Control>}y{/Control}");
+    expect(windows()[0]).toHaveAttribute("aria-pressed", "false");
+  });
+});
