@@ -1427,6 +1427,66 @@ describe("design page: tool rows", () => {
       expect(lid().querySelector("[data-pattern][opacity]")).toBeNull();
     });
 
+    describe("keeps the colours picked for it", () => {
+      const sample = (name: string) => within(within(tools()).getByRole("group", { name: "Patterns" })).getByRole("button", { name }).querySelector("svg")!.innerHTML;
+      /** The zebra on the lid, on Mist with Graphite stripes. */
+      const recolour = async (user: User) => {
+        await pick(user, "Zebra");
+        await user.click(within(colours()).getByRole("button", { name: "Mist" }));
+        await user.click(within(parts()).getByRole("button", { name: "Stripes" }));
+        await user.click(within(colours()).getByRole("button", { name: "Graphite" }));
+      };
+      const on = (id: string) => {
+        const face = surface().querySelector(`[data-face="${id}"]`)!;
+        return [face.querySelector("[data-ground]")!.getAttribute("fill"), face.querySelector("[data-pattern]")?.getAttribute("fill")];
+      };
+
+      it("in its sample and on the next page it is picked for", async () => {
+        const user = userEvent.setup();
+        renderOnLid();
+        flatten();
+        const tiger = sample("Tiger");
+        await recolour(user);
+        await pick(user, "Leopard");
+        expect(sample("Zebra")).toContain("#3A3836");
+        expect(sample("Tiger")).toBe(tiger);
+        // The first click only lets the lid go.
+        fireEvent.click(page("Front"));
+        fireEvent.click(page("Front"));
+        await pick(user, "Zebra");
+        expect(on("front")).toEqual(["#CFD9E4", "#3A3836"]);
+      });
+
+      it("when the design is opened again, but not in a new one", async () => {
+        const user = userEvent.setup();
+        const first = renderOnLid();
+        flatten();
+        await recolour(user);
+        await pick(user, "Plain");
+        first.unmount();
+        const again = renderOnLid({ id: loadDesigns()[0].id });
+        flatten();
+        await pick(user, "Zebra");
+        expect(on("lid")).toEqual(["#CFD9E4", "#3A3836"]);
+        again.unmount();
+        renderOnLid();
+        flatten();
+        await pick(user, "Zebra");
+        expect(on("lid")).toEqual(["#F4B6C4", "#93374D"]);
+      });
+
+      it("until the change is undone", async () => {
+        const user = userEvent.setup();
+        renderOnLid();
+        flatten();
+        await recolour(user);
+        fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+        await pick(user, "Leopard");
+        await pick(user, "Zebra");
+        expect(on("lid")).toEqual(["#CFD9E4", "#93374D"]);
+      });
+    });
+
     it("goes to every page with its colours", async () => {
       const user = userEvent.setup();
       renderOnLid();

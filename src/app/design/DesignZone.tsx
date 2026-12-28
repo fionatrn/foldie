@@ -217,7 +217,7 @@ function Pages() {
 
 export function DesignZone({ at }: { at: DesignAt }) {
   const router = useRouter();
-  const { id, template, net, design, setDesign, undo, redo, save, name, setName, settleName, storageOk } = useDesign(at);
+  const { id, template, net, design, picks, setDesign, undo, redo, save, name, setName, settleName, storageOk } = useDesign(at);
   /** Just saved: the save button shows a tick for a moment. */
   const [saved, setSaved] = useState(false);
   const savedTimer = useRef<number | null>(null);
@@ -522,15 +522,19 @@ export function DesignZone({ at }: { at: DesignAt }) {
   };
   const inUse = patternColours(current);
   const part = partPicked < inUse.length ? partPicked : 0;
+  /** Changes the colour picked, on this page and for the next one its pattern is put on. */
   const colourPart = (hex: string) => {
-    if (part === 0) return update({ fill: hex });
-    update({ inks: inUse.slice(1).map((_, i) => (i === part - 1 ? hex : (current.inks?.[i] ?? null))) });
+    if (!selected) return;
+    const { pattern } = current;
+    const inks = part === 0 ? current.inks : inUse.slice(1).map((_, i) => (i === part - 1 ? hex : (current.inks?.[i] ?? null)));
+    const fill = part === 0 ? hex : current.fill;
+    setDesign({ ...design, [selected]: { ...current, fill, inks } }, undefined, pattern === "none" ? picks : { ...picks, [pattern]: { fill, inks } });
   };
-  /** A pattern with colours of its own brings its page colour too. */
+  /** A pattern brings its page colour too. */
   const pickPattern = (pattern: PatternId) => {
     if (pattern === current.pattern) return;
     setPart(0);
-    update(freshPattern(pattern, current.fill));
+    update(freshPattern(pattern, current.fill, picks));
   };
   const pickPage = (id: string | null) => {
     setSelected(id);
@@ -966,7 +970,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                                 current.pattern === p ? "border-dusk" : p === "none" ? "border-ink-soft/30" : "border-transparent"
                               }`}
                             >
-                              <FaceArt face={SAMPLE_FACE} design={p === current.pattern ? { ...BLANK_FACE, fill: current.fill, pattern: p, inks: current.inks } : { ...BLANK_FACE, ...freshPattern(p, BLANK_FACE.fill) }} clipId={`pat-${p}`} />
+                              <FaceArt face={SAMPLE_FACE} design={p === current.pattern ? { ...BLANK_FACE, fill: current.fill, pattern: p, inks: current.inks } : { ...BLANK_FACE, ...freshPattern(p, BLANK_FACE.fill, picks) }} clipId={`pat-${p}`} />
                             </svg>
                             <span className="mt-1.5 block">{PATTERN_LABEL[p]}</span>
                           </button>

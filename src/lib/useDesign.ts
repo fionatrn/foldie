@@ -1,8 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { Design } from "./design";
-import { defaultName, getDesignInfo, loadDesignPages, newDesignId, storeDesign, type DesignInfo } from "./designs";
+import type { Design, PatternPicks } from "./design";
+import { defaultName, getDesignInfo, loadDesignPages, loadPicks, newDesignId, storeDesign, storePicks, type DesignInfo } from "./designs";
 import { getSaved, savedId, savedToTemplate } from "./finish";
 import type { NetTemplate } from "./net";
 import { exampleDesign, getTemplate } from "./templates";
@@ -19,6 +19,9 @@ export function loadNet(slug: string): NetTemplate | null {
   }
   return getTemplate(slug) ?? null;
 }
+
+/** A design and its picks, as one step to undo. */
+type Step = { design: Design; picks: PatternPicks };
 
 /** Where a design is opened: one kept already, by its id, or a new one on a template. */
 export type DesignAt = { id: string } | { template: string };
@@ -42,22 +45,25 @@ export function useDesign(at: DesignAt) {
   const [design, setDesignState] = useState<Design>(
     () => (info && net && loadDesignPages(info.id, net.faces)) || (template ? exampleDesign(template) : {}),
   );
+  /** The colours last picked for each pattern, for the next page it is put on. */
+  const [picks, setPicks] = useState<PatternPicks>(() => (info ? loadPicks(info.id) : {}));
   /** The name as written, blank while the field is cleared; kept as soon as it holds something. */
   const [name, setNameState] = useState(() => info?.name ?? (template ? defaultName(template) : ""));
   const [storageOk, setStorageOk] = useState(true);
-  /** Designs to go back to, oldest first, and ones undone that can come back, next first. */
-  const past = useRef<Design[]>([]);
-  const future = useRef<Design[]>([]);
+  /** Designs to go back to with their picks, oldest first, and ones undone that can come back, next first. */
+  const past = useRef<Step[]>([]);
+  const future = useRef<Step[]>([]);
   /** The run of changes the last one belonged to, if any (a text being written letter by letter). */
   const run = useRef<string | null>(null);
 
   /** Keeps `next` and hands back the design's id; null where there is nothing to keep it on or storage is full. */
-  const store = (next: Design, called = name): string | null => {
+  const store = (next: Design, called = name, picked = picks): string | null => {
     if (!template) return null;
     const keepAs = kept.current ?? newDesignId();
     const ok = storeDesign(keepAs, template, next, called);
     setStorageOk(ok);
     if (!ok) return null;
+    storePicks(keepAs, picked);
     if (!kept.current) {
       kept.current = keepAs;
       setId(keepAs);
@@ -65,39 +71,40 @@ export function useDesign(at: DesignAt) {
     }
     return keepAs;
   };
-  const keep = (next: Design) => {
-    setDesignState(next);
-    store(next);
+  const keep = (next: Step) => {
+    setDesignState(next.design);
+    setPicks(next.picks);
+    store(next.design, name, next.picks);
   };
   /**
    * Changes the design, as one step to undo. Changes in the same `group` one after another
-   * (a text being written) make a single step together.
+   * (a text being written) make a single step together. `picked`: the picks as they are from here on, where they change.
    */
-  const setDesign = (next: Design, group?: string) => {
-    if (!group || group !== run.current) past.current = [...past.current.slice(1 - MAX_UNDO), design];
+  const setDesign = (next: Design, group?: string, picked = picks) => {
+    if (!group || group !== run.current) past.current = [...past.current.slice(1 - MAX_UNDO), { design, picks }];
     run.current = group ?? null;
     future.current = [];
-    keep(next);
+    keep({ design: next, picks: picked });
   };
   /** Goes one step back; hands back the design it went to, or null with nothing to undo. */
   const undo = () => {
     const prev = past.current.at(-1);
     if (!prev) return null;
     past.current = past.current.slice(0, -1);
-    future.current = [design, ...future.current];
+    future.current = [{ design, picks }, ...future.current];
     run.current = null;
     keep(prev);
-    return prev;
+    return prev.design;
   };
   /** Brings back the step undone last; hands back the design it went to, or null with nothing to redo. */
   const redo = () => {
     const [next, ...rest] = future.current;
     if (!next) return null;
     future.current = rest;
-    past.current = [...past.current, design];
+    past.current = [...past.current, { design, picks }];
     run.current = null;
     keep(next);
-    return next;
+    return next.design;
   };
   /** Keeps the design as it is, new ones too; hands back its id, or null where storage is full. */
   const save = () => store(design);
@@ -111,5 +118,5 @@ export function useDesign(at: DesignAt) {
     setName(defaultName(template));
   };
 
-  return { id, template, net, design, setDesign, undo, redo, save, name, setName, settleName, storageOk };
+  return { id, template, net, design, picks, setDesign, undo, redo, save, name, setName, settleName, storageOk };
 }
