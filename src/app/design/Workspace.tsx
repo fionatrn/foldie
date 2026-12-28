@@ -56,6 +56,8 @@ export type WorkspaceHandle = {
 type Props = {
   net: NetTemplate;
   design: Design;
+  /** The selected page as it is shown, with a colour tried out on it. Changes start from the design itself, never from this. */
+  tryOn?: (page: FaceDesign) => FaceDesign;
   /** The page being worked on; null when nothing is picked. */
   selected: string | null;
   onSelect: (faceId: string | null) => void;
@@ -138,7 +140,7 @@ const easeOut = (t: number) => 1 - (1 - t) ** 3;
  * Every page but the selected one is faded back; clicking the paper around
  * the net picks nothing.
  */
-export function Workspace({ net, design, selected, onSelect, onChange, active, onActive, room, controls, className = "", ref }: Props) {
+export function Workspace({ net, design, tryOn = (page) => page, selected, onSelect, onChange, active, onActive, room, controls, className = "", ref }: Props) {
   const face = net.faces.find((f) => f.id === selected) ?? null;
   const page = (selected && design[selected]) || BLANK_FACE;
 
@@ -490,17 +492,19 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
   const shown: Design = selected
     ? {
         ...design,
-        [selected]: {
+        [selected]: tryOn({
           ...page,
           ...(photo && { photo }),
           // A text sticker being written in keeps its outline; only its words go to the field.
           elements: elements.flatMap((e) => (e.id !== editing ? [e] : e.kind === "label" ? [{ ...e, text: "" }] : [])),
-        },
+        }),
       }
     : design;
   const pageOf = (target: EventTarget) => (target as Element).closest?.("[data-face]")?.getAttribute("data-face") ?? null;
   /** Element handles keep one size on screen, whatever the zoom. */
   const handle = HANDLE_PX / cam.s;
+  /** The page with a colour being tried out, for the words in the field. */
+  const worn = tryOn(page);
   const editingEl = frame ? elements.find((e) => e.id === editing) : undefined;
   // A text sticker's words are written at the size they are fitted to, refitted with every letter.
   const writing: TextElement | null =
@@ -603,7 +607,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
       </svg>
 
       {/* The text being written: plain HTML at screen size over the page, so the caret is a normal hairline at any zoom. */}
-      {writing && frame && <TextField el={writing} value={editingEl?.kind === "label" ? editingEl.text : undefined} ink={writing.color ?? (page.image ? "#FFFFFF" : inkOn(page.fill))} frame={frame} onText={(text) => rewrite(writing.id, text, `write:${writing.id}`)} onDone={finishEditing} />}
+      {writing && frame && <TextField el={writing} value={editingEl?.kind === "label" ? editingEl.text : undefined} ink={worn.elements.find((e) => e.id === writing.id)?.color ?? (page.image ? "#FFFFFF" : inkOn(worn.fill))} frame={frame} onText={(text) => rewrite(writing.id, text, `write:${writing.id}`)} onDone={finishEditing} />}
 
       {controls &&
         createPortal(
