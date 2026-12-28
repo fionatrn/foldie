@@ -168,7 +168,7 @@ export const MILK_STICKERS = [
   },
   {
     id: "chocolate",
-    name: "Chocolate",
+    name: "Choco",
     paths: [BAR, SQUARES],
     solid: [0],
     piped: [1],

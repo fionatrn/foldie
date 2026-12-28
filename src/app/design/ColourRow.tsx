@@ -34,6 +34,7 @@ export function ColourRow({
   swatches,
   value,
   onPick,
+  onTry,
   onMix,
   onEdit,
   nameOf = (s) => s.name,
@@ -44,6 +45,8 @@ export function ColourRow({
   /** The colour in use, if any. */
   value?: string;
   onPick: (hex: string) => void;
+  /** A colour being mixed, to show where it would be picked for; null puts the picked one back. */
+  onTry: (hex: string | null) => void;
   /** Keeps a newly mixed colour with the saved ones. */
   onMix: (hex: string) => void;
   /** Changes a saved colour where it is, or (null) deletes it. */
@@ -55,6 +58,8 @@ export function ColourRow({
   const [mixing, setMixing] = useState(false);
   /** The saved colour being changed. */
   const [editing, setEditing] = useState<string | null>(null);
+  /** What the saved colour is being changed to, shown on its own swatch. */
+  const [changed, setChanged] = useState<string | null>(null);
   const mixButton = useRef<HTMLButtonElement>(null);
   const penButton = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -99,7 +104,7 @@ export function ColourRow({
         {lead}
         {swatches.map((s) => {
           const on = value?.toLowerCase() === s.hex.toLowerCase();
-          const swatch = <SwatchButton key={s.id} swatch={s} name={nameOf(s)} on={on} onPick={() => onPick(s.hex)} />;
+          const swatch = <SwatchButton key={s.id} swatch={editing === s.hex && changed ? { ...s, hex: changed } : s} name={nameOf(s)} on={on} onPick={() => onPick(s.hex)} />;
           if (!(s.mine && on && onEdit)) return swatch;
           return (
             <span key={s.id} className="relative">
@@ -129,6 +134,7 @@ export function ColourRow({
           start={value ?? ""}
           trigger={mixButton}
           at={at}
+          onTry={onTry}
           onSave={(hex) => {
             onMix(hex);
             onPick(hex);
@@ -143,6 +149,10 @@ export function ColourRow({
           start={editing}
           trigger={penButton}
           at={at}
+          onTry={(hex) => {
+            setChanged(hex);
+            onTry(hex);
+          }}
           onSave={(hex) => {
             onEdit(editing, hex);
             onPick(hex);

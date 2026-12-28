@@ -55,6 +55,7 @@ import { defaultName } from "@/lib/designs";
 import { NAME_MAX } from "@/lib/templates";
 import { ColourRow } from "./ColourRow";
 import { FoldStage } from "./FoldStage";
+import { PickName } from "./PickName";
 import { StartOverDialog } from "./StartOverDialog";
 import { TextBar } from "./TextBar";
 import { useDoubleClick } from "./useDoubleClick";
@@ -189,6 +190,15 @@ function withPasted(onPage: FaceDesign, face: Face, clip: Clip): [FaceDesign, st
   if (clip.kind === "photo") return [{ ...onPage, image: clip.image, photo: clip.photo }, PHOTO_ID];
   const el = pasteElement(clip.el, face, onPage.elements);
   return [{ ...onPage, elements: [...onPage.elements, el] }, el.id];
+}
+
+/** `el` in a new look, as far as its kind takes one. */
+function styled(el: FaceElement, patch: ElementStyle): FaceElement {
+  const only = <K extends keyof ElementStyle>(...keys: K[]) => Object.fromEntries(keys.filter((k) => k in patch).map((k) => [k, patch[k]]));
+  if (el.kind === "text") return { ...el, ...patch };
+  if (el.kind === "label") return { ...el, ...only("color", "font") };
+  if (el.kind === "shape") return { ...el, ...only("color", "filled", "fill", "outline", "line", "radius") };
+  return { ...el, ...only("color") };
 }
 
 /** A field has the keys: the shortcuts here leave them to it. */
@@ -334,6 +344,8 @@ export function DesignZone({ at }: { at: DesignAt }) {
   }, []);
   /** Which of the background's colours the swatches change: 0 the page's own, then its pattern's. */
   const [partPicked, setPart] = useState(0);
+  /** A colour being mixed for the background or the picked thing: shown in the design, not part of it until it is saved. */
+  const [tried, setTried] = useState<{ ground: string } | { style: ElementStyle } | null>(null);
   /** The look new text starts in: the font, ink, weight and alignment picked last. */
   const [look, setLook] = useState<TextLook>({});
   /** The text, sticker or photo last copied or cut here. */
@@ -522,14 +534,24 @@ export function DesignZone({ at }: { at: DesignAt }) {
   };
   const inUse = patternColours(current);
   const part = partPicked < inUse.length ? partPicked : 0;
+  /** The background with `hex` as the colour the swatches change. */
+  const withPart = (hex: string): Partial<FaceDesign> =>
+    part === 0 ? { fill: hex } : { inks: inUse.slice(1).map((_, i) => (i === part - 1 ? hex : (current.inks?.[i] ?? null))) };
   /** Changes the colour picked, on this page and for the next one its pattern is put on. */
   const colourPart = (hex: string) => {
     if (!selected) return;
-    const { pattern } = current;
-    const inks = part === 0 ? current.inks : inUse.slice(1).map((_, i) => (i === part - 1 ? hex : (current.inks?.[i] ?? null)));
-    const fill = part === 0 ? hex : current.fill;
-    setDesign({ ...design, [selected]: { ...current, fill, inks } }, undefined, pattern === "none" ? picks : { ...picks, [pattern]: { fill, inks } });
+    const next = { ...current, ...withPart(hex) };
+    const { pattern, fill, inks } = next;
+    setDesign({ ...design, [selected]: next }, undefined, pattern === "none" ? picks : { ...picks, [pattern]: { fill, inks } });
   };
+  /** The picked page with the colour being mixed on it. */
+  const tryOn = (page: FaceDesign): FaceDesign => {
+    if (!tried) return page;
+    if ("ground" in tried) return { ...page, ...withPart(tried.ground) };
+    return { ...page, elements: page.elements.map((e) => (e.id === active ? styled(e, tried.style) : e)) };
+  };
+  const shownPage = tryOn(current);
+  const shownInUse = patternColours(shownPage);
   /** A pattern brings its page colour too. */
   const pickPattern = (pattern: PatternId) => {
     if (pattern === current.pattern) return;
@@ -617,16 +639,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
   const styleElement = (patch: ElementStyle, group?: string) => {
     if (!activeEl) return;
     if (activeEl.kind === "text") setLook((l) => ({ ...l, ...(patch as TextLook) }));
-    const only = <K extends keyof ElementStyle>(...keys: K[]) => Object.fromEntries(keys.filter((k) => k in patch).map((k) => [k, patch[k]]));
-    const next =
-      activeEl.kind === "text"
-        ? { ...activeEl, ...patch }
-        : activeEl.kind === "label"
-          ? { ...activeEl, ...only("color", "font") }
-          : activeEl.kind === "shape"
-            ? { ...activeEl, ...only("color", "filled", "fill", "outline", "line", "radius") }
-            : { ...activeEl, ...only("color") };
-    update({ elements: current.elements.map((e) => (e.id === activeEl.id ? next : e)) }, group && `${group}:${activeEl.id}`);
+    update({ elements: current.elements.map((e) => (e.id === activeEl.id ? styled(e, patch) : e)) }, group && `${group}:${activeEl.id}`);
   };
   /** A copy of the picked text or sticker beside it, picked in its place. */
   const duplicateElement = () => {
@@ -788,6 +801,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
               ref={workspace}
               net={net}
               design={design}
+              tryOn={tryOn}
               selected={selected}
               onSelect={clickPage}
               onChange={(next, group) => selected && setDesign({ ...design, [selected]: next }, group)}
@@ -799,7 +813,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
             />
             <FoldStage
               net={net}
-              design={design}
+              design={selected && tried ? { ...design, [selected]: shownPage } : design}
               progress={progress}
               selected={selected}
               onSelect={clickPage}
@@ -823,6 +837,8 @@ export function DesignZone({ at }: { at: DesignAt }) {
                 onMix={saveColour}
                 onEdit={editColour}
                 onStyle={styleElement}
+                onTry={(style) => setTried(style && { style })}
+                tried={tried && "style" in tried ? tried.style : undefined}
                 onCopy={activeEl || photoPicked ? copyPicked : undefined}
                 onPaste={clip ? pasteClip : undefined}
                 onDuplicate={activeEl ? duplicateElement : undefined}
@@ -946,16 +962,16 @@ export function DesignZone({ at }: { at: DesignAt }) {
                                 i === part ? "border-dusk text-dusk" : "border-transparent hover:text-dusk"
                               }`}
                             >
-                              <span aria-hidden className="size-5 rounded-full border-[length:var(--line)] border-ink-soft/30" style={{ background: c.hex }} />
+                              <span aria-hidden className="size-5 rounded-full border-[length:var(--line)] border-ink-soft/30" style={{ background: shownInUse[i].hex }} />
                               {c.name}
                             </button>
                           ))}
                         </div>
                       )}
-                      <ColourRow label="Colours" swatches={swatches} value={inUse[part].hex} onPick={colourPart} onMix={saveColour} onEdit={editColour} />
+                      <ColourRow label="Colours" swatches={swatches} value={inUse[part].hex} onPick={colourPart} onTry={(hex) => setTried(hex ? { ground: hex } : null)} onMix={saveColour} onEdit={editColour} />
                     </div>
                     <span aria-hidden className="block border-t-[length:var(--line)] border-dashed border-ink-soft/40" />
-                      <div role="group" aria-label="Patterns" className="grid grid-cols-4 items-start gap-3 max-sm:-mx-4 max-sm:flex max-sm:overflow-x-auto max-sm:px-4 max-sm:pb-1 max-sm:[scrollbar-width:none] max-sm:gap-2 max-sm:[&>button]:w-[52px] max-sm:[&>button]:shrink-0 max-sm:[&>button>span]:text-[14px] max-sm:[&>button>span]:leading-[18px] max-sm:[&_svg]:rounded-[9px] sm:max-lg:grid-cols-7">
+                      <div role="group" aria-label="Patterns" className="grid grid-cols-4 items-start gap-3 max-sm:-mx-4 max-sm:flex max-sm:overflow-x-auto max-sm:px-4 max-sm:pb-1 max-sm:[scrollbar-width:none] max-sm:gap-2 max-sm:[&>button]:w-[52px] max-sm:[&>button]:shrink-0 max-sm:[&_svg]:rounded-[9px] sm:max-lg:grid-cols-7">
                         {OFFERED_PATTERNS.map((p) => (
                           <button
                             key={p}
@@ -970,9 +986,9 @@ export function DesignZone({ at }: { at: DesignAt }) {
                                 current.pattern === p ? "border-dusk" : p === "none" ? "border-ink-soft/30" : "border-transparent"
                               }`}
                             >
-                              <FaceArt face={SAMPLE_FACE} design={p === current.pattern ? { ...BLANK_FACE, fill: current.fill, pattern: p, inks: current.inks } : { ...BLANK_FACE, ...freshPattern(p, BLANK_FACE.fill, picks) }} clipId={`pat-${p}`} />
+                              <FaceArt face={SAMPLE_FACE} design={p === current.pattern ? { ...BLANK_FACE, fill: shownPage.fill, pattern: p, inks: shownPage.inks } : { ...BLANK_FACE, ...freshPattern(p, BLANK_FACE.fill, picks) }} clipId={`pat-${p}`} />
                             </svg>
-                            <span className="mt-1.5 block">{PATTERN_LABEL[p]}</span>
+                            <PickName>{PATTERN_LABEL[p]}</PickName>
                           </button>
                         ))}
                       </div>
@@ -1047,7 +1063,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
 
                 {/* Shapes go on the page one click each, outlined in the ink that suits it; the bar over the stage fills them. */}
                 {tool === "shapes" && (
-                  <div role="group" aria-label="Shapes" className="grid grid-cols-4 gap-3">
+                  <div role="group" aria-label="Shapes" className="grid grid-cols-4 items-start gap-3">
                     {SHAPES.map((s) => (
                       <button key={s.id} type="button" onClick={() => addShape(s.id)} className="group block min-w-0 text-center">
                         <svg
@@ -1057,7 +1073,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                         >
                           <ShapeArt el={{ shape: s.id, x: 0, y: 0, w: 24 / Math.max(1, s.aspect), h: (24 / Math.max(1, s.aspect)) * s.aspect, rotate: 0, line: 1.6 }} color="#3A3836" />
                         </svg>
-                        <span className="mt-1.5 block">{s.name}</span>
+                        <PickName>{s.name}</PickName>
                       </button>
                     ))}
                   </div>
@@ -1065,7 +1081,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
 
                 {/* Stickers go on the page one click each, in the ink that suits it; the bar over the stage sets another. */}
                 {tool === "stickers" && (
-                  <div role="group" aria-label="Stickers" className="grid grid-cols-4 gap-3">
+                  <div role="group" aria-label="Stickers" className="grid grid-cols-4 items-start gap-3">
                     {STICKERS.map((s) => (
                       <button key={s.id} type="button" onClick={() => addSticker(s.id)} className="group block min-w-0 text-center">
                         <svg
@@ -1075,7 +1091,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                         >
                           <StickerArt el={{ sticker: s.id, x: 0, y: 0, w: 28, h: 28 * (acrossPage(s.id) ?? 1), rotate: 0 }} color="#3A3836" />
                         </svg>
-                        <span className="mt-1.5 block">{s.name}</span>
+                        <PickName>{s.name}</PickName>
                       </button>
                     ))}
                   </div>
@@ -1083,7 +1099,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
 
                 {/* Labels to write in: one click puts it on the page, a double-click there writes in it. */}
                 {tool === "labels" && (
-                  <div role="group" aria-label="Text stickers" className="grid grid-cols-3 gap-3">
+                  <div role="group" aria-label="Text stickers" className="grid grid-cols-3 items-start gap-3">
                     {LABELS.map((l) => {
                       const w = 34;
                       const h = Math.min(30, w * Math.max(l.aspect, 0.5));
@@ -1096,7 +1112,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                           >
                             <LabelArt el={{ id: l.id, kind: "label", label: l.id, text: "", x: 0, y: 0, w, h, rotate: 0 }} color="#3A3836" />
                           </svg>
-                          <span className="mt-1.5 block">{l.name}</span>
+                          <PickName>{l.name}</PickName>
                         </button>
                       );
                     })}
