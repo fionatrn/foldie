@@ -21,18 +21,20 @@ export const PALETTE: Swatch[] = [
 /**
  * Fonts a text can be set in. `glyph` is the font's average glyph width in
  * ems, so the box around a text fits it without a layout pass.
+ * `drop` is how far (ems) the font's "Aa" sits above the middle of its line:
+ * the font list moves it down by that much, so every font looks centred.
  */
 export const FONTS = [
-  { id: "hand", name: "Hand", family: "var(--font-swanky), cursive", glyph: 0.5 },
-  { id: "sunny", name: "Sunny", family: "var(--font-sunshiney), cursive", glyph: 0.5 },
-  { id: "round", name: "Round", family: "var(--font-nunito), sans-serif", glyph: 0.55 },
-  { id: "modern", name: "Modern", family: "var(--font-montserrat), sans-serif", glyph: 0.58 },
-  { id: "serif", name: "Serif", family: "var(--font-playfair), serif", glyph: 0.52 },
-  { id: "typewriter", name: "Typewriter", family: "var(--font-typewriter), monospace", glyph: 0.6 },
-  { id: "mono", name: "Mono", family: "var(--font-space-mono), monospace", glyph: 0.62 },
-  { id: "chewy", name: "Chewy", family: "var(--font-chewy), cursive", glyph: 0.47 },
-  { id: "elegant", name: "Elegant", family: "var(--font-pinyon), cursive", glyph: 0.45 },
-  { id: "ballet", name: "Ballet", family: "var(--font-ballet), cursive", glyph: 0.47 },
+  { id: "hand", name: "Hand", family: "var(--font-swanky), cursive", glyph: 0.5, drop: 0.051 },
+  { id: "sunny", name: "Sunny", family: "var(--font-sunshiney), cursive", glyph: 0.5, drop: 0.011 },
+  { id: "round", name: "Round", family: "var(--font-nunito), sans-serif", glyph: 0.55, drop: 0.023 },
+  { id: "modern", name: "Modern", family: "var(--font-montserrat), sans-serif", glyph: 0.58, drop: -0.015 },
+  { id: "serif", name: "Serif", family: "var(--font-playfair), serif", glyph: 0.52, drop: -0.064 },
+  { id: "typewriter", name: "Typed", family: "var(--font-typewriter), monospace", glyph: 0.6, drop: 0.141 },
+  { id: "mono", name: "Mono", family: "var(--font-space-mono), monospace", glyph: 0.62, drop: -0.036 },
+  { id: "chewy", name: "Chewy", family: "var(--font-chewy), cursive", glyph: 0.47, drop: 0.014 },
+  { id: "elegant", name: "Elegant", family: "var(--font-pinyon), cursive", glyph: 0.45, drop: 0.096 },
+  { id: "ballet", name: "Ballet", family: "var(--font-ballet), cursive", glyph: 0.47, drop: 0.164 },
 ] as const;
 export type FontId = (typeof FONTS)[number]["id"];
 export const DEFAULT_FONT: FontId = "hand";
