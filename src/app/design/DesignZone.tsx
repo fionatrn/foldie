@@ -191,6 +191,15 @@ function withPasted(onPage: FaceDesign, face: Face, clip: Clip): [FaceDesign, st
   return [{ ...onPage, elements: [...onPage.elements, el] }, el.id];
 }
 
+/** `el` in a new look, as far as its kind takes one. */
+function styled(el: FaceElement, patch: ElementStyle): FaceElement {
+  const only = <K extends keyof ElementStyle>(...keys: K[]) => Object.fromEntries(keys.filter((k) => k in patch).map((k) => [k, patch[k]]));
+  if (el.kind === "text") return { ...el, ...patch };
+  if (el.kind === "label") return { ...el, ...only("color", "font") };
+  if (el.kind === "shape") return { ...el, ...only("color", "filled", "fill", "outline", "line", "radius") };
+  return { ...el, ...only("color") };
+}
+
 /** A field has the keys: the shortcuts here leave them to it. */
 function isTyping() {
   const a = document.activeElement;
@@ -334,6 +343,8 @@ export function DesignZone({ at }: { at: DesignAt }) {
   }, []);
   /** Which of the background's colours the swatches change: 0 the page's own, then its pattern's. */
   const [partPicked, setPart] = useState(0);
+  /** A colour being mixed for the background or the picked thing: shown in the design, not part of it until it is saved. */
+  const [tried, setTried] = useState<{ ground: string } | { style: ElementStyle } | null>(null);
   /** The look new text starts in: the font, ink, weight and alignment picked last. */
   const [look, setLook] = useState<TextLook>({});
   /** The text, sticker or photo last copied or cut here. */
@@ -522,10 +533,18 @@ export function DesignZone({ at }: { at: DesignAt }) {
   };
   const inUse = patternColours(current);
   const part = partPicked < inUse.length ? partPicked : 0;
-  const colourPart = (hex: string) => {
-    if (part === 0) return update({ fill: hex });
-    update({ inks: inUse.slice(1).map((_, i) => (i === part - 1 ? hex : (current.inks?.[i] ?? null))) });
+  /** The background with `hex` as the colour the swatches change. */
+  const withPart = (hex: string): Partial<FaceDesign> =>
+    part === 0 ? { fill: hex } : { inks: inUse.slice(1).map((_, i) => (i === part - 1 ? hex : (current.inks?.[i] ?? null))) };
+  const colourPart = (hex: string) => update(withPart(hex));
+  /** The picked page with the colour being mixed on it. */
+  const tryOn = (page: FaceDesign): FaceDesign => {
+    if (!tried) return page;
+    if ("ground" in tried) return { ...page, ...withPart(tried.ground) };
+    return { ...page, elements: page.elements.map((e) => (e.id === active ? styled(e, tried.style) : e)) };
   };
+  const shownPage = tryOn(current);
+  const shownInUse = patternColours(shownPage);
   /** A pattern with colours of its own brings its page colour too. */
   const pickPattern = (pattern: PatternId) => {
     if (pattern === current.pattern) return;
@@ -613,16 +632,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
   const styleElement = (patch: ElementStyle, group?: string) => {
     if (!activeEl) return;
     if (activeEl.kind === "text") setLook((l) => ({ ...l, ...(patch as TextLook) }));
-    const only = <K extends keyof ElementStyle>(...keys: K[]) => Object.fromEntries(keys.filter((k) => k in patch).map((k) => [k, patch[k]]));
-    const next =
-      activeEl.kind === "text"
-        ? { ...activeEl, ...patch }
-        : activeEl.kind === "label"
-          ? { ...activeEl, ...only("color", "font") }
-          : activeEl.kind === "shape"
-            ? { ...activeEl, ...only("color", "filled", "fill", "outline", "line", "radius") }
-            : { ...activeEl, ...only("color") };
-    update({ elements: current.elements.map((e) => (e.id === activeEl.id ? next : e)) }, group && `${group}:${activeEl.id}`);
+    update({ elements: current.elements.map((e) => (e.id === activeEl.id ? styled(e, patch) : e)) }, group && `${group}:${activeEl.id}`);
   };
   /** A copy of the picked text or sticker beside it, picked in its place. */
   const duplicateElement = () => {
@@ -784,6 +794,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
               ref={workspace}
               net={net}
               design={design}
+              tryOn={tryOn}
               selected={selected}
               onSelect={clickPage}
               onChange={(next, group) => selected && setDesign({ ...design, [selected]: next }, group)}
@@ -795,7 +806,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
             />
             <FoldStage
               net={net}
-              design={design}
+              design={selected && tried ? { ...design, [selected]: shownPage } : design}
               progress={progress}
               selected={selected}
               onSelect={clickPage}
@@ -819,6 +830,8 @@ export function DesignZone({ at }: { at: DesignAt }) {
                 onMix={saveColour}
                 onEdit={editColour}
                 onStyle={styleElement}
+                onTry={(style) => setTried(style && { style })}
+                tried={tried && "style" in tried ? tried.style : undefined}
                 onCopy={activeEl || photoPicked ? copyPicked : undefined}
                 onPaste={clip ? pasteClip : undefined}
                 onDuplicate={activeEl ? duplicateElement : undefined}
@@ -942,13 +955,13 @@ export function DesignZone({ at }: { at: DesignAt }) {
                                 i === part ? "border-dusk text-dusk" : "border-transparent hover:text-dusk"
                               }`}
                             >
-                              <span aria-hidden className="size-5 rounded-full border-[length:var(--line)] border-ink-soft/30" style={{ background: c.hex }} />
+                              <span aria-hidden className="size-5 rounded-full border-[length:var(--line)] border-ink-soft/30" style={{ background: shownInUse[i].hex }} />
                               {c.name}
                             </button>
                           ))}
                         </div>
                       )}
-                      <ColourRow label="Colours" swatches={swatches} value={inUse[part].hex} onPick={colourPart} onMix={saveColour} onEdit={editColour} />
+                      <ColourRow label="Colours" swatches={swatches} value={inUse[part].hex} onPick={colourPart} onTry={(hex) => setTried(hex ? { ground: hex } : null)} onMix={saveColour} onEdit={editColour} />
                     </div>
                     <span aria-hidden className="block border-t-[length:var(--line)] border-dashed border-ink-soft/40" />
                       <div role="group" aria-label="Patterns" className="grid grid-cols-4 items-start gap-3 max-sm:-mx-4 max-sm:flex max-sm:overflow-x-auto max-sm:px-4 max-sm:pb-1 max-sm:[scrollbar-width:none] max-sm:gap-2 max-sm:[&>button]:w-[52px] max-sm:[&>button]:shrink-0 max-sm:[&>button>span]:text-[14px] max-sm:[&>button>span]:leading-[18px] max-sm:[&_svg]:rounded-[9px] sm:max-lg:grid-cols-7">
@@ -966,7 +979,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                                 current.pattern === p ? "border-dusk" : p === "none" ? "border-ink-soft/30" : "border-transparent"
                               }`}
                             >
-                              <FaceArt face={SAMPLE_FACE} design={p === current.pattern ? { ...BLANK_FACE, fill: current.fill, pattern: p, inks: current.inks } : { ...BLANK_FACE, ...freshPattern(p, BLANK_FACE.fill) }} clipId={`pat-${p}`} />
+                              <FaceArt face={SAMPLE_FACE} design={p === current.pattern ? { ...BLANK_FACE, fill: shownPage.fill, pattern: p, inks: shownPage.inks } : { ...BLANK_FACE, ...freshPattern(p, BLANK_FACE.fill) }} clipId={`pat-${p}`} />
                             </svg>
                             <span className="mt-1.5 block">{PATTERN_LABEL[p]}</span>
                           </button>

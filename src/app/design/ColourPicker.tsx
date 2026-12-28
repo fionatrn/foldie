@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { deleteHover, outlinePill, panel, text } from "@/components/appStyles";
 import { isHex } from "@/lib/design";
 import { colourAt, nativeDropper } from "@/lib/eyedropper";
@@ -39,6 +39,7 @@ const clamp = (n: number) => Math.min(1, Math.max(0, n));
 export function ColourPicker({
   start,
   onSave,
+  onTry,
   onClose,
   onDelete,
   trigger,
@@ -48,6 +49,8 @@ export function ColourPicker({
   /** The button that opens the popup: pressing it is not a press outside. */
   trigger: RefObject<HTMLElement | null>;
   onSave: (hex: string) => void;
+  /** The colour as it is being mixed, to show where it would go; null once the popup is gone, saved or not. */
+  onTry: (hex: string | null) => void;
   onClose: () => void;
   /** Deletes the saved colour being changed. */
   onDelete?: () => void;
@@ -60,6 +63,17 @@ export function ColourPicker({
   const root = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLDivElement>(null);
 
+  // What is being mixed shows in the design at once; opening the popup alone changes nothing there.
+  const [startHex] = useState(hex);
+  const touched = useRef(false);
+  const tryOut = useEffectEvent(onTry);
+  useEffect(() => {
+    if (!touched.current && hex === startHex) return;
+    touched.current = true;
+    tryOut(hex);
+  }, [hex, startHex]);
+  useEffect(() => () => tryOut(null), []);
+
   // Close on Escape or a press outside; the trigger takes focus back (see DesignZone).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -68,10 +82,11 @@ export function ColourPicker({
       if (!root.current?.contains(t) && !trigger.current?.contains(t)) onClose();
     };
     document.addEventListener("keydown", onKey);
-    document.addEventListener("pointerdown", onDown);
+    // On the way down: a press on a text or sticker goes no further than the page.
+    document.addEventListener("pointerdown", onDown, true);
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("pointerdown", onDown, true);
     };
   }, [onClose, trigger]);
 

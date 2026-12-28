@@ -110,6 +110,8 @@ export function TextBar({
   onMix,
   onEdit,
   onStyle,
+  onTry,
+  tried,
   onCopy,
   onPaste,
   onDuplicate,
@@ -128,6 +130,10 @@ export function TextBar({
   onEdit?: (old: string, hex: string | null) => void;
   /** Sets the look; changes in the same `group` one after another (a slider slid) undo as one. */
   onStyle: (patch: ElementStyle, group?: string) => void;
+  /** Shows a look on the picked thing while its colour is being mixed; null takes it off again. */
+  onTry: (style: ElementStyle | null) => void;
+  /** The look being tried out, if any. */
+  tried?: ElementStyle;
   onCopy?: () => void;
   onPaste?: () => void;
   onDuplicate?: () => void;
@@ -234,11 +240,14 @@ export function TextBar({
     key: "ink" | "fill",
     name: string,
     list: string,
-    value: string | undefined,
-    onPick: (hex: string | undefined) => void,
+    field: "color" | "fill",
     nameOf: (s: Swatch) => string,
     auto: string,
-  ) => (
+  ) => {
+    const value = field === "color" ? el.color : el.kind === "shape" ? el.fill : undefined;
+    const shown = tried?.[field] ?? value;
+    const onPick = (hex: string | undefined) => pick({ [field]: hex });
+    return (
     <div className="relative">
       <button
         type="button"
@@ -250,8 +259,8 @@ export function TextBar({
         className={`${toggle(false)} ${open === key ? "bg-[#E7EDF3]" : ""}`}
       >
         <span
-          className={`block size-6 max-sm:size-5 rounded-full border-[length:var(--line)] border-ink-soft/30 ${value ? "" : AUTO_INK}`}
-          style={value ? { background: value } : undefined}
+          className={`block size-6 max-sm:size-5 rounded-full border-[length:var(--line)] border-ink-soft/30 ${shown ? "" : AUTO_INK}`}
+          style={shown ? { background: shown } : undefined}
         />
       </button>
       {open === key && (
@@ -261,6 +270,7 @@ export function TextBar({
             swatches={swatches}
             value={value}
             onPick={onPick}
+            onTry={(hex) => onTry(hex ? { [field]: hex } : null)}
             onMix={onMix}
             onEdit={onEdit}
             nameOf={nameOf}
@@ -280,7 +290,8 @@ export function TextBar({
         </div>
       )}
     </div>
-  );
+    );
+  };
 
   return (
     <div
@@ -361,7 +372,7 @@ export function TextBar({
             </Icon>
           </button>
           {el.filled &&
-            colour("fill", "Fill colour", "Fill colours", el.fill, (fill) => pick({ fill }), (s) => `${s.name} fill`, "Fill that suits the page")}
+            colour("fill", "Fill colour", "Fill colours", "fill", (s) => `${s.name} fill`, "Fill that suits the page")}
           <Divider />
           <button
             type="button"
@@ -381,7 +392,7 @@ export function TextBar({
           </button>
           {el.outline !== false && (
             <>
-              {colour("ink", "Outline colour", "Outline colours", el.color, (color) => pick({ color }), (s) => `${s.name} ink`, "Ink that suits the page")}
+              {colour("ink", "Outline colour", "Outline colours", "color", (s) => `${s.name} ink`, "Ink that suits the page")}
               <div className="relative">
                 <button
                   type="button"
@@ -429,7 +440,7 @@ export function TextBar({
           )}
         </>
       ) : (
-        colour("ink", `${what} colour`, `${what} colours`, el.color, (color) => pick({ color }), (s) => `${s.name} ink`, "Ink that suits the page")
+        colour("ink", `${what} colour`, `${what} colours`, "color", (s) => `${s.name} ink`, "Ink that suits the page")
       )}
 
       {isText && (

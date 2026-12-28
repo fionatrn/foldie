@@ -1584,6 +1584,112 @@ describe("design page: tool rows", () => {
     expect(localStorage.getItem("foldie:colours")).toBeNull();
   });
 
+  describe("a colour being mixed shows in the design at once", () => {
+    const mixer = () => screen.getByRole("dialog", { name: /a colour$/ });
+    /** Mix `to` in the open popup, without saving it. */
+    const mixTo = (to: string) => fireEvent.change(within(mixer()).getByRole("textbox", { name: "Hex code" }), { target: { value: to } });
+    const onLid = (fill: string) => page("Lid").querySelector(`polygon[fill="${fill}"]`);
+    const onShape = (fill: string) => document.querySelector(`[data-side="lid"] [fill="${fill}"]`);
+
+    it("on the page, flat and folded, until × takes it back", async () => {
+      const user = userEvent.setup();
+      renderOnLid();
+      await user.click(within(tools()).getByRole("button", { name: "Mix your own colour" }));
+      mixTo("#2E7D5B");
+      expect(onLid("#2E7D5B")).toBeInTheDocument();
+      expect(onShape("#2E7D5B")).toBeInTheDocument();
+
+      await user.click(within(mixer()).getByRole("button", { name: "Close" }));
+      expect(onLid("#2E7D5B")).not.toBeInTheDocument();
+      expect(onShape("#2E7D5B")).not.toBeInTheDocument();
+      expect(loadDesigns()).toEqual([]);
+    });
+
+    it("in one of a pattern's colours and its bubble, and × leaves all of them as they were", async () => {
+      const user = userEvent.setup();
+      renderOnLid();
+      await user.click(within(tools()).getByRole("button", { name: "Leopard" }));
+      const spots = within(tools()).getByRole("button", { name: "Spots" });
+      await user.click(spots);
+      const inks = () => [...new Set([...page("Lid").querySelectorAll("[data-pattern]")].map((p) => p.getAttribute("fill")))];
+      const before = inks();
+      const bubble = () => spots.querySelector("span")!.style.background;
+      const bubbleBefore = bubble();
+      await user.click(within(tools()).getByRole("button", { name: "Mix your own colour" }));
+      mixTo("#2E7D5B");
+      expect(inks()).toEqual([before[0], "#2E7D5B"]);
+      expect(bubble()).toBe("rgb(46, 125, 91)");
+
+      await user.click(within(mixer()).getByRole("button", { name: "Close" }));
+      expect(inks()).toEqual(before);
+      expect(bubble()).toBe(bubbleBefore);
+    });
+
+    it("on the saved colour's own swatch, and Escape takes it back", async () => {
+      localStorage.setItem("foldie:colours", JSON.stringify(["#112233"]));
+      const user = userEvent.setup();
+      renderOnLid();
+      const swatch = () => within(tools()).getByRole("button", { name: "#112233" });
+      await user.click(swatch());
+      await user.click(within(tools()).getByRole("button", { name: "Change #112233" }));
+      mixTo("#2E7D5B");
+      expect(onLid("#2E7D5B")).toBeInTheDocument();
+      expect(swatch().style.background).toBe("rgb(46, 125, 91)");
+
+      await user.keyboard("{Escape}");
+      expect(onLid("#112233")).toBeInTheDocument();
+      expect(swatch().style.background).toBe("rgb(17, 34, 51)");
+    });
+
+    it("once saved, is one step to undo", async () => {
+      const user = userEvent.setup();
+      renderOnLid();
+      await user.click(within(tools()).getByRole("button", { name: "Blush" }));
+      const blush = page("Lid").querySelector("[data-ground]")!.getAttribute("fill")!;
+      await user.click(within(tools()).getByRole("button", { name: "Mix your own colour" }));
+      mixTo("#C0FFEE");
+      mixTo("#2E7D5B");
+      await user.click(within(mixer()).getByRole("button", { name: "Save colour" }));
+      expect(onLid("#2E7D5B")).toBeInTheDocument();
+      await user.keyboard("{Control>}z{/Control}");
+      expect(onLid(blush)).toBeInTheDocument();
+    });
+
+    it("on the picked text and the bar's bubble, and dragging the text off does not keep it", async () => {
+      const user = userEvent.setup();
+      renderOnLid();
+      await addText(user);
+      const inks = await openList(user, "Text colour", "Text colours");
+      const before = drawnText("your text").getAttribute("fill");
+      await user.click(within(inks).getByRole("button", { name: "Mix your own colour" }));
+      mixTo("#2E7D5B");
+      expect(drawnText("your text")).toHaveAttribute("fill", "#2E7D5B");
+      expect(within(textBar()).getByRole("button", { name: "Text colour" }).querySelector("span")!.style.background).toBe("rgb(46, 125, 91)");
+
+      drag(within(surface()).getByRole("button", { name: "Text: your text" }), [0, 0], [10, 10]);
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(drawnText("your text")).toHaveAttribute("fill", before);
+      expect(JSON.stringify(localStorage)).not.toContain("2E7D5B");
+    });
+
+    it("on a text while it is being written, and writing on does not keep it", async () => {
+      const user = userEvent.setup();
+      renderOnLid();
+      await addText(user);
+      const before = drawnText("your text").getAttribute("fill");
+      await user.dblClick(within(surface()).getByRole("button", { name: "Text: your text" }));
+      const field = () => screen.getByRole("textbox", { name: "Edit text" });
+      const inks = await openList(user, "Text colour", "Text colours");
+      await user.click(within(inks).getByRole("button", { name: "Mix your own colour" }));
+      mixTo("#2E7D5B");
+      expect(field().style.color).toBe("rgb(46, 125, 91)");
+      fireEvent.change(field(), { target: { value: "for you" } });
+      expect(JSON.stringify(localStorage)).not.toContain("2E7D5B");
+      await user.click(within(mixer()).getByRole("button", { name: "Close" }));
+      expect(drawnText("for you")).toHaveAttribute("fill", before);
+    });
+  });
+
   it("starts the photo row with the Add photo card, then shows photos as cards to put on a page", async () => {
     const user = userEvent.setup();
     renderOnLid(kept({ front: { fill: "#FFFFFF", pattern: "none", image: "data:image/png;base64,AAAA", elements: [] } }));
