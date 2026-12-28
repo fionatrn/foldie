@@ -38,6 +38,28 @@ const placeOnScreen = () => {
   });
 };
 
+describe("a key pressed with a part of the net focused on the finish screen", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem(CUSTOM_NET_KEY, JSON.stringify(cubeCustomNet()));
+  });
+
+  it("draws no focus frame around any part, on the net's scale it would be huge", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<FinishTemplate />);
+    await user.click(page(2));
+    await user.click(screen.getByRole("button", { name: "Add window" }));
+    await user.click(page(3));
+    await user.click(screen.getByRole("button", { name: "Add line" }));
+    const parts = [...container.querySelectorAll<SVGElement>('svg [tabindex="0"]')];
+    // Pages, edges, the window and the line.
+    for (const name of [/^Page 2$/, /^Page \d, edge/, /^Window on page/, /^Slit on page/])
+      expect(parts.some((x) => name.test(x.getAttribute("aria-label") ?? ""))).toBe(true);
+    // Set on the part itself: the site's :focus-visible frame wins over a class.
+    for (const x of parts) expect(x.style.outline, x.getAttribute("aria-label")!).toBe("none");
+  });
+});
+
 describe("windows on the finish screen", () => {
   beforeEach(() => {
     localStorage.clear();
