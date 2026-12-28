@@ -101,6 +101,19 @@ async function openList(user: User, button: string, list: string) {
   return within(textBar()).getByRole("group", { name: list });
 }
 
+describe("design page: a key pressed with a page picked and nothing on it", () => {
+  it("draws no focus frame around the page, on the net's scale it would be huge", async () => {
+    const user = userEvent.setup();
+    render(<DesignZone at={NEW_CUBE} />);
+    await user.click(page("Lid"));
+    await user.keyboard("{Delete}");
+    expect(page("Lid")).toHaveFocus();
+    expect(page("Lid")).toHaveAttribute("aria-pressed", "true");
+    // Set on the page itself: the site's :focus-visible frame wins over a class.
+    expect(page("Lid").style.outline).toBe("none");
+  });
+});
+
 describe("design page: a double-click picks a page as one click does", () => {
   /** A press and click on `target` at one place on screen (px). */
   const clickAt = (target: Element, x = 300, y = 300) => {

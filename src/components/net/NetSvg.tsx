@@ -146,7 +146,10 @@ export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSe
               onSelect(face.id);
             },
           })}
-          className={onSelect ? "cursor-pointer outline-none [&:focus-visible>.face-hover]:opacity-100 [&:hover>.face-hover]:opacity-100" : undefined}
+          // A focused page shows by its tint, and the picked one by the veil on the others. The site's own focus frame
+          // would be drawn on the net's scale, huge when zoomed in; it wins over a class, so it is switched off here.
+          style={onSelect && { outline: "none" }}
+          className={onSelect ? "cursor-pointer [&:focus-visible:not([aria-pressed=true])>.face-hover]:opacity-100 [&:hover>.face-hover]:opacity-100" : undefined}
         >
           <FaceArt
             face={face}

@@ -37,6 +37,8 @@ const ADD_FILL = "#E7EDF3";
 /** What a click takes away: pink. */
 const DEL = "#D0607F";
 const DEL_FILL = "#FBE9EC";
+/** Each part shows its own focus. The site's focus frame would be drawn on the net's scale, huge when zoomed in; it wins over a class. */
+const NO_FRAME = { outline: "none" };
 
 const BIN = <path d="M4.5 6.5h13M9 6.5V4.5h4v2M6.5 6.5l.8 11h7.4l.8-11" />;
 const SWAP = <path d="M4.5 8.5h12l-3-3M17.5 13.5h-12l3 3" />;
@@ -186,7 +188,8 @@ function Finish({ net }: { net: CustomNet }) {
     role: "button",
     tabIndex: 0,
     "aria-label": label,
-    className: "cursor-pointer outline-none",
+    className: "cursor-pointer",
+    style: NO_FRAME,
     onPointerEnter: () => setHover(k),
     onPointerLeave: () => setHover((h) => (h === k ? null : h)),
     onFocus: () => setHover(k),
@@ -530,7 +533,8 @@ function Finish({ net }: { net: CustomNet }) {
                     aria-label={`Page ${i + 1}`}
                     aria-pressed={on}
                     tabIndex={0}
-                    className="cursor-pointer outline-none"
+                    className="cursor-pointer [&:focus-visible>polygon]:fill-[#E7EDF3]"
+                    style={NO_FRAME}
                     onPointerDown={choose}
                     onKeyDown={(e) => {
                       if (e.key !== "Enter" && e.key !== " ") return;
@@ -560,7 +564,8 @@ function Finish({ net }: { net: CustomNet }) {
                   fill="#F8F4EF"
                   stroke={INK}
                   strokeLinejoin="round"
-                  className="cursor-move outline-none"
+                  className="cursor-move"
+                  style={NO_FRAME}
                   onPointerDown={(e) => startDrag(e, w, "move")}
                   onFocus={() => pick(w)}
                   {...line}
@@ -586,7 +591,7 @@ function Finish({ net }: { net: CustomNet }) {
                       stroke={INK}
                       strokeDasharray={style.screen ?? undefined}
                       strokeLinecap="round"
-                      className="outline-none"
+                      style={NO_FRAME}
                       {...line}
                     />
                   </g>
