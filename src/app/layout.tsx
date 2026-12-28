@@ -14,9 +14,14 @@ const typewriter = Special_Elite({ weight: "400", subsets: ["latin"], variable: 
 const pacifico = Pacifico({ weight: "400", subsets: ["latin"], variable: "--font-pacifico" });
 
 export const metadata: Metadata = {
+  // Apps that preview a shared link need the picture's full address (opengraph-image.jpg beside this file).
+  metadataBase: new URL("https://foldie.fiona-tran.com"),
   title: { default: "foldie · print, fold, gift", template: "%s · foldie" },
   description:
     "Design printable folding templates: pick a cube, box or little house, decorate every face, print it true to scale, then cut, fold and glue.",
+  // Title and description of the card come from the page itself.
+  openGraph: { siteName: "foldie", type: "website", locale: "en_US" },
+  twitter: { card: "summary_large_image" },
 };
 
 /**
