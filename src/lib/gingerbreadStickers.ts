@@ -10,46 +10,24 @@ const cubic = (a: Pt, b: Pt, c: Pt, d: Pt, t: number): Pt => {
   return [0, 1].map((i) => u * u * u * a[i] + 3 * u * u * t * b[i] + 3 * u * t * t * c[i] + t * t * t * d[i]) as Pt;
 };
 
-/** The gingerbread man's right side, from the top of his head to between his feet: curves, three points at a time. */
-const MAN: Pt[] = [
-  [16, 1.2],
-  [20.2, 1.2], [23, 4], [23, 7.6],
-  [23, 9.6], [22.2, 11], [21, 12],
-  [23, 12.2], [25, 11.4], [27, 11.1],
-  [29.4, 10.8], [31, 12.4], [30.9, 14.4],
-  [30.8, 16.5], [29.2, 17.6], [27, 17.7],
-  [24.8, 17.8], [22.8, 18.2], [22, 18.8],
-  [21.6, 20.6], [23, 22.6], [24.3, 24.5],
-  [25.9, 27], [25.4, 29.4], [23.5, 30.4],
-  [21.4, 31.3], [19.5, 30.4], [18.5, 28.4],
-  [17.8, 26.9], [17, 25.8], [16, 25.8],
-];
-
-/** The gingerbread man's outline, brought in by `by`. */
-function man(by: number) {
-  const half: Pt[] = [];
-  for (let i = 0; i + 3 < MAN.length; i += 3) for (let k = 0; k < 6; k++) half.push(cubic(MAN[i], MAN[i + 1], MAN[i + 2], MAN[i + 3], k / 6));
-  const ring = [...half, MAN[MAN.length - 1], ...half.slice(1).reverse().map(([x, y]): Pt => [32 - x, y])];
-  return poly(
-    ring.map(([x, y], i): Pt => {
-      const [p, q] = [ring[(i + ring.length - 1) % ring.length], ring[(i + 1) % ring.length]];
-      const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
-      return [x - ((q[1] - p[1]) / len) * by, y + ((q[0] - p[0]) / len) * by];
-    }),
-  );
-}
+/** The gingerbread man, cut out by hand: one short arm up, one down, no two limbs alike. */
+const MAN =
+  "M16.4 1.6C20.6 1.5 23.6 4.4 23.4 8.2C23.3 10.4 22.3 12 20.8 13C22.4 13.8 24.2 14 25.8 14.2C28.2 14.5 29.3 16.3 28.8 18C28.3 19.8 26.4 20.4 24.4 19.9" +
+  "C23.4 19.7 22.6 19.6 21.9 19.7C21.9 21.4 22.6 23.2 23.6 24.9C25 27.3 24.4 29.6 22.4 30.4C20.3 31 18.4 30 17.6 28C17.2 27 16.7 26.2 15.9 26.2" +
+  "C15 26.3 14.7 27.2 14.2 28.2C13.2 30.3 11.2 30.9 9.4 29.8C7.5 28.6 7.5 26.3 8.8 24.2C9.8 22.6 10.3 21 10.3 19.2C9.4 19 8.2 18.9 7 18.6" +
+  "C4.6 18.1 3.2 16.3 3.8 14.3C4.4 12.3 6.5 11.6 8.5 12.3C9.7 12.7 10.8 13 11.8 12.9C10 11.9 8.9 10.2 8.9 8C9 4.3 12.2 1.7 16.4 1.6Z";
 
 const num = (v: number) => String(Math.round(v * 100) / 100);
 /** An open line through points. */
 const line = (pts: Pt[]) => pts.map(([x, y], i) => `${i ? "L" : "M"}${num(x)} ${num(y)}`).join("");
 
-/** A wave of icing across a limb, from a to b. */
-function cuff(a: Pt, b: Pt) {
+/** A wave of icing across a limb, from a to b, in `waves` waves `high` tall. */
+function cuff(a: Pt, b: Pt, waves: number, high: number) {
   const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
   const len = Math.hypot(dx, dy);
   return line(
     Array.from({ length: 17 }, (_, i): Pt => {
-      const off = 0.7 * Math.sin((i / 16) * 4 * Math.PI);
+      const off = high * Math.sin((i / 16) * waves * 2 * Math.PI);
       return [a[0] + (dx * i) / 16 - (dy / len) * off, a[1] + (dy * i) / 16 + (dx / len) * off];
     }),
   );
@@ -147,13 +125,14 @@ const SPIRAL = line(
   }),
 );
 
-/** Icing piped in loops, one after another. */
-const LOOPS = line(
-  Array.from({ length: 145 }, (_, i): Pt => {
-    const t = (i / 144) * 18 * Math.PI;
-    return [2.4 + (27.2 * i) / 144 - 1.35 * Math.sin(t), 16 + 12.5 * Math.cos(t)];
-  }),
-);
+/** Beads of icing round an arch, to go about a door: big and small by turns. */
+const BEADS = (() => {
+  const [half, spring, top] = [10, 13, 2.6];
+  const side = [28.4, 24.6, 20.8, 17];
+  const over = Array.from({ length: 9 }, (_, i) => Math.PI - (i / 8) * Math.PI).map((t): Pt => [16 + half * Math.cos(t), spring - (spring - top) * Math.sin(t)]);
+  const at: Pt[] = [...side.map((y): Pt => [16 - half, y]), ...over, ...[...side].reverse().map((y): Pt => [16 + half, y])];
+  return at.map(([x, y], i) => (i % 2 ? oval(x, y, 0.75, 0.75) : oval(x, y, 1.2, 1.2))).join("");
+})();
 
 /** An arched opening: straight sides from the foot up to `spring`, a round top above it. */
 function arch(x0: number, x1: number, top: number, spring: number, foot: number) {
@@ -170,10 +149,10 @@ export const GINGERBREAD_STICKERS = [
     name: "Ginger man",
     paths: [
       // The man in the ink; his face, cuffs, buttons and edge piped on in icing.
-      man(0),
-      oval(13.2, 6.9, 0.9, 1.1) + oval(18.8, 6.9, 0.9, 1.1) + oval(16, 16, 1.1, 1.1) + oval(16, 20, 1.1, 1.1),
-      "M12.6 9.6C13.8 11.6 18.2 11.6 19.4 9.6" + cuff([26, 11.6], [26.4, 17.4]) + cuff([6, 11.6], [5.6, 17.4]) + cuff([18.6, 27.6], [24.6, 25.4]) + cuff([7.4, 25.4], [13.4, 27.6]),
-      man(0),
+      MAN,
+      oval(13.4, 7.3, 0.9, 1.1) + oval(18.9, 6.7, 0.95, 1.05) + oval(16.3, 16.4, 1.15, 1.05) + oval(15.9, 20.6, 1, 1.1),
+      "M14.9 10.1C15.1 12.1 18 11.6 17.7 9.4" + cuff([26.4, 14.4], [25.4, 20], 1.5, 0.7) + cuff([6.9, 12], [6, 18.3], 2, 0.6) + cuff([17.8, 28], [24.2, 25.9], 2, 0.75) + cuff([8.3, 25.2], [14.3, 28.1], 1.5, 0.65),
+      MAN,
     ],
     solid: [0],
     paper: [1],
@@ -270,10 +249,29 @@ export const GINGERBREAD_STICKERS = [
     solid: [0],
   },
   {
-    // Runs along a wall, a row of loops.
-    id: "piping",
-    name: "Piping",
-    paths: [LOOPS],
-    across: 0.13,
+    // Two curls of icing either side of a drop, the one a little fuller than the other.
+    id: "curls",
+    name: "Curls",
+    paths: [
+      "M14.2 22.4C10.6 25 4.9 23.4 4.5 18.6C4.2 14.4 7.8 11.8 10.6 13.8C12.8 15.4 11.7 18.7 9.4 18.4C7.9 18.2 7.7 16.6 8.7 16" +
+        "M17.8 22.4C21.2 24.7 26.6 23.7 27.3 19C27.9 15 24.8 12.2 21.8 13.8C19.4 15.1 20 18.4 22.3 18.5C23.9 18.5 24.3 16.9 23.4 16.2",
+      drop([16, 21.6], -91, 11, 3) + oval(16, 25.4, 1.4, 1.4) + oval(3.6, 12, 1.1, 1.1) + oval(28.5, 12.4, 1.1, 1.1),
+    ],
+    solid: [1],
+  },
+  {
+    id: "heart-spray",
+    name: "Spray",
+    paths: [
+      "M16 21.8C13 19.6 9.9 17.2 9.9 13.8C9.9 11.7 11.4 10.2 13.2 10.2C14.5 10.2 15.5 11 16.1 12.2C16.7 11 17.7 10.1 19 10.2C20.9 10.3 22.2 11.8 22.1 13.9C21.9 17.3 18.9 19.7 16 21.8Z",
+      drop([22.6, 18.6], -30, 8.4, 2.6) + drop([22, 20.6], 8, 7.4, 2.4) + drop([9.4, 18.6], 208, 8.2, 2.6) + drop([10, 20.6], 173, 7.6, 2.4) + oval(16, 25.4, 1.2, 1.2) + oval(12.6, 24.4, 0.9, 0.9) + oval(19.4, 24.4, 0.9, 0.9),
+    ],
+    solid: [0, 1],
+  },
+  {
+    id: "beads",
+    name: "Beads",
+    paths: [BEADS],
+    solid: [0],
   },
 ] as const;

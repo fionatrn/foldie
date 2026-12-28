@@ -32,7 +32,7 @@ describe("a sticker put on a page", () => {
   const face: Face = { id: "wall", name: "Wall", points: [[0, 0], [60, 0], [60, 40], [0, 40]] };
 
   it("runs from edge to edge where it is drawn for that, low as a band", () => {
-    for (const id of ["icing", "roof-icing", "candy-stripe", "piping"] as const) {
+    for (const id of ["icing", "roof-icing", "candy-stripe"] as const) {
       const el = stickerOn(face, id);
       expect(el.w, id).toBe(60);
       expect(el.h, id).toBeLessThan(40);
@@ -48,7 +48,7 @@ describe("a sticker put on a page", () => {
 
 describe("a sticker drawn to run across a page", () => {
   it("has as fine a line as a square one as wide, though it is low", () => {
-    expect(lineOf({ sticker: "piping", w: 30, h: 4 })).toBe(stickerLine(30, 30));
+    expect(lineOf({ sticker: "icing", w: 30, h: 4 })).toBe(stickerLine(30, 30));
     expect(lineOf({ sticker: "star", w: 30, h: 4 })).toBe(stickerLine(30, 4));
   });
 });
@@ -66,7 +66,7 @@ describe("the stickers", () => {
 
   it("include drawings for a gingerbread house: its man, sweets, icing, a window and a door", () => {
     const ids = STICKERS.map((s) => s.id as string);
-    for (const id of ["gingerbread", "candy-cane", "peppermint", "snowflake", "icing", "roof-icing", "candy-stripe", "sweet-window", "sweet-door", "lollipop", "holly", "flourish", "piping"]) expect(ids).toContain(id);
+    for (const id of ["gingerbread", "candy-cane", "peppermint", "snowflake", "icing", "roof-icing", "candy-stripe", "sweet-window", "sweet-door", "lollipop", "holly", "flourish", "curls", "heart-spray", "beads"]) expect(ids).toContain(id);
   });
 
   it("are each drawn within the 32 grid, their lines a little in from its edge so they are not cut off", () => {

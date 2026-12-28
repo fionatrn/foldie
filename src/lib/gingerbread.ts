@@ -46,24 +46,27 @@ export function gingerbreadDesign(w: number, d: number, h: number, g: number): D
       snow(d, h / 2),
       sticker("sweet-window", -d * 0.26, 2.5, 15, 18, BAKED),
       sticker("sweet-window", d * 0.26, 2.5, 15, 18, BAKED),
-      sticker("peppermint", 0, -1, 7, 7, BLUSH),
-      sticker("flourish", 0, 9, 9, 9, ICING),
+      sticker("heart-spray", 0, -2.5, 11, 11, ICING),
+      sticker("peppermint", 0, 5, 6, 6, BLUSH),
+      sticker("flourish", 0, 11.5, 8, 8, ICING),
     ]);
   const slope = Math.hypot(w / 2, g);
   const roof = () => page(BAKED, [sticker("icing", 0, -slope / 2 + 4, d, 8, ICING)], "lattice");
 
   return {
-    floor: page(GINGER, [text("baked with love", 0, 6), sticker("snowflake", 0, -11, 9, 9, ICING), sticker("flourish", 0, 11, 9, 9, ICING)]),
+    floor: page(GINGER, [text("baked with love", 0, 6), sticker("snowflake", 0, -12, 9, 9, ICING), sticker("curls", 0, 12, 16, 16, ICING)]),
     front: gable([
-      heart(0, eaves - 5, 6.5),
-      text("home sweet home", eaves + 4.6, 4.6),
-      sticker("piping", 0, eaves + 11, 30, 3.9, ICING),
-      sticker("sweet-door", 0, foot - 12.5, 20, 25, BLUSH),
-      ...[-1, 1].map((side) => sticker("lollipop", side * 15.5, foot - 11, 16, 18, BAKED)),
+      heart(0, eaves - 9.5, 5),
+      sticker("curls", 0, eaves - 2, 16, 16, ICING),
+      text("home sweet home", eaves + 7.6, 4.4),
+      sticker("beads", 0, foot - 12.5, 25, 25, CHERRY),
+      sticker("sweet-door", 0, foot - 10, 17, 20, BLUSH),
+      ...[-1, 1].map((side) => sticker("lollipop", side * 16, foot - 10.5, 15, 17, BAKED)),
     ]),
     back: gable([
-      sticker("holly", 0, eaves - 3.5, 14, 14, BAKED),
-      sticker("gingerbread", 0, eaves + 19, 26, 29, BAKED),
+      sticker("holly", 0, eaves - 6.5, 12, 12, BAKED),
+      ...[-1, 1].map((side) => sticker("flourish", side * 15.5, eaves + 9, 9, 9, ICING, side * 14)),
+      sticker("gingerbread", 0, eaves + 19, 27, 30, BAKED),
       ...[-1, 1].map((side) => sticker("candy-cane", side * 17, foot - 12, 13, 17, BLUSH)),
     ]),
     left: wall(),

@@ -199,7 +199,7 @@ describe("the example designs", () => {
     for (const gable of ["front", "back"]) expect(on(gable), gable).toEqual(expect.arrayContaining(["roof-icing", "candy-stripe", "icing"]));
     for (const wall of ["left", "right"]) expect(on(wall), wall).toEqual(expect.arrayContaining(["icing", "sweet-window", "flourish"]));
     for (const roof of ["roof-left", "roof-right"]) expect(house[roof].pattern, roof).toBe("lattice");
-    expect(on("front")).toEqual(expect.arrayContaining(["sweet-door", "lollipop"]));
+    expect(on("front")).toEqual(expect.arrayContaining(["sweet-door", "lollipop", "curls", "beads"]));
     expect(on("back")).toContain("gingerbread");
   });
 
