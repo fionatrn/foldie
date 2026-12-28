@@ -2,6 +2,7 @@ import { AWNING_STRIPE, labelOn, normalizeDesign, stickerOn, textOn, type Design
 import type { LabelId } from "./labels";
 import heartBox from "./examples/heart-box.json";
 import { PHOTO_BOOTH, photoBoothDesign } from "./photobooth";
+import { ATM, atmDesign } from "./atm";
 import { TICKET_DISPENSER, ticketDispenserDesign } from "./tickets";
 import { apply, artFrame, autoTabs, classifyEdges, foldTransforms, seamEdges, type Face, type FlapKind, type Mat, type NetTemplate, type Tab, type Vec2, type Vec3 } from "./net";
 import { withClosures, type Closure } from "./boxes";
@@ -322,6 +323,7 @@ function prism(len: number, a: number): NetTemplate {
 /** The templates on the shelf: the cube first, then the newest first. */
 export const TEMPLATES: NetTemplate[] = [
   box("cube", "Cube", "Six equal squares. The classic photo cube.", 50, 50, 50),
+  ATM,
   TICKET_DISPENSER,
   PHOTO_BOOTH,
   shopBox(7 * AWNING_STRIPE, 34, 80),
@@ -544,6 +546,7 @@ export const EXAMPLE_DESIGNS: Record<string, Design> = {
   // Fiona's own design, made in the design zone and kept as it was drawn.
   "heart-box": normalizeDesign(heartBox, getTemplate("heart-box")?.faces ?? []),
   [PHOTO_BOOTH.slug]: photoBoothDesign(),
+  [ATM.slug]: atmDesign(),
   [TICKET_DISPENSER.slug]: ticketDispenserDesign(),
 };
 
