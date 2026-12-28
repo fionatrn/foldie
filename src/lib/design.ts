@@ -30,15 +30,18 @@ export const FONTS = [
   { id: "serif", name: "Serif", family: "var(--font-playfair), serif", glyph: 0.52 },
   { id: "typewriter", name: "Typewriter", family: "var(--font-typewriter), monospace", glyph: 0.6 },
   { id: "mono", name: "Mono", family: "var(--font-space-mono), monospace", glyph: 0.62 },
-  { id: "script", name: "Script", family: "var(--font-pacifico), cursive", glyph: 0.62 },
+  { id: "chewy", name: "Chewy", family: "var(--font-chewy), cursive", glyph: 0.47 },
   { id: "elegant", name: "Elegant", family: "var(--font-pinyon), cursive", glyph: 0.45 },
   { id: "ballet", name: "Ballet", family: "var(--font-ballet), cursive", glyph: 0.47 },
 ] as const;
 export type FontId = (typeof FONTS)[number]["id"];
 export const DEFAULT_FONT: FontId = "hand";
 
+/** Fonts no longer offered, and the one that took their place: designs kept with them still name them. */
+const REPLACED: Record<string, FontId> = { script: "chewy" };
+
 /** The font a text is set in; unknown or missing ids read as the default. */
-export const fontOf = (el: { font?: string }) => FONTS.find((f) => f.id === el.font) ?? FONTS[0];
+export const fontOf = ({ font = DEFAULT_FONT }: { font?: string }) => FONTS.find((f) => f.id === (REPLACED[font] ?? font)) ?? FONTS[0];
 
 export const PATTERNS = ["none", "dots", "stars", "stripes", "checks", "ribbon", "ribbon-cross", "leaves", "hearts", "awning", "lattice", "fawn", "zebra", "tiger", "arcs", "leopard", "little-stars", "bands", "piped", "fade"] as const;
 /** How wide (mm) each of an awning's stripes is: a shop box's awning has one scallop to a stripe. */

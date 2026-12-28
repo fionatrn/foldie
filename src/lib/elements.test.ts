@@ -209,6 +209,7 @@ describe("textBox", () => {
     ["modern", 78.8],
     ["serif", 70.3],
     ["mono", 85.7],
+    ["chewy", 62.7],
     ["elegant", 61.1],
     ["ballet", 63.7],
   ] as const)("fits the words set in %s, without much room left over", (font, width) => {
