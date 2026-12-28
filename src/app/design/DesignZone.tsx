@@ -53,6 +53,7 @@ import { ColourRow } from "./ColourRow";
 import { FoldStage } from "./FoldStage";
 import { StartOverDialog } from "./StartOverDialog";
 import { TextBar } from "./TextBar";
+import { useDoubleClick } from "./useDoubleClick";
 import { Workspace, type WorkspaceHandle } from "./Workspace";
 import { cssBox } from "@/lib/zoom";
 
@@ -330,6 +331,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
   const foldGlide = useRef<number | null>(null);
   /** Where the visible view puts its zoom and turn buttons. */
   const [controls, setControls] = useState<HTMLDivElement | null>(null);
+  const { guard, settle, pressedOn } = useDoubleClick();
   const flat = progress === 0;
 
   const foldTo = (to: number) => {
@@ -486,6 +488,15 @@ export function DesignZone({ at }: { at: DesignAt }) {
     // Closing the "Select a page" bar holds until the next time no page is picked.
     setNoticeClosed(false);
   };
+  /** A page clicked on the net or the shape, or null to let the picked one go. */
+  const clickPage = (id: string | null) => {
+    // On the net, a double-click on the page already picked still fits it into the view again.
+    if (id && (id !== selected || !flat)) settle();
+    // With a page picked, the first click on another only lets it go: the second goes over to the one clicked.
+    const other = !id && selected ? pageAt(pressedOn()) : null;
+    if (other && other !== selected) settle(() => pickPage(other));
+    pickPage(id);
+  };
   /** Picks a text, sticker or the photo on `onPage` by hand, opening its tool's card. */
   const pickElement = (id: string | null, onPage: FaceDesign = current) => {
     setActive(id);
@@ -494,6 +505,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
   };
   /** A text, sticker or photo clicked on the folded shape: the net lays flat, the page close up, with it picked to move, write in or change. */
   const pickOnShape = (faceId: string, elementId: string) => {
+    settle();
     pickPage(faceId);
     pickElement(elementId, design[faceId] ?? BLANK_FACE);
     foldTo(0);
@@ -646,9 +658,9 @@ export function DesignZone({ at }: { at: DesignAt }) {
     if (image) putPhoto(face.id, image);
   };
   /** The page `target` is on: a page of the flat net, the close-up page's frame, or a side of the folded shape. */
-  const pageAt = (target: EventTarget) => {
-    const el = target as Element;
-    if (!el.closest) return null;
+  const pageAt = (target: EventTarget | null) => {
+    const el = target as Element | null;
+    if (!el?.closest) return null;
     if (selected && el.closest("[data-page-frame]")) return selected;
     return el.closest("[data-face]")?.getAttribute("data-face") ?? el.closest("[data-side]")?.getAttribute("data-side") ?? null;
   };
@@ -716,32 +728,34 @@ export function DesignZone({ at }: { at: DesignAt }) {
           onDrop={dropOnStage}
           className="relative min-h-[180px] flex-1 max-lg:order-1 max-sm:min-h-[120px] lg:absolute lg:inset-0 lg:min-h-0">
           {/* The flat net to work on, and the shape folding up from it: one shows at a time. */}
-          <Workspace
-            ref={workspace}
-            net={net}
-            design={design}
-            selected={selected}
-            onSelect={pickPage}
-            onChange={(next, group) => selected && setDesign({ ...design, [selected]: next }, group)}
-            active={active}
-            onActive={pickElement}
-            room={room}
-            controls={flat ? controls : null}
-            className={`absolute inset-0 transition-opacity duration-300 ${flat ? "" : "pointer-events-none invisible opacity-0"}`}
-          />
-          <FoldStage
-            net={net}
-            design={design}
-            progress={progress}
-            selected={selected}
-            onSelect={pickPage}
-            onPickElement={pickOnShape}
-            controls={flat ? null : controls}
-            overview={overview}
-            className={`absolute inset-0 transition-opacity duration-300 lg:bottom-[calc(2*var(--edge)+48px)] lg:left-[calc(var(--side)+448px)] lg:right-[calc(var(--side)+24px)] lg:top-[calc(var(--edge)+40px)] ${
-              flat ? "pointer-events-none invisible opacity-0" : ""
-            }`}
-          />
+          <div className="contents" {...guard}>
+            <Workspace
+              ref={workspace}
+              net={net}
+              design={design}
+              selected={selected}
+              onSelect={clickPage}
+              onChange={(next, group) => selected && setDesign({ ...design, [selected]: next }, group)}
+              active={active}
+              onActive={pickElement}
+              room={room}
+              controls={flat ? controls : null}
+              className={`absolute inset-0 transition-opacity duration-300 ${flat ? "" : "pointer-events-none invisible opacity-0"}`}
+            />
+            <FoldStage
+              net={net}
+              design={design}
+              progress={progress}
+              selected={selected}
+              onSelect={clickPage}
+              onPickElement={pickOnShape}
+              controls={flat ? null : controls}
+              overview={overview}
+              className={`absolute inset-0 transition-opacity duration-300 lg:bottom-[calc(2*var(--edge)+48px)] lg:left-[calc(var(--side)+448px)] lg:right-[calc(var(--side)+24px)] lg:top-[calc(var(--edge)+40px)] ${
+                flat ? "pointer-events-none invisible opacity-0" : ""
+              }`}
+            />
+          </div>
 
           {/* Over the piece: the bar for the picked text.
               Centred over the same stretch as the fold bar along the bottom, so the two line up. */}

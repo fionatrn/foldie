@@ -184,6 +184,18 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
     [setCam],
   );
 
+  /** A press holds a glide still. Let go without moving the view, the glide goes on to where it was going. */
+  const held = useRef(false);
+  const holdGlide = () => {
+    held.current ||= glide.current !== null;
+    stopGlide();
+  };
+  const resumeGlide = () => {
+    const aim = follow.current;
+    if (held.current && aim) glideTo(aim === "net" ? netFit(sizeRef.current) : pageFit(aim, sizeRef.current), aim);
+    held.current = false;
+  };
+
   // Measure the view.
   useLayoutEffect(() => {
     const el = box.current;
@@ -339,7 +351,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
     pressed.current = el.id;
     onActive(el.id);
     if (e.button !== 0 || editing === el.id) return;
-    stopGlide();
+    holdGlide();
     drag.current = { mode, grip, start: toFrame(e), from: el };
     setDragging(dragCursor(mode, frameTurn + el.rotate, grip));
     svg.current!.setPointerCapture(e.pointerId);
@@ -350,7 +362,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
     pressed.current = PHOTO_ID;
     onActive(PHOTO_ID);
     if (e.button !== 0) return;
-    stopGlide();
+    holdGlide();
     drag.current = { mode, grip, start: toFrame(e), from: place, photo: true };
     setDragging(dragCursor(mode, frameTurn + place.rotate, grip));
     svg.current!.setPointerCapture(e.pointerId);
@@ -359,7 +371,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
   const onPointerDown = (e: React.PointerEvent) => {
     pressed.current = null;
     if (e.pointerType === "mouse" && e.button !== 0 && e.button !== 1) return;
-    stopGlide();
+    holdGlide();
     pointers.current.set(e.pointerId, local(e));
     if (pointers.current.size === 1) {
       pressStart.current = local(e);
@@ -431,7 +443,10 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
 
   const onPointerUp = (e: React.PointerEvent) => {
     pointers.current.delete(e.pointerId);
-    if (!pointers.current.size) setPanning(false);
+    if (!pointers.current.size) {
+      setPanning(false);
+      resumeGlide();
+    }
     // Touch screens send no double-click: two taps on the same text, close together, write in it.
     const tapped = pressed.current;
     if (e.pointerType !== "mouse" && tapped && !draft && elements.some((x) => x.id === tapped && hasWords(x))) {
