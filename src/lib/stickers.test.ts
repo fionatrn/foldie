@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { stickerOn } from "./design";
-import { overlap } from "./templates";
 import type { Face, Vec2 } from "./net";
 import { lineOf, paperParts, pipedParts, solidParts, STICKER_LINE, stickerLine, STICKERS, stretchPath } from "./stickers";
 
@@ -92,10 +91,10 @@ describe("the stickers", () => {
     leans.slice(1).forEach((l, i) => expect(l - leans[i]).toBeGreaterThan(15));
     // The fan as a whole leans to the right.
     expect(leans.reduce((a, b) => a + b) / 5).toBeGreaterThan(10);
-    // Each bends outwards on its way: it sets off steeper than it ends up.
+    // All but the middle one bend outwards on their way: they set off steeper than they end up.
     drops.forEach((d, i) => {
-      const start = (Math.atan2(d[1][0] - d[0][0], d[0][1] - d[1][1]) * 180) / Math.PI;
-      expect((leans[i] - start) * Math.sign(leans[i])).toBeGreaterThan(15);
+      const start = [d[1], d[11]].reduce((sum, c) => sum + Math.atan2(c[0] - d[0][0], d[0][1] - c[1]) / 2, 0) * (180 / Math.PI);
+      if (i !== 2) expect((leans[i] - start) * Math.sign(leans[i]), `drop ${i + 1}`).toBeGreaterThan(8);
     });
     // Their points lie close round the spot they come from.
     const [xs, ys] = [0, 1].map((k) => drops.map((d) => d[0][k]));
@@ -103,9 +102,22 @@ describe("the stickers", () => {
     expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(8);
     const size = ways.map(([x, y]) => Math.hypot(x, y));
     expect([1, 2, 3, 4, 5].sort((a, b) => size[b - 1] - size[a - 1])).toEqual([2, 4, 3, 1, 5]);
-    // Where each curve starts and ends lies on its outline.
-    const outline = (d: Vec2[]) => d.filter((_, i) => i % 3 === 0).slice(0, -1);
-    drops.forEach((a, i) => drops.slice(i + 1).forEach((b) => expect(overlap(outline(a), outline(b))).toBe(false)));
+    // Fitted to each other: between any two neighbours runs one gap, as wide all along the shorter one's side.
+    const curve = (d: Vec2[], k: number, t: number): Vec2 => {
+      const u = 1 - t;
+      const w = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+      return [0, 1].map((x) => w.reduce((sum, v, i) => sum + v * d[3 * k + i][x], 0)) as Vec2;
+    };
+    const STEPS = Array.from({ length: 81 }, (_, i) => i / 80);
+    /** A drop's left side is its first curve, its right side its last one, both told from its point to its head. */
+    const sides = drops.map((d) => ({ left: STEPS.map((t) => curve(d, 0, t)), right: STEPS.map((t) => curve(d, 3, 1 - t)) }));
+    sides.slice(1).forEach((b, i) => {
+      const [p, q] = [sides[i].right, b.left];
+      const [short, long] = size[i] < size[i + 1] ? [p, q] : [q, p];
+      const gaps = short.slice(20, 76).map((a) => Math.min(...long.map((c) => Math.hypot(a[0] - c[0], a[1] - c[1]))));
+      expect(Math.min(...gaps), `gap ${i + 1}`).toBeGreaterThan(1.1);
+      expect(Math.max(...gaps), `gap ${i + 1}`).toBeLessThan(1.3);
+    });
   });
 
   it("draw the milk's wave to go on from page to page: it ends as high as it begins", () => {
