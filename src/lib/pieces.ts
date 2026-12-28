@@ -1,7 +1,7 @@
 // Nets of more than one piece: each piece is cut out on its own and folded around its own root page.
 
 import { apply, centroid, classifyEdges, foldTransforms, foldTree, IDENTITY, mul, netBounds, translation, type Mat, type NetTemplate, type Vec2, type Vec3 } from "./net";
-import { customToTemplate, newId, type CustomNet } from "./templates";
+import { customToTemplate, newId, type CustomNet, type Part } from "./templates";
 
 export type Piece = { root: string; name: string; faces: string[] };
 
@@ -152,8 +152,23 @@ const pieceAt = (net: CustomNet, page: string) => netPieces(customToTemplate(net
 export function movePiece(net: CustomNet, page: string, by: Vec2): CustomNet {
   const root = pieceAt(net, page)?.root;
   if (!root) return net;
-  const pose = mul(translation([by[0], by[1], 0]), net.poses?.[root] ?? IDENTITY);
-  return { ...net, poses: { ...net.poses, [root]: pose } };
+  return putPiece(net, root, mul(translation([by[0], by[1], 0]), poseOf(customToTemplate(net), root)));
+}
+
+/** Where piece `root` was put: glued on, where that has it. */
+const poseOf = (net: NetTemplate, root: string): Mat => {
+  const info = net.pieces?.find((p) => p.root === root);
+  return (info?.on ? posed(net).get(root) : info?.pose) ?? IDENTITY;
+};
+
+/** A custom net with piece `root` put where `pose` says; one glued on comes off. */
+export function putPiece(net: CustomNet, root: string, pose: Mat): CustomNet {
+  return { ...net, poses: { ...net.poses, [root]: pose }, ...(net.parts?.[root] && { parts: { ...net.parts, [root]: unglued(net.parts[root]) } }) };
+}
+
+/** A piece no longer glued where it was. One that bent there is loose from then on. */
+function unglued({ on, bent, outline, ...part }: Part): Part {
+  return bent ? { ...part, on, bent, outline } : part;
 }
 
 /**
@@ -174,6 +189,10 @@ export function foldAbout(net: CustomNet, page: string, neighbour: string): Cust
     root: net.root === page ? neighbour : net.root,
     poses: { ...poses, [neighbour]: now },
     ...(net.stands && { stands: Object.fromEntries(Object.entries(net.stands).filter(([id]) => id !== page)) }),
+    // It keeps its name under the page it folds round now, and stays where it is without being glued there.
+    ...(net.parts?.[page] && {
+      parts: { ...Object.fromEntries(Object.entries(net.parts).filter(([id]) => id !== page)), ...(net.parts[page].name && { [neighbour]: { name: net.parts[page].name } }) },
+    }),
   };
   return keepFolds(net, next);
 }
@@ -275,18 +294,18 @@ export function turnedAbout(net: NetTemplate, page: string, edge: number, deg: n
   const mid = centroid(face.points);
   const c = apply(m, [mid[0], mid[1], 0]);
   const sign = apply(turnOn(A, u, 0.01), c)[2] < c[2] ? 1 : -1;
-  const pose = net.pieces?.find((p) => p.root === root)?.pose ?? IDENTITY;
+  const pose = poseOf(net, root);
   return { root, pose: mul(turnOn(A, u, (sign * deg * Math.PI) / 180), pose) };
 }
 
 /** `net` with piece `root` put where `pose` says. */
 export const withPose = (net: NetTemplate, root: string, pose: Mat): NetTemplate => ({
   ...net,
-  pieces: [...(net.pieces ?? []).filter((p) => p.root !== root), { ...net.pieces?.find((p) => p.root === root), root, pose }],
+  pieces: [...(net.pieces ?? []).filter((p) => p.root !== root), { ...net.pieces?.find((p) => p.root === root), root, pose, on: undefined }],
 });
 
 /** A custom net with the whole piece that page `page` is on turned `deg` degrees about edge `edge` of that page: see `turnedAbout`. */
 export function turnAbout(net: CustomNet, page: string, edge: number, deg: number): CustomNet {
   const turned = turnedAbout(customToTemplate(net), page, edge, deg);
-  return turned ? { ...net, poses: { ...net.poses, [turned.root]: turned.pose } } : net;
+  return turned ? putPiece(net, turned.root, turned.pose) : net;
 }

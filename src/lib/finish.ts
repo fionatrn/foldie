@@ -3,9 +3,10 @@
 
 import { apply, foldTransforms, foldTree, type Mat, type NetTemplate, type Slot, type Tab, type Vec2, type Vec3 } from "./net";
 import { CUSTOM_NET_KEY } from "./design";
-import { cubeCustomNet, customToTemplate, NAME_MAX, newId, readCustomNet, type CustomNet } from "./templates";
+import { cubeCustomNet, customToTemplate, NAME_MAX, newId, getTemplate, readCustomNet, withParts, type CustomNet } from "./templates";
+import { copyTemplate } from "./copyTemplate";
 import { fitsOn, type Window } from "./windows";
-import { isLineKind, keepOn, type InnerLine } from "./lines";
+import { inside, isLineKind, keepOn, type InnerLine } from "./lines";
 import type { EdgeShape } from "./edges";
 import { withLocks } from "./flaps";
 
@@ -262,11 +263,23 @@ export function finishFrom(net: CustomNet): Required<Finishing> {
   const t = customToTemplate(net);
   const faces = new Map(t.faces.map((f) => [f.id, f]));
   const same = !!saved && shapeOf(saved.net) === shapeOf(net);
-  // The holes its shape comes with are cut afresh with it, unless it is as it was saved.
-  const holes = same ? [] : (t.windows ?? []);
-  const mine = (saved?.windows ?? []).filter((w) => same || ![...(saved?.net.holes ?? []), ...holes].some((x) => x.id === w.id));
-  const windows = [...mine, ...holes].filter((w) => faces.has(w.face) && fitsOn(w, faces.get(w.face)!));
-  const lines = (saved?.lines ?? []).filter((l) => faces.has(l.face)).map((l) => keepOn(l, faces.get(l.face)!));
+  /** Those its shape comes with that have changed with it since it was saved are made afresh; any other is as it was saved, changed or taken away. */
+  const startFrom = <T extends { id: string }>(kept: T[] = [], was: T[] = [], now: T[] = []): T[] => {
+    if (!saved) return now;
+    if (same) return kept;
+    const as = (x: T, list: T[]) => list.some((y) => JSON.stringify(y) === JSON.stringify(x));
+    const fresh = now.filter((x) => !as(x, was));
+    const stale = new Set([...fresh, ...was.filter((x) => !as(x, now))].map((x) => x.id));
+    return [...kept.filter((x) => !stale.has(x.id)), ...fresh];
+  };
+  const windows = startFrom(saved?.windows, saved?.net.holes, t.windows).filter((w) => faces.has(w.face) && fitsOn(w, faces.get(w.face)!));
+  // A line the net came with may run nearer to an edge than one drawn by hand: it stays, as long as it is on its page.
+  const given = new Set((t.lines ?? []).map((l) => l.id));
+  const lines = startFrom(saved?.lines, saved?.net.lines, t.lines).flatMap((l) => {
+    const face = faces.get(l.face);
+    if (!face) return [];
+    return [given.has(l.id) && inside(l.a, face.points) && inside(l.b, face.points) ? l : keepOn(l, face)];
+  });
   if (saved && same) return { tabs: saved.tabs, sides: saved.sides, windows, lines, profiles: saved.profiles };
   return { tabs: t.tabs, sides: {}, windows, lines, profiles: t.profiles ?? [] };
 }
@@ -295,7 +308,7 @@ export function savedToTemplate(s: SavedTemplate): NetTemplate {
 /** The net as it is designed and printed, finished as chosen. */
 export function finishedTemplate(net: CustomNet, finish: Finishing, slug = "custom"): NetTemplate {
   const t = customToTemplate(net);
-  return withLocks({ ...t, slug, tabs: finish.tabs, slots: slotsOf(innerCuts(t), finish.sides), windows: finish.windows ?? [], lines: finish.lines ?? [], profiles: finish.profiles ?? [] });
+  return withLocks({ ...withParts(t, net), slug, tabs: finish.tabs, slots: slotsOf(innerCuts(t), finish.sides), windows: finish.windows ?? [], lines: finish.lines ?? [], profiles: finish.profiles ?? [] });
 }
 
 /** Opens a new template in the editor, starting from a cube: nothing saved or worked on before carries over. */
@@ -304,6 +317,17 @@ export function startNewNet() {
     localStorage.setItem(CUSTOM_NET_KEY, JSON.stringify(cubeCustomNet()));
   } catch {
     /* storage full: the editor starts from a cube anyway */
+  }
+}
+
+/** Opens a copy of built-in template `slug` in the editor, blank: kept, it is a new template of the user's own. */
+export function changeTemplate(slug: string) {
+  const template = getTemplate(slug);
+  if (!template) return;
+  try {
+    localStorage.setItem(CUSTOM_NET_KEY, JSON.stringify(copyTemplate(template)));
+  } catch {
+    /* storage full: the editor opens on what it had */
   }
 }
 
