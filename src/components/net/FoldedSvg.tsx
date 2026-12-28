@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
-import { BLANK_FACE, shapeLine, type Design, type FaceDesign, type FaceElement, type ShapeElement } from "@/lib/design";
+import { accentOn, BLANK_FACE, shapeLine, type Design, type FaceDesign, type FaceElement, type ShapeElement } from "@/lib/design";
 import { depthOrder } from "@/lib/depthOrder";
 import { pickAt } from "@/lib/elements";
 import { inView } from "@/lib/pieces";
@@ -16,9 +16,10 @@ import { withWallGaps } from "@/lib/walls";
 import { inside as within, LINE_STYLE } from "@/lib/lines";
 import { cm } from "@/lib/paper";
 import { windowOutline, windowPath } from "@/lib/windows";
+import { mergedPattern, movePoints } from "@/lib/patterns";
 import { EYE_DISTANCE, perspective, type Mat3 } from "@/lib/perspective";
 import { shapeOf } from "@/lib/shapes";
-import { FaceArt, inkLinesOf, pageInk, type InkLine } from "./FaceArt";
+import { FaceArt, inkLinesOf, pageInk, PatternMark, type InkLine } from "./FaceArt";
 import { cssBox, cssPoint } from "@/lib/zoom";
 
 type Props = {
@@ -280,6 +281,20 @@ export function FoldedSvg({
     return { d, grow };
   };
 
+  /** A page's pattern set in perspective on the screen, its lines one width all the way along. */
+  const patternOn = (face: NetTemplate["faces"][number], m: Mat, design: FaceDesign) => {
+    const plane: Mat3 = [m[0], m[1], m[3], m[4], m[5], m[7], m[8], m[9], m[11]];
+    const map = mul3(flipY, eyeAt.homography(plane));
+    const { cx, cy, rot, w, h } = artFrame(face);
+    const { grow } = project(face, m, "", 0, 0, 0);
+    return mergedPattern(design.pattern, { w, h }).map((mark) => ({
+      mark,
+      // Its marks are small or straight, so moving their points alone sets them right.
+      d: movePoints(mark.d, (p) => through(map, place(p, cx, cy, rot))),
+      width: mark.line && mark.line * grow,
+    }));
+  };
+
   /**
    * Sticker and label lines on a side, set in perspective but one width all the way along: laid
    * on with the picture, a line across the slant would show thin and one along it thick.
@@ -295,12 +310,17 @@ export function FoldedSvg({
    * broken at each shape and after each sticker's or label's line, which are set in perspective on
    * their own. Laid on with the picture, a shape's outline flickered between widths as the shape
    * folded; this way shapes and lines keep one width and still lie between the rest exactly as they
-   * do on the page, whatever kind is over or under what.
+   * do on the page, whatever kind is over or under what. The page's pattern is one of them, between
+   * its colour and its photo: no line of any kind may be in the picture (see pictureLines.test).
    */
   const layersOf = (design: FaceDesign) => {
-    const layers: ({ kind: "art"; ground: boolean; elements: FaceElement[] } | { kind: "shape"; el: ShapeElement } | { kind: "lines"; lines: InkLine[] })[] = [];
+    const layers: ({ kind: "art"; ground: boolean | "colour" | "photo"; elements: FaceElement[] } | { kind: "pattern" } | { kind: "shape"; el: ShapeElement } | { kind: "lines"; lines: InkLine[] })[] = [];
     const ink = pageInk(design);
     let run: FaceElement[] = [];
+    if (design.pattern !== "none") {
+      layers.push({ kind: "art", ground: "colour", elements: [] }, { kind: "pattern" });
+      if (design.image) layers.push({ kind: "art", ground: "photo", elements: [] });
+    }
     const flush = () => {
       if (!layers.length || run.length) layers.push({ kind: "art", ground: !layers.length, elements: run });
       run = [];
@@ -390,6 +410,26 @@ export function FoldedSvg({
                               ground={layer.ground}
                               holes={net.windows?.filter((w) => w.face === face.id).map(windowPath)}
                             />
+                          </svg>
+                        );
+                      if (layer.kind === "pattern")
+                        return (
+                          <svg
+                            key={i}
+                            aria-hidden
+                            viewBox={`${c[0] - pad} ${c[1] - pad} ${box} ${box}`}
+                            overflow="visible"
+                            className="absolute inset-0 size-full"
+                            xmlns="http://www.w3.org/2000/svg"
+                          >
+                            <clipPath id={`${idPrefix}-${id}-${i}`}>
+                              <polygon points={poly} />
+                            </clipPath>
+                            <g clipPath={`url(#${idPrefix}-${id}-${i})`}>
+                              {patternOn(face, m, designOf(face.id)).map((p, j) => (
+                                <PatternMark key={j} mark={p.mark} d={p.d} color={accentOn(designOf(face.id).fill)} width={p.width} />
+                              ))}
+                            </g>
                           </svg>
                         );
                       if (layer.kind === "lines")
