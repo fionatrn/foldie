@@ -42,6 +42,7 @@ import { mirrored, pasteElement, restack } from "@/lib/elements";
 import { editSaved, savedId } from "@/lib/finish";
 import { roomAround, sameRoom, type Room } from "@/lib/room";
 import type { Face } from "@/lib/net";
+import { nudgeOf } from "@/lib/nudge";
 import { iconStroke } from "@/lib/line";
 import { LABELS, type LabelId } from "@/lib/labels";
 import { SHAPES, type ShapeId } from "@/lib/shapes";
@@ -450,6 +451,30 @@ export function DesignZone({ at }: { at: DesignAt }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [design, selected, active, setDesign]);
+
+  // The arrow keys move the picked text, sticker, shape or photo; Shift takes bigger steps. A key held down is one step to undo.
+  const nudges = useRef(0);
+  useEffect(() => {
+    const onPage = selected ? design[selected] : undefined;
+    if (!selected || !active || !onPage || confirming) return;
+    const onKey = (e: KeyboardEvent) => {
+      let by = nudgeOf(e);
+      if (!by || isTyping() || e.ctrlKey || e.metaKey || e.altKey) return;
+      // On a net turned on screen, the way the arrow points there.
+      for (let t = flat ? (workspace.current?.pageQuarter() ?? 0) : 0; t > 0; t--) by = [by[1], -by[0]];
+      const [dx, dy] = by;
+      const move = <T extends { x: number; y: number }>(at: T): T => ({ ...at, x: at.x + dx, y: at.y + dy });
+      e.preventDefault();
+      if (!e.repeat) nudges.current++;
+      const next =
+        active === PHOTO_ID
+          ? { ...onPage, photo: move(onPage.photo ?? PHOTO_COVER) }
+          : { ...onPage, elements: onPage.elements.map((x) => (x.id === active ? move(x) : x)) };
+      setDesign({ ...design, [selected]: next }, `nudge:${nudges.current}`);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [design, selected, active, confirming, flat, setDesign]);
 
   if (!net) {
     return (
