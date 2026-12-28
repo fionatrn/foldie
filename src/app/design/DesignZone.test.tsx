@@ -658,8 +658,8 @@ describe("design page: stickers", () => {
     const side = Number(box().getAttribute("width"));
     const line = () => surface().querySelector('[data-face] g[stroke-linejoin="round"][stroke-width]');
     const width = line()?.getAttribute("stroke-width");
-    // Fine, as the app's icons, and never thicker than 0.7 mm however big the sticker.
-    expect(Number(width)).toBeCloseTo(Math.min((1.9 / 32) * side, 0.7));
+    // As a text first put there: a fine line, a little finer on a small page.
+    expect(Number(width)).toBeCloseTo(0.536);
 
     // Its left side stays put.
     drag(within(surface()).getByRole("button", { name: "Width of sticker" }), [side / 2, 0], [side * 1.5, 0]);
@@ -785,7 +785,7 @@ describe("design page: shapes", () => {
     expect(shapeBar()).toBeInTheDocument();
     const drawn = surface().querySelector("[data-face] path[data-shape]")!;
     expect(drawn).toHaveAttribute("fill", "none");
-    expect(drawn).toHaveAttribute("stroke-width", "0.7");
+    expect(Number(drawn.getAttribute("stroke-width"))).toBeCloseTo(0.52, 1);
   });
 
   it("fills a shape, outlines it or both from the bar, each in a colour of its own, never neither", async () => {
@@ -818,7 +818,7 @@ describe("design page: shapes", () => {
 
     await user.click(button("Outline")!);
     expect(drawn()).toHaveAttribute("stroke", "#6A83A3");
-    expect(drawn()).toHaveAttribute("stroke-width", "0.7");
+    expect(Number(drawn().getAttribute("stroke-width"))).toBeCloseTo(0.52, 1);
   });
 
   it("shows fill as a paint bucket and the outline as a brush stroke, each struck through while off", async () => {
@@ -849,8 +849,8 @@ describe("design page: shapes", () => {
     await user.click(within(shapeBar()).getByRole("button", { name: "Outline width" }));
     const field = within(shapeBar()).getByRole("spinbutton", { name: "Outline width in mm" });
     const slider = within(shapeBar()).getByRole("slider", { name: "Outline width" });
-    expect(field).toHaveValue(0.7);
-    expect(slider).toHaveValue("0.7");
+    expect(field).toHaveValue(0.54);
+    expect(slider).toHaveValue("0.54");
     await user.clear(field);
     await user.type(field, "2.5");
     expect(drawn()).toHaveAttribute("stroke-width", "2.5");

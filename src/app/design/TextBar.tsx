@@ -399,7 +399,7 @@ export function TextBar({
                   </Icon>
                 </button>
                 {open === "line" && (
-                  <AmountPopup name="Outline width" unit="mm" step={0.1} value={shapeLine(el)} min={SHAPE_LINE_MIN} max={SHAPE_LINE_MAX} onValue={(line) => onStyle({ line }, "line")} />
+                  <AmountPopup name="Outline width" unit="mm" step={0.1} value={Math.round(shapeLine(el) * 100) / 100} min={SHAPE_LINE_MIN} max={SHAPE_LINE_MAX} onValue={(line) => onStyle({ line }, "line")} />
                 )}
               </div>
             </>

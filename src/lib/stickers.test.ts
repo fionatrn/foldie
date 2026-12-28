@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { stickerOn } from "./design";
 import type { Face } from "./net";
-import { lineOf, paperParts, pipedParts, solidParts, STICKER_LINE, stickerLine, STICKERS, stretchPath } from "./stickers";
+import { lineOf, paperParts, pipedParts, solidParts, stickerLine, STICKERS, stretchPath } from "./stickers";
 
 describe("stretchPath", () => {
   it("moves the points to fill w × h about the middle, leaving the commands as they are", () => {
@@ -18,13 +18,13 @@ describe("stretchPath", () => {
 });
 
 describe("stickerLine", () => {
-  it("draws a small sticker's line in proportion to it, as fine as the app's icons", () => {
-    expect(stickerLine(8, 10)).toBeCloseTo(8 * STICKER_LINE, 6);
+  it("lets a large sticker's line grow with it, as wide as the strokes of a text half its size", () => {
+    expect(stickerLine(60, 40)).toBeCloseTo(20 * 0.0566);
   });
 
-  it("keeps a big sticker's line fine: it never grows past 0.7 mm", () => {
-    expect(stickerLine(60, 40)).toBe(0.7);
-    expect(stickerLine(200, 200)).toBe(0.7);
+  it("gets finer slowly on small ones, by the shorter side: an eighth as large, half as wide", () => {
+    expect(stickerLine(20, 30)).toBeCloseTo(0.566);
+    expect(stickerLine(2.5, 30)).toBeCloseTo(0.283);
   });
 });
 
@@ -47,8 +47,9 @@ describe("a sticker put on a page", () => {
 });
 
 describe("a sticker drawn to run across a page", () => {
-  it("has as fine a line as a square one as wide, though it is low", () => {
-    expect(lineOf({ sticker: "icing", w: 30, h: 4 })).toBe(stickerLine(30, 30));
+  it("has the line of a square one as wide, though it is low, up to 0.7 mm", () => {
+    expect(lineOf({ sticker: "icing", w: 20, h: 4 })).toBe(stickerLine(20, 20));
+    expect(lineOf({ sticker: "icing", w: 90, h: 4 })).toBe(0.7);
     expect(lineOf({ sticker: "star", w: 30, h: 4 })).toBe(stickerLine(30, 4));
   });
 });
