@@ -1305,8 +1305,8 @@ describe("design page: tool rows", () => {
       expect(inks()).toEqual(["#93374D"]);
       await pick(user, "Leopard");
       expect(ground()).toBe("#E6C9A5");
-      // An older pattern takes the page as it is.
-      await pick(user, "Polka dot");
+      // Plain only takes the pattern off.
+      await pick(user, "Plain");
       expect(ground()).toBe("#E6C9A5");
     });
 
@@ -1336,7 +1336,7 @@ describe("design page: tool rows", () => {
       await user.click(within(parts()).getByRole("button", { name: "Pattern" }));
       await user.click(within(colours()).getByRole("button", { name: "Blush" }));
       expect(inks()).toEqual(["#F4B6C4"]);
-      expect(ground()).toBe("#FFFFFF");
+      expect(ground()).toBe("#F1E4CF");
     });
 
     it("leaves the other patterns' samples as they are while its colours change", async () => {
@@ -1375,11 +1375,15 @@ describe("design page: tool rows", () => {
       expect([...lid().querySelectorAll("[data-pattern]")].some((p) => p.hasAttribute("opacity"))).toBe(false);
     });
 
-    it("has the awning, the sparkles and the stripes in colours of their own", async () => {
+    it("has the other older patterns in colours of their own too", async () => {
       const user = userEvent.setup();
       renderOnLid();
       flatten();
       const look = async (name: string) => (await pick(user, name), [ground(), ...[...lid().querySelectorAll("[data-pattern]")].flatMap((p) => [p.getAttribute("fill"), p.getAttribute("stroke")])].filter((c, i, all) => c && c !== "none" && all.indexOf(c) === i));
+      expect(await look("Leaves")).toEqual(["#7C8A58", "#DCE3BC"]);
+      expect(await look("Polka dot")).toEqual(["#F1E4CF", "#7A4F3C"]);
+      expect(await look("Cross")).toEqual(["#93B4CF", "#843444"]);
+      expect(await look("Lattice")).toEqual(["#6A83A3", "#FAF1D4"]);
       expect(await look("Awning")).toEqual(["#503A36", "#7C8A58"]);
       expect(await look("Sparkles")).toEqual(["#EFD58A", "#FFFFFF"]);
       expect(new Set(await look("Stripes"))).toEqual(new Set(["#843444", "#93B4CF", "#FBF4EE"]));
