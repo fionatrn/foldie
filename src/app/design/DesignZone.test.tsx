@@ -1288,6 +1288,122 @@ describe("design page: tool rows", () => {
     expect(within(tools()).getByRole("group", { name: "Patterns" })).toBeInTheDocument();
   });
 
+  describe("a pattern with colours of its own", () => {
+    const pick = (user: User, name: string) => user.click(within(within(tools()).getByRole("group", { name: "Patterns" })).getByRole("button", { name }));
+    const parts = () => within(tools()).getByRole("group", { name: "Colours in use" });
+    const colours = () => within(tools()).getByRole("group", { name: "Colours" });
+    const lid = () => surface().querySelector('[data-face="lid"]')!;
+    const inks = () => [...new Set([...lid().querySelectorAll("[data-pattern]")].map((p) => p.getAttribute("fill")))];
+    const ground = () => lid().querySelector("[data-ground]")!.getAttribute("fill");
+
+    it("brings its page colour along, and lets it go for the next pattern's", async () => {
+      const user = userEvent.setup();
+      renderOnLid();
+      flatten();
+      await pick(user, "Zebra");
+      expect(ground()).toBe("#F4B6C4");
+      expect(inks()).toEqual(["#93374D"]);
+      await pick(user, "Leopard");
+      expect(ground()).toBe("#E6C9A5");
+      // Plain only takes the pattern off.
+      await pick(user, "Plain");
+      expect(ground()).toBe("#E6C9A5");
+    });
+
+    it("has each of its colours changed by itself, the page's among them", async () => {
+      const user = userEvent.setup();
+      renderOnLid();
+      flatten();
+      await pick(user, "Leopard");
+      expect(within(parts()).getAllByRole("button").map((b) => b.textContent)).toEqual(["Page", "Centres", "Spots"]);
+      await user.click(within(parts()).getByRole("button", { name: "Spots" }));
+      await user.click(within(colours()).getByRole("button", { name: "Dusk" }));
+      expect(inks()).toEqual(["#B27F5B", "#6A83A3"]);
+      await user.click(within(parts()).getByRole("button", { name: "Page" }));
+      await user.click(within(colours()).getByRole("button", { name: "Mist" }));
+      expect(ground()).toBe("#CFD9E4");
+      expect(inks()).toEqual(["#B27F5B", "#6A83A3"]);
+    });
+
+    it("can be an older one too, and a plain page has only its own colour", async () => {
+      const user = userEvent.setup();
+      renderOnLid();
+      flatten();
+      await pick(user, "Plain");
+      await user.click(within(colours()).getByRole("button", { name: "Paper" }));
+      expect(within(tools()).queryByRole("group", { name: "Colours in use" })).not.toBeInTheDocument();
+      await pick(user, "Polka dot");
+      await user.click(within(parts()).getByRole("button", { name: "Pattern" }));
+      await user.click(within(colours()).getByRole("button", { name: "Blush" }));
+      expect(inks()).toEqual(["#F4B6C4"]);
+      expect(ground()).toBe("#F4B6C4");
+    });
+
+    it("leaves the other patterns' samples as they are while its colours change", async () => {
+      const user = userEvent.setup();
+      renderOnLid();
+      flatten();
+      const sample = (name: string) => within(within(tools()).getByRole("group", { name: "Patterns" })).getByRole("button", { name }).querySelector("svg")!.innerHTML;
+      const others = ["Plain", "Polka dot", "Lattice", "Zebra"];
+      const before = others.map(sample);
+      await pick(user, "Leopard");
+      expect(others.map(sample)).toEqual(before);
+      const leopard = sample("Leopard");
+      await user.click(within(colours()).getByRole("button", { name: "Blush" }));
+      expect(others.map(sample)).toEqual(before);
+      expect(sample("Leopard")).not.toBe(leopard);
+    });
+
+    it("is offered under its new name, and no longer as Ribbon", () => {
+      renderOnLid();
+      const names = within(within(tools()).getByRole("group", { name: "Patterns" })).getAllByRole("button").map((b) => b.textContent);
+      expect(names).toEqual(expect.arrayContaining(["Polka dot", "Cross", "Stars", "Sparkles"]));
+      for (const gone of ["Dots", "Bow", "Ribbon", "Little stars"]) expect(names).not.toContain(gone);
+    });
+
+    it("has hearts in the zebra's colours and checks in the arcs'", async () => {
+      const user = userEvent.setup();
+      renderOnLid();
+      flatten();
+      const look = async (name: string) => (await pick(user, name), [ground(), ...inks()]);
+      expect(await look("Hearts")).toEqual(await look("Zebra"));
+      expect(await look("Checks")).toEqual(["#7C8A58", "#DCE3BC"]);
+      await pick(user, "Arcs");
+      expect(ground()).toBe("#7C8A58");
+      expect(lid().querySelector("[data-pattern]")).toHaveAttribute("stroke", "#DCE3BC");
+      await pick(user, "Checks");
+      expect([...lid().querySelectorAll("[data-pattern]")].some((p) => p.hasAttribute("opacity"))).toBe(false);
+    });
+
+    it("has the other older patterns in colours of their own too", async () => {
+      const user = userEvent.setup();
+      renderOnLid();
+      flatten();
+      const look = async (name: string) => (await pick(user, name), [ground(), ...[...lid().querySelectorAll("[data-pattern]")].flatMap((p) => [p.getAttribute("fill"), p.getAttribute("stroke")])].filter((c, i, all) => c && c !== "none" && all.indexOf(c) === i));
+      expect(await look("Leaves")).toEqual(["#7C8A58", "#DCE3BC"]);
+      expect(await look("Polka dot")).toEqual(["#F4B6C4", "#503A36"]);
+      expect(await look("Cross")).toEqual(["#93B4CF", "#843444"]);
+      expect(await look("Lattice")).toEqual(["#6A83A3", "#FAF1D4"]);
+      expect(await look("Awning")).toEqual(["#503A36", "#7C8A58"]);
+      expect(await look("Sparkles")).toEqual(["#EFD58A", "#FFFFFF"]);
+      expect(new Set(await look("Stripes"))).toEqual(new Set(["#843444", "#93B4CF", "#FBF4EE"]));
+      expect(within(parts()).getAllByRole("button")).toHaveLength(3);
+      expect(lid().querySelector("[data-pattern][opacity]")).toBeNull();
+    });
+
+    it("goes to every page with its colours", async () => {
+      const user = userEvent.setup();
+      renderOnLid();
+      flatten();
+      await pick(user, "Zebra");
+      await user.click(within(parts()).getByRole("button", { name: "Stripes" }));
+      await user.click(within(colours()).getByRole("button", { name: "Graphite" }));
+      await user.click(within(tools()).getByRole("button", { name: "Use on every page" }));
+      const front = surface().querySelector('[data-face="front"]')!;
+      expect(front.querySelector("[data-pattern]")).toHaveAttribute("fill", "#3A3836");
+    });
+  });
+
   it("inks the picked text in the colour chosen, or back in one that suits the page", async () => {
     const user = userEvent.setup();
     renderOnLid();

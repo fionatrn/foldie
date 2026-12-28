@@ -1,18 +1,20 @@
-import { accentOn, fontOf, inkOn, PHOTO_COVER, shapeLine, type FaceDesign, type FaceElement, type LabelElement, type ShapeElement, type StickerElement, type TextElement } from "@/lib/design";
+import { fontOf, inkOn, patternColours, PHOTO_COVER, shapeLine, type FaceDesign, type FaceElement, type LabelElement, type ShapeElement, type StickerElement, type TextElement } from "@/lib/design";
 import { labelText, photoBox, textBox } from "@/lib/elements";
 import { labelOf } from "@/lib/labels";
 import { artFrame, type Face, type Vec2 } from "@/lib/net";
-import { pagePattern, type Mark } from "@/lib/patterns";
+import { markColour, pagePattern, type Mark } from "@/lib/patterns";
 import { shapeOf } from "@/lib/shapes";
 import { lineOf, paperParts, pathsOf, pipedParts, solidParts, stickerLine, stretchPath } from "@/lib/stickers";
 
 /** A page's pattern, about its middle. */
-function Pattern({ id, w, h, color }: { id: FaceDesign["pattern"]; w: number; h: number; color: string }) {
-  return pagePattern(id, { w, h }).map((m, i) => <PatternMark key={i} mark={m} d={m.d} color={color} width={m.line} />);
+function Pattern({ face, design }: { face: Face; design: FaceDesign }) {
+  const colours = patternColours(design).map((c) => c.css);
+  return pagePattern(design.pattern, face).map((m, i) => <PatternMark key={i} mark={m} d={m.d} colours={colours} width={m.line} />);
 }
 
-/** One mark of a pattern along `d`, its line `width` wide where it has one. */
-export function PatternMark({ mark, d, color, width }: { mark: Mark; d: string; color: string; width?: number }) {
+/** One mark of a pattern along `d`, in one of the page's `colours`, its line `width` wide where it has one. */
+export function PatternMark({ mark, d, colours, width }: { mark: Mark; d: string; colours: string[]; width?: number }) {
+  const color = markColour(mark, colours);
   return (
     <path
       data-pattern
@@ -206,7 +208,7 @@ export function FaceArt({
       <g clipPath={`url(#${clipId})`}>
         {(ground === true || ground === "colour") && <polygon data-ground points={poly} fill={design.fill} />}
         <g transform={`translate(${cx} ${cy}) rotate(${rot})`}>
-          {ground === true && <Pattern id={design.pattern} w={w} h={h} color={accentOn(design.fill)} />}
+          {ground === true && <Pattern face={face} design={design} />}
           {(ground === true || ground === "photo") && design.image && (
             <image
               href={design.image}
