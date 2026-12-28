@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { stickerOn } from "./design";
-import type { Face } from "./net";
+import type { Face, Vec2 } from "./net";
 import { lineOf, paperParts, pipedParts, solidParts, stickerLine, STICKERS, stretchPath } from "./stickers";
 
 describe("stretchPath", () => {
@@ -73,6 +73,60 @@ describe("the stickers", () => {
   it("include drawings for a gingerbread house: its man, sweets, icing, a window and a door", () => {
     const ids = STICKERS.map((s) => s.id as string);
     for (const id of ["gingerbread", "candy-cane", "peppermint", "snowflake", "icing", "roof-icing", "candy-stripe", "sweet-window", "sweet-door", "lollipop", "holly", "flourish", "curls", "heart-spray", "beads"]) expect(ids).toContain(id);
+  });
+
+  it("include drawings for a milk carton: a cow, chocolate, a bottle, a splash, a wave of milk and a barcode", () => {
+    const ids = STICKERS.map((s) => s.id as string);
+    for (const id of ["cow", "chocolate", "cocoa-bean", "milk-bottle", "mini-carton", "splash", "milk-drop", "milk-wave", "barcode"]) expect(ids).toContain(id);
+  });
+
+  it("draw the splash as five drops fanning out from one spot, none on another: the second the biggest, then the fourth, third, first and fifth", () => {
+    const drops = STICKERS.find((s) => (s.id as string) === "splash")!.paths[0].split("Z").filter(Boolean).map((d) => {
+      const n = d.match(/-?\d*\.?\d+/g)!.map(Number);
+      return Array.from({ length: n.length / 2 }, (_, i): Vec2 => [n[2 * i], n[2 * i + 1]]);
+    });
+    expect(drops).toHaveLength(5);
+    // From its point to its round end.
+    const ways = drops.map((d) => [d[6][0] - d[0][0], d[0][1] - d[6][1]]);
+    const leans = ways.map(([x, y]) => (Math.atan2(x, y) * 180) / Math.PI);
+    leans.slice(1).forEach((l, i) => expect(l - leans[i]).toBeGreaterThan(15));
+    // The fan as a whole leans to the right.
+    expect(leans.reduce((a, b) => a + b) / 5).toBeGreaterThan(10);
+    // All but the middle one bend outwards on their way: they set off steeper than they end up.
+    drops.forEach((d, i) => {
+      const start = [d[1], d[11]].reduce((sum, c) => sum + Math.atan2(c[0] - d[0][0], d[0][1] - c[1]) / 2, 0) * (180 / Math.PI);
+      if (i !== 2) expect((leans[i] - start) * Math.sign(leans[i]), `drop ${i + 1}`).toBeGreaterThan(8);
+    });
+    // Their points lie close round the spot they come from.
+    const [xs, ys] = [0, 1].map((k) => drops.map((d) => d[0][k]));
+    expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(8);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(8);
+    const size = ways.map(([x, y]) => Math.hypot(x, y));
+    expect([1, 2, 3, 4, 5].sort((a, b) => size[b - 1] - size[a - 1])).toEqual([2, 4, 3, 1, 5]);
+    // Fitted to each other: between any two neighbours runs one gap, as wide all along the shorter one's side.
+    const curve = (d: Vec2[], k: number, t: number): Vec2 => {
+      const u = 1 - t;
+      const w = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+      return [0, 1].map((x) => w.reduce((sum, v, i) => sum + v * d[3 * k + i][x], 0)) as Vec2;
+    };
+    const STEPS = Array.from({ length: 81 }, (_, i) => i / 80);
+    /** A drop's left side is its first curve, its right side its last one, both told from its point to its head. */
+    const sides = drops.map((d) => ({ left: STEPS.map((t) => curve(d, 0, t)), right: STEPS.map((t) => curve(d, 3, 1 - t)) }));
+    sides.slice(1).forEach((b, i) => {
+      const [p, q] = [sides[i].right, b.left];
+      const [short, long] = size[i] < size[i + 1] ? [p, q] : [q, p];
+      const gaps = short.slice(20, 76).map((a) => Math.min(...long.map((c) => Math.hypot(a[0] - c[0], a[1] - c[1]))));
+      expect(Math.min(...gaps), `gap ${i + 1}`).toBeGreaterThan(1.1);
+      expect(Math.max(...gaps), `gap ${i + 1}`).toBeLessThan(1.3);
+    });
+  });
+
+  it("draw the milk's wave to go on from page to page: it ends as high as it begins", () => {
+    const [wave] = STICKERS.find((s) => (s.id as string) === "milk-wave")!.paths;
+    const n = wave.match(/-?\d*\.?\d+/g)!.map(Number);
+    const top = (x: number) => Math.min(...n.filter((v, i) => i % 2 && n[i - 1] === x));
+    expect(top(0)).toBeGreaterThan(0);
+    expect(top(32)).toBeCloseTo(top(0), 2);
   });
 
   it("draw the snowflake and the icing's ornaments in lines alone, as the star or the heart are", () => {
