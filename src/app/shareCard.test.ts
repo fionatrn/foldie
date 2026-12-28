@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 // Next compiles its fonts at build time: outside a build they are stand-ins.
 vi.mock("next/font/google", () => {
   const font = () => ({ variable: "" });
-  return { Ballet: font, Chewy: font, Montserrat: font, Nunito: font, Pinyon_Script: font, Playfair_Display: font, Space_Mono: font, Special_Elite: font, Sunshiney: font, Swanky_and_Moo_Moo: font };
+  return { Ballet: font, Montserrat: font, Nunito: font, Pacifico: font, Pinyon_Script: font, Playfair_Display: font, Space_Mono: font, Special_Elite: font, Sunshiney: font, Swanky_and_Moo_Moo: font };
 });
 
 import { metadata } from "./layout";

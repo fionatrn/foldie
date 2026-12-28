@@ -80,7 +80,7 @@ export function atmDesign(): Design {
     top: page(SAGE),
     back: page(SAGE),
     left: page(SAGE, [sticker("coin", 1, 13, 11, 11, GOLD), sticker("coin", -8, 2, 7, 7, MOSS), sticker("coin", 8, 0, 8, 8, GOLD)]),
-    right: page(SAGE, [text("cash\n& love", 0, 8, 6, MOSS, "chewy")]),
+    right: page(SAGE, [text("cash\n& love", 0, 8, 6, MOSS, "script")]),
     notes: page(NOTE.fill, strip(draw)),
   };
 }

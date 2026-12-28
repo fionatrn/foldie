@@ -45,7 +45,7 @@ function strip({ text, shape }: ReturnType<typeof drawing>, s: number): FaceElem
     const cx = -((TICKETS.h * TICKETS.perStrip) / 2) + TICKETS.h * (i + 0.5);
     const treat = TREATS[k];
     return [
-      treat ? text(treat, cx, -5, 3.6, ink, "chewy") : shape("square", cx, -4.5, 26, 0.6, ink),
+      treat ? text(treat, cx, -5, 3.6, ink, "script") : shape("square", cx, -4.5, 26, 0.6, ink),
       shape("square", cx, -1.2, 30, 0.35, ink),
       text(String(k + 1).padStart(2, "0"), cx - 11, 4.6, 5.6, ink, "round", true),
       shape("square", cx - 5.3, 4.2, 0.4, 6.5, ink),
@@ -85,7 +85,7 @@ export function ticketDispenserDesign(): Design {
     top: page(BODY),
     back: page(BODY),
     left: page(BODY, [shape("heart", 0, 6, 9, 8.3, RED), shape("heart", -9, -4, 5, 4.6, WHITE), shape("heart", 8, -8, 6, 5.5, RED)]),
-    right: page(BODY, [text("made with\nlove", 0, 2, 5, RED, "chewy")]),
+    right: page(BODY, [text("made with\nlove", 0, 2, 5, RED, "script")]),
     ...Object.fromEntries(STRIP_LOOKS.map((look, s) => [`tickets-${s + 1}`, page(look.fill, strip(draw, s))])),
   };
 }

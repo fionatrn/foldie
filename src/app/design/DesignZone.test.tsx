@@ -1019,7 +1019,7 @@ describe("design page: fonts and the clipboard", () => {
     ["Modern", "--font-montserrat"],
     ["Serif", "--font-playfair"],
     ["Mono", "--font-space-mono"],
-    ["Chewy", "--font-chewy"],
+    ["Script", "--font-pacifico"],
     ["Elegant", "--font-pinyon"],
     ["Ballet", "--font-ballet"],
   ])("sets a text in %s", async (name, family) => {
@@ -1048,24 +1048,14 @@ describe("design page: fonts and the clipboard", () => {
     expect(drawnText("your text").getAttribute("style")).toContain("--font-swanky");
     const fonts = await openList(user, "Font", "Fonts");
     const names = within(fonts).getAllByRole("button").map((b) => b.textContent!.replace("Aa", ""));
-    expect(names).toEqual(["Serif", "Modern", "Round", "Mono", "Typed", "Hand", "Sunny", "Chewy", "Elegant", "Ballet"]);
-  });
-
-  it("shows a text kept in Script, a font no longer there, in Chewy", async () => {
-    const user = userEvent.setup();
-    renderOnLid(kept({ lid: { fill: "#FFFFFF", pattern: "none", elements: [{ id: "t", kind: "text", text: "sweet", x: 0, y: 0, size: 8, rotate: 0, font: "script" }] } }));
-    expect(drawnText("sweet").getAttribute("style")).toContain("--font-chewy");
-    await user.click(texts()[0]);
-    const fonts = await openList(user, "Font", "Fonts");
-    expect(within(fonts).getByRole("button", { name: "Chewy" })).toHaveAttribute("aria-pressed", "true");
-    expect(within(fonts).queryByRole("button", { name: "Script" })).not.toBeInTheDocument();
+    expect(names).toEqual(["Serif", "Modern", "Round", "Mono", "Typed", "Hand", "Sunny", "Script", "Elegant", "Ballet"]);
   });
 
   it("copies the picked text and pastes it beside itself, with its font, and picks the copy", async () => {
     const user = userEvent.setup();
     renderOnLid();
     await addText(user);
-    await user.click(within(await openList(user, "Font", "Fonts")).getByRole("button", { name: "Chewy" }));
+    await user.click(within(await openList(user, "Font", "Fonts")).getByRole("button", { name: "Script" }));
 
     const clip = clipboard("copy");
     expect(clip.get("text/plain")).toBe("your text");
@@ -1076,7 +1066,7 @@ describe("design page: fonts and the clipboard", () => {
     expect(second).toHaveAttribute("aria-pressed", "true");
     expect(second.getAttribute("transform")).not.toBe(first.getAttribute("transform"));
     const drawn = within(surface()).getAllByText("your text", { selector: "tspan" });
-    for (const t of drawn) expect(t.closest("text")!.getAttribute("style")).toContain("--font-chewy");
+    for (const t of drawn) expect(t.closest("text")!.getAttribute("style")).toContain("--font-pacifico");
   });
 
   it("pastes the copied text onto another page", async () => {

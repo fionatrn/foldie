@@ -32,18 +32,15 @@ export const FONTS = [
   { id: "typewriter", name: "Typed", family: "var(--font-typewriter), monospace", glyph: 0.6, drop: 0.141 },
   { id: "hand", name: "Hand", family: "var(--font-swanky), cursive", glyph: 0.5, drop: 0.051 },
   { id: "sunny", name: "Sunny", family: "var(--font-sunshiney), cursive", glyph: 0.5, drop: 0.011 },
-  { id: "chewy", name: "Chewy", family: "var(--font-chewy), cursive", glyph: 0.47, drop: 0.014 },
+  { id: "script", name: "Script", family: "var(--font-pacifico), cursive", glyph: 0.62, drop: -0.003 },
   { id: "elegant", name: "Elegant", family: "var(--font-pinyon), cursive", glyph: 0.45, drop: 0.096 },
   { id: "ballet", name: "Ballet", family: "var(--font-ballet), cursive", glyph: 0.47, drop: 0.164 },
 ] as const;
 export type FontId = (typeof FONTS)[number]["id"];
 export const DEFAULT_FONT: FontId = "hand";
 
-/** Fonts no longer offered, and the one that took their place: designs kept with them still name them. */
-const REPLACED: Record<string, FontId> = { script: "chewy" };
-
 /** The font a text is set in; unknown or missing ids read as the default. */
-export const fontOf = ({ font = DEFAULT_FONT }: { font?: string }) => FONTS.find((f) => f.id === (REPLACED[font] ?? font)) ?? FONTS.find((f) => f.id === DEFAULT_FONT)!;
+export const fontOf = (el: { font?: string }) => FONTS.find((f) => f.id === el.font) ?? FONTS.find((f) => f.id === DEFAULT_FONT)!;
 
 export const PATTERNS = ["none", "dots", "stars", "stripes", "checks", "ribbon", "ribbon-cross", "leaves", "hearts", "awning", "lattice", "fawn", "zebra", "tiger", "arcs", "leopard", "little-stars", "bands", "piped", "fade"] as const;
 /** How wide (mm) each of an awning's stripes is: a shop box's awning has one scallop to a stripe. */

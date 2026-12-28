@@ -464,7 +464,7 @@ const EXAMPLE_SKETCHES: Record<string, Record<string, Sketch>> = {
     right: f(CREAM, "none", undefined, { stickers: [dab("layers", 0, 0.06, [0.96, 0.84], 0, COCOA)] }),
     left: f(CREAM, "none", undefined, { stickers: [dab("layers", 0, 0.06, [0.96, 0.84], 0, COCOA)] }),
     back: f(MIST, "stripes", undefined, {
-      words: [{ text: "for you", size: 0.17, font: "chewy", ink: DUSK }],
+      words: [{ text: "for you", size: 0.17, font: "script", ink: DUSK }],
       stickers: [dab("frame", 0, 0, [0.62, 0.84], 0, DUSK)],
     }),
     lid: f(PAPER, "none", undefined, { stickers: [dab("wreath", 0, 0, 0.5, 0, DUSK)] }),
@@ -472,7 +472,7 @@ const EXAMPLE_SKETCHES: Record<string, Record<string, Sketch>> = {
   "display-box": {
     // A little night under the arch: dusk blue, a pale moon and butter sparkles.
     front: f(DUSK, "none", undefined, {
-      words: [{ text: "sweet dreams", y: 0.38, size: 0.1, font: "chewy", ink: PAPER }],
+      words: [{ text: "sweet dreams", y: 0.38, size: 0.1, font: "script", ink: PAPER }],
       stickers: [
         dab("moon", 0.3, -0.4, 0.22, -15, PAPER),
         dab("sparkle", -0.3, -0.38, 0.14, 0, BUTTER),
