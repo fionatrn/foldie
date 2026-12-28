@@ -980,8 +980,8 @@ describe("design page: text stickers", () => {
     const bar = () => screen.getByRole("toolbar", { name: "Text sticker" });
     expect(within(bar()).queryByRole("button", { name: "Bold" })).not.toBeInTheDocument();
     await user.click(within(bar()).getByRole("button", { name: "Font" }));
-    await user.click(within(within(bar()).getByRole("group", { name: "Fonts" })).getByRole("button", { name: /Typewriter/ }));
-    expect(within(bar()).getByRole("button", { name: "Font" })).toHaveTextContent("Typewriter");
+    await user.click(within(within(bar()).getByRole("group", { name: "Fonts" })).getByRole("button", { name: /Typed/ }));
+    expect(within(bar()).getByRole("button", { name: "Font" })).toHaveTextContent("Typed");
     await user.click(within(bar()).getByRole("button", { name: "Text sticker colour" }));
     await user.click(within(within(bar()).getByRole("group", { name: "Text sticker colours" })).getByRole("button", { name: "Blush ink" }));
     expect(surface().querySelector('path[stroke="#F4B6C4"]')).not.toBeNull();
@@ -1004,15 +1004,51 @@ describe("design page: fonts and the clipboard", () => {
     let fonts = await openList(user, "Font", "Fonts");
     expect(within(fonts).getByRole("button", { name: "Hand" })).toHaveAttribute("aria-pressed", "true");
 
-    await user.click(within(fonts).getByRole("button", { name: "Typewriter" }));
+    await user.click(within(fonts).getByRole("button", { name: "Typed" }));
     expect(drawnText("your text").getAttribute("style")).toContain("--font-typewriter");
     fonts = await openList(user, "Font", "Fonts");
-    expect(within(fonts).getByRole("button", { name: "Typewriter" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(fonts).getByRole("button", { name: "Typed" })).toHaveAttribute("aria-pressed", "true");
 
     await addText(user);
     const drawn = within(surface()).getAllByText("your text", { selector: "tspan" });
     expect(drawn).toHaveLength(2);
     for (const t of drawn) expect(t.closest("text")!.getAttribute("style")).toContain("--font-typewriter");
+  });
+
+  it.each([
+    ["Modern", "--font-montserrat"],
+    ["Serif", "--font-playfair"],
+    ["Mono", "--font-space-mono"],
+    ["Script", "--font-pacifico"],
+    ["Elegant", "--font-pinyon"],
+    ["Ballet", "--font-ballet"],
+  ])("sets a text in %s", async (name, family) => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addText(user);
+    await user.click(within(await openList(user, "Font", "Fonts")).getByRole("button", { name }));
+    expect(within(textBar()).getByRole("button", { name: "Font" })).toHaveTextContent(name);
+    expect(drawnText("your text").getAttribute("style")).toContain(family);
+  });
+
+  it("sets a font whose letters sit high in their line lower, so its Aa and its name are centred", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addText(user);
+    const ballet = within(await openList(user, "Font", "Fonts")).getByRole("button", { name: "Ballet" });
+    expect(within(ballet).getByText("Aa")).toHaveStyle({ transform: "translateY(0.164em)" });
+    await user.click(ballet);
+    expect(within(textBar()).getByText("Ballet", { selector: "[aria-label=Font] *" })).toHaveStyle({ transform: "translateY(0.164em)" });
+  });
+
+  it("lists the plain fonts first, then the hand-drawn ones, with new text still in Hand", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addText(user);
+    expect(drawnText("your text").getAttribute("style")).toContain("--font-swanky");
+    const fonts = await openList(user, "Font", "Fonts");
+    const names = within(fonts).getAllByRole("button").map((b) => b.textContent!.replace("Aa", ""));
+    expect(names).toEqual(["Serif", "Modern", "Round", "Mono", "Typed", "Hand", "Sunny", "Script", "Elegant", "Ballet"]);
   });
 
   it("copies the picked text and pastes it beside itself, with its font, and picks the copy", async () => {
