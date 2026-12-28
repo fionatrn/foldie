@@ -226,7 +226,7 @@ function Pages() {
 
 export function DesignZone({ at }: { at: DesignAt }) {
   const router = useRouter();
-  const { id, template, net, design, setDesign, undo, redo, save, name, setName, settleName, storageOk } = useDesign(at);
+  const { id, template, net, design, picks, setDesign, undo, redo, save, name, setName, settleName, storageOk } = useDesign(at);
   /** Just saved: the save button shows a tick for a moment. */
   const [saved, setSaved] = useState(false);
   const savedTimer = useRef<number | null>(null);
@@ -536,7 +536,13 @@ export function DesignZone({ at }: { at: DesignAt }) {
   /** The background with `hex` as the colour the swatches change. */
   const withPart = (hex: string): Partial<FaceDesign> =>
     part === 0 ? { fill: hex } : { inks: inUse.slice(1).map((_, i) => (i === part - 1 ? hex : (current.inks?.[i] ?? null))) };
-  const colourPart = (hex: string) => update(withPart(hex));
+  /** Changes the colour picked, on this page and for the next one its pattern is put on. */
+  const colourPart = (hex: string) => {
+    if (!selected) return;
+    const next = { ...current, ...withPart(hex) };
+    const { pattern, fill, inks } = next;
+    setDesign({ ...design, [selected]: next }, undefined, pattern === "none" ? picks : { ...picks, [pattern]: { fill, inks } });
+  };
   /** The picked page with the colour being mixed on it. */
   const tryOn = (page: FaceDesign): FaceDesign => {
     if (!tried) return page;
@@ -545,11 +551,11 @@ export function DesignZone({ at }: { at: DesignAt }) {
   };
   const shownPage = tryOn(current);
   const shownInUse = patternColours(shownPage);
-  /** A pattern with colours of its own brings its page colour too. */
+  /** A pattern brings its page colour too. */
   const pickPattern = (pattern: PatternId) => {
     if (pattern === current.pattern) return;
     setPart(0);
-    update(freshPattern(pattern, current.fill));
+    update(freshPattern(pattern, current.fill, picks));
   };
   const pickPage = (id: string | null) => {
     setSelected(id);
@@ -979,7 +985,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                                 current.pattern === p ? "border-dusk" : p === "none" ? "border-ink-soft/30" : "border-transparent"
                               }`}
                             >
-                              <FaceArt face={SAMPLE_FACE} design={p === current.pattern ? { ...BLANK_FACE, fill: shownPage.fill, pattern: p, inks: shownPage.inks } : { ...BLANK_FACE, ...freshPattern(p, BLANK_FACE.fill) }} clipId={`pat-${p}`} />
+                              <FaceArt face={SAMPLE_FACE} design={p === current.pattern ? { ...BLANK_FACE, fill: shownPage.fill, pattern: p, inks: shownPage.inks } : { ...BLANK_FACE, ...freshPattern(p, BLANK_FACE.fill, picks) }} clipId={`pat-${p}`} />
                             </svg>
                             <span className="mt-1.5 block">{PATTERN_LABEL[p]}</span>
                           </button>

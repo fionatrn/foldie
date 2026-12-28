@@ -101,6 +101,19 @@ async function openList(user: User, button: string, list: string) {
   return within(textBar()).getByRole("group", { name: list });
 }
 
+describe("design page: a key pressed with a page picked and nothing on it", () => {
+  it("draws no focus frame around the page, on the net's scale it would be huge", async () => {
+    const user = userEvent.setup();
+    render(<DesignZone at={NEW_CUBE} />);
+    await user.click(page("Lid"));
+    await user.keyboard("{Delete}");
+    expect(page("Lid")).toHaveFocus();
+    expect(page("Lid")).toHaveAttribute("aria-pressed", "true");
+    // Set on the page itself: the site's :focus-visible frame wins over a class.
+    expect(page("Lid").style.outline).toBe("none");
+  });
+});
+
 describe("design page: a double-click picks a page as one click does", () => {
   /** A press and click on `target` at one place on screen (px). */
   const clickAt = (target: Element, x = 300, y = 300) => {
@@ -980,8 +993,8 @@ describe("design page: text stickers", () => {
     const bar = () => screen.getByRole("toolbar", { name: "Text sticker" });
     expect(within(bar()).queryByRole("button", { name: "Bold" })).not.toBeInTheDocument();
     await user.click(within(bar()).getByRole("button", { name: "Font" }));
-    await user.click(within(within(bar()).getByRole("group", { name: "Fonts" })).getByRole("button", { name: /Typewriter/ }));
-    expect(within(bar()).getByRole("button", { name: "Font" })).toHaveTextContent("Typewriter");
+    await user.click(within(within(bar()).getByRole("group", { name: "Fonts" })).getByRole("button", { name: /Typed/ }));
+    expect(within(bar()).getByRole("button", { name: "Font" })).toHaveTextContent("Typed");
     await user.click(within(bar()).getByRole("button", { name: "Text sticker colour" }));
     await user.click(within(within(bar()).getByRole("group", { name: "Text sticker colours" })).getByRole("button", { name: "Blush ink" }));
     expect(surface().querySelector('path[stroke="#F4B6C4"]')).not.toBeNull();
@@ -1004,15 +1017,51 @@ describe("design page: fonts and the clipboard", () => {
     let fonts = await openList(user, "Font", "Fonts");
     expect(within(fonts).getByRole("button", { name: "Hand" })).toHaveAttribute("aria-pressed", "true");
 
-    await user.click(within(fonts).getByRole("button", { name: "Typewriter" }));
+    await user.click(within(fonts).getByRole("button", { name: "Typed" }));
     expect(drawnText("your text").getAttribute("style")).toContain("--font-typewriter");
     fonts = await openList(user, "Font", "Fonts");
-    expect(within(fonts).getByRole("button", { name: "Typewriter" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(fonts).getByRole("button", { name: "Typed" })).toHaveAttribute("aria-pressed", "true");
 
     await addText(user);
     const drawn = within(surface()).getAllByText("your text", { selector: "tspan" });
     expect(drawn).toHaveLength(2);
     for (const t of drawn) expect(t.closest("text")!.getAttribute("style")).toContain("--font-typewriter");
+  });
+
+  it.each([
+    ["Modern", "--font-montserrat"],
+    ["Serif", "--font-playfair"],
+    ["Mono", "--font-space-mono"],
+    ["Script", "--font-pacifico"],
+    ["Elegant", "--font-pinyon"],
+    ["Ballet", "--font-ballet"],
+  ])("sets a text in %s", async (name, family) => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addText(user);
+    await user.click(within(await openList(user, "Font", "Fonts")).getByRole("button", { name }));
+    expect(within(textBar()).getByRole("button", { name: "Font" })).toHaveTextContent(name);
+    expect(drawnText("your text").getAttribute("style")).toContain(family);
+  });
+
+  it("sets a font whose letters sit high in their line lower, so its Aa and its name are centred", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addText(user);
+    const ballet = within(await openList(user, "Font", "Fonts")).getByRole("button", { name: "Ballet" });
+    expect(within(ballet).getByText("Aa")).toHaveStyle({ transform: "translateY(0.164em)" });
+    await user.click(ballet);
+    expect(within(textBar()).getByText("Ballet", { selector: "[aria-label=Font] *" })).toHaveStyle({ transform: "translateY(0.164em)" });
+  });
+
+  it("lists the plain fonts first, then the hand-drawn ones, with new text still in Hand", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addText(user);
+    expect(drawnText("your text").getAttribute("style")).toContain("--font-swanky");
+    const fonts = await openList(user, "Font", "Fonts");
+    const names = within(fonts).getAllByRole("button").map((b) => b.textContent!.replace("Aa", ""));
+    expect(names).toEqual(["Serif", "Modern", "Round", "Mono", "Typed", "Hand", "Sunny", "Script", "Elegant", "Ballet"]);
   });
 
   it("copies the picked text and pastes it beside itself, with its font, and picks the copy", async () => {
@@ -1391,6 +1440,66 @@ describe("design page: tool rows", () => {
       expect(lid().querySelector("[data-pattern][opacity]")).toBeNull();
     });
 
+    describe("keeps the colours picked for it", () => {
+      const sample = (name: string) => within(within(tools()).getByRole("group", { name: "Patterns" })).getByRole("button", { name }).querySelector("svg")!.innerHTML;
+      /** The zebra on the lid, on Mist with Graphite stripes. */
+      const recolour = async (user: User) => {
+        await pick(user, "Zebra");
+        await user.click(within(colours()).getByRole("button", { name: "Mist" }));
+        await user.click(within(parts()).getByRole("button", { name: "Stripes" }));
+        await user.click(within(colours()).getByRole("button", { name: "Graphite" }));
+      };
+      const on = (id: string) => {
+        const face = surface().querySelector(`[data-face="${id}"]`)!;
+        return [face.querySelector("[data-ground]")!.getAttribute("fill"), face.querySelector("[data-pattern]")?.getAttribute("fill")];
+      };
+
+      it("in its sample and on the next page it is picked for", async () => {
+        const user = userEvent.setup();
+        renderOnLid();
+        flatten();
+        const tiger = sample("Tiger");
+        await recolour(user);
+        await pick(user, "Leopard");
+        expect(sample("Zebra")).toContain("#3A3836");
+        expect(sample("Tiger")).toBe(tiger);
+        // The first click only lets the lid go.
+        fireEvent.click(page("Front"));
+        fireEvent.click(page("Front"));
+        await pick(user, "Zebra");
+        expect(on("front")).toEqual(["#CFD9E4", "#3A3836"]);
+      });
+
+      it("when the design is opened again, but not in a new one", async () => {
+        const user = userEvent.setup();
+        const first = renderOnLid();
+        flatten();
+        await recolour(user);
+        await pick(user, "Plain");
+        first.unmount();
+        const again = renderOnLid({ id: loadDesigns()[0].id });
+        flatten();
+        await pick(user, "Zebra");
+        expect(on("lid")).toEqual(["#CFD9E4", "#3A3836"]);
+        again.unmount();
+        renderOnLid();
+        flatten();
+        await pick(user, "Zebra");
+        expect(on("lid")).toEqual(["#F4B6C4", "#93374D"]);
+      });
+
+      it("until the change is undone", async () => {
+        const user = userEvent.setup();
+        renderOnLid();
+        flatten();
+        await recolour(user);
+        fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+        await pick(user, "Leopard");
+        await pick(user, "Zebra");
+        expect(on("lid")).toEqual(["#CFD9E4", "#93374D"]);
+      });
+    });
+
     it("goes to every page with its colours", async () => {
       const user = userEvent.setup();
       renderOnLid();
@@ -1623,6 +1732,31 @@ describe("design page: tool rows", () => {
       await user.click(within(mixer()).getByRole("button", { name: "Close" }));
       expect(inks()).toEqual(before);
       expect(bubble()).toBe(bubbleBefore);
+    });
+
+    it("on its pattern's tile, which remembers the colour only once it is saved", async () => {
+      const user = userEvent.setup();
+      renderOnLid();
+      const tile = (name: string) => within(within(tools()).getByRole("group", { name: "Patterns" })).getByRole("button", { name });
+      const tried = () => tile("Leopard").querySelector('[data-pattern][fill="#2E7D5B"]');
+      const mixSpots = async () => {
+        await user.click(within(tools()).getByRole("button", { name: "Spots" }));
+        await user.click(within(tools()).getByRole("button", { name: "Mix your own colour" }));
+        mixTo("#2E7D5B");
+      };
+      await user.click(tile("Leopard"));
+      await mixSpots();
+      expect(tried()).toBeInTheDocument();
+      await user.click(within(mixer()).getByRole("button", { name: "Close" }));
+      await user.click(tile("Zebra"));
+      expect(tried()).not.toBeInTheDocument();
+      expect(JSON.stringify(localStorage)).not.toContain("2E7D5B");
+
+      await user.click(tile("Leopard"));
+      await mixSpots();
+      await user.click(within(mixer()).getByRole("button", { name: "Save colour" }));
+      await user.click(tile("Zebra"));
+      expect(tried()).toBeInTheDocument();
     });
 
     it("on the saved colour's own swatch, and Escape takes it back", async () => {

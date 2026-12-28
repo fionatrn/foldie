@@ -1,4 +1,4 @@
-import { normalizeDesign, type Design } from "./design";
+import { normalizeDesign, normalizePicks, type Design, type PatternPicks } from "./design";
 import { getSaved } from "./finish";
 import type { Face } from "./net";
 import { getTemplate, NAME_MAX, newId } from "./templates";
@@ -16,6 +16,8 @@ export const designKey = (id: string) => `foldie:my-design:${id}`;
 export const DESIGNS_EVENT = "foldie:designs";
 /** How a design was last set up to print: kept apart from its pages, so it never costs a design its place. */
 export const printKey = (id: string) => `foldie:print:${id}`;
+/** The colours last picked for each pattern in a design, kept apart from its pages likewise. */
+export const picksKey = (id: string) => `foldie:pattern-colours:${id}`;
 /** Where a design was kept before designs had places of their own: one per template. */
 const OLD_PREFIX = "foldie:design:";
 
@@ -170,6 +172,7 @@ export function duplicateDesign(id: string): string | null {
   }
   const print = loadPrint(id);
   if (print) storePrint(copy, print);
+  storePicks(copy, loadPicks(id));
   const now = Date.now();
   const name = fitName(at.name, " copy");
   return writeList([{ id: copy, name, template: at.template, created: now, updated: now }, ...list]) ? copy : null;
@@ -196,9 +199,30 @@ export function storePrint(id: string, settings: PrintSettings) {
   }
 }
 
+export function loadPicks(id: string): PatternPicks {
+  try {
+    return normalizePicks(JSON.parse(localStorage.getItem(picksKey(id)) ?? "null"));
+  } catch {
+    return {};
+  }
+}
+
+export function storePicks(id: string, picks: PatternPicks) {
+  try {
+    if (Object.keys(picks).length) localStorage.setItem(picksKey(id), JSON.stringify(picks));
+    else localStorage.removeItem(picksKey(id));
+  } catch {
+    /* storage full: kept for this visit only */
+  }
+}
+
+/** Takes away all that is kept of design `id`, apart from its place in the list. */
+function forget(id: string) {
+  for (const key of [designKey, printKey, picksKey]) localStorage.removeItem(key(id));
+}
+
 export function deleteDesign(id: string) {
-  localStorage.removeItem(designKey(id));
-  localStorage.removeItem(printKey(id));
+  forget(id);
   writeList(loadDesigns().filter((d) => d.id !== id));
 }
 
@@ -208,11 +232,7 @@ export const designsOn = (template: string, list = loadDesigns()) => list.filter
 /** Takes away every design on `template`, as its template goes. */
 export function deleteDesignsOn(template: string) {
   const list = loadDesigns();
-  for (const d of list)
-    if (d.template === template) {
-      localStorage.removeItem(designKey(d.id));
-      localStorage.removeItem(printKey(d.id));
-    }
+  for (const d of list) if (d.template === template) forget(d.id);
   writeList(list.filter((d) => d.template !== template));
 }
 

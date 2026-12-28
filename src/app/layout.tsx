@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Lora, Nunito, Pacifico, Special_Elite, Sunshiney, Swanky_and_Moo_Moo } from "next/font/google";
+import { Ballet, Montserrat, Nunito, Pacifico, Pinyon_Script, Playfair_Display, Space_Mono, Special_Elite, Sunshiney, Swanky_and_Moo_Moo } from "next/font/google";
 import { cursorVariables } from "@/components/cursors";
 import { HoverTips } from "@/components/HoverTips";
 import "./globals.css";
@@ -9,9 +9,14 @@ const swanky = Swanky_and_Moo_Moo({ weight: "400", subsets: ["latin"], variable:
 // The other fonts a text on a page can be set in (see FONTS in lib/design).
 // Both come in italic too, so italic text is drawn, not slanted.
 const nunito = Nunito({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-nunito" });
-const lora = Lora({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-lora" });
+const playfair = Playfair_Display({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-playfair" });
 const typewriter = Special_Elite({ weight: "400", subsets: ["latin"], variable: "--font-typewriter" });
 const pacifico = Pacifico({ weight: "400", subsets: ["latin"], variable: "--font-pacifico" });
+// Not preloaded: the browser fetches these once a text or the font list shows them.
+const montserrat = Montserrat({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-montserrat", preload: false });
+const spaceMono = Space_Mono({ weight: ["400", "700"], subsets: ["latin"], style: ["normal", "italic"], variable: "--font-space-mono", preload: false });
+const pinyon = Pinyon_Script({ weight: "400", subsets: ["latin"], variable: "--font-pinyon", preload: false });
+const ballet = Ballet({ weight: "400", subsets: ["latin"], variable: "--font-ballet", preload: false });
 
 export const metadata: Metadata = {
   // Apps that preview a shared link need the picture's full address (opengraph-image.jpg beside this file).
@@ -32,7 +37,7 @@ const VIEWPORT_ZOOM_PROBE = `(function(){var d=document.documentElement,p=docume
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${sunshiney.variable} ${swanky.variable} ${nunito.variable} ${lora.variable} ${typewriter.variable} ${pacifico.variable} h-full antialiased`}>
+    <html lang="en" suppressHydrationWarning className={`${sunshiney.variable} ${swanky.variable} ${nunito.variable} ${playfair.variable} ${typewriter.variable} ${pacifico.variable} ${montserrat.variable} ${spaceMono.variable} ${pinyon.variable} ${ballet.variable} h-full antialiased`}>
       <head>
         {/* foldie's own cursors, for the styles in globals.css. */}
         <style dangerouslySetInnerHTML={{ __html: cursorVariables() }} />

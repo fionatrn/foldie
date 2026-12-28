@@ -21,20 +21,26 @@ export const PALETTE: Swatch[] = [
 /**
  * Fonts a text can be set in. `glyph` is the font's average glyph width in
  * ems, so the box around a text fits it without a layout pass.
+ * `drop` is how far (ems) the font's "Aa" sits above the middle of its line:
+ * the font list moves it down by that much, so every font looks centred.
  */
 export const FONTS = [
-  { id: "hand", name: "Hand", family: "var(--font-swanky), cursive", glyph: 0.5 },
-  { id: "sunny", name: "Sunny", family: "var(--font-sunshiney), cursive", glyph: 0.5 },
-  { id: "round", name: "Round", family: "var(--font-nunito), sans-serif", glyph: 0.55 },
-  { id: "serif", name: "Serif", family: "var(--font-lora), serif", glyph: 0.52 },
-  { id: "typewriter", name: "Typewriter", family: "var(--font-typewriter), monospace", glyph: 0.6 },
-  { id: "script", name: "Script", family: "var(--font-pacifico), cursive", glyph: 0.62 },
+  { id: "serif", name: "Serif", family: "var(--font-playfair), serif", glyph: 0.52, drop: -0.064 },
+  { id: "modern", name: "Modern", family: "var(--font-montserrat), sans-serif", glyph: 0.58, drop: -0.015 },
+  { id: "round", name: "Round", family: "var(--font-nunito), sans-serif", glyph: 0.55, drop: 0.023 },
+  { id: "mono", name: "Mono", family: "var(--font-space-mono), monospace", glyph: 0.62, drop: -0.036 },
+  { id: "typewriter", name: "Typed", family: "var(--font-typewriter), monospace", glyph: 0.6, drop: 0.141 },
+  { id: "hand", name: "Hand", family: "var(--font-swanky), cursive", glyph: 0.5, drop: 0.051 },
+  { id: "sunny", name: "Sunny", family: "var(--font-sunshiney), cursive", glyph: 0.5, drop: 0.011 },
+  { id: "script", name: "Script", family: "var(--font-pacifico), cursive", glyph: 0.62, drop: -0.003 },
+  { id: "elegant", name: "Elegant", family: "var(--font-pinyon), cursive", glyph: 0.45, drop: 0.096 },
+  { id: "ballet", name: "Ballet", family: "var(--font-ballet), cursive", glyph: 0.47, drop: 0.164 },
 ] as const;
 export type FontId = (typeof FONTS)[number]["id"];
 export const DEFAULT_FONT: FontId = "hand";
 
 /** The font a text is set in; unknown or missing ids read as the default. */
-export const fontOf = (el: { font?: string }) => FONTS.find((f) => f.id === el.font) ?? FONTS[0];
+export const fontOf = (el: { font?: string }) => FONTS.find((f) => f.id === el.font) ?? FONTS.find((f) => f.id === DEFAULT_FONT)!;
 
 export const PATTERNS = ["none", "dots", "stars", "stripes", "checks", "ribbon", "ribbon-cross", "leaves", "hearts", "awning", "lattice", "fawn", "zebra", "tiger", "arcs", "leopard", "little-stars", "bands", "piped", "fade"] as const;
 /** How wide (mm) each of an awning's stripes is: a shop box's awning has one scallop to a stripe. */
@@ -77,10 +83,28 @@ const LATER_COLOURS: Partial<Record<PatternId, { fill: string; inks: string[] }>
 };
 /** How strong the ink of some of them was on those pages; they are drawn in full now. */
 const FAINT: Partial<Record<PatternId, number>> = { checks: 0.35, awning: 0.9, stripes: 0.8 };
-/** What picking a pattern puts on a page: the pattern in the colours it comes with, on the page's own colour if it brings none. */
-export function freshPattern(pattern: PatternId, fill: string): Pick<FaceDesign, "fill" | "pattern" | "inks"> {
-  return { pattern, fill: PATTERN_COLOURS[pattern]?.page ?? fill, inks: undefined, ...LATER_COLOURS[pattern] };
+/** The colours last picked for each pattern in a design: its page's, and its own as in `FaceDesign.inks`. */
+export type PatternPicks = Partial<Record<PatternId, Pick<FaceDesign, "fill" | "inks">>>;
+/**
+ * What picking a pattern puts on a page: the pattern in the colours last picked for it, or else the ones it comes with,
+ * on the page's own colour if it brings none.
+ */
+export function freshPattern(pattern: PatternId, fill: string, picks: PatternPicks = {}): Pick<FaceDesign, "fill" | "pattern" | "inks"> {
+  const own = picks[pattern] ?? LATER_COLOURS[pattern] ?? { fill: PATTERN_COLOURS[pattern]?.page ?? fill };
+  return { pattern, fill: own.fill, inks: own.inks };
 }
+/** Stored picks, anything broken left out. */
+export function normalizePicks(raw: unknown): PatternPicks {
+  const out: PatternPicks = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const id of PATTERNS) {
+    const v = (raw as Record<string, Partial<FaceDesign> | null | undefined>)[id];
+    if (id !== "none" && v && typeof v.fill === "string" && isHex(v.fill)) out[id] = { fill: v.fill, ...readInks(v.inks) };
+  }
+  return out;
+}
+/** Stored inks, with `null` for any that is no colour; nothing where there are none. */
+const readInks = (raw: unknown) => (Array.isArray(raw) ? { inks: raw.map((c) => (typeof c === "string" && isHex(c) ? c : null)) } : {});
 
 /**
  * Something placed on a face. Positions live in the face's upright art frame
@@ -302,7 +326,7 @@ export function normalizeDesign(raw: unknown, faces: Face[]): Design {
     out[id] = {
       fill: typeof v.fill === "string" ? renamedFill(v.fill) : BLANK_FACE.fill,
       pattern: PATTERNS.includes(v.pattern as PatternId) ? (v.pattern as PatternId) : "none",
-      ...(Array.isArray(v.inks) ? { inks: v.inks.map((c) => (typeof c === "string" && isHex(c) ? c : null)) } : {}),
+      ...readInks(v.inks),
       ...(typeof v.image === "string" ? { image: v.image } : {}),
       ...(isPlace(v.photo) ? { photo: v.photo } : {}),
       elements,

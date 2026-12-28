@@ -10,9 +10,11 @@ import {
   getDesignInfo,
   loadDesignPages,
   loadDesigns,
+  loadPicks,
   loadPrint,
   renameDesign,
   storeDesign,
+  storePicks,
   storePrint,
 } from "./designs";
 import { SAVED_KEY } from "./finish";
@@ -29,6 +31,17 @@ describe("designs", () => {
     expect(loadPrint("a")).toEqual({ paper: "a4", scale: 1, noCreases: true });
     storePrint("a", { paper: "a4", scale: 1 });
     expect(loadPrint("a")?.noCreases).toBeFalsy();
+  });
+
+  it("keeps the colours picked for a design's patterns, and drops or copies them with it", () => {
+    storeDesign("a", "cube", {}, "A");
+    storePicks("a", { zebra: { fill: "#CFD9E4", inks: ["#3A3836"] } });
+    const copy = duplicateDesign("a")!;
+    deleteDesign("a");
+    expect(loadPicks("a")).toEqual({});
+    expect(loadPicks(copy)).toEqual({ zebra: { fill: "#CFD9E4", inks: ["#3A3836"] } });
+    localStorage.setItem("foldie:pattern-colours:b", JSON.stringify({ zebra: { fill: "red" }, tiger: 4, nope: { fill: "#CFD9E4" }, dots: { fill: "#CFD9E4", inks: ["red"] } }));
+    expect(loadPicks("b")).toEqual({ dots: { fill: "#CFD9E4", inks: [null] } });
   });
 
   it("keeps each design's paper and size to print at, and drops or copies them with it", () => {

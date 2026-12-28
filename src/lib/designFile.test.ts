@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { normalizeDesign } from "./design";
 import { designFile, openDesignFile, templateFile } from "./designFile";
-import { getDesignInfo, loadDesignPages, loadDesigns, loadPrint, storeDesign, storePrint } from "./designs";
+import { getDesignInfo, loadDesignPages, loadDesigns, loadPicks, loadPrint, storeDesign, storePicks, storePrint } from "./designs";
 import { loadSaved, SAVED_KEY } from "./finish";
 import { loadNet } from "./useDesign";
 import { cubeCustomNet, EXAMPLE_DESIGNS, getTemplate } from "./templates";
@@ -19,6 +19,7 @@ describe("design files", () => {
   it("takes a design out as a file and back in as a new design beside it, pages, photo and print set-up and all", () => {
     storeDesign("a", "cube", pages, "Sweet cube");
     storePrint("a", { paper: "a5", scale: 0.8 });
+    storePicks("a", { zebra: { fill: "#CFD9E4", inks: ["#3A3836"] } });
     const file = designFile("a")!;
     expect(file.name).toBe("Sweet cube.foldie.json");
 
@@ -31,6 +32,7 @@ describe("design files", () => {
     expect(loadDesignPages(id, cube.faces)).toEqual(loadDesignPages("a", cube.faces));
     expect(loadDesignPages(id, cube.faces)!.front.image).toBe(PHOTO);
     expect(loadPrint(id)).toEqual({ paper: "a5", scale: 0.8 });
+    expect(loadPicks(id)).toEqual({ zebra: { fill: "#CFD9E4", inks: ["#3A3836"] } });
   });
 
   it("carries the user's own template along: opened where it is gone, it comes back with the design", () => {

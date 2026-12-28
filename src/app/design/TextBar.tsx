@@ -14,6 +14,8 @@ export const toggle = (on: boolean) =>
     on ? "bg-dusk text-white" : "text-ink hover:bg-[#E7EDF3] hover:text-dusk"
   }`;
 
+/** Words set in font `f`, moved so its letters, not its line, sit in the middle. */
+const centred = (f: (typeof FONTS)[number]) => ({ fontFamily: f.family, transform: `translateY(${f.drop}em)` });
 const popover = `${panel} absolute left-0 top-full z-20 mt-2 p-3.5 ${text} motion-safe:animate-[pop_160ms_ease-out] origin-top-left`;
 
 /**
@@ -314,13 +316,13 @@ export function TextBar({
             open === "font" ? "bg-[#E7EDF3] text-dusk" : "text-ink hover:bg-[#E7EDF3] hover:text-dusk"
           }`}
         >
-          <span style={{ fontFamily: font.family }}>{font.name}</span>
+          <span className="inline-block" style={centred(font)}>{font.name}</span>
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden>
             <path d="M3.5 6 8 10.5 12.5 6" stroke="currentColor" strokeWidth={iconStroke(14, 16)} strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </button>
         {open === "font" && (
-          <div role="group" aria-label="Fonts" className={`${popover} grid w-max grid-cols-3 gap-3`}>
+          <div role="group" aria-label="Fonts" className={`${popover} grid w-max grid-cols-3 gap-3 sm:grid-cols-5`}>
             {FONTS.map((f) => (
               <button
                 key={f.id}
@@ -334,9 +336,8 @@ export function TextBar({
                   className={`grid h-[56px] place-items-center rounded-[12px] border-[length:var(--line)] bg-[#FFFCFA] text-[26px] leading-none transition-[scale,border-color] group-hover:scale-110 ${
                     font.id === f.id ? "border-dusk" : "border-ink-soft/25"
                   }`}
-                  style={{ fontFamily: f.family }}
                 >
-                  Aa
+                  <span style={centred(f)}>Aa</span>
                 </span>
                 <span className="mt-1.5 block">{f.name}</span>
               </button>
