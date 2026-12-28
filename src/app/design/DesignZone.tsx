@@ -41,7 +41,8 @@ import {
 import { mirrored, pasteElement, restack } from "@/lib/elements";
 import { editSaved, savedId } from "@/lib/finish";
 import { roomAround, sameRoom, type Room } from "@/lib/room";
-import type { Face, Vec2 } from "@/lib/net";
+import type { Face } from "@/lib/net";
+import { nudgeOf } from "@/lib/nudge";
 import { iconStroke } from "@/lib/line";
 import { LABELS, type LabelId } from "@/lib/labels";
 import { SHAPES, type ShapeId } from "@/lib/shapes";
@@ -177,11 +178,6 @@ function withPasted(onPage: FaceDesign, face: Face, clip: Clip): [FaceDesign, st
   const el = pasteElement(clip.el, face, onPage.elements);
   return [{ ...onPage, elements: [...onPage.elements, el] }, el.id];
 }
-
-/** How far an arrow key moves what is picked, in mm; five times as far with Shift. */
-const NUDGE = 1;
-/** Which way each arrow key goes on screen: across, down. */
-const ARROWS: Record<string, Vec2> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 /** A field has the keys: the shortcuts here leave them to it. */
 function isTyping() {
@@ -462,12 +458,12 @@ export function DesignZone({ at }: { at: DesignAt }) {
     const onPage = selected ? design[selected] : undefined;
     if (!selected || !active || !onPage || confirming) return;
     const onKey = (e: KeyboardEvent) => {
-      let way = ARROWS[e.key];
-      if (!way || isTyping() || e.ctrlKey || e.metaKey || e.altKey) return;
+      let by = nudgeOf(e);
+      if (!by || isTyping() || e.ctrlKey || e.metaKey || e.altKey) return;
       // On a net turned on screen, the way the arrow points there.
-      for (let t = flat ? (workspace.current?.pageQuarter() ?? 0) : 0; t > 0; t--) way = [way[1], -way[0]];
-      const step = e.shiftKey ? NUDGE * 5 : NUDGE;
-      const move = <T extends { x: number; y: number }>(at: T): T => ({ ...at, x: at.x + way[0] * step, y: at.y + way[1] * step });
+      for (let t = flat ? (workspace.current?.pageQuarter() ?? 0) : 0; t > 0; t--) by = [by[1], -by[0]];
+      const [dx, dy] = by;
+      const move = <T extends { x: number; y: number }>(at: T): T => ({ ...at, x: at.x + dx, y: at.y + dy });
       e.preventDefault();
       if (!e.repeat) nudges.current++;
       const next =

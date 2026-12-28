@@ -1589,17 +1589,17 @@ describe("design page: moving with the arrow keys", () => {
   /** Where the box called `name` is on its page, in mm. */
   const at = (name: string | RegExp) => box(name).getAttribute("transform")!.match(/-?[\d.]+/g)!.slice(0, 2).map(Number);
 
-  it("moves the picked text 1 mm with each arrow, 5 mm with Shift", async () => {
+  it("moves the picked text half a mm with each arrow, 5 mm with Shift", async () => {
     const user = userEvent.setup();
     renderOnLid();
     await addText(user);
 
     await user.keyboard("{ArrowRight}{ArrowRight}{ArrowDown}");
-    expect(at("Text: your text")).toEqual([2, 1]);
+    expect(at("Text: your text")).toEqual([1, 0.5]);
     await user.keyboard("{ArrowLeft}{ArrowUp}");
-    expect(at("Text: your text")).toEqual([1, 0]);
+    expect(at("Text: your text")).toEqual([0.5, 0]);
     await user.keyboard("{Shift>}{ArrowRight}{ArrowUp}{/Shift}");
-    expect(at("Text: your text")).toEqual([6, -5]);
+    expect(at("Text: your text")).toEqual([5.5, -5]);
   });
 
   it("moves the picked photo", async () => {
@@ -1609,7 +1609,7 @@ describe("design page: moving with the arrow keys", () => {
     fireEvent.pointerUp(surface(), { pointerId: 1 });
 
     await user.keyboard("{ArrowLeft}{ArrowDown}");
-    expect(at("Photo")).toEqual([3, 3]);
+    expect(at("Photo")).toEqual([3.5, 2.5]);
   });
 
   it("goes the way the arrow points on screen with the net turned", async () => {
@@ -1632,9 +1632,9 @@ describe("design page: moving with the arrow keys", () => {
     await addText(user);
 
     await user.keyboard("{ArrowRight}{ArrowDown>4/}");
-    expect(at("Text: your text")).toEqual([1, 4]);
+    expect(at("Text: your text")).toEqual([0.5, 2]);
     await user.keyboard("{Control>}z{/Control}");
-    expect(at("Text: your text")).toEqual([1, 0]);
+    expect(at("Text: your text")).toEqual([0.5, 0]);
     await user.keyboard("{Control>}z{/Control}");
     expect(at("Text: your text")).toEqual([0, 0]);
   });
