@@ -57,7 +57,9 @@ describe("designs", () => {
   });
 
   it("calls a design on a built-in template My [template] Design, and on a gone one My Design", () => {
-    expect(defaultName("little-house")).toBe("My Little house Design");
+    expect(defaultName("tea-box")).toBe("My Tea box Design");
+    // Too long with "My".
+    expect(defaultName("little-house")).toBe("Gingerbread house Design");
     expect(defaultName("gone")).toBe("My Design");
   });
 

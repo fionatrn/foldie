@@ -239,7 +239,7 @@ function house(w: number, d: number, h: number, g: number): NetTemplate {
   const roofFold = 90 - (Math.atan2(g, w / 2) * 180) / Math.PI;
   return {
     slug: "little-house",
-    name: "Little house",
+    name: "Gingerbread house",
     blurb: "Four walls, two gables and a pitched roof.",
     root: "floor",
     faces: [
