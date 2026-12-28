@@ -850,7 +850,7 @@ describe("design page: shapes", () => {
     const field = within(shapeBar()).getByRole("spinbutton", { name: "Outline width in mm" });
     const slider = within(shapeBar()).getByRole("slider", { name: "Outline width" });
     expect(field).toHaveValue(0.54);
-    expect(slider).toHaveValue("0.5");
+    expect(slider).toHaveValue("0.54");
     await user.clear(field);
     await user.type(field, "2.5");
     expect(drawn()).toHaveAttribute("stroke-width", "2.5");
