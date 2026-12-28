@@ -165,11 +165,14 @@ export function milkCartonDesign(): Design {
       ...sign("snowflake", "keep cool", -14.6, head + 6.6),
       ...sign("mini-carton", "shake well", 0, head + 6.6),
       ...sign("heart", "enjoy", 14.6, head + 6.6),
-      // Out of the bottle, what is in it written on the three big drops.
+      // Out of the bottle, what is in it written on the three big drops, each line set by itself in the middle of its round end.
       sticker("splash", 2.6, -8.5, 42, 34, OAT),
-      round("milk\n94%", -9.6, -12.4, 3),
-      round("cocoa\n2%", 6.1, -9.9, 2),
-      round("sugar\n4%", 18.2, -6.5, 2.4),
+      round("milk", -9.6, -15.3, 3.2),
+      round("94%", -8.6, -11.4, 4.8),
+      round("cocoa", 6.3, -11.9, 2.2),
+      round("2%", 6.3, -9.1, 3.2),
+      round("sugar", 18.6, -7.6, 2),
+      round("4%", 18.3, -5.1, 2.8),
       sticker("milk-bottle", 0, 24, 37, 39, COCOA),
       ...name(0, 33, 5.2),
     ]),

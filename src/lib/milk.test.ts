@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
+import type { StickerElement, TextElement } from "./design";
+import { textBox } from "./elements";
 import { flapPolygons, isFlap, withFlaps } from "./flaps";
 import { apply, classifyEdges, foldedSize, foldTransforms, tabOf, type Vec2, type Vec3 } from "./net";
 import { DEFAULT_PAPER, fitsOn } from "./paper";
 import { printSheets } from "./sheets";
+import { STICKERS } from "./stickers";
 import { exampleDesign, getTemplate, overlap } from "./templates";
 
 const milk = getTemplate("milk-carton")!;
@@ -121,5 +124,40 @@ describe("the milk carton", () => {
     expect(fills.size).toBe(3);
     for (const [id, f] of Object.entries(design)) if (/^(roof|gable)/.test(id)) expect(f.fill, id).toBe(design["roof-front"].fill);
     expect(design["fin-front"].fill).not.toBe(design["roof-front"].fill);
+  });
+
+  it("writes what is in it on the three big drops: upright, each line by itself in the middle of its round end, well inside its edge", () => {
+    const { elements } = exampleDesign("milk-carton").right!;
+    const splash = elements!.find((e): e is StickerElement => e.kind === "sticker" && e.sticker === "splash")!;
+    // Each drop's outline on the wall, as many short straight pieces.
+    const drops = STICKERS.find((s) => s.id === "splash")!.paths[0].split("Z").filter(Boolean).map((d) => {
+      const n = d.match(/-?\d*\.?\d+/g)!.map(Number);
+      const p = Array.from({ length: n.length / 2 }, (_, i): Vec2 => [splash.x + (n[2 * i] / 32 - 0.5) * splash.w, splash.y + (n[2 * i + 1] / 32 - 0.5) * splash.h]);
+      return [0, 1, 2, 3].flatMap((k) =>
+        Array.from({ length: 40 }, (_, j): Vec2 => {
+          const [t, u] = [j / 40, 1 - j / 40];
+          const w = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+          return [0, 1].map((x) => w.reduce((sum, v, i) => sum + v * p[3 * k + i][x], 0)) as Vec2;
+        }),
+      );
+    });
+    const inside = ([x, y]: Vec2, poly: Vec2[]) =>
+      poly.reduce((hit, [ax, ay], i) => {
+        const [bx, by] = poly[(i + 1) % poly.length];
+        return ay > y !== by > y && x < ax + ((y - ay) / (by - ay)) * (bx - ax) ? !hit : hit;
+      }, false);
+    [["milk", "94%"], ["cocoa", "2%"], ["sugar", "4%"]].forEach((words, i) => {
+      const drop = drops[i + 1];
+      for (const word of words) {
+        const el = elements!.find((e): e is TextElement => e.kind === "text" && e.text === word && e.y < 0)!;
+        expect(el.rotate, word).toBe(0);
+        // The letters themselves: a line's box is higher than they are.
+        const [w, h] = [textBox(el).w / 2 + 0.3, (el.size * 0.75) / 2 + 0.3];
+        for (const [x, y] of [[-w, -h], [w, -h], [w, h], [-w, h]]) expect(inside([el.x + x, el.y + y], drop), `${word} at ${x}, ${y}`).toBe(true);
+        // In the middle of the drop's round end, from side to side: that is its outline's middle two curves.
+        const end = drop.slice(40, 121).map(([x]) => x);
+        expect(Math.abs(el.x - (Math.min(...end) + Math.max(...end)) / 2), word).toBeLessThan(1.5);
+      }
+    });
   });
 });
