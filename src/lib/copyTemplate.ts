@@ -2,6 +2,7 @@
 // pieces, blank, under a name of its own.
 
 import { apply, seamEdges, translation, type NetTemplate, type Tab, type Vec2 } from "./net";
+import { boxesOf, flapsOf, type Closure } from "./boxes";
 import { netPieces, placed } from "./pieces";
 import { customToTemplate, NAME_MAX, type CustomNet, type Page, type PageFlap, type Part } from "./templates";
 
@@ -41,7 +42,7 @@ export function copyTemplate(t: NetTemplate): CustomNet {
     ...(Object.keys(stands).length && { stands }),
     ...(Object.keys(parts).length && { parts }),
   };
-  return structuredClone(besideShape(withFlapsOf(net, t)));
+  return structuredClone(besideShape(withFlapsOf(withClosuresOf(net, t), t)));
 }
 
 /** What a net's pieces are called and where they are glued, as a custom net keeps it. */
@@ -54,6 +55,19 @@ function partsOf(t: NetTemplate): Record<string, Part> {
   );
 }
 
+/** `net` with the ends that `t`'s flaps close closed by the same closures of its own, so each can be swapped, turned or taken off. */
+function withClosuresOf(net: CustomNet, t: NetTemplate): CustomNet {
+  const as = (tabs: Tab[]) => tabs.map((tab) => JSON.stringify(Object.entries(tab).filter(([, v]) => v !== undefined).sort())).sort().join();
+  const ends = boxesOf(t).flatMap((b) => b.ends);
+  const closures = ends.flatMap((end) => {
+    const on = new Set(end.edges.map(where));
+    const there = as(t.tabs.filter((tab) => tab.face === end.cover || on.has(where(tab))));
+    const fits = (["snap", "tuck"] as const).flatMap((kind) => end.edges.map((e): Closure => ({ kind, page: e.face, edge: e.edge })));
+    return fits.find((c) => as(flapsOf(t, c) ?? []) === there && there) ?? [];
+  });
+  return closures.length ? { ...net, closures } : net;
+}
+
 /** `net` with the flaps `t` has. Its glue tabs go on following the folded shape. */
 function withFlapsOf(net: CustomNet, t: NetTemplate): CustomNet {
   const flap = ({ face, edge, ...rest }: Tab, kind = rest.kind): PageFlap => {
@@ -62,7 +76,8 @@ function withFlapsOf(net: CustomNet, t: NetTemplate): CustomNet {
   };
   const meeting = seamEdges(customToTemplate(net));
   // A glue tab goes on whichever of the two edges that meet the template has it on, as long as they do.
-  const own = t.tabs.map((tab) => ({ ...flap(tab), ...(isPlain(tab) && meeting.has(where(tab)) && { meets: true }) }));
+  const closed = new Set((net.closures ?? []).flatMap((c) => flapsOf(t, c)!.map(where)));
+  const own = t.tabs.filter((tab) => !closed.has(where(tab))).map((tab) => ({ ...flap(tab), ...(isPlain(tab) && meeting.has(where(tab)) && { meets: true }) }));
   const wants = new Set(t.tabs.map(where));
   const extra = customToTemplate({ ...net, flaps: own }).tabs.filter((tab) => !wants.has(where(tab)));
   const flaps = [...own, ...extra.map((tab) => ({ ...flap(tab), kind: "none" as const }))];

@@ -16,7 +16,7 @@ import { TurnHint } from "@/components/TurnHint";
 import { iconStroke } from "@/lib/line";
 import { SHARP } from "@/lib/corners";
 import { CUSTOM_NET_KEY, textOn, type Design } from "@/lib/design";
-import { boxOf, endCorners, type ClosureKind } from "@/lib/boxes";
+import { boxesOf, boxOf, endCorners, type ClosureKind } from "@/lib/boxes";
 import { cartonPage, FRONT, wallPage, type BottomKind, type Carton, type TopKind } from "@/lib/cartons";
 import { closureAt, endAt, facing, setClosure, settleClosures, turnClosure, type EndRef } from "@/lib/closures";
 import { classifyEdges, foldTree, seamEdges, tabOf } from "@/lib/net";
@@ -252,7 +252,9 @@ export function NetEditor() {
   const endRef: EndRef | null = end && { page: end.edges[0].face, edge: end.edges[0].edge };
   const closure = endRef && closureAt(net, endRef);
   /** What the end picked can be closed with, by the way it faces. */
-  const endChoices = end && box ? { up: TOPS, down: BOTTOMS, side: SIDES }[facing(template, box, end)] : SIDES;
+  // A gable or a mailer's lid makes the box an object, all its walls rectangles: not where they slant or bend.
+  const whole = !!end && boxesOf(template).some((b) => b.ends.length === 2 && b.ends.some((e) => e.edges.some((x) => x.face === end.edges[0].face && x.edge === end.edges[0].edge)));
+  const endChoices = (end ? { up: TOPS, down: BOTTOMS, side: SIDES }[facing(template, end)] : SIDES).filter((c) => whole || !["gable", "mailer"].includes(c.kind));
   /** Every end to draw something for: both ends of that box, and any with a snap-lock, which can be picked at any time. An object's are its own, below. */
   const builtEnds: End[] = [
     ...(box?.ends ?? []),

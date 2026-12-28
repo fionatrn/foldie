@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { copyTemplate } from "./copyTemplate";
 import { CUSTOM_NET_KEY } from "./design";
+import { closureAt, setClosure } from "./closures";
 import { designsOn } from "./designs";
 import { changeTemplate, finishedTemplate, finishFrom, getSaved, keepCustomNet, loadCustomNet, savedToTemplate } from "./finish";
 import { setEdgeLength } from "./lengths";
-import { apply, artFrame, foldTransforms, type NetTemplate, type Tab, type Vec2 } from "./net";
+import { apply, artFrame, bounds, foldTransforms, type NetTemplate, type Tab, type Vec2 } from "./net";
 import { inView, movePiece, netPieces, placed } from "./pieces";
 import { shiftPiece } from "./objects";
 import { customToTemplate, getTemplate, TEMPLATES, type CustomNet } from "./templates";
@@ -150,5 +151,47 @@ describe("a copy's glued-on pieces", () => {
     expect(() => placed(customToTemplate({ ...net, pages }))).not.toThrow();
     const t = customToTemplate({ ...net, pages });
     expect(gap(at(t, "curtain"), [...t.faces.find((f) => f.id === "curtain")!.points[0], 0])).toBeLessThan(0.01);
+  });
+});
+
+describe("closing a copied machine another way", () => {
+  const foot = (slug: string) => {
+    const net = copyTemplate(getTemplate(slug)!);
+    return { net, at: { page: "back", edge: 2 } };
+  };
+  const machines = ["atm", "ticket-dispenser"];
+
+  it.each(machines)("the %s has a snap-lock at its foot, that can be taken off and put back", (slug) => {
+    const { net, at } = foot(slug);
+    expect(closureAt(net, at)).toBe("snap");
+    const open = setClosure(net, at, null) as CustomNet;
+    expect(customToTemplate(open).tabs.filter((t) => t.kind === "snap")).toEqual([]);
+    const again = setClosure(open, at, "snap") as CustomNet;
+    expect(flapList(customToTemplate(again).tabs)).toEqual(flapList(getTemplate(slug)!.tabs));
+  });
+
+  it.each(machines.flatMap((slug) => (["tuck", "tuck-notch"] as const).map((kind) => [slug, kind] as const)))("the %s closes with a %s instead, its walls staying put", (slug, kind) => {
+    const { net, at } = foot(slug);
+    const t = getTemplate(slug)!;
+    const made = setClosure(net, at, kind);
+    expect(typeof made).not.toBe("string");
+    const now = customToTemplate(made as CustomNet);
+    expect(closureAt(made as CustomNet, at)).toBe(kind);
+    expect(now.tabs.filter((x) => x.kind === "snap")).toEqual([]);
+    const cover = now.faces.filter((f) => !t.faces.some((o) => o.id === f.id));
+    expect(cover).toHaveLength(1);
+    const [was, is] = [foldTransforms(customToTemplate(net), 1), foldTransforms(now, 1)];
+    const body = ["top", "panel", "front", "right", "back", "left"].map((id) => t.faces.find((f) => f.id === id)!);
+    for (const f of body) for (const p of f.points) expect(Math.hypot(...apply(was.get(f.id)!, [p[0], p[1], 0]).map((v, i) => v - apply(is.get(f.id)!, [p[0], p[1], 0])[i])), f.id).toBeLessThan(0.05);
+    // The new page lies across the foot, as wide and deep as the machine.
+    const { w, h } = bounds(cover[0].points);
+    const wide = bounds(t.faces.find((f) => f.id === "back")!.points).w;
+    const deep = bounds(t.faces.find((f) => f.id === "left")!.points).w;
+    expect([w, h].map(Math.round).sort()).toEqual([wide, deep].map(Math.round).sort());
+  });
+
+  it("knows a tea box's lid with its tuck flap as such, to turn or swap it", () => {
+    const net = copyTemplate(getTemplate("tea-box")!);
+    expect(closureAt(net, { page: "back", edge: 0 })).toBe("tuck");
   });
 });

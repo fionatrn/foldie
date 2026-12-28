@@ -1,5 +1,5 @@
-// Boxes: four walls in a ring round a rectangular opening, found from the folded shape. Each of a box's two ends can be
-// closed by flaps worked out from the opening.
+// Boxes: four walls in a ring round a rectangular opening, found from the folded shape. Each of a box's ends can be closed
+// by flaps worked out from the opening. Where the walls slant or bend further on, only the end they stand square round counts.
 
 import { overlap } from "./depthOrder";
 import type { EdgeShape } from "./edges";
@@ -10,8 +10,8 @@ import { SNAP_SMALLEST } from "./snapLock";
 export type EndEdge = { face: string; edge: number; a: Vec2; b: Vec2; from: Vec3; to: Vec3 };
 /** An end of a box: its walls' edges in ring order, each beside the next, and the page that closes it, if one does. */
 export type BoxEnd = { edges: [EndEdge, EndEdge, EndEdge, EndEdge]; cover: string | null };
-/** `joints[i]`: the edges at which wall i and the next one meet, folded together or glued. */
-export type Box = { walls: string[]; ends: [BoxEnd, BoxEnd]; joints: { edge: number; next: number }[] };
+/** `joints[i]`: the edges at which wall i and the next one meet, folded together or glued. Two ends, across from each other, where all walls are rectangles. */
+export type Box = { walls: string[]; ends: BoxEnd[]; joints: { edge: number; next: number }[] };
 
 /** How near (mm) two corners are to be in one place once folded. */
 const NEAR = 0.05;
@@ -33,7 +33,7 @@ const isRect = (p: Vec2[]) =>
     return l > 0 && Math.abs(u[0] * v[0] + u[1] * v[1]) / l < SQUARE;
   });
 
-/** Every box of `net`: a ring of rectangular walls, each square to the next. */
+/** Every box of `net`: a ring of rectangular walls, each square to the next; and in a piece without any, every opening that four walls stand square round. */
 export function boxesOf(net: NetTemplate): Box[] {
   const t = foldTransforms(net, 1);
   const sides: Side[] = net.faces.map((f) => ({ id: f.id, points: f.points, world: f.points.map((p) => apply(t.get(f.id)!, [p[0], p[1], 0])), normal: normal(t.get(f.id)!) }));
@@ -69,7 +69,8 @@ export function boxesOf(net: NetTemplate): Box[] {
         if (i === 3 && at.side === first && at.edge === start + 2) add(ring);
       }
     }
-  return [...found.values()];
+  const whole = new Set([...found.values()].map((b) => rootOf(b.walls[0])));
+  return [...found.values(), ...openings(sides.filter((s) => !whole.has(rootOf(s.id))), rootOf)];
 
   function add(ring: { side: Side; out: number }[]) {
     if (new Set(ring.map((r) => r.side)).size < 4) return;
@@ -96,8 +97,61 @@ export function boxesOf(net: NetTemplate): Box[] {
       return { edges, cover: cover?.id ?? null } as BoxEnd;
     });
     const joints = ring.map((r, i) => ({ edge: r.out, next: (ring[(i + 1) % 4].out + 2) % 4 }));
-    found.set(key, { walls: ring.map((r) => r.side.id), ends: ends as [BoxEnd, BoxEnd], joints });
+    found.set(key, { walls: ring.map((r) => r.side.id), ends, joints });
   }
+}
+
+/** The rectangular openings four of `sides` stand square round, whatever shape they take further on: each a box with that one end. */
+function openings(sides: Side[], rootOf: (id: string) => string): Box[] {
+  const found = new Map<string, Box>();
+  const way = (a: Vec3, b: Vec3) => {
+    const v = sub(b, a);
+    const l = Math.hypot(...v) || 1;
+    return v.map((x) => x / l) as Vec3;
+  };
+  /** Edge `edge` of `s` with the edges beside it, at its start and at its end; null where they don't stand square on it. */
+  const rim = (s: Side, edge: number) => {
+    const n = s.world.length;
+    const at = (i: number) => s.world[(i + n) % n];
+    const [from, to] = [at(edge), at(edge + 1)];
+    const beside = [
+      { edge: (edge + n - 1) % n, corner: from, far: at(edge - 1) },
+      { edge: (edge + 1) % n, corner: to, far: at(edge + 2) },
+    ];
+    const square = beside.every((b) => Math.abs(dot(way(b.corner, b.far), way(from, to))) < SQUARE);
+    return square ? { side: s, edge, from, to, beside } : null;
+  };
+  type Rim = NonNullable<ReturnType<typeof rim>>;
+  const rims = sides.flatMap((s) => s.world.flatMap((_, i) => rim(s, i) ?? []));
+  /** The wall standing square on `r` at its corner `k`, on the same rim: the two meet all along the edge there. */
+  const next = (r: Rim, k: number) => {
+    const { corner, far } = r.beside[k];
+    for (const o of rims) {
+      if (o.side === r.side || rootOf(o.side.id) !== rootOf(r.side.id) || Math.abs(dot(way(o.from, o.to), way(r.from, r.to))) > SQUARE) continue;
+      const j = o.beside.findIndex((b) => same(b.corner, corner) && same(b.far, far));
+      if (j >= 0) return { rim: o, came: j };
+    }
+    return null;
+  };
+  for (const first of rims) {
+    const ring = [first];
+    const joints: Box["joints"] = [];
+    let out = 1;
+    for (let r = first; joints.length < 4; r = ring.at(-1)!) {
+      const on = next(r, out);
+      if (!on || (joints.length === 3 && on.rim !== first)) break;
+      joints.push({ edge: r.beside[out].edge, next: on.rim.beside[on.came].edge });
+      out = 1 - on.came;
+      if (joints.length < 4) ring.push(on.rim);
+    }
+    if (joints.length < 4 || new Set(ring.map((r) => r.side)).size < 4) continue;
+    const key = ring.map((r) => `${r.side.id}:${r.edge}`).sort().join("|");
+    if (found.has(key)) continue;
+    const edges = ring.map((r): EndEdge => ({ face: r.side.id, edge: r.edge, a: r.side.points[r.edge], b: r.side.points[(r.edge + 1) % r.side.points.length], from: r.from, to: r.to }));
+    const cover = sides.find((s) => !ring.some((r) => r.side === s) && s.world.length === 4 && s.world.every((p) => edges.some((e) => same(e.from, p) || same(e.to, p))));
+    found.set(key, { walls: ring.map((r) => r.side.id), ends: [{ edges: edges as BoxEnd["edges"], cover: cover?.id ?? null }], joints });
+  }
+  return [...found.values()];
 }
 
 /** The page each page's piece folds round. */
@@ -113,6 +167,7 @@ function roots(net: NetTemplate) {
 /**
  * The box that page `page` is part of, as a wall or anything hanging on one. A closed box has three rings of walls: the one
  * standing upright on the table counts, so its ends are its top and bottom; else the one with the most walls folded together.
+ * Of openings that are no whole box, those facing the same way or opposite count together, as its ends.
  */
 export function boxOf(net: NetTemplate, page: string): Box | null {
   const rootOf = roots(net);
@@ -126,7 +181,15 @@ export function boxOf(net: NetTemplate, page: string): Box | null {
     const upright = b.walls.every((w) => Math.abs(normal(mul(pose, t.get(w)!))[2]) < 0.01);
     return (upright ? 10 : 0) + b.walls.filter((w, i) => folds.has(`${w}|${b.walls[(i + 1) % 4]}`)).length;
   };
-  return boxes.reduce((x, y) => (score(y) > score(x) ? y : x));
+  const best = boxes.reduce((x, y) => (score(y) > score(x) ? y : x));
+  if (best.ends.length > 1) return best;
+  const axis = (b: Box) => {
+    const [e, f] = b.ends[0].edges.map((x) => sub(x.to, x.from));
+    const n: Vec3 = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
+    return n.map((v) => v / Math.hypot(...n)) as Vec3;
+  };
+  const alike = boxes.filter((b) => b !== best && b.ends.length === 1 && Math.abs(dot(axis(b), axis(best))) > 1 - SQUARE);
+  return { ...best, walls: [...new Set([best, ...alike].flatMap((b) => b.walls))], ends: [best, ...alike].flatMap((b) => b.ends) };
 }
 
 /** What an end of a box can be closed with; a tuck flap with a notch has one in the wall its tongue goes in behind, to pull it out by. */
@@ -167,7 +230,8 @@ export function flapsOf(net: NetTemplate, c: Closure): Tab[] | null {
     if (!own || [1, 2, 3].some((k) => at({ face: page.id, edge: (own.edge + k) % 4 }).kind === "fold")) return null;
     // No deeper than there is room: the dust flaps as far as each other, the tongue as far as the wall it goes down goes.
     const wall = net.faces.find((f) => f.id === across.face)!.points;
-    const high = Math.hypot(wall[(across.edge + 2) % 4][0] - wall[(across.edge + 1) % 4][0], wall[(across.edge + 2) % 4][1] - wall[(across.edge + 1) % 4][1]);
+    const [foot, up] = [1, 2].map((k) => wall[(across.edge + k) % wall.length]);
+    const high = Math.hypot(up[0] - foot[0], up[1] - foot[1]);
     const fit = (tab: Tab, len: number, room: number): Tab => (flapDepth(tab, len) > room ? { ...tab, depth: room } : tab);
     return [
       fit({ face: page.id, edge: (own.edge + 2) % 4, kind: "tuck" }, length(across), high - 1),

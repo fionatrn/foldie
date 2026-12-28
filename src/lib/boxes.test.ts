@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { boxOf } from "./boxes";
 import { sleeve } from "./testNets";
-import { cubeCustomNet, customToTemplate, emptyCustomNet, type CustomNet } from "./templates";
+import { cubeCustomNet, customToTemplate, emptyCustomNet, getTemplate, type CustomNet } from "./templates";
 
 describe("recognising four walls in a ring", () => {
   it("finds the walls of an open sleeve and its two ends, each as long and wide as the opening", () => {
@@ -36,5 +36,19 @@ describe("recognising four walls in a ring", () => {
     // Three walls round a triangle, five round a pentagon.
     none(sleeve([60, 60, 60], 120));
     none(sleeve([40, 40, 40, 40, 40], 72));
+  });
+});
+
+describe("openings that are no whole box", () => {
+  const ends = (slug: string, page: string) => boxOf(getTemplate(slug)!, page)?.ends.map((e) => e.edges.map((x) => x.face).sort().join());
+
+  it("count where four walls stand square round them, however they slant further on", () => {
+    expect(ends("ticket-dispenser", "front")).toEqual(["back,front,left,right"]);
+    expect(ends("atm", "front")!.sort()).toEqual(["back,front,left,right", "back,left,right,sign"]);
+  });
+
+  it("are none where the walls lean", () => {
+    expect(boxOf(getTemplate("pyramid")!, "base")).toBeNull();
+    expect(boxOf(getTemplate("cake-slice")!, "base")).toBeNull();
   });
 });

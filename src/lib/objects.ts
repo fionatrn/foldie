@@ -197,6 +197,7 @@ export function lidOn(net: CustomNet, at: EndRef, kind: "gable" | "mailer"): { n
   const is = (e: EndEdge) => e.face === at.page && e.edge === at.edge;
   const box = boxesOf(t).find((b) => b.ends.some((e) => e.edges.some(is)));
   if (!box) return "It needs four walls round it";
+  if (box.ends.length < 2) return "Its walls would have to be rectangles";
   const [top, below] = box.ends[0].edges.some(is) ? box.ends : [box.ends[1], box.ends[0]];
   const pages = boxPages(t, box, top, below);
   if (!pages) return "Another page hangs on this box";
