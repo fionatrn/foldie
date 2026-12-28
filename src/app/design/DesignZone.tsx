@@ -963,10 +963,10 @@ export function DesignZone({ at }: { at: DesignAt }) {
                             <svg
                               viewBox="0 0 40 40"
                               className={`block aspect-square w-full overflow-hidden rounded-[12px] border-[length:var(--line)] transition-[scale,border-color] group-hover:scale-110 ${
-                                current.pattern === p ? "border-dusk" : "border-transparent"
+                                current.pattern === p ? "border-dusk" : p === "none" ? "border-ink-soft/30" : "border-transparent"
                               }`}
                             >
-                              <FaceArt face={SAMPLE_FACE} design={p === current.pattern ? { ...BLANK_FACE, fill: current.fill, pattern: p, inks: current.inks } : { ...BLANK_FACE, fill: pageColourOf(p) ?? current.fill, pattern: p }} clipId={`pat-${p}`} />
+                              <FaceArt face={SAMPLE_FACE} design={p === current.pattern ? { ...BLANK_FACE, fill: current.fill, pattern: p, inks: current.inks } : { ...BLANK_FACE, fill: pageColourOf(p) ?? BLANK_FACE.fill, pattern: p }} clipId={`pat-${p}`} />
                             </svg>
                             <span className="mt-1.5 block">{PATTERN_LABEL[p]}</span>
                           </button>

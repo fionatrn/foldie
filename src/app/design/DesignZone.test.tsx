@@ -1339,6 +1339,21 @@ describe("design page: tool rows", () => {
       expect(ground()).toBe("#FFFFFF");
     });
 
+    it("leaves the other patterns' samples as they are while its colours change", async () => {
+      const user = userEvent.setup();
+      renderOnLid();
+      flatten();
+      const sample = (name: string) => within(within(tools()).getByRole("group", { name: "Patterns" })).getByRole("button", { name }).querySelector("svg")!.innerHTML;
+      const others = ["Plain", "Dots", "Lattice", "Zebra"];
+      const before = others.map(sample);
+      await pick(user, "Leopard");
+      expect(others.map(sample)).toEqual(before);
+      const leopard = sample("Leopard");
+      await user.click(within(colours()).getByRole("button", { name: "Blush" }));
+      expect(others.map(sample)).toEqual(before);
+      expect(sample("Leopard")).not.toBe(leopard);
+    });
+
     it("goes to every page with its colours", async () => {
       const user = userEvent.setup();
       renderOnLid();
