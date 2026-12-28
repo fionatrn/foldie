@@ -36,6 +36,8 @@ type Props = {
   view?: Mat;
   /** What to show: this world point in the middle, `half` mm each way. Left out, the whole shape. */
   frame?: Framing;
+  /** Fitted to its outline as seen: as big as the picture takes and in its middle. For a still picture: turned, it would zoom. */
+  fit?: boolean;
   className?: string;
   /** Screen width of the lines (a CSS length), when not LINE: see `smallLine`. */
   line?: string;
@@ -140,6 +142,7 @@ export function FoldedSvg({
   onSelect,
   view,
   frame,
+  fit,
   className,
   line: width,
   backs,
@@ -170,10 +173,13 @@ export function FoldedSvg({
     return [q[0], -q[1]];
   };
   const centre = apply(cam, frame?.centre ?? mid);
-  const c = toScreen(centre);
+  const shaped = shapedPages(net);
+  const seen = fit ? net.faces.flatMap((f) => (shaped.get(f.id)?.outline ?? f.points).map((p) => toScreen(apply(cam, apply(transforms.get(f.id)!, [p[0], p[1], 0]))))) : null;
+  const ends = seen && [0, 1].map((i) => [Math.min(...seen.map((p) => p[i])), Math.max(...seen.map((p) => p[i]))]);
+  const c: Vec2 = ends ? [(ends[0][0] + ends[0][1]) / 2, (ends[1][0] + ends[1][1]) / 2] : toScreen(centre);
   // What is nearer than the middle shows bigger, so room is made for it.
-  const half = frame?.half ?? radius * 1.08;
-  const pad = half * eyeAt.scale(centre[2]);
+  const pad = ends ? Math.max(...ends.map(([lo, hi]) => hi - lo)) / 2 : (frame?.half ?? radius * 1.08) * eyeAt.scale(centre[2]);
+  const half = pad / eyeAt.scale(centre[2]);
   /** The room the folded shape would get in this framing: unfolding grows the net, not its pages. */
   const artHalf = half * (folded / radius);
   // Unfolding grows the net, so the picture zooms out. Lines shrink with it, so they
@@ -189,7 +195,6 @@ export function FoldedSvg({
   const toPx: Mat3 = [k, 0, (w - box * k) / 2 - (c[0] - pad) * k, 0, k, (h - box * k) / 2 - (c[1] - pad) * k, 0, 0, 1];
   const flipY: Mat3 = [1, 0, 0, 0, -1, 0, 0, 0, 1];
 
-  const shaped = shapedPages(net);
   const drawn = net.faces.map((side) => {
     const m = mul(cam, transforms.get(side.id)!);
     // A half-moon is a part of its page: the page's own art shows on it, cut to its outline.
