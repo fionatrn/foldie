@@ -9,11 +9,11 @@ export const STICKER_GRID = 32;
 /** A sticker's line, as a share of its shorter side: as fine as the app's own icons. */
 export const STICKER_LINE = 1.9 / STICKER_GRID;
 
-/** The widest a sticker's line gets (mm): a big sticker keeps a fine line, not a thick one. */
+/** The widest a sticker's line gets (mm) on a page without a text: a big sticker keeps a fine line, not a thick one. */
 export const STICKER_LINE_MAX = 0.7;
 
-/** A w × h sticker's line width (mm): in proportion to its shorter side, up to STICKER_LINE_MAX. */
-export const stickerLine = (w: number, h: number) => Math.min(STICKER_LINE * Math.min(w, h), STICKER_LINE_MAX);
+/** A w × h sticker's line width (mm): in proportion to its shorter side, up to `most`, the width of its page's lines. */
+export const stickerLine = (w: number, h: number, most = STICKER_LINE_MAX) => Math.min(STICKER_LINE * Math.min(w, h), most);
 
 /**
  * A drawing's path on the 32 grid, stretched to w × h and centred on the origin. The points move,
@@ -239,7 +239,7 @@ export function acrossPage(id: string): number | null {
 }
 
 /** The line width (mm) a sticker is drawn with: a low one that runs across a page has the line of a square one as wide. */
-export const lineOf = (el: { sticker: string; w: number; h: number }) => stickerLine(el.w, acrossPage(el.sticker) ? el.w : el.h);
+export const lineOf = (el: { sticker: string; w: number; h: number }, most?: number) => stickerLine(el.w, acrossPage(el.sticker) ? el.w : el.h, most);
 
 /** Which of a sticker's paths are piped: lines like its others, but white, as icing on its ink. */
 export function pipedParts(id: string): readonly number[] {

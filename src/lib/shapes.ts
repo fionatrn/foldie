@@ -3,9 +3,6 @@
 // shape is pulled. Every outline is centred on the origin, made of M, L, C and Z alone so the 3D
 // view can lay it in perspective, as it does the stickers' lines.
 
-/** A new shape's outline, in mm: as fine as the stickers' lines at their finest. */
-export const SHAPE_LINE = 0.7;
-
 /** The finest and the boldest outline a shape can have, in mm. */
 export const SHAPE_LINE_MIN = 0.1;
 export const SHAPE_LINE_MAX = 5;

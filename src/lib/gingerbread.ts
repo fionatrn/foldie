@@ -22,8 +22,8 @@ export function gingerbreadDesign(w: number, d: number, h: number, g: number): D
   const id = () => `ginger-${n++}`;
   const sticker = (sticker: StickerId, x: number, y: number, sw: number, sh: number, color: string, rotate = 0, flipX = false): StickerElement => ({ id: id(), kind: "sticker", sticker, x, y, w: sw, h: sh, rotate, color, ...(flipX && { flipX }) });
   const text = (words: string, y: number, size: number): TextElement => ({ id: id(), kind: "text", text: words, x: 0, y, size, rotate: 0, color: ICING, font: "sunny" });
-/** A small heart piped on in icing. */
-  const heart = (x: number, y: number, rotate: number): ShapeElement => ({ id: id(), kind: "shape", shape: "heart", x, y, w: 3.26, h: 3, rotate, color: ICING });
+/** A small heart piped on in icing, its line as wide as those round it: by itself so small a one would have a finer line. */
+  const heart = (x: number, y: number, rotate: number): ShapeElement => ({ id: id(), kind: "shape", shape: "heart", x, y, w: 3.26, h: 3, rotate, color: ICING, line: 0.5 });
   const page = (fill: string, elements: FaceElement[], pattern: "none" | "lattice" = "none") => ({ fill, pattern, elements });
   /** Snow along the foot of a wall `across` wide: icing the other way up. */
   const snow = (across: number, foot: number) => sticker("icing", 0, foot - SNOW / 2, across, SNOW, ICING, 180);

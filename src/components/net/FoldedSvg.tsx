@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
-import { accentOn, BLANK_FACE, shapeLine, type Design, type FaceDesign, type FaceElement, type ShapeElement } from "@/lib/design";
+import { accentOn, BLANK_FACE, lineOn, pageLine, type Design, type FaceDesign, type FaceElement, type ShapeElement } from "@/lib/design";
 import { depthOrder } from "@/lib/depthOrder";
 import { pickAt } from "@/lib/elements";
 import { inView } from "@/lib/pieces";
@@ -321,6 +321,7 @@ export function FoldedSvg({
   const layersOf = (design: FaceDesign) => {
     const layers: ({ kind: "art"; ground: boolean | "colour" | "photo"; elements: FaceElement[] } | { kind: "pattern" } | { kind: "shape"; el: ShapeElement } | { kind: "lines"; lines: InkLine[] })[] = [];
     const ink = pageInk(design);
+    const most = pageLine(design);
     let run: FaceElement[] = [];
     if (design.pattern !== "none") {
       layers.push({ kind: "art", ground: "colour", elements: [] }, { kind: "pattern" });
@@ -337,7 +338,7 @@ export function FoldedSvg({
         continue;
       }
       run.push(el);
-      const lines = inkLinesOf(el, ink);
+      const lines = inkLinesOf(el, ink, most);
       if (lines.length) {
         flush();
         layers.push({ kind: "lines", lines });
@@ -460,7 +461,7 @@ export function FoldedSvg({
                       const { el } = layer;
                       const { d, grow } = project(face, m, shapeOf(el.shape).path(el.w, el.h, el.radius), el.x, el.y, el.rotate);
                       const ink = pageInk(designOf(face.id));
-                      const width = shapeLine(el) * grow;
+                      const width = lineOn(el, pageLine(designOf(face.id))) * grow;
                       return (
                         <svg
                           key={i}

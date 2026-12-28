@@ -1,10 +1,10 @@
-import { accentOn, fontOf, inkOn, PHOTO_COVER, shapeLine, type FaceDesign, type FaceElement, type LabelElement, type ShapeElement, type StickerElement, type TextElement } from "@/lib/design";
+import { accentOn, fontOf, inkOn, lineOn, pageLine, PHOTO_COVER, type FaceDesign, type FaceElement, type LabelElement, type ShapeElement, type StickerElement, type TextElement } from "@/lib/design";
 import { labelText, photoBox, textBox } from "@/lib/elements";
 import { labelOf } from "@/lib/labels";
 import { artFrame, type Face, type Vec2 } from "@/lib/net";
 import { pagePattern, type Mark } from "@/lib/patterns";
 import { shapeOf } from "@/lib/shapes";
-import { lineOf, paperParts, pathsOf, pipedParts, solidParts, stickerLine, stretchPath } from "@/lib/stickers";
+import { paperParts, pathsOf, pipedParts, solidParts, stretchPath } from "@/lib/stickers";
 
 /** A page's pattern, about its middle. */
 function Pattern({ id, w, h, color }: { id: FaceDesign["pattern"]; w: number; h: number; color: string }) {
@@ -54,17 +54,18 @@ function TextArt({ el, color }: { el: TextElement; color: string }) {
 
 /**
  * One sticker, its box centred on its own (x, y) in the face's upright frame. Stretched by moving
- * its points, never by scaling the drawing, so its line is one width all round.
+ * its points, never by scaling the drawing, so its line is one width all round. `most` is how wide
+ * its page's lines are (`pageLine`); `solidOnly`, only its paper and solid parts (the folded view
+ * draws its lines apart, over the picture).
  */
-/** One sticker; `solidOnly`, only its paper and solid parts (the folded view draws its lines apart, over the picture). */
-export function StickerArt({ el, color, solidOnly }: { el: Pick<StickerElement, "sticker" | "x" | "y" | "w" | "h" | "rotate" | "color" | "flipX" | "flipY">; color: string; solidOnly?: boolean }) {
+export function StickerArt({ el, color, most, solidOnly }: { el: Pick<StickerElement, "sticker" | "x" | "y" | "w" | "h" | "rotate" | "color" | "flipX" | "flipY">; color: string; most?: number; solidOnly?: boolean }) {
   return (
     <g
       data-sticker={el.sticker}
       transform={`translate(${el.x} ${el.y}) rotate(${el.rotate})`}
       fill="none"
       stroke={el.color ?? color}
-      strokeWidth={lineOf(el)}
+      strokeWidth={lineOn({ ...el, kind: "sticker" }, most)}
       strokeLinecap="round"
       strokeLinejoin="round"
     >
@@ -87,19 +88,20 @@ export function StickerArt({ el, color, solidOnly }: { el: Pick<StickerElement, 
 }
 
 /**
- * One text sticker: its outline, drawn for its own width and height so the line is one width all
+ * One text sticker (`most`, as for a sticker): its outline, drawn for its own width and height so the line is one width all
  * round, and its words set to fit inside, in the same ink.
  */
-export function LabelArt({ el, color, lines = true }: { el: LabelElement; color: string; lines?: boolean }) {
+export function LabelArt({ el, color, most, lines = true }: { el: LabelElement; color: string; most?: number; lines?: boolean }) {
   const ink = el.color ?? color;
   return (
     <g>
       {lines && <path
+        data-label={el.label}
         d={labelOf(el.label).path(el.w, el.h)}
         transform={`translate(${el.x} ${el.y}) rotate(${el.rotate})`}
         fill="none"
         stroke={ink}
-        strokeWidth={stickerLine(el.w, el.h)}
+        strokeWidth={lineOn(el, most)}
         strokeLinecap="round"
         strokeLinejoin="round"
       />}
@@ -116,11 +118,13 @@ export function LabelArt({ el, color, lines = true }: { el: LabelElement; color:
 export function ShapeArt({
   el,
   color,
+  most,
 }: {
   el: Pick<ShapeElement, "shape" | "x" | "y" | "w" | "h" | "rotate" | "color" | "filled" | "fill" | "outline" | "line" | "radius">;
   color: string;
+  most?: number;
 }) {
-  const width = shapeLine(el);
+  const width = lineOn({ ...el, kind: "shape" }, most);
   if (!el.filled && !width) return null;
   return (
     <path
@@ -145,12 +149,12 @@ export type InkLine = { d: string; color: string; width: number; x: number; y: n
 /**
  * The lines of one sticker or label on a page inked `ink`, for drawing apart from the rest of its
  * art (`FaceArt` with `lines={false}`), in its place among the page's elements. Each sits in the
- * face's upright frame (`artFrame`). A text or shape has none: it is drawn with the page's art.
+ * face's upright frame (`artFrame`), as wide as the page's lines (`most`). A text or shape has none: it is drawn with the page's art.
  */
-export function inkLinesOf(el: FaceElement, ink: string): InkLine[] {
+export function inkLinesOf(el: FaceElement, ink: string, most: number): InkLine[] {
   if (el.kind === "text" || el.kind === "shape") return [];
   const paths = el.kind === "sticker" ? pathsOf(el).map((d) => stretchPath(d, el.w, el.h)) : [labelOf(el.label).path(el.w, el.h)];
-  const width = el.kind === "sticker" ? lineOf(el) : stickerLine(el.w, el.h);
+  const width = lineOn(el, most);
   const name = el.kind === "sticker" ? el.sticker : el.label;
   // Solid parts are painted with the picture, under what goes on after them.
   const piped = el.kind === "sticker" ? pipedParts(el.sticker) : [];
@@ -161,7 +165,8 @@ export function inkLinesOf(el: FaceElement, ink: string): InkLine[] {
 /** The lines of all a face's stickers and labels, bottom up. */
 export function inkLines(design: FaceDesign): InkLine[] {
   const ink = pageInk(design);
-  return design.elements.flatMap((el) => inkLinesOf(el, ink));
+  const most = pageLine(design);
+  return design.elements.flatMap((el) => inkLinesOf(el, ink, most));
 }
 
 /**
@@ -192,6 +197,7 @@ export function FaceArt({
   const { cx, cy, rot, w, h } = artFrame(face);
   const poly = (outline ?? face.points).map((p) => p.join(",")).join(" ");
   const ink = pageInk(design);
+  const most = pageLine(design);
   const place = design.photo ?? PHOTO_COVER;
   const photo = photoBox(place, { w, h });
 
@@ -219,11 +225,11 @@ export function FaceArt({
           )}
           {design.elements.map((el) =>
             el.kind === "sticker" ? (
-              <StickerArt key={el.id} el={el} color={ink} solidOnly={!lines} />
+              <StickerArt key={el.id} el={el} color={ink} most={most} solidOnly={!lines} />
             ) : el.kind === "shape" ? (
-              <ShapeArt key={el.id} el={el} color={ink} />
+              <ShapeArt key={el.id} el={el} color={ink} most={most} />
             ) : el.kind === "label" ? (
-              <LabelArt key={el.id} el={el} color={ink} lines={lines} />
+              <LabelArt key={el.id} el={el} color={ink} most={most} lines={lines} />
             ) : (
               el.text && <TextArt key={el.id} el={el} color={ink} />
             ),
