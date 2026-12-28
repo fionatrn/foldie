@@ -1,5 +1,6 @@
 // Stickers for the gingerbread house: a gingerbread man, sweets, icing, a window and a door, in the hand of the other
-// stickers. Each is one whole little picture in one ink: its `paper` parts are the white icing, its `solid` parts the ink.
+// stickers. Each is one whole little picture in one ink: flat areas of it (`solid`), with
+// white icing for its `paper` parts and its `piped` lines, all lines as fine as the other stickers'.
 
 import { box, oval, poly, type Pt } from "./boothStickers";
 
@@ -38,16 +39,20 @@ function man(by: number) {
   );
 }
 
-/** A thin wave of icing across a limb, from a to b. */
-function cuff(a: Pt, b: Pt, line = 0.45) {
+const num = (v: number) => String(Math.round(v * 100) / 100);
+/** An open line through points. */
+const line = (pts: Pt[]) => pts.map(([x, y], i) => `${i ? "L" : "M"}${num(x)} ${num(y)}`).join("");
+
+/** A wave of icing across a limb, from a to b. */
+function cuff(a: Pt, b: Pt) {
   const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
   const len = Math.hypot(dx, dy);
-  const at = (t: number, side: number): Pt => {
-    const off = 0.55 * Math.sin(t * 4 * Math.PI) + side * line;
-    return [a[0] + dx * t - (dy / len) * off, a[1] + dy * t + (dx / len) * off];
-  };
-  const ts = Array.from({ length: 17 }, (_, i) => i / 16);
-  return poly([...ts.map((t) => at(t, 1)), ...ts.reverse().map((t) => at(t, -1))]);
+  return line(
+    Array.from({ length: 17 }, (_, i): Pt => {
+      const off = 0.7 * Math.sin((i / 16) * 4 * Math.PI);
+      return [a[0] + (dx * i) / 16 - (dy / len) * off, a[1] + (dy * i) / 16 + (dx / len) * off];
+    }),
+  );
 }
 
 /** A candy cane's middle line by the length along it: up the stem, over the bend to the left, down its hook. */
@@ -90,43 +95,65 @@ function swirl(turn: number, r: number) {
   return `M16 16C${at(-46, r * 0.35)} ${at(-26, r * 0.75)} ${at(0, r)}${rim}C${at(4, r * 0.75)} ${at(-16, r * 0.35)} 16 16Z`;
 }
 
-/** Icing from an edge at the top, hanging in drips `deep` below `y`, one after another across the grid. */
-function drips(y: number, deep: number[], drop: number) {
-  const w = 32 / deep.length;
-  const n = (v: number) => Math.round(v * 100) / 100;
-  const hem = deep.map((_, i) => {
-    const k = deep.length - 1 - i;
-    const low = n(y + drop + deep[k] * 1.33);
-    return `C${n((k + 1) * w)} ${low} ${n(k * w)} ${low} ${n(k * w)} ${n(y + drop)}`;
+/** The lower edge of icing: drips of no two the same length and width, `turns` its lowest and highest points from left to right. */
+function hem(turns: Pt[]): Pt[] {
+  const pts = turns.slice(1).flatMap((b, i) => {
+    const a = turns[i];
+    const reach = (b[0] - a[0]) * 0.55;
+    return Array.from({ length: 10 }, (_, k) => cubic(a, [a[0] + reach, a[1]], [b[0] - reach, b[1]], b, k / 10));
   });
-  return `M0 0L32 0L32 ${n(y + drop)}${hem.join("")}Z`;
+  return [...pts, turns[turns.length - 1]];
 }
-const DRIPS = [13, 17, 12, 16, 17.8, 13];
+/** The part of a line clear of the grid's sides, where its width would be cut off. */
+const clear = (pts: Pt[]) => pts.filter(([x]) => x >= 1 && x <= 31);
+
+const ICING_HEM = hem([[0, 17], [2.6, 26], [5.4, 13], [8.2, 19], [10.8, 12], [14, 30], [17.2, 13], [19.8, 21], [22.4, 12], [25.6, 27], [28.6, 14], [32, 20]]);
 
 /** The roof icing is drawn for a gable: this wide, its slopes this tall, in a box that much taller for the drips at its eaves. */
 export const ROOF_ICING = { w: 56, slope: 26, h: 35 };
-/** Icing along both slopes of a gable, `drop` mm lower: an upside-down V, its inner side in drips square to the slope. */
-function roofIcing(drop: number) {
+/** Its drips along both slopes, hanging straight down: how far (mm) below the roof's edge, across the gable. */
+const ROOF_HEM = hem([[0, 9.2], [6, 4.8], [11, 10.6], [14.6, 4.8], [18.4, 8.2], [22, 4.8], [28, 9.4], [33, 4.8], [37, 10], [41, 4.8], [45, 8], [50.4, 4.8], [56, 9.6]]).map(([x, y]): Pt => {
   const { w, slope, h } = ROOF_ICING;
-  const at = ([x, y]: Pt) => `${Math.round((x / w) * 3200) / 100} ${Math.round(((y + drop) / h) * 3200) / 100}`;
-  const thick = 3.2;
-  const len = Math.hypot(w / 2, slope);
-  // Down the left slope from its top: the drips meet on a line `thick` below it, and hang in from it.
-  const down: Pt = [slope / len, w / 2 / len];
-  const on = (t: number): Pt => [(w / 2) * (1 - t), slope * t + thick];
-  const left: { a: Pt; b: Pt; deep: number }[] = [];
-  const meets = [0.13, 0.35, 0.57, 0.78, 1];
-  [3.6, 4.4, 3.4, 4.2].forEach((deep, i) => left.push({ a: on(meets[i]), b: on(meets[i + 1]), deep: deep * 1.33 }));
-  const foot = on(1);
-  const top = on(meets[0]);
-  const flip = ([x, y]: Pt): Pt => [w - x, y];
-  // Beside the top the drips start straight down, clear of the one in the middle.
-  const hang = ([x, y]: Pt, d: number): Pt => (x === top[0] ? [x, y + d] : [x + down[0] * d, y + down[1] * d]);
-  const up = [...left].reverse().map(({ a, b, deep }) => `C${at(hang(b, deep))} ${at(hang(a, deep))} ${at(a)}`);
-  const over = `C${at([top[0], top[1] + 6])} ${at([w - top[0], top[1] + 6])} ${at(flip(top))}`;
-  const back = left.map(({ a, b, deep }) => `C${at(flip(hang(a, deep)))} ${at(flip(hang(b, deep)))} ${at(flip(b))}`);
-  return `M${at([w / 2, -drop])}L${at([0, slope - drop])}L${at(foot)}${up.join("")}${over}${back.join("")}L${at([w, slope - drop])}Z`;
+  // Rounded at the top, where the slopes meet.
+  const out = Math.hypot(x - w / 2, 3) - 3;
+  return [(x / w) * 32, (((out * slope) / (w / 2) + y) / h) * 32];
+});
+
+/** A teardrop of icing: its point at `from`, its round end `long` away at `deg`. */
+function drop([x, y]: Pt, deg: number, long: number, wide: number) {
+  const a = (deg * Math.PI) / 180;
+  const at = (u: number, v: number) => `${num(x + u * Math.cos(a) - v * Math.sin(a))} ${num(y + u * Math.sin(a) + v * Math.cos(a))}`;
+  return `M${at(0, 0)}C${at(long * 0.45, -wide * 0.35)} ${at(long * 0.98, -wide)} ${at(long, 0)}C${at(long * 0.98, wide)} ${at(long * 0.45, wide * 0.35)} ${at(0, 0)}Z`;
 }
+
+/** A holly leaf from `from` out at `deg`: its edge in scoops between its points. */
+function hollyLeaf([x, y]: Pt, deg: number) {
+  const a = (deg * Math.PI) / 180;
+  const at = ([u, v]: Pt) => `${num(x + u * Math.cos(a) - v * Math.sin(a))} ${num(y + u * Math.sin(a) + v * Math.cos(a))}`;
+  const tips: Pt[] = [[0, 0], [3.4, -4.6], [8.4, -5], [14.6, 0], [8.4, 5], [3.4, 4.6], [0, 0]];
+  const scoop = (p: Pt, q: Pt) => {
+    const mid: Pt = [(p[0] + q[0]) / 2, ((p[1] + q[1]) / 2) * 0.55];
+    return `C${at(mid)} ${at(mid)} ${at(q)}`;
+  };
+  return { edge: `M${at(tips[0])}${tips.slice(1).map((q, i) => scoop(tips[i], q)).join("")}Z`, vein: `M${at([2.6, 0])}L${at([11, 0])}` };
+}
+const LEAVES = [hollyLeaf([15, 18.6], 205), hollyLeaf([17, 18.6], -62)];
+
+/** A lollipop's swirl, out from its middle. */
+const SPIRAL = line(
+  Array.from({ length: 61 }, (_, i): Pt => {
+    const t = i / 60;
+    return [16 + 7.6 * t * Math.cos(t * 5 * Math.PI), 11 + 7.6 * t * Math.sin(t * 5 * Math.PI)];
+  }),
+);
+
+/** Icing piped in loops, one after another. */
+const LOOPS = line(
+  Array.from({ length: 145 }, (_, i): Pt => {
+    const t = (i / 144) * 18 * Math.PI;
+    return [2.4 + (27.2 * i) / 144 - 1.35 * Math.sin(t), 16 + 12.5 * Math.cos(t)];
+  }),
+);
 
 /** An arched opening: straight sides from the foot up to `spring`, a round top above it. */
 function arch(x0: number, x1: number, top: number, spring: number, foot: number) {
@@ -134,36 +161,23 @@ function arch(x0: number, x1: number, top: number, spring: number, foot: number)
   const [a, b] = [rx * 0.5523, ry * 0.5523];
   return `M${x0} ${foot}L${x0} ${spring}C${x0} ${spring - b} ${mid - a} ${top} ${mid} ${top}C${mid + a} ${top} ${x1} ${spring - b} ${x1} ${spring}L${x1} ${foot}Z`;
 }
-/** A quarter of an arched pane's top, left (−1) or right (1) of the bar down its middle. */
-function quarter(side: 1 | -1, half: number, gap: number, top: number, foot: number) {
-  const [x0, x1] = [16 + side * gap, 16 + side * half];
-  const k = 0.5523;
-  return `M${x0} ${foot}L${x1} ${foot}C${x1} ${foot - (foot - top) * k} ${x0 + (x1 - x0) * k} ${top} ${x0} ${top}Z`;
-}
-
-/** A line of a snowflake, out from its middle at `deg`, with two pairs of side arms. */
-function flakeArm(deg: number) {
-  const at = (d: number, off = 0) => {
-    const a = (deg * Math.PI) / 180;
-    return `${Math.round((16 + d * Math.cos(a) - off * Math.sin(a)) * 100) / 100} ${Math.round((16 + d * Math.sin(a) + off * Math.cos(a)) * 100) / 100}`;
-  };
-  return `M16 16L${at(13.4)}M${at(9.8, 2.9)}L${at(7.2)}L${at(9.8, -2.9)}M${at(12.8, 1.9)}L${at(11)}L${at(12.8, -1.9)}`;
-}
+/** A point `d` out from the middle at `deg`. */
+const ray = (deg: number, d: number): Pt => [16 + d * Math.cos((deg * Math.PI) / 180), 16 + d * Math.sin((deg * Math.PI) / 180)];
 
 export const GINGERBREAD_STICKERS = [
   {
     id: "gingerbread",
     name: "Ginger man",
     paths: [
-      // The man in the ink on a rim of icing, then his face, cuffs and buttons in icing.
+      // The man in the ink; his face, cuffs, buttons and edge piped on in icing.
       man(0),
-      man(1.3),
-      oval(13.4, 6.8, 0.85, 1) + oval(18.6, 6.8, 0.85, 1) + "M12.6 8.9C13.6 12 18.4 12 19.4 8.9C18.2 10.7 13.8 10.7 12.6 8.9Z",
-      oval(16, 15.6, 1, 1) + oval(16, 19.2, 1, 1),
-      cuff([26, 11.8], [26.3, 17.2]) + cuff([6, 11.8], [5.7, 17.2]) + cuff([18.7, 27.6], [24.4, 25.4]) + cuff([7.6, 25.4], [13.3, 27.6]),
+      oval(13.2, 6.9, 0.9, 1.1) + oval(18.8, 6.9, 0.9, 1.1) + oval(16, 16, 1.1, 1.1) + oval(16, 20, 1.1, 1.1),
+      "M12.6 9.6C13.8 11.6 18.2 11.6 19.4 9.6" + cuff([26, 11.6], [26.4, 17.4]) + cuff([6, 11.6], [5.6, 17.4]) + cuff([18.6, 27.6], [24.6, 25.4]) + cuff([7.4, 25.4], [13.4, 27.6]),
+      man(0),
     ],
-    paper: [0, 2, 3, 4],
-    solid: [1],
+    solid: [0],
+    paper: [1],
+    piped: [2, 3],
   },
   {
     id: "candy-cane",
@@ -182,25 +196,27 @@ export const GINGERBREAD_STICKERS = [
   {
     id: "snowflake",
     name: "Snow",
-    paths: [[-90, -30, 30, 90, 150, 210].map(flakeArm).join("")],
+    paths: [
+      [0, 90, 180, 270].map((a) => line([[16, 16], ray(a, 11)])).join("") + [45, 135, 225, 315].map((a) => line([[16, 16], ray(a, 8)])).join(""),
+      [0, 90, 180, 270].map((a) => oval(...ray(a, 12.6), 1.9, 1.9)).join("") + [45, 135, 225, 315].map((a) => oval(...ray(a, 9.4), 1.5, 1.5)).join(""),
+    ],
+    solid: [1],
   },
   {
-    // Runs along the top of a wall, its drips over a thin shade of themselves.
+    // Runs along the top of a wall.
     id: "icing",
     name: "Icing",
-    paths: [drips(6, DRIPS, 2.2), drips(6, DRIPS, 0)],
+    paths: [poly([[0, 0], [32, 0], ...[...ICING_HEM].reverse()]), line([[1, 1.5], ...clear(ICING_HEM), [31, 1.5]]) + "Z"],
     across: 0.21,
-    solid: [0],
-    paper: [1],
+    paper: [0],
   },
   {
     // Runs over a whole gable: see ROOF_ICING.
     id: "roof-icing",
     name: "Roof icing",
-    paths: [roofIcing(0.8), roofIcing(0)],
+    paths: [poly([[16, 0], [32, (ROOF_ICING.slope / ROOF_ICING.h) * 32], ...[...ROOF_HEM].reverse(), [0, (ROOF_ICING.slope / ROOF_ICING.h) * 32]]), line([[1, 23], ...clear(ROOF_HEM), [31, 23], [16, 1]]) + "Z"],
     across: ROOF_ICING.h / ROOF_ICING.w,
-    solid: [0],
-    paper: [1],
+    paper: [0],
   },
   {
     // Runs along the foot of a wall.
@@ -214,25 +230,50 @@ export const GINGERBREAD_STICKERS = [
   {
     id: "sweet-window",
     name: "Pane",
-    paths: [
-      arch(4, 28, 1.5, 13, 30.5),
-      quarter(-1, 9.4, 0.8, 4.4, 12.6) + quarter(1, 9.4, 0.8, 4.4, 12.6) + [6.6, 16.8].flatMap((x) => [14.2, 21.6].map((y) => box(x, y, x + 8.6, y + 5.8))).join(""),
-      arch(4, 28, 1.5, 13, 30.5),
-    ],
-    paper: [0],
-    solid: [1],
+    paths: [arch(6, 26, 2, 12, 27), arch(6, 26, 2, 12, 27) + "M16 2L16 27M6 12L26 12M6 19.5L26 19.5M3.5 30L28.5 30"],
+    solid: [0],
+    piped: [1],
   },
   {
     id: "sweet-door",
     name: "Door",
     paths: [
-      arch(4, 28, 1.5, 12, 32),
-      arch(7, 25, 4.2, 12.6, 32),
-      "M16 16.2C13.4 14.3 11.4 12.5 11.4 10.5C11.4 9.1 12.5 8.2 13.7 8.2C14.7 8.2 15.5 8.7 16 9.6C16.5 8.7 17.3 8.2 18.3 8.2C19.5 8.2 20.6 9.1 20.6 10.5C20.6 12.5 18.6 14.3 16 16.2Z" + oval(21.8, 20.6, 1.1, 0.8),
+      arch(6, 26, 1.5, 11.5, 32),
       // Open at its foot, which stands on the page's edge.
-      arch(4, 28, 1.5, 12, 31).slice(0, -1),
+      arch(6, 26, 1.5, 11.5, 31).slice(0, -1) + "M16 15.6C13.2 13.6 11.4 11.8 11.4 9.8C11.4 8.4 12.4 7.4 13.6 7.4C14.7 7.4 15.5 8 16 9C16.5 8 17.3 7.4 18.4 7.4C19.6 7.4 20.6 8.4 20.6 9.8C20.6 11.8 18.8 13.6 16 15.6Z",
+      oval(22, 20.6, 1.1, 0.9),
     ],
-    paper: [0, 2],
-    solid: [1],
+    solid: [0],
+    piped: [1],
+    paper: [2],
+  },
+  {
+    id: "lollipop",
+    name: "Lolly",
+    paths: [oval(16, 11, 9.8, 9.8), SPIRAL, "M16 20.8L16 30.9"],
+    solid: [0],
+    piped: [1],
+  },
+  {
+    id: "holly",
+    name: "Holly",
+    paths: [LEAVES.map((l) => l.edge).join(""), LEAVES.map((l) => l.vein).join(""), oval(14.4, 21.6, 2.7, 2.7), oval(14.4, 21.6, 2.7, 2.7), oval(19.8, 22.4, 2.7, 2.7), oval(19.8, 22.4, 2.7, 2.7)],
+    solid: [0],
+    piped: [1],
+    paper: [2, 4],
+  },
+  {
+    // A spray of icing, as piped over a door or under a window.
+    id: "flourish",
+    name: "Flourish",
+    paths: [[-90, -48, -132, -10, -170].map((a, i) => drop([16, 23], a, [16, 14.4, 14.4, 13.4, 13.4][i], 4.2)).join("") + oval(16, 27, 1.5, 1.5)],
+    solid: [0],
+  },
+  {
+    // Runs along a wall, a row of loops.
+    id: "piping",
+    name: "Piping",
+    paths: [LOOPS],
+    across: 0.13,
   },
 ] as const;

@@ -3,7 +3,7 @@ import { labelText, photoBox, textBox } from "@/lib/elements";
 import { labelOf } from "@/lib/labels";
 import { artFrame, type Face, type Vec2 } from "@/lib/net";
 import { shapeOf } from "@/lib/shapes";
-import { paperParts, solidParts, stickerLine, stickerOf, stretchPath } from "@/lib/stickers";
+import { lineOf, paperParts, pipedParts, solidParts, stickerLine, stickerOf, stretchPath } from "@/lib/stickers";
 
 /** A little sprig, 1 long, its stem's foot at the origin, pointing up: two leaves off a short stem, the leaves pattern's mark. */
 const LEAF = "M0,0.5 L0,-0.55 M0,0.18 C-0.18,0.1 -0.5,-0.05 -0.5,-0.3 C-0.26,-0.32 -0.06,-0.12 0,0.18Z M0,-0.12 C0.18,-0.2 0.5,-0.35 0.5,-0.6 C0.26,-0.62 0.06,-0.42 0,-0.12Z";
@@ -131,7 +131,7 @@ export function StickerArt({ el, color, solidOnly }: { el: Pick<StickerElement, 
       transform={`translate(${el.x} ${el.y}) rotate(${el.rotate})`}
       fill="none"
       stroke={el.color ?? color}
-      strokeWidth={stickerLine(el.w, el.h)}
+      strokeWidth={lineOf(el)}
       strokeLinecap="round"
       strokeLinejoin="round"
     >
@@ -146,7 +146,7 @@ export function StickerArt({ el, color, solidOnly }: { el: Pick<StickerElement, 
             stroke="none"
           />
         ) : (
-          !solidOnly && <path key={i} d={stretchPath(d, el.w, el.h)} />
+          !solidOnly && <path key={i} d={stretchPath(d, el.w, el.h)} stroke={pipedParts(el.sticker).includes(i) ? "#FFFFFF" : undefined} />
         ),
       )}
     </g>
@@ -217,11 +217,12 @@ export type InkLine = { d: string; color: string; width: number; x: number; y: n
 export function inkLinesOf(el: FaceElement, ink: string): InkLine[] {
   if (el.kind === "text" || el.kind === "shape") return [];
   const paths = el.kind === "sticker" ? stickerOf(el.sticker).paths.map((d) => stretchPath(d, el.w, el.h)) : [labelOf(el.label).path(el.w, el.h)];
-  const width = stickerLine(el.w, el.h);
+  const width = el.kind === "sticker" ? lineOf(el) : stickerLine(el.w, el.h);
   const name = el.kind === "sticker" ? el.sticker : el.label;
   // Solid parts are painted with the picture, under what goes on after them.
+  const piped = el.kind === "sticker" ? pipedParts(el.sticker) : [];
   const solid = el.kind === "sticker" ? [...solidParts(el.sticker), ...paperParts(el.sticker)] : [];
-  return paths.flatMap((d, i) => (solid.includes(i) ? [] : [{ d, color: el.color ?? ink, width, x: el.x, y: el.y, rotate: el.rotate, name }]));
+  return paths.flatMap((d, i) => (solid.includes(i) ? [] : [{ d, color: piped.includes(i) ? "#FFFFFF" : (el.color ?? ink), width, x: el.x, y: el.y, rotate: el.rotate, name }]));
 }
 
 /** The lines of all a face's stickers and labels, bottom up. */

@@ -1,5 +1,6 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { stickerLine } from "@/lib/stickers";
 import type { NetTemplate, Vec2 } from "@/lib/net";
 import { FaceArt, inkLines } from "./FaceArt";
 import { NetSvg } from "./NetSvg";
@@ -53,5 +54,24 @@ describe("paper sticker parts", () => {
     const { container } = render(<NetSvg net={card} design={design} idPrefix="t" />);
     const fills = [...container.querySelectorAll("[data-face] g path[fill]")].map((p) => p.getAttribute("fill"));
     expect(fills).toEqual(["#FFFFFF", "#5E8B62"]);
+  });
+});
+
+describe("piped sticker lines", () => {
+  const design = { fill: "#B07A4C", pattern: "none" as const, elements: [{ id: "d", kind: "sticker" as const, sticker: "sweet-door" as const, x: 0, y: 0, w: 8, h: 10, rotate: 0, color: "#F4B6C4" }] };
+
+  it("are white on the sticker's own colour, as fine as any sticker's line", () => {
+    const { container } = render(<NetSvg net={card} design={{ c: design }} idPrefix="t" />);
+    const door = container.querySelector("[data-sticker=sweet-door]")!;
+    expect(door.getAttribute("stroke-width")).toBe(String(stickerLine(8, 10)));
+    const piped = [...door.querySelectorAll("path")].filter((p) => p.getAttribute("stroke") === "#FFFFFF");
+    expect(piped.length).toBeGreaterThan(0);
+    for (const p of piped) expect(p.getAttribute("stroke-width")).toBeNull();
+  });
+
+  it("stay white in the folded view", () => {
+    const lines = inkLines(design);
+    expect(lines.length).toBeGreaterThan(0);
+    for (const l of lines) expect([l.color, l.width]).toEqual(["#FFFFFF", stickerLine(8, 10)]);
   });
 });
