@@ -1,3 +1,7 @@
+## Test-driven development
+
+Build every feature and bug fix test-first with the `/mattpocock-skills:tdd` skill: load it before writing the first line of code.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
