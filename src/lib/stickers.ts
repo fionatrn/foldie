@@ -6,29 +6,28 @@ import { GINGERBREAD_STICKERS } from "./gingerbreadStickers";
 
 export const STICKER_GRID = 32;
 
-/** A small sticker's line, as a share of its shorter side: as fine as the app's own icons. */
-export const STICKER_LINE = 1.9 / STICKER_GRID;
-
-/** Where a sticker's line stops getting finer in proportion, in mm: a middling one has at least this. */
-const STICKER_LINE_MID = 0.5;
-
 /**
- * A large sticker's line, as a share of its shorter side. A text's strokes in the hand font are
- * 0.0566 of its size, and a text is first set half as large as a sticker (see `textOn`,
- * `stickerOn`): with half that share, the two match on any page.
+ * A sticker's line, as a share of its shorter side, from `FULL_SIDE` up. A text's strokes in the hand
+ * font are 0.0566 of its size, and a text is first set half as large as a sticker (see `textOn`,
+ * `stickerOn`): with half that share, the two match.
  */
-const STICKER_LINE_LARGE = 0.0566 / 2;
+const STICKER_LINE = 0.0566 / 2;
+
+/** Below this size (mm) a line gets finer more slowly than its drawing gets smaller. */
+const FULL_SIDE = 20;
 
 /** The widest line of a sticker that runs across a whole page (mm): it is low, however wide. */
 const ACROSS_LINE_MAX = 0.7;
 
 /**
  * The line width (mm) of anything w × h drawn in lines, a sticker, a text sticker or a shape, unless
- * set by hand. It goes by the thing's own size, as a text's strokes do, so they look drawn with one pen.
+ * set by hand. It goes by the thing's own size, as a text's strokes do. In full proportion, small
+ * things would look faint beside the rest; at one width, their drawing would clog. So below
+ * `FULL_SIDE` it goes by the cube root: half as large, a line a fifth finer.
  */
 export const stickerLine = (w: number, h: number) => {
   const side = Math.min(w, h);
-  return Math.min(STICKER_LINE * side, Math.max(STICKER_LINE_MID, STICKER_LINE_LARGE * side));
+  return STICKER_LINE * (side < FULL_SIDE ? FULL_SIDE * Math.cbrt(side / FULL_SIDE) : side);
 };
 
 /**

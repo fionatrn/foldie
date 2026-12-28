@@ -48,6 +48,16 @@ describe("a line's width, not set by hand", () => {
     expect(large).toBeCloseTo(2 * middle);
   });
 
+  it("gets only a little finer on small things: at half the size it keeps more than three quarters", () => {
+    for (const w of [20, 12, 8]) {
+      const [whole, half] = [w, w / 2].map((side) => drawn([star(side)])[0]);
+      expect(half / whole).toBeGreaterThan(0.75);
+      expect(half).toBeLessThan(whole);
+    }
+    // Still open enough to make out: a tenth of the smallest a sticker can be.
+    expect(drawn([star(3)])[0]).toBeLessThanOrEqual(0.31);
+  });
+
   it("does not change with what else is on the page", () => {
     const text = textOn(cube.faces[0], "Hello");
     expect(drawn([star(20), heart(20), { ...text, size: 30, bold: true }])).toEqual(drawn([star(20), heart(20)]));
