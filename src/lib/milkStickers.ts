@@ -1,5 +1,5 @@
-// Stickers for the milk carton: a cow, chocolate and a cocoa bean, a bottle, a little carton, a splash and a wave of milk, a
-// barcode. Each is one whole little picture in one ink: `paper` parts filled white, `solid` parts in the ink, lines as fine as
+// Stickers for the milk carton: a cow, chocolate and a cocoa bean, a bottle, a little carton, a splash, a drop and a wave of
+// milk, a barcode. Each is one whole little picture in one ink: `paper` parts filled white, `solid` parts in the ink, lines as fine as
 // the other stickers'.
 
 import { box, oval, poly, type Pt } from "./boothStickers";
@@ -17,15 +17,36 @@ const HORNS = "M11.4 7.2C9.6 6.2 8.9 4.2 9.6 2.2C10.6 3.8 12.2 4.6 13.9 6.1" + "
 /** The patch over one eye, running up to the brow and out to the ear. */
 const PATCH = "M17.6 6C19.9 6.2 21.6 7.4 22.4 9.2C23.4 11.4 23.1 14 22.6 16.6C20.6 18 17.9 16.8 17.4 14.2C17 11.8 19 10.2 17.6 6Z";
 
-/** A drop, its point at `tip`, `long` long, falling at `deg` from straight down. */
-function drop([x, y]: Pt, long: number, deg: number) {
-  const a = (deg * Math.PI) / 180;
-  const at = (across: number, down: number) => {
-    const [u, v] = [across * long, down * long];
-    return `${Math.round((x + u * Math.cos(a) - v * Math.sin(a)) * 100) / 100} ${Math.round((y + u * Math.sin(a) + v * Math.cos(a)) * 100) / 100}`;
+/** How far (degrees) every drop leans to the right, and how much its round end curls back up. */
+const LEAN = 30;
+const CURL = 0.12;
+const [LEAN_X, LEAN_Y] = [Math.sin((LEAN * Math.PI) / 180), Math.cos((LEAN * Math.PI) / 180)];
+
+/** A drop flying up to the right, its point at `tip`, `long` long and `wide` wide. */
+function drop([x, y]: Pt, long: number, wide: number) {
+  /** A point `up` of its length from its point, `off` of its width to the right of its middle line. */
+  const at = (off: number, up: number) => {
+    const [u, v] = [off * wide + CURL * up * up * long, up * long];
+    return `${Math.round((x + u * LEAN_Y + v * LEAN_X) * 100) / 100} ${Math.round((y + u * LEAN_X - v * LEAN_Y) * 100) / 100}`;
   };
-  return `M${at(0, 0)}C${at(0.1, 0.3)} ${at(0.32, 0.48)} ${at(0.32, 0.7)}C${at(0.32, 0.88)} ${at(0.18, 1)} ${at(0, 1)}C${at(-0.18, 1)} ${at(-0.32, 0.88)} ${at(-0.32, 0.7)}C${at(-0.32, 0.48)} ${at(-0.1, 0.3)} ${at(0, 0)}Z`;
+  return (
+    `M${at(0, 0)}C${at(0.16, 0.26)} ${at(0.5, 0.46)} ${at(0.5, 0.72)}C${at(0.5, 0.89)} ${at(0.28, 1)} ${at(0, 1)}` +
+    `C${at(-0.28, 1)} ${at(-0.5, 0.89)} ${at(-0.5, 0.72)}C${at(-0.5, 0.46)} ${at(-0.16, 0.26)} ${at(0, 0)}Z`
+  );
 }
+
+/** The splash's drops from the left: each one's width, length and how far its point lies up along its lean. */
+const DROPS = [[4, 8.6, 5.2], [5.9, 14, 2.4], [6.8, 17.6, -0.6], [5, 11.2, 0.6], [3.1, 6.6, 1.6]];
+const SPLASH = (() => {
+  const GAP = 1.2;
+  const across = DROPS.reduce((sum, [wide]) => sum + wide, GAP * (DROPS.length - 1));
+  let from = -across / 2;
+  return DROPS.map(([wide, long, up]) => {
+    const [m, s] = [from + wide / 2, up - 7.6];
+    from += wide + GAP;
+    return drop([16 + m * LEAN_Y + s * LEAN_X, 16 + m * LEAN_X - s * LEAN_Y], long, wide);
+  }).join("");
+})();
 
 /** A bar of chocolate, three squares by four, lying aslant, a bite out of its top corner. */
 const TILT = (-16 * Math.PI) / 180;
@@ -118,10 +139,17 @@ export const MILK_STICKERS = [
     piped: [1],
   },
   {
-    // Drops flying up and out from where something fell in.
+    // Five drops flying up side by side, fitted to each other, all leaning one way.
     id: "splash",
     name: "Splash",
-    paths: [drop([15.8, 17], 15, 180) + drop([10.4, 19], 11.6, 148) + drop([21.6, 18.8], 11, 211) + drop([8, 25], 7, 112) + drop([24, 24.6], 6.6, 247)],
+    paths: [SPLASH],
+    solid: [0],
+  },
+  {
+    // One of them alone, plump enough to write on.
+    id: "milk-drop",
+    name: "Drop",
+    paths: [drop([5.4, 29.6], 26, 17)],
     solid: [0],
   },
   {

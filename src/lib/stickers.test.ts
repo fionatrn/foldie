@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { stickerOn } from "./design";
-import type { Face } from "./net";
+import { overlap } from "./templates";
+import type { Face, Vec2 } from "./net";
 import { lineOf, paperParts, pipedParts, solidParts, STICKER_LINE, stickerLine, STICKERS, stretchPath } from "./stickers";
 
 describe("stretchPath", () => {
@@ -76,7 +77,25 @@ describe("the stickers", () => {
 
   it("include drawings for a milk carton: a cow, chocolate, a bottle, a splash, a wave of milk and a barcode", () => {
     const ids = STICKERS.map((s) => s.id as string);
-    for (const id of ["cow", "chocolate", "cocoa-bean", "milk-bottle", "mini-carton", "splash", "milk-wave", "barcode"]) expect(ids).toContain(id);
+    for (const id of ["cow", "chocolate", "cocoa-bean", "milk-bottle", "mini-carton", "splash", "milk-drop", "milk-wave", "barcode"]) expect(ids).toContain(id);
+  });
+
+  it("draw the splash as five drops side by side, none on another, each its own size, all leaning the same way", () => {
+    const drops = STICKERS.find((s) => (s.id as string) === "splash")!.paths[0].split("Z").filter(Boolean).map((d) => {
+      const n = d.match(/-?\d*\.?\d+/g)!.map(Number);
+      return Array.from({ length: n.length / 2 }, (_, i): Vec2 => [n[2 * i], n[2 * i + 1]]);
+    });
+    expect(drops).toHaveLength(5);
+    // From its point to its round end: up and to the right.
+    const ways = drops.map((d) => [d[6][0] - d[0][0], d[0][1] - d[6][1]]);
+    const leans = ways.map(([x, y]) => (Math.atan2(x, y) * 180) / Math.PI);
+    for (const l of leans) expect(l).toBeGreaterThan(15);
+    expect(Math.max(...leans) - Math.min(...leans)).toBeLessThan(5);
+    const longs = ways.map(([x, y]) => Math.hypot(x, y)).sort((a, b) => a - b);
+    longs.slice(1).forEach((l, i) => expect(l - longs[i]).toBeGreaterThan(1));
+    // Where each curve starts and ends lies on its outline.
+    const outline = (d: Vec2[]) => d.filter((_, i) => i % 3 === 0).slice(0, -1);
+    drops.forEach((a, i) => drops.slice(i + 1).forEach((b) => expect(overlap(outline(a), outline(b))).toBe(false)));
   });
 
   it("draw the milk's wave to go on from page to page: it ends as high as it begins", () => {
