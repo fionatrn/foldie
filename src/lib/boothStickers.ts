@@ -1,4 +1,4 @@
-// Stickers for the photo booth and the ticket dispenser: in the hand of the other stickers, fine ink lines on the 32 grid.
+// Stickers for the photo booth, the ticket dispenser and the ATM: in the hand of the other stickers, fine ink lines on the 32 grid.
 // Some are whole little pictures, one sticker each, not shapes stacked on one another: their `paper` parts
 // (by path) are filled white and their `solid` parts in the ink, in the drawing's order, under its lines.
 
@@ -21,15 +21,15 @@ function oval(cx: number, cy: number, rx: number, ry: number) {
   );
 }
 
-/** A box with round corners of radius r. */
-function card(x0: number, y0: number, x1: number, y1: number, r: number) {
-  const k = r * 0.45;
+/** A box with round corners of radius r; `rx` across, where the drawing is made for a page place that is not square. */
+function card(x0: number, y0: number, x1: number, y1: number, r: number, rx = r) {
+  const [k, kx] = [r * 0.45, rx * 0.45];
   const p = (x: number, y: number) => `${num(x)} ${num(y)}`;
   return (
-    `M${p(x0 + r, y0)}L${p(x1 - r, y0)}C${p(x1 - k, y0)} ${p(x1, y0 + k)} ${p(x1, y0 + r)}` +
-    `L${p(x1, y1 - r)}C${p(x1, y1 - k)} ${p(x1 - k, y1)} ${p(x1 - r, y1)}` +
-    `L${p(x0 + r, y1)}C${p(x0 + k, y1)} ${p(x0, y1 - k)} ${p(x0, y1 - r)}` +
-    `L${p(x0, y0 + r)}C${p(x0, y0 + k)} ${p(x0 + k, y0)} ${p(x0 + r, y0)}Z`
+    `M${p(x0 + rx, y0)}L${p(x1 - rx, y0)}C${p(x1 - kx, y0)} ${p(x1, y0 + k)} ${p(x1, y0 + r)}` +
+    `L${p(x1, y1 - r)}C${p(x1, y1 - k)} ${p(x1 - kx, y1)} ${p(x1 - rx, y1)}` +
+    `L${p(x0 + rx, y1)}C${p(x0 + kx, y1)} ${p(x0, y1 - k)} ${p(x0, y1 - r)}` +
+    `L${p(x0, y0 + r)}C${p(x0, y0 + k)} ${p(x0 + kx, y0)} ${p(x0 + rx, y0)}Z`
   );
 }
 
@@ -147,6 +147,13 @@ export const BOOTH_STICKERS = [
     name: "Lights",
     paths: [card(0, 0, 32, 32, 2), [-2, -1, 0, 1, 2].map((k) => oval(16, 16 + k * 6.4, 11, 2.1)).join("")],
     paper: [0],
+  },
+  {
+    // An ATM's buttons beside its screen. Drawn for a tall strip, about 1 : 4.
+    id: "buttons",
+    name: "Buttons",
+    paths: [[0, 1, 2, 3].map((k) => card(0, k * 9, 32, k * 9 + 5, 2, 8)).join("")],
+    solid: [0],
   },
   {
     id: "card-slot",
