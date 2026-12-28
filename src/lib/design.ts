@@ -60,8 +60,18 @@ const PATTERN_COLOURS: Partial<Record<PatternId, { page: string; name?: string; 
   piped: { page: "#843444", inks: [["Stripes", "#93B4CF"], ["Edges", "#FBF4EE"]] },
   fade: { page: "#FBF3F0", name: "Top", inks: [["Bottom", "#DC5583"]] },
 };
-/** The page colour a pattern comes with, if it has colours of its own. */
-export const pageColourOf = (pattern: PatternId) => PATTERN_COLOURS[pattern]?.page;
+/**
+ * Older patterns that got colours of their own later: written on the page as they are picked, so a page that has had one
+ * from before keeps the ink it was drawn in.
+ */
+const LATER_COLOURS: Partial<Record<PatternId, { fill: string; inks: string[] }>> = {
+  hearts: { fill: "#F4B6C4", inks: ["#93374D"] },
+  checks: { fill: "#7C8A58", inks: ["#DCE3BC"] },
+};
+/** What picking a pattern puts on a page: the pattern in the colours it comes with, on the page's own colour if it brings none. */
+export function freshPattern(pattern: PatternId, fill: string): Pick<FaceDesign, "fill" | "pattern" | "inks"> {
+  return { pattern, fill: PATTERN_COLOURS[pattern]?.page ?? fill, inks: undefined, ...LATER_COLOURS[pattern] };
+}
 
 /**
  * Something placed on a face. Positions live in the face's upright art frame
@@ -377,8 +387,11 @@ export function patternColours({ fill, pattern, inks }: Pick<FaceDesign, "fill" 
   const base = { name: own?.name ?? "Page", hex: fill, css: fill };
   if (pattern === "none") return [base];
   if (!own) {
-    const veil = swatchFor(fill).dark;
-    return [base, inks?.[0] ? { name: "Pattern", hex: inks[0], css: inks[0] } : { name: "Pattern", hex: veil ? mixed(fill, "#FFFFFF", 0.75) : accentOn(fill), css: accentOn(fill) }];
+    if (inks?.[0]) return [base, { name: "Pattern", hex: inks[0], css: inks[0] }];
+    const hex = swatchFor(fill).dark ? mixed(fill, "#FFFFFF", 0.75) : accentOn(fill);
+    // Checks used to be a faint tint of the ink.
+    const faint = mixed(fill, hex, 0.35);
+    return [base, pattern === "checks" ? { name: "Pattern", hex: faint, css: faint } : { name: "Pattern", hex, css: accentOn(fill) }];
   }
   return [base, ...own.inks.map(([name, hex], i) => { const c = inks?.[i] ?? hex ?? deepOf(fill); return { name, hex: c, css: c }; })];
 }

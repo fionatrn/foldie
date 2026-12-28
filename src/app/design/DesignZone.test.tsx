@@ -1354,11 +1354,25 @@ describe("design page: tool rows", () => {
       expect(sample("Leopard")).not.toBe(leopard);
     });
 
-    it("is offered as Polka dot or Cross, and no longer as Ribbon", () => {
+    it("is offered under its new name, and no longer as Ribbon", () => {
       renderOnLid();
       const names = within(within(tools()).getByRole("group", { name: "Patterns" })).getAllByRole("button").map((b) => b.textContent);
-      expect(names).toEqual(expect.arrayContaining(["Polka dot", "Cross"]));
-      for (const gone of ["Dots", "Bow", "Ribbon"]) expect(names).not.toContain(gone);
+      expect(names).toEqual(expect.arrayContaining(["Polka dot", "Cross", "Stars", "Sparkles"]));
+      for (const gone of ["Dots", "Bow", "Ribbon", "Little stars"]) expect(names).not.toContain(gone);
+    });
+
+    it("has hearts in the zebra's colours and checks in the arcs'", async () => {
+      const user = userEvent.setup();
+      renderOnLid();
+      flatten();
+      const look = async (name: string) => (await pick(user, name), [ground(), ...inks()]);
+      expect(await look("Hearts")).toEqual(await look("Zebra"));
+      expect(await look("Checks")).toEqual(["#7C8A58", "#DCE3BC"]);
+      await pick(user, "Arcs");
+      expect(ground()).toBe("#7C8A58");
+      expect(lid().querySelector("[data-pattern]")).toHaveAttribute("stroke", "#DCE3BC");
+      await pick(user, "Checks");
+      expect([...lid().querySelectorAll("[data-pattern]")].some((p) => p.hasAttribute("opacity"))).toBe(false);
     });
 
     it("goes to every page with its colours", async () => {

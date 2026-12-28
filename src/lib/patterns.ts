@@ -66,7 +66,7 @@ function patternMarks(id: PatternId, w: number, h: number): Mark[] {
     }
   } else if (id === "checks") {
     const g = 8;
-    for (let y = y0, r = 0; y < h / 2; y += g, r++) for (let x = x0 + (r % 2) * g; x < w / 2; x += g * 2) marks.push({ d: box(x, y, g, g), opacity: 0.35 });
+    for (let y = y0, r = 0; y < h / 2; y += g, r++) for (let x = x0 + (r % 2) * g; x < w / 2; x += g * 2) marks.push({ d: box(x, y, g, g) });
   } else if (id === "awning") {
     // Wide stripes straight down the page, as on a shop's awning, one right in its middle.
     const g = AWNING_STRIPE;

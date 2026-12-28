@@ -77,6 +77,13 @@ describe("the colours in use on a page", () => {
     expect(patternColours({ ...BLANK_FACE, pattern: "dots", inks: ["#F4B6C4"] })[1].css).toBe("#F4B6C4");
   });
 
+  it("stay as they were on pages from before hearts and checks had colours of their own", () => {
+    expect(patternColours({ ...BLANK_FACE, pattern: "hearts" })[1].css).toBe("#6A83A3");
+    // The checks were a faint 35 % of the ink, and are now drawn in full.
+    expect(patternColours({ ...BLANK_FACE, pattern: "checks" })[1].css).toBe("#CBD4DF");
+    expect(pagePattern("checks", page(40, 40)).every((m) => m.opacity === undefined)).toBe(true);
+  });
+
   it("come back from a stored design, broken ones left out", () => {
     const read = (inks: unknown) => normalizeDesign({ p: { fill: "#FFFFFF", pattern: "zebra", elements: [], inks } }, [page(10, 10)]).p;
     expect(read(["#112233"]).inks).toEqual(["#112233"]);
@@ -103,5 +110,25 @@ describe("the hearts", () => {
       expect(h.w).toBeCloseTo(hearts[0].w, 1);
       expect(h.h).toBeCloseTo(hearts[0].h, 1);
     });
+  });
+});
+
+describe("the tiger", () => {
+  it("has its stripes run up to the right, as the zebra's do", () => {
+    /** Which way a pattern's shapes lie: below 0 up to the right, above 0 down to the right. */
+    const lean = (id: "tiger" | "zebra") => {
+      const ink = id === "tiger" ? 2 : 1;
+      let sum = 0;
+      for (const m of pagePattern(id, { id: "a", name: "", points: [[0, 0], [72, 0], [72, 72], [0, 72]] })) {
+        if ((m.ink ?? 1) !== ink) continue;
+        for (const shape of m.d.split(/(?=M)/)) {
+          const n = (shape.match(/-?\d*\.?\d+/g) ?? []).map(Number);
+          for (let i = 2; i + 1 < n.length; i += 2) sum += (n[i] - n[i - 2]) * (n[i + 1] - n[i - 1]);
+        }
+      }
+      return Math.sign(sum);
+    };
+    expect(lean("zebra")).toBe(-1);
+    expect(lean("tiger")).toBe(-1);
   });
 });

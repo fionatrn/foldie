@@ -21,7 +21,7 @@ import {
   loadColours,
   MAX_COLOURS,
   PALETTE,
-  pageColourOf,
+  freshPattern,
   patternColours,
   OFFERED_PATTERNS,
   type OfferedPattern,
@@ -64,7 +64,7 @@ import { cssBox } from "@/lib/zoom";
 const PATTERN_LABEL: Record<OfferedPattern, string> = {
   none: "Plain",
   dots: "Polka dot",
-  stars: "Stars",
+  stars: "Sparkles",
   stripes: "Stripes",
   checks: "Checks",
   "ribbon-cross": "Cross",
@@ -77,7 +77,7 @@ const PATTERN_LABEL: Record<OfferedPattern, string> = {
   tiger: "Tiger",
   arcs: "Arcs",
   leopard: "Leopard",
-  "little-stars": "Little stars",
+  "little-stars": "Stars",
   bands: "Bands",
   piped: "Piped",
   fade: "Fade",
@@ -530,7 +530,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
   const pickPattern = (pattern: PatternId) => {
     if (pattern === current.pattern) return;
     setPart(0);
-    update({ pattern, fill: pageColourOf(pattern) ?? current.fill, inks: undefined });
+    update(freshPattern(pattern, current.fill));
   };
   const pickPage = (id: string | null) => {
     setSelected(id);
@@ -966,7 +966,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                                 current.pattern === p ? "border-dusk" : p === "none" ? "border-ink-soft/30" : "border-transparent"
                               }`}
                             >
-                              <FaceArt face={SAMPLE_FACE} design={p === current.pattern ? { ...BLANK_FACE, fill: current.fill, pattern: p, inks: current.inks } : { ...BLANK_FACE, fill: pageColourOf(p) ?? BLANK_FACE.fill, pattern: p }} clipId={`pat-${p}`} />
+                              <FaceArt face={SAMPLE_FACE} design={p === current.pattern ? { ...BLANK_FACE, fill: current.fill, pattern: p, inks: current.inks } : { ...BLANK_FACE, ...freshPattern(p, BLANK_FACE.fill) }} clipId={`pat-${p}`} />
                             </svg>
                             <span className="mt-1.5 block">{PATTERN_LABEL[p]}</span>
                           </button>
