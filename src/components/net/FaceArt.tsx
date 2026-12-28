@@ -3,7 +3,7 @@ import { labelText, photoBox, textBox } from "@/lib/elements";
 import { labelOf } from "@/lib/labels";
 import { artFrame, type Face, type Vec2 } from "@/lib/net";
 import { shapeOf } from "@/lib/shapes";
-import { paperParts, solidParts, stickerLine, stickerOf, stretchPath } from "@/lib/stickers";
+import { paperParts, pathsOf, solidParts, stickerLine, stretchPath } from "@/lib/stickers";
 
 /** A little sprig, 1 long, its stem's foot at the origin, pointing up: two leaves off a short stem, the leaves pattern's mark. */
 const LEAF = "M0,0.5 L0,-0.55 M0,0.18 C-0.18,0.1 -0.5,-0.05 -0.5,-0.3 C-0.26,-0.32 -0.06,-0.12 0,0.18Z M0,-0.12 C0.18,-0.2 0.5,-0.35 0.5,-0.6 C0.26,-0.62 0.06,-0.42 0,-0.12Z";
@@ -113,7 +113,7 @@ function TextArt({ el, color }: { el: TextElement; color: string }) {
  * its points, never by scaling the drawing, so its line is one width all round.
  */
 /** One sticker; `solidOnly`, only its paper and solid parts (the folded view draws its lines apart, over the picture). */
-export function StickerArt({ el, color, solidOnly }: { el: Pick<StickerElement, "sticker" | "x" | "y" | "w" | "h" | "rotate" | "color">; color: string; solidOnly?: boolean }) {
+export function StickerArt({ el, color, solidOnly }: { el: Pick<StickerElement, "sticker" | "x" | "y" | "w" | "h" | "rotate" | "color" | "flipX" | "flipY">; color: string; solidOnly?: boolean }) {
   return (
     <g
       data-sticker={el.sticker}
@@ -124,7 +124,7 @@ export function StickerArt({ el, color, solidOnly }: { el: Pick<StickerElement, 
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      {stickerOf(el.sticker).paths.map((d, i) =>
+      {pathsOf(el).map((d, i) =>
         // A paper part is filled white and a solid part in the ink, in the drawing's order.
         paperParts(el.sticker).includes(i) || solidParts(el.sticker).includes(i) ? (
           <path
@@ -205,7 +205,7 @@ export type InkLine = { d: string; color: string; width: number; x: number; y: n
  */
 export function inkLinesOf(el: FaceElement, ink: string): InkLine[] {
   if (el.kind === "text" || el.kind === "shape") return [];
-  const paths = el.kind === "sticker" ? stickerOf(el.sticker).paths.map((d) => stretchPath(d, el.w, el.h)) : [labelOf(el.label).path(el.w, el.h)];
+  const paths = el.kind === "sticker" ? pathsOf(el).map((d) => stretchPath(d, el.w, el.h)) : [labelOf(el.label).path(el.w, el.h)];
   const width = stickerLine(el.w, el.h);
   const name = el.kind === "sticker" ? el.sticker : el.label;
   // Solid parts are painted with the picture, under what goes on after them.
@@ -264,7 +264,7 @@ export function FaceArt({
           {ground && design.image && (
             <image
               href={design.image}
-              transform={`translate(${place.x} ${place.y}) rotate(${place.rotate})`}
+              transform={`translate(${place.x} ${place.y}) rotate(${place.rotate})${place.flipX || place.flipY ? ` scale(${place.flipX ? -1 : 1} ${place.flipY ? -1 : 1})` : ""}`}
               x={-photo.w / 2}
               y={-photo.h / 2}
               width={photo.w}

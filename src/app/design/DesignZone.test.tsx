@@ -599,6 +599,31 @@ describe("design page: stickers", () => {
     expect(stickers()).toHaveLength(1);
   });
 
+  it("mirrors a sticker left to right and top to bottom from the bar, and back", async () => {
+    const user = userEvent.setup();
+    // A leaf leaning one way: the first point of its first line says which way round it is.
+    renderOnLid(kept({ lid: { fill: "#FFFFFF", pattern: "none", elements: [{ id: "s", kind: "sticker", sticker: "leaf", x: 5, y: 3, w: 32, h: 32, rotate: 30 }] } }));
+    fireEvent.pointerDown(stickers()[0], { pointerId: 1, button: 0 });
+    fireEvent.pointerUp(surface(), { pointerId: 1 });
+    const drawn = () => surface().querySelector('[data-face] [data-sticker="leaf"]')!;
+    const start = () => drawn().querySelector("path")!.getAttribute("d")!.match(/-?[\d.]+/g)!.slice(0, 2).map(Number);
+    const press = (name: string) => user.click(within(screen.getByRole("toolbar", { name: "Sticker" })).getByRole("button", { name }));
+    const [x, y] = start();
+
+    // Seen in a mirror, its lean turns the other way too; it stays where it is.
+    await press("Mirror horizontally");
+    expect(start()).toEqual([-x, y]);
+    expect(drawn()).toHaveAttribute("transform", "translate(5 3) rotate(-30)");
+    await press("Mirror vertically");
+    expect(start()).toEqual([-x, -y]);
+    expect(drawn()).toHaveAttribute("transform", "translate(5 3) rotate(30)");
+
+    await press("Mirror horizontally");
+    await press("Mirror vertically");
+    expect(start()).toEqual([x, y]);
+    expect(drawn()).toHaveAttribute("transform", "translate(5 3) rotate(30)");
+  });
+
   it("takes a picked sticker off with the Delete key, and leaves it on a double-click", async () => {
     const user = userEvent.setup();
     renderOnLid();
@@ -1386,6 +1411,41 @@ describe("design page: tool rows", () => {
     await user.click(within(bar()).getByRole("button", { name: "Delete" }));
     expect(card()).toHaveAttribute("aria-pressed", "false");
     expect(screen.queryByRole("toolbar", { name: "Photo" })).not.toBeInTheDocument();
+  });
+
+  it("mirrors the picked photo from the bar, and back to how it came", async () => {
+    const user = userEvent.setup();
+    renderOnLid(kept({ lid: { fill: "#FFFFFF", pattern: "none", image: "data:image/png;base64,AAAA", photo: { x: 4, y: 2, scale: 0.5, rotate: 20 }, elements: [] } }));
+    fireEvent.pointerDown(within(surface()).getByRole("button", { name: "Photo" }), { pointerId: 1, button: 0 });
+    fireEvent.pointerUp(surface(), { pointerId: 1 });
+    const drawn = () => surface().querySelector("[data-face] image")!.getAttribute("transform");
+    const press = (name: string) => user.click(within(screen.getByRole("toolbar", { name: "Photo" })).getByRole("button", { name }));
+    expect(drawn()).toBe("translate(4 2) rotate(20)");
+
+    await press("Mirror horizontally");
+    expect(drawn()).toBe("translate(4 2) rotate(-20) scale(-1 1)");
+    await press("Mirror vertically");
+    expect(drawn()).toBe("translate(4 2) rotate(20) scale(-1 -1)");
+
+    await press("Mirror horizontally");
+    await press("Mirror vertically");
+    expect(drawn()).toBe("translate(4 2) rotate(20)");
+  });
+
+  it("offers no mirror for a text or an empty page, and takes a mirrored sticker back with undo", async () => {
+    const user = userEvent.setup();
+    renderOnLid(kept({ lid: { fill: "#FFFFFF", pattern: "none", elements: [{ id: "s", kind: "sticker", sticker: "leaf", x: 0, y: 0, w: 32, h: 32, rotate: 0 }] } }));
+    fireEvent.pointerDown(within(surface()).getByRole("button", { name: "Sticker: Leaf" }), { pointerId: 1, button: 0 });
+    fireEvent.pointerUp(surface(), { pointerId: 1 });
+    const drawn = () => surface().querySelector('[data-face] [data-sticker="leaf"] path')!.getAttribute("d");
+    const before = drawn();
+    await user.click(screen.getByRole("button", { name: "Mirror vertically" }));
+    expect(drawn()).not.toBe(before);
+    fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+    expect(drawn()).toBe(before);
+
+    await addText(user);
+    expect(screen.queryByRole("button", { name: /^Mirror/ })).toBeNull();
   });
 });
 

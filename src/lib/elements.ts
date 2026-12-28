@@ -2,7 +2,7 @@
 // (mm from the face's middle), the same frame the elements are stored in.
 
 import { artFrame, type Face, type Vec2 } from "./net";
-import { fontOf, newElementId, PHOTO_COVER, PHOTO_ID, type FaceDesign, type FaceElement, type LabelElement, type PhotoPlace, type TextElement } from "./design";
+import { fontOf, newElementId, PHOTO_COVER, PHOTO_ID, type FaceDesign, type FaceElement, type LabelElement, type Mirrored, type PhotoPlace, type TextElement } from "./design";
 import { labelOf } from "./labels";
 import { snapAngle } from "./snap";
 
@@ -158,6 +158,18 @@ export function rotateText<T extends { x: number; y: number; rotate: number }>(e
   let deg = snapAngle((Math.atan2(pointer[0] - el.x, el.y - pointer[1]) * 180) / Math.PI, free);
   if (deg <= -180) deg += 360;
   return { ...el, rotate: deg };
+}
+
+/**
+ * `el` as a mirror shows it, where it is: left and right swapped along "x", top and bottom along "y".
+ * It is the page that is seen in the mirror, so what leans one way leans the other after.
+ */
+export function mirrored<T extends { rotate: number } & Mirrored>(el: T, along: "x" | "y"): T {
+  const flip = along === "x" ? "flipX" : "flipY";
+  const next = { ...el, rotate: el.rotate === 180 ? 180 : 0 - el.rotate };
+  if (el[flip]) delete next[flip];
+  else next[flip] = true;
+  return next;
 }
 
 /** Which corner or side of a box a handle sits on, in its own unturned frame: -1 left or top, 1 right or bottom, 0 the middle. */

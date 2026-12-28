@@ -37,6 +37,9 @@ const ALIGN_ICON = {
 };
 const ALIGN_NAME = { left: "Left", center: "Centre", right: "Right" };
 
+/** A mirror's line with an arrow to either side of it: left and right swapped; a quarter turned, top and bottom. */
+const MIRROR_ICON = <path d="M11 3.5v15M7.8 11H3M5.4 8.4 2.8 11l2.6 2.6M14.2 11H19M16.6 8.4 19.2 11l-2.6 2.6" />;
+
 /**
  * An amount from `min` to `max`, kept between the two, in a popup: slid along (not on a phone, where the field is easier to hit) or
  * written in a field, its unit behind. An outline's width, a corner's radius.
@@ -94,8 +97,8 @@ export const barShell = `${panel} pointer-events-auto flex w-max max-w-full item
 /**
  * What the picked text can be set in, floating over the stage while a text is
  * picked: font, ink, bold, italic, underline, alignment, then copy, paste, duplicate and bin.
- * A picked sticker gets the same bar with its ink and the rest; a text sticker its font too.
- * A picked photo gets copy, paste and bin alone; a page with nothing picked, once something
+ * A picked sticker gets the same bar with its ink, a mirror either way and the rest; a text sticker its font too.
+ * A picked photo gets the mirrors, copy, paste and bin alone; a page with nothing picked, once something
  * is copied, paste alone. Each of those shows only when it is passed.
  * Pressing it never takes focus, so a text being written stays in its field; only the fields of a
  * colour being mixed do.
@@ -111,6 +114,7 @@ export function TextBar({
   onPaste,
   onDuplicate,
   onDelete,
+  onMirror,
   layer,
 }: {
   /** The picked text or sticker; none for the photo or the page. */
@@ -128,6 +132,8 @@ export function TextBar({
   onPaste?: () => void;
   onDuplicate?: () => void;
   onDelete?: () => void;
+  /** Mirrors the picked thing left to right ("x") or top to bottom ("y"). */
+  onMirror?: (along: "x" | "y") => void;
   /** Moves the picked thing a layer up or down among the page's things; one left out is at the top or bottom already. */
   layer?: { forward?: () => void; backward?: () => void };
 }) {
@@ -187,6 +193,19 @@ export function TextBar({
       )}
     </>
   );
+  const mirror = onMirror && (
+    <>
+      <button type="button" aria-label="Mirror horizontally" data-tip="Mirror horizontally" onClick={() => onMirror("x")} className={toggle(false)}>
+        <Icon>{MIRROR_ICON}</Icon>
+      </button>
+      <button type="button" aria-label="Mirror vertically" data-tip="Mirror vertically" onClick={() => onMirror("y")} className={toggle(false)}>
+        <Icon>
+          <g transform="rotate(90 11 11)">{MIRROR_ICON}</g>
+        </Icon>
+      </button>
+      <Divider />
+    </>
+  );
   if (!el) {
     return (
       <div
@@ -195,6 +214,7 @@ export function TextBar({
         onMouseDown={(e) => e.preventDefault()}
         className={`${panel} pointer-events-auto flex w-max max-w-full items-center justify-center gap-0.5 min-h-[46px] rounded-[23px] px-3 py-0 max-sm:min-h-[38px] max-sm:gap-0 max-sm:px-1.5 max-sm:py-[5px] lg:max-w-[calc(100*var(--vw)-448px-2*var(--side))] motion-safe:animate-[pop_160ms_ease-out]`}
       >
+        {mirror}
         {edit}
       </div>
     );
@@ -471,6 +491,7 @@ export function TextBar({
           <Divider />
         </>
       )}
+      {mirror}
       {edit}
     </div>
   );
