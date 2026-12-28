@@ -38,6 +38,7 @@ describe("a built-in template as a net of the user's own", () => {
     expect(byId(copy.windows)).toEqual(byId(t.windows));
     expect(byId(copy.lines)).toEqual(byId(t.lines));
     expect(copy.slots ?? []).toEqual(t.slots ?? []);
+    expect(copy.profiles ?? []).toEqual(t.profiles ?? []);
     expect(netPieces(copy).map((p) => p.faces)).toEqual(netPieces(t).map((p) => p.faces));
     // What is drawn on a page stands the same way up.
     expect(copy.faces.map((f) => artFrame(f).rot)).toEqual(t.faces.map((f) => artFrame(f).rot));

@@ -113,6 +113,29 @@ describe("the display box", () => {
   });
 });
 
+describe("the cosmetic box", () => {
+  const cosmetic = () => getTemplate("cosmetic-box")!;
+
+  it("is made as the tea box is, 40 × 40 × 115 mm, with a thumb notch at the top of its back to open it by", () => {
+    expect(cosmetic()).toBeDefined();
+    expect(kinds("cosmetic-box")).toEqual(TUCK_END);
+    expect(foldsShut("cosmetic-box").map((v) => Math.round(v))).toEqual([40, 40, 115]);
+    expect(cosmetic().profiles).toEqual([{ face: "back", edge: 0, profile: "thumb" }]);
+  });
+
+  it("has its lid and its base both on the front, which faces you, the notch behind", () => {
+    const hangsOn = (id: string) => classifyEdges(cosmetic()).flatMap((e) => (e.kind !== "fold" || !e.other ? [] : e.face === id ? [e.other.face] : e.other.face === id ? [e.face] : []));
+    expect([...new Set([...hangsOn("lid"), ...hangsOn("base")])]).toEqual(["front"]);
+    const pages = folded("cosmetic-box");
+    const y = (id: string) => pages.get(id)!.reduce((sum, p) => sum + p[1], 0) / 4;
+    expect(y("back") - y("front")).toBeCloseTo(40);
+  });
+
+  it("lies flat on an A4 sheet", () => {
+    expect(fitsA4("cosmetic-box")).toBe(true);
+  });
+});
+
 describe("the cake slice", () => {
   const slice = () => getTemplate("cake-slice")!;
 
