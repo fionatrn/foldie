@@ -3,7 +3,7 @@
 import { artFrame, type Face } from "./net";
 import { isLabel, LABELS, type LabelId } from "./labels";
 import { isShape, SHAPES, type ShapeId } from "./shapes";
-import { acrossPage, isSticker, lineOf, STICKER_LINE_MAX, stickerLine, type StickerId } from "./stickers";
+import { acrossPage, isSticker, stickerLine, type StickerId } from "./stickers";
 
 /** A colour to pick; `mine` where the user mixed and saved it, so they can change or delete it. */
 export type Swatch = { id: string; name: string; hex: string; dark: boolean; mine?: boolean };
@@ -20,16 +20,15 @@ export const PALETTE: Swatch[] = [
 
 /**
  * Fonts a text can be set in. `glyph` is the font's average glyph width in
- * ems, so the box around a text fits it without a layout pass. `stem` is how thick
- * its strokes are, regular and bold, in ems, measured on the drawn letters: the lines beside a text go by it.
+ * ems, so the box around a text fits it without a layout pass.
  */
 export const FONTS = [
-  { id: "hand", name: "Hand", family: "var(--font-swanky), cursive", glyph: 0.5, stem: [0.0566, 0.09] },
-  { id: "sunny", name: "Sunny", family: "var(--font-sunshiney), cursive", glyph: 0.5, stem: [0.07, 0.1] },
-  { id: "round", name: "Round", family: "var(--font-nunito), sans-serif", glyph: 0.55, stem: [0.08, 0.12] },
-  { id: "serif", name: "Serif", family: "var(--font-lora), serif", glyph: 0.52, stem: [0.085, 0.14] },
-  { id: "typewriter", name: "Typewriter", family: "var(--font-typewriter), monospace", glyph: 0.6, stem: [0.08, 0.113] },
-  { id: "script", name: "Script", family: "var(--font-pacifico), cursive", glyph: 0.62, stem: [0.115, 0.15] },
+  { id: "hand", name: "Hand", family: "var(--font-swanky), cursive", glyph: 0.5 },
+  { id: "sunny", name: "Sunny", family: "var(--font-sunshiney), cursive", glyph: 0.5 },
+  { id: "round", name: "Round", family: "var(--font-nunito), sans-serif", glyph: 0.55 },
+  { id: "serif", name: "Serif", family: "var(--font-lora), serif", glyph: 0.52 },
+  { id: "typewriter", name: "Typewriter", family: "var(--font-typewriter), monospace", glyph: 0.6 },
+  { id: "script", name: "Script", family: "var(--font-pacifico), cursive", glyph: 0.62 },
 ] as const;
 export type FontId = (typeof FONTS)[number]["id"];
 export const DEFAULT_FONT: FontId = "hand";
@@ -138,7 +137,7 @@ export type ShapeElement = {
   fill?: string;
   /** `false` leaves the outline off, for a filled shape; left out, it is drawn. */
   outline?: false;
-  /** Width of the outline in mm; left out, it goes with the page's other lines (`lineOn`). */
+  /** Width of the outline in mm; left out, it goes by the shape's size, as a sticker's line does. */
   line?: number;
   /** How round its corners are, in mm, where it has corners; left out, sharp. */
   radius?: number;
@@ -239,33 +238,8 @@ export function shapeOn(face: Face, shape: ShapeId, id = newElementId()): ShapeE
   return { id, kind: "shape", shape, x: 0, y: triangle && rot === 0 ? h * 0.12 : 0, w: across, h: across * aspect, rotate: 0 };
 }
 
-/** The finest a page's lines get beside a small text, in mm: a caption does not thin out all that is drawn round it. */
-const PAGE_LINE_MIN = 0.5;
-
-/**
- * The one width (mm) the lines on a page are drawn with unless set by hand, so its shapes, stickers
- * and texts look drawn with one pen: that of the strokes of its largest text, or a fine
- * line where it has none. A thing too small for it has a finer one: see `lineOn`.
- */
-export function pageLine({ elements }: Pick<FaceDesign, "elements">) {
-  const texts = elements.filter((el): el is TextElement => el.kind === "text" && !!el.text.trim());
-  if (!texts.length) return STICKER_LINE_MAX;
-  const title = texts.reduce((a, b) => (b.size > a.size ? b : a));
-  return Math.max(PAGE_LINE_MIN, title.size * fontOf(title).stem[title.bold ? 1 : 0]);
-}
-
-/**
- * How wide the line of a shape, sticker or text sticker is drawn, in mm, on a page whose lines are
- * `most` wide: that, or finer in proportion on a small one. A shape's own width comes first; 0 where its outline is left off.
- */
-export function lineOn(
-  el: ({ kind: "shape" } & Pick<ShapeElement, "w" | "h" | "outline" | "line">) | ({ kind: "sticker" } & Pick<StickerElement, "sticker" | "w" | "h">) | ({ kind: "label" } & Pick<LabelElement, "w" | "h">),
-  most: number = STICKER_LINE_MAX,
-) {
-  if (el.kind === "sticker") return lineOf(el, most);
-  if (el.kind === "shape" && el.outline === false) return 0;
-  return (el.kind === "shape" && el.line) || stickerLine(el.w, el.h, most);
-}
+/** How wide a shape's outline is drawn, in mm: as set, else as a sticker's as large; none when it is left off. */
+export const shapeLine = (el: Pick<ShapeElement, "w" | "h" | "outline" | "line">) => (el.outline === false ? 0 : (el.line ?? stickerLine(el.w, el.h)));
 
 /**
  * Bring a stored design up to the current shape. Designs saved before

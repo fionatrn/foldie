@@ -23,7 +23,6 @@ import {
   PALETTE,
   PATTERNS,
   PHOTO_COVER,
-  pageLine,
   PHOTO_ID,
   readImage,
   labelOn,
@@ -790,7 +789,6 @@ export function DesignZone({ at }: { at: DesignAt }) {
               <TextBar
                 el={activeEl}
                 photo={photoPicked}
-                most={pageLine(current)}
                 swatches={swatches}
                 onMix={saveColour}
                 onEdit={editColour}

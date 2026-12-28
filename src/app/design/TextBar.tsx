@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { deleteHover, panel, text } from "@/components/appStyles";
-import { FONTS, fontOf, hasWords, lineOn, TEXT_ALIGNS, type ElementStyle, type FaceElement, type Swatch } from "@/lib/design";
+import { FONTS, fontOf, hasWords, shapeLine, TEXT_ALIGNS, type ElementStyle, type FaceElement, type Swatch } from "@/lib/design";
 import { maxRadius, SHAPE_LINE_MAX, SHAPE_LINE_MIN, shapeOf } from "@/lib/shapes";
 import { iconStroke } from "@/lib/line";
 import { ColourRow } from "./ColourRow";
@@ -106,7 +106,6 @@ export const barShell = `${panel} pointer-events-auto flex w-max max-w-full item
 export function TextBar({
   el,
   photo = false,
-  most,
   swatches,
   onMix,
   onEdit,
@@ -122,8 +121,6 @@ export function TextBar({
   el: FaceElement | null;
   /** The page's photo is the picked thing. */
   photo?: boolean;
-  /** How wide the page's lines are, in mm: a shape's outline too, until it is set here. */
-  most?: number;
   swatches: Swatch[];
   /** Keeps a newly mixed colour with the saved ones. */
   onMix: (hex: string) => void;
@@ -402,7 +399,7 @@ export function TextBar({
                   </Icon>
                 </button>
                 {open === "line" && (
-                  <AmountPopup name="Outline width" unit="mm" step={0.1} value={Math.round(lineOn(el, most) * 100) / 100} min={SHAPE_LINE_MIN} max={SHAPE_LINE_MAX} onValue={(line) => onStyle({ line }, "line")} />
+                  <AmountPopup name="Outline width" unit="mm" step={0.1} value={Math.round(shapeLine(el) * 100) / 100} min={SHAPE_LINE_MIN} max={SHAPE_LINE_MAX} onValue={(line) => onStyle({ line }, "line")} />
                 )}
               </div>
             </>
