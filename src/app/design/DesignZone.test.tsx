@@ -1584,6 +1584,75 @@ describe("design page: the text bar", () => {
   });
 });
 
+describe("design page: moving with the arrow keys", () => {
+  const box = (name: string | RegExp) => within(surface()).getByRole("button", { name });
+  /** Where the box called `name` is on its page, in mm. */
+  const at = (name: string | RegExp) => box(name).getAttribute("transform")!.match(/-?[\d.]+/g)!.slice(0, 2).map(Number);
+
+  it("moves the picked text 1 mm with each arrow, 5 mm with Shift", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addText(user);
+
+    await user.keyboard("{ArrowRight}{ArrowRight}{ArrowDown}");
+    expect(at("Text: your text")).toEqual([2, 1]);
+    await user.keyboard("{ArrowLeft}{ArrowUp}");
+    expect(at("Text: your text")).toEqual([1, 0]);
+    await user.keyboard("{Shift>}{ArrowRight}{ArrowUp}{/Shift}");
+    expect(at("Text: your text")).toEqual([6, -5]);
+  });
+
+  it("moves the picked photo", async () => {
+    const user = userEvent.setup();
+    renderOnLid(kept({ lid: { fill: "#FFFFFF", pattern: "none", image: "data:image/png;base64,AAAA", photo: { x: 4, y: 2, scale: 0.5, rotate: 20 }, elements: [] } }));
+    fireEvent.pointerDown(box("Photo"), { pointerId: 1, button: 0 });
+    fireEvent.pointerUp(surface(), { pointerId: 1 });
+
+    await user.keyboard("{ArrowLeft}{ArrowDown}");
+    expect(at("Photo")).toEqual([3, 3]);
+  });
+
+  it("goes the way the arrow points on screen with the net turned", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addText(user);
+    await user.click(screen.getByRole("button", { name: "Turn" }));
+    expect(turn()).toBe(90);
+    const before = onScreen(at("Text: your text") as [number, number]);
+
+    await user.keyboard("{ArrowRight}");
+    const after = onScreen(at("Text: your text") as [number, number]);
+    expect(after[0]).toBeGreaterThan(before[0]);
+    expect(after[1]).toBeCloseTo(before[1]);
+  });
+
+  it("undoes a key held down in one go, and presses one by one", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addText(user);
+
+    await user.keyboard("{ArrowRight}{ArrowDown>4/}");
+    expect(at("Text: your text")).toEqual([1, 4]);
+    await user.keyboard("{Control>}z{/Control}");
+    expect(at("Text: your text")).toEqual([1, 0]);
+    await user.keyboard("{Control>}z{/Control}");
+    expect(at("Text: your text")).toEqual([0, 0]);
+  });
+
+  it("leaves the arrows to a text being written and to the question whether to start over", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addText(user);
+    await user.dblClick(box("Text: your text"));
+    await user.keyboard("{ArrowLeft}{Escape}");
+    expect(at("Text: your text")).toEqual([0, 0]);
+
+    await user.click(screen.getByRole("button", { name: "Start over" }));
+    await user.keyboard("{ArrowLeft}{Escape}");
+    expect(at("Text: your text")).toEqual([0, 0]);
+  });
+});
+
 describe("design page: starting over", () => {
   const startOver = () => screen.getByRole("button", { name: "Start over" });
   const dialog = () => screen.getByRole("alertdialog", { name: "Start over?" });

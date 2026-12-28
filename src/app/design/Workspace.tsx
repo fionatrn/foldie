@@ -49,6 +49,8 @@ import { cssPoint } from "@/lib/zoom";
 export type WorkspaceHandle = {
   /** Glide to one page, upright, filling the view. */
   zoomToPage: (faceId: string) => void;
+  /** How far the picked page is turned on screen, to the nearest quarter: 0 upright, 1 a quarter clockwise, up to 3. */
+  pageQuarter: () => number;
 };
 
 type Props = {
@@ -213,7 +215,10 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
   useImperativeHandle(ref, () => ({ zoomToPage: (id) => {
     const f = net.faces.find((x) => x.id === id);
     if (f) glideTo(pageFit(f, sizeRef.current), f);
-  } }), [net, glideTo, pageFit]);
+  }, pageQuarter: () => {
+    const quarters = Math.round((camRef.current.r + (face?.upright ?? 0)) / 90);
+    return ((quarters % 4) + 4) % 4;
+  } }), [net, face, glideTo, pageFit]);
 
   const zoomLimits = () => {
     const base = netFit(sizeRef.current).s;
