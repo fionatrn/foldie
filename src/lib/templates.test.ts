@@ -4,7 +4,11 @@ import { elementBox } from "./elements";
 import { apply, artFrame, classifyEdges, foldTransforms, netBounds, tabOf, type Vec3 } from "./net";
 import { fitsOn } from "./windows";
 import { AWNING_STRIPE } from "./design";
+import { STICKERS } from "./stickers";
 import { EXAMPLE_DESIGNS, getTemplate, overlap, TEMPLATES } from "./templates";
+
+/** How far down its grid each point of the beads sticker lies. */
+const BEAD_FEET = STICKERS.find((s) => s.id === "beads")!.paths.flatMap((d) => (d.match(/-?\d*\.?\d+/g) ?? []).map(Number).filter((_, i) => i % 2 === 1));
 
 /** Every page of the template `slug`, flaps included, folded up: its corners in space, by page. */
 function folded(slug: string) {
@@ -199,8 +203,12 @@ describe("the example designs", () => {
     for (const gable of ["front", "back"]) expect(on(gable), gable).toEqual(expect.arrayContaining(["roof-icing", "candy-stripe", "icing"]));
     for (const wall of ["left", "right"]) expect(on(wall), wall).toEqual(expect.arrayContaining(["icing", "sweet-window", "heart-spray"]));
     for (const roof of ["roof-left", "roof-right"]) expect(house[roof].pattern, roof).toBe("lattice");
-    expect(on("front")).toEqual(expect.arrayContaining(["sweet-door", "lollipop", "curls", "beads"]));
-    expect(on("back")).toContain("gingerbread");
+    expect(on("front")).toEqual(expect.arrayContaining(["sweet-door", "lollipop", "bow", "sparkle", "beads"]));
+    expect(on("back")).toEqual(expect.arrayContaining(["gingerbread", "bow", "moon", "candy-cane"]));
+    // The snow lies over the beads, the door stands in it.
+    expect(on("front").indexOf("beads")).toBeLessThan(on("front").indexOf("icing"));
+    expect(on("front").indexOf("sweet-door")).toBeGreaterThan(on("front").indexOf("icing"));
+    expect(house.floor.elements).toEqual([]);
   });
 
   it("keep the gingerbread house's lollipops round", () => {
@@ -238,7 +246,9 @@ describe("the example designs", () => {
           const size = elementBox(el);
           const box = Math.abs(el.rotate) === 90 ? { w: size.h, h: size.w } : size;
           expect(Math.abs(el.x) + box.w / 2, `${t.slug} ${face.id}`).toBeLessThanOrEqual(w / 2);
-          expect(Math.abs(el.y) + box.h / 2, `${t.slug} ${face.id}`).toBeLessThanOrEqual(h / 2);
+          // The beads end a little over their box's foot, which lies past the page's: what is drawn counts.
+          const foot = el.kind === "sticker" && el.sticker === "beads" ? (Math.max(...BEAD_FEET) / 32 - 0.5) * box.h : box.h / 2;
+          expect(Math.max(el.y + foot, box.h / 2 - el.y), `${t.slug} ${face.id}`).toBeLessThanOrEqual(h / 2);
         }
       }
   });

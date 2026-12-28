@@ -20,9 +20,10 @@ const SNOW = 4;
 export function gingerbreadDesign(w: number, d: number, h: number, g: number): Design {
   let n = 0;
   const id = () => `ginger-${n++}`;
-  const sticker = (sticker: StickerId, x: number, y: number, sw: number, sh: number, color: string, rotate = 0): StickerElement => ({ id: id(), kind: "sticker", sticker, x, y, w: sw, h: sh, rotate, color });
+  const sticker = (sticker: StickerId, x: number, y: number, sw: number, sh: number, color: string, rotate = 0, flipX = false): StickerElement => ({ id: id(), kind: "sticker", sticker, x, y, w: sw, h: sh, rotate, color, ...(flipX && { flipX }) });
   const text = (words: string, y: number, size: number): TextElement => ({ id: id(), kind: "text", text: words, x: 0, y, size, rotate: 0, color: ICING, font: "sunny" });
-  const heart = (x: number, y: number, across: number): ShapeElement => ({ id: id(), kind: "shape", shape: "heart", x, y, w: across, h: across * 0.92, rotate: 0, filled: true, fill: CHERRY, outline: false });
+/** A small heart piped on in icing. */
+  const heart = (x: number, y: number, rotate: number): ShapeElement => ({ id: id(), kind: "shape", shape: "heart", x, y, w: 3.26, h: 3, rotate, color: ICING });
   const page = (fill: string, elements: FaceElement[], pattern: "none" | "lattice" = "none") => ({ fill, pattern, elements });
   /** Snow along the foot of a wall `across` wide: icing the other way up. */
   const snow = (across: number, foot: number) => sticker("icing", 0, foot - SNOW / 2, across, SNOW, ICING, 180);
@@ -30,47 +31,63 @@ export function gingerbreadDesign(w: number, d: number, h: number, g: number): D
   // A gable's middle lies halfway up the whole of it: from there, its foot and its eaves.
   const foot = (h + g) / 2;
   const eaves = foot - h;
-  const gable = (middle: FaceElement[]) => {
+  /** A gable: `under` lies beneath the snow at its foot, `over` on top of it. */
+  const gable = (under: FaceElement[], over: FaceElement[]) => {
     const tall = (ROOF_ICING.h / ROOF_ICING.slope) * g;
     return page(GINGER, [
       ...[-1, 1].map((side) => sticker("candy-stripe", side * (w / 2 - POST / 2), foot - h / 2, h, POST, BLUSH, 90)),
       sticker("roof-icing", 0, -foot + tall / 2, w, tall, ICING),
+      ...under,
       snow(w, foot),
-      ...middle,
+      ...over,
     ]);
   };
 
-  const wall = () =>
+  /** A side wall: how high the spray and the sweet between its windows sit. */
+  const wall = (spray: number, sweet: number) =>
     page(GINGER, [
       sticker("icing", 0, -h / 2 + 5.5, d, 11, ICING),
       snow(d, h / 2),
       sticker("sweet-window", -d * 0.26, 2.5, 15, 18, BAKED),
       sticker("sweet-window", d * 0.26, 2.5, 15, 18, BAKED),
-      sticker("heart-spray", 0, -3.5, 11, 11, ICING),
-      sticker("peppermint", 0, 5, 9, 9, BLUSH),
+      sticker("heart-spray", 0, spray, 11, 11, ICING),
+      sticker("peppermint", 0, sweet, 9, 9, BLUSH),
       sticker("snowflake", 0, 12, 7, 7, ICING),
     ]);
   const slope = Math.hypot(w / 2, g);
   const roof = () => page(BAKED, [sticker("icing", 0, -slope / 2 + 4, d, 8, ICING)], "lattice");
 
   return {
-    floor: page(GINGER, [text("baked with love", 0, 6), sticker("snowflake", 0, -12, 10, 10, ICING), sticker("curls", 0, 12, 16, 16, ICING)]),
-    front: gable([
-      heart(0, eaves - 9.5, 5),
-      sticker("curls", 0, eaves - 2, 16, 16, ICING),
-      text("home sweet home", eaves + 7.6, 4.4),
-      sticker("beads", 0, foot - 12.5, 25, 25, CHERRY),
-      sticker("sweet-door", 0, foot - 10, 17, 20, BLUSH),
-      ...[-1, 1].map((side) => sticker("lollipop", side * 16, foot - 11.8, 20, 20, BAKED)),
-    ]),
-    back: gable([
-      sticker("holly", 0, eaves - 6.5, 12, 12, BAKED),
-      ...[-1, 1].map((side) => sticker("flourish", side * 15.5, eaves + 8, 10, 10, ICING, side * 8)),
-      sticker("gingerbread", 0, eaves + 19, 27, 30, BAKED),
-      ...[-1, 1].map((side) => sticker("candy-cane", side * 17, foot - 12, 13, 17, BLUSH)),
-    ]),
-    left: wall(),
-    right: wall(),
+    floor: page(GINGER, []),
+    front: gable(
+      [sticker("beads", 0, foot - 11.5, 25, 25, CHERRY)],
+      [
+        sticker("sweet-door", 0, foot - 10, 17, 20, BLUSH),
+        sticker("lollipop", -15.9, foot - 11.9, 20, 20, BAKED),
+        sticker("lollipop", 16, foot - 10.9, 20, 20, BAKED),
+        text("home sweet home", eaves + 7.6, 4.4),
+        sticker("bow", 0, eaves - 9.4, 11.4, 11.4, ICING),
+        heart(-8, eaves - 6.9, -26),
+        heart(7.1, eaves - 6.5, 23),
+        sticker("sparkle", 19.4, eaves + 2.5, 5.4, 5.4, ICING),
+        sticker("sparkle", -19.4, eaves + 2.1, 5.4, 5.4, ICING, 0, true),
+      ],
+    ),
+    back: gable(
+      [],
+      [
+        sticker("gingerbread", 0, eaves + 19, 27, 30, BAKED),
+        sticker("candy-cane", -16.1, foot - 10.5, 13, 17, BLUSH, 8),
+        sticker("candy-cane", 17, foot - 11, 15.7, 20.5, BLUSH, -12, true),
+        sticker("moon", 0, eaves - 6.8, 11.5, 11.5, ICING, -13),
+        // On the gingerbread man's head.
+        sticker("bow", -4.8, eaves + 7, 11, 11, ICING, -19),
+        sticker("heart", -10, eaves - 5.8, 5.1, 5.1, ICING, -25),
+        sticker("heart", 9.4, eaves - 5.4, 5.1, 5.1, ICING, 24),
+      ],
+    ),
+    left: wall(-4.9, 3.3),
+    right: wall(-4.7, 4.2),
     "roof-left": roof(),
     "roof-right": roof(),
   };
