@@ -48,7 +48,12 @@ export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSe
       };
   const INK = "#3A3836";
   // Printed, folds are faint and fine: there to find, not to be seen on the folded shape.
-  const fold = print ? { stroke: "#000000", strokeOpacity: 0.15, strokeWidth: 0.15 / scale } : { stroke: "#6A83A3" };
+  // On a small drawing (a card's preview) they are grey and finer than the cuts, so the artwork stays in front.
+  const fold = print
+    ? { stroke: "#000000", strokeOpacity: 0.15, strokeWidth: 0.15 / scale }
+    : width
+      ? { stroke: "#8E8A86", style: { strokeWidth: `max(0.8px, 0.55 * ${width})` } }
+      : { stroke: "#6A83A3" };
   const foldDash = print ? `${2 / scale} ${1.4 / scale}` : "5 4";
   const focus = selected && faces.has(selected) ? selected : null;
   /** Paper-coloured veil over what is not being worked on. */
@@ -71,6 +76,24 @@ export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSe
       className={className}
       xmlns="http://www.w3.org/2000/svg"
     >
+      {/* Under each fold, its page's colour: two pages that only touch let the ground through along their smoothed edges, seen in the gaps of the dashes. */}
+      {!print &&
+        edges
+          .filter((e) => e.kind !== "cut")
+          .map((e) => (
+            <line
+              key={`seam-${e.face}-${e.edge}`}
+              data-seam=""
+              x1={e.a[0]}
+              y1={e.a[1]}
+              x2={e.b[0]}
+              y2={e.b[1]}
+              stroke={(design[e.face] ?? BLANK_FACE).fill}
+              strokeWidth={2}
+              vectorEffect="non-scaling-stroke"
+            />
+          ))}
+
       {edges
         .filter((e) => e.kind === "tab")
         .map((e) => {

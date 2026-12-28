@@ -84,8 +84,10 @@ export function FoldStage({ net, design, progress, selected, onSelect, onPickEle
       stopGlide();
       const from = viewRef.current;
       if (reducedMotion() || typeof requestAnimationFrame === "undefined") return setView(to);
-      const t0 = performance.now();
+      // The glide starts on its first frame: a frame's time need not count from where performance.now() does.
+      let t0: number | null = null;
       const step = (now: number) => {
+        t0 ??= now;
         const t = Math.min(1, (now - t0) / ms);
         const k = easeOut(t);
         setView(

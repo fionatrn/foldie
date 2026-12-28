@@ -107,11 +107,12 @@ export function TemplatePicker() {
             style={{ backgroundColor: TILE_BG[t.slug] ?? "#E7EDF3" }}
           >
             <FoldedSvg
+              fit
               net={t}
               design={designOf(t)}
               idPrefix={`tile-3d-${t.slug}`}
               line={line}
-              className="absolute inset-[11.09%] h-[77.82%] w-[77.82%] transition-opacity duration-300 group-hover:opacity-0 group-focus-visible:opacity-0"
+              className="absolute inset-[14%] h-[72%] w-[72%] transition-opacity duration-300 group-hover:opacity-0 group-focus-visible:opacity-0"
             />
             <NetSvg
               net={t}
@@ -221,7 +222,7 @@ export function TemplatePicker() {
           peek={
             <>
               <span aria-hidden className="relative size-12 shrink-0 overflow-hidden rounded-[9px] [container-type:inline-size]" style={{ backgroundColor: TILE_BG[selected.slug] ?? "#E7EDF3" }}>
-                <FoldedSvg net={selected} design={designOf(selected)} idPrefix={`peek-${selected.slug}`} line={smallLine(Math.max(netBounds(selected).w, netBounds(selected).h))} className="absolute inset-[11%] h-[78%] w-[78%]" />
+                <FoldedSvg fit net={selected} design={designOf(selected)} idPrefix={`peek-${selected.slug}`} line={smallLine(Math.max(netBounds(selected).w, netBounds(selected).h))} className="absolute inset-[14%] h-[72%] w-[72%]" />
               </span>
               <span className="min-w-0">
                 <span className="block truncate font-display text-[22px] leading-[28px]">{selected.name}</span>
@@ -300,11 +301,12 @@ export function TemplatePicker() {
                           style={{ backgroundColor: TILE_BG[selected.slug] ?? "#E7EDF3" }}
                         >
                           <FoldedSvg
+                            fit
                             net={selected}
                             design={loadDesignPages(d.id, selected.faces) ?? {}}
                             idPrefix={`mine-${d.id}`}
                             line={smallLine(Math.max(netBounds(selected).w, netBounds(selected).h))}
-                            className="absolute inset-[11%] h-[78%] w-[78%]"
+                            className="absolute inset-[14%] h-[72%] w-[72%]"
                           />
                         </Link>
                       </li>
