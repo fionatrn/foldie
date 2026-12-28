@@ -175,8 +175,10 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
       follow.current = aim;
       const from = camRef.current;
       if (reducedMotion() || typeof requestAnimationFrame === "undefined") return setCam(to);
-      const t0 = performance.now();
+      // The glide starts on its first frame: a frame's time need not count from where performance.now() does.
+      let t0: number | null = null;
       const step = (now: number) => {
+        t0 ??= now;
         const t = Math.min(1, (now - t0) / 320);
         setCam(t >= 1 ? to : blend(from, to, easeOut(t)));
         glide.current = t >= 1 ? null : requestAnimationFrame(step);
