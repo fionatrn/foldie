@@ -105,6 +105,29 @@ jobs:
           done
           docker rm -f smoke
 
+      # Wie auf dem Server: Volume, nur lesbares Dateisystem, keine Rechte
+      - name: Smoke test, files of an earlier release
+        run: |
+          start() {
+            docker run -d --name smoke -p 3000:3000 --read-only --tmpfs /app/.next/cache \
+              --cap-drop ALL --security-opt no-new-privileges:true \
+              -v smoke-static:/app/.next/static foldie:smoke
+            for i in $(seq 1 30); do curl -fsS http://localhost:3000/healthz && break; sleep 1; done
+          }
+          start
+          # Das Volume so umbauen, als hätte es eine frühere Version hinterlassen
+          docker exec smoke sh -c 'cd .next/static && echo "old{}" > chunks/earlier.css && rm $(ls chunks/*.css | grep -v earlier)'
+          docker rm -f smoke
+          start
+          css=$(curl -fsS http://localhost:3000/templates | grep -oE '/_next/static/[^"]+\.css' | head -1)
+          for path in /_next/static/chunks/earlier.css "$css"; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:3000$path")
+            echo "$path -> $code"
+            [ "$code" = "200" ] || { docker logs smoke; exit 1; }
+          done
+          docker rm -f smoke
+          docker volume rm smoke-static
+
       # Ohne Tag, nur per Digest pushen; der merge-Job setzt daraus das Multi-Arch-Image zusammen
       - name: Push by digest (main only)
         id: push
