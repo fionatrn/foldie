@@ -43,15 +43,19 @@ export function pieceNet(net: NetTemplate, root: string): NetTemplate {
   };
 }
 
-/** What of `net` shows folded `progress` of the way: all of it flat; once folding, all but its flat-only pieces. */
+/** What of `net` shows folded `progress` of the way: all of it flat; once folding, all but its flat-only pieces, the bent ones as they bend. */
 export function inView(net: NetTemplate, progress: number): NetTemplate {
-  const flat = new Set(net.pieces?.filter((p) => p.flatOnly).map((p) => p.root));
+  const flat = new Set(net.pieces?.filter((p) => p.flatOnly || p.bent).map((p) => p.root));
   if (progress <= 0 || !flat.size) return net;
   const gone = new Set(netPieces(net).flatMap((p) => (flat.has(p.root) ? p.faces : [])));
   const kept = <T extends { face: string }>(list?: T[]) => list && list.filter((x) => !gone.has(x.face));
+  const bent = net.pieces?.flatMap((p) => {
+    const page = net.faces.find((f) => f.id === p.root);
+    return p.bent?.length && page ? [{ info: { ...p, root: p.bent[0].id, bent: undefined }, faces: p.bent.map((f) => ({ ...f, page })) }] : [];
+  });
   return {
     ...net,
-    faces: net.faces.filter((f) => !gone.has(f.id)),
+    faces: [...net.faces.filter((f) => !gone.has(f.id)), ...(bent ?? []).flatMap((b) => b.faces)],
     tabs: kept(net.tabs)!,
     slots: kept(net.slots),
     windows: kept(net.windows),
@@ -59,7 +63,7 @@ export function inView(net: NetTemplate, progress: number): NetTemplate {
     profiles: kept(net.profiles),
     locks: kept(net.locks),
     moons: kept(net.moons),
-    pieces: net.pieces?.filter((p) => !flat.has(p.root)),
+    pieces: net.pieces && [...net.pieces.filter((p) => !flat.has(p.root)), ...bent!.map((b) => b.info)],
   };
 }
 
