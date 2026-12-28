@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { stickerOn } from "./design";
 import type { Face } from "./net";
-import { lineOf, paperParts, solidParts, STICKER_LINE, STICKERS, stickerLine, stretchPath } from "./stickers";
+import { lineOf, paperParts, pipedParts, solidParts, STICKER_LINE, stickerLine, STICKERS, stretchPath } from "./stickers";
 
 describe("stretchPath", () => {
   it("moves the points to fill w × h about the middle, leaving the commands as they are", () => {
@@ -54,6 +54,11 @@ describe("a sticker drawn to run across a page", () => {
 });
 
 describe("the stickers", () => {
+  it("draw the wrapped sweet's stripes as piped lines, as on the lollipop, not as white areas", () => {
+    expect(pipedParts("peppermint").length).toBeGreaterThan(0);
+    expect(paperParts("peppermint")).toEqual([]);
+  });
+
   it("include drawings for the boxes: a blossom, a sprig, a teacup, a slice of cake and cherries", () => {
     const ids = STICKERS.map((s) => s.id as string);
     for (const id of ["blossom", "sprig", "teacup", "cake", "cherries"]) expect(ids).toContain(id);

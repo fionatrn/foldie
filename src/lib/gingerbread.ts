@@ -47,7 +47,7 @@ export function gingerbreadDesign(w: number, d: number, h: number, g: number): D
       sticker("sweet-window", -d * 0.26, 2.5, 15, 18, BAKED),
       sticker("sweet-window", d * 0.26, 2.5, 15, 18, BAKED),
       sticker("heart-spray", 0, -3.5, 11, 11, ICING),
-      sticker("peppermint", 0, 5, 6, 6, BLUSH),
+      sticker("peppermint", 0, 5, 9, 9, BLUSH),
       sticker("snowflake", 0, 12, 7, 7, ICING),
     ]);
   const slope = Math.hypot(w / 2, g);

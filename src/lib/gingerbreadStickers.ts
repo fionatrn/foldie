@@ -63,15 +63,11 @@ const caneStripe = (from: number, to: number) => {
   return poly([...edge(from), ...edge(to).reverse()]);
 };
 
-/** One of a peppermint's swirls: a wedge from its middle to its rim, both sides bent the same way. */
-function swirl(turn: number, r: number) {
-  const at = (deg: number, d: number) => {
-    const a = ((turn + deg) * Math.PI) / 180;
-    return `${Math.round((16 + d * Math.cos(a)) * 100) / 100} ${Math.round((16 + d * Math.sin(a)) * 100) / 100}`;
-  };
-  const rim = Array.from({ length: 7 }, (_, i) => `L${at(i * 5, r)}`).join("");
-  return `M16 16C${at(-46, r * 0.35)} ${at(-26, r * 0.75)} ${at(0, r)}${rim}C${at(4, r * 0.75)} ${at(-16, r * 0.35)} 16 16Z`;
-}
+/** A sweet in its wrapper: the round sweet, and the paper twisted off either side of it, no two folds alike. */
+const SWEET = oval(16, 16, 8, 8);
+const TWISTS =
+  "M8.4 15.9C6.6 14 4.6 11.6 2.4 9.4C2.3 11.2 1.6 12.4 1.5 13.8C2.4 14.8 2.6 15.4 2.4 16.6C1.5 17.8 1.3 19 1.8 20.4C2.2 21.4 2.3 22.2 2.6 23C4.8 20.8 6.8 18.4 8.4 15.9Z" +
+  "M23.6 16.1C25.4 13.8 27.2 11.4 29.7 9.2C29.7 10.8 30.4 12 30.5 13.4C29.7 14.6 29.4 15.4 29.6 16.4C30.5 17.6 30.6 18.8 30.2 20.2C29.8 21.2 29.8 22 29.5 22.8C27.2 21 25.2 18.6 23.6 16.1Z";
 
 /** The lower edge of icing: drips of no two the same length and width, `turns` its lowest and highest points from left to right. */
 function hem(turns: Pt[]): Pt[] {
@@ -167,10 +163,11 @@ export const GINGERBREAD_STICKERS = [
   },
   {
     id: "peppermint",
-    name: "Mint",
-    paths: [oval(16, 16, 14, 14), [0, 60, 120, 180, 240, 300].map((a) => swirl(a, 14)).join(""), oval(16, 16, 14, 14)],
-    paper: [0],
-    solid: [1],
+    name: "Sweet",
+    // Its stripes are piped lines, as fine as every other sticker's.
+    paths: [TWISTS, TWISTS, SWEET, SWEET + "M12.9 8.9C10.6 12.6 15 17.6 12.2 22.9M18.2 8.5C15.6 12.8 20.4 18 17.6 23.6"],
+    solid: [0, 2],
+    piped: [1, 3],
   },
   {
     id: "snowflake",
