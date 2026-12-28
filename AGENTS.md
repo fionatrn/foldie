@@ -2,6 +2,15 @@
 
 Build every feature and bug fix test-first with the `/mattpocock-skills:tdd` skill: load it before writing the first line of code.
 
+## Design work
+
+Use these skills whenever a change affects how foldie looks or feels. Both are vendored in `.claude/skills`.
+
+- `/impeccable` before and while designing: new pages, restyling, layout, colour, type, motion, critique and polish. Load it before the first UI edit.
+- `/web-design-guidelines` after the UI code is written: check the changed files for accessibility, focus, forms, touch and performance, and fix what it finds.
+
+foldie's own rules win over their advice: the UX principle in `README.md` and the pinned brand decisions in `PRODUCT.md`. Don't add another general style skill next to `/impeccable`; two of them give conflicting directions.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
