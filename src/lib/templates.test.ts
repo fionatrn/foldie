@@ -193,6 +193,25 @@ describe("the example designs", () => {
     expect(heart.front.elements.filter((e) => e.kind === "shape" && e.shape === "heart")).toHaveLength(4);
   });
 
+  it("dress the little house as a gingerbread house: icing on every wall, a lattice roof, a door in front, a gingerbread man behind", () => {
+    const house = EXAMPLE_DESIGNS["little-house"];
+    const on = (face: string) => house[face].elements.flatMap((e) => (e.kind === "sticker" ? [e.sticker as string] : []));
+    for (const gable of ["front", "back"]) expect(on(gable), gable).toEqual(expect.arrayContaining(["roof-icing", "candy-stripe", "candy-cane"]));
+    for (const wall of ["left", "right"]) expect(on(wall), wall).toEqual(expect.arrayContaining(["icing", "candy-stripe", "sweet-window"]));
+    for (const roof of ["roof-left", "roof-right"]) expect(house[roof].pattern, roof).toBe("lattice");
+    expect(on("front")).toContain("sweet-door");
+    expect(on("back")).toContain("gingerbread");
+  });
+
+  it("run the gingerbread house's icing down both slopes of its gables, eave to eave", () => {
+    const front = getTemplate("little-house")!.faces.find((f) => f.id === "front")!;
+    const { w, h } = artFrame(front);
+    const icing = EXAMPLE_DESIGNS["little-house"].front.elements.find((e) => e.kind === "sticker" && (e.sticker as string) === "roof-icing")!;
+    const box = elementBox(icing);
+    expect(box.w).toBeCloseTo(w);
+    expect(icing.y - box.h / 2).toBeCloseTo(-h / 2);
+  });
+
   it("stretch the cake layers along the slice's side walls", () => {
     for (const side of ["left", "right"]) {
       const [layers] = EXAMPLE_DESIGNS["cake-slice"][side].elements.filter(

@@ -2,6 +2,7 @@
 // with soft corners and round ends, on a 32 grid. Stroked in one ink; nothing is filled.
 
 import { BOOTH_STICKERS } from "./boothStickers";
+import { GINGERBREAD_STICKERS } from "./gingerbreadStickers";
 
 export const STICKER_GRID = 32;
 
@@ -205,6 +206,7 @@ export const STICKERS = [
     ],
   },
   ...BOOTH_STICKERS,
+  ...GINGERBREAD_STICKERS,
 ] as const;
 
 export type StickerId = (typeof STICKERS)[number]["id"];
@@ -218,6 +220,12 @@ export const isSticker = (id: unknown): id is StickerId => STICKERS.some((s) => 
 export function solidParts(id: string): readonly number[] {
   const s = stickerOf(id);
   return "solid" in s ? s.solid : [];
+}
+
+/** Its height as a share of its width, for a sticker drawn to run across a whole page (icing, a band); null for the rest. */
+export function acrossPage(id: string): number | null {
+  const s = stickerOf(id);
+  return "across" in s ? s.across : null;
 }
 
 /** Which of a sticker's paths are its paper: filled white, under its ink, so it reads as one sticker on any page. */

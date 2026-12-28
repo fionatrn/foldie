@@ -74,6 +74,17 @@ function Pattern({ id, w, h, color }: { id: FaceDesign["pattern"]; w: number; h:
     const g = AWNING_STRIPE;
     for (let x = -g / 2 - g * 2 * Math.ceil(w / 2 / (g * 2)); x < w / 2; x += g * 2)
       els.push(<rect key={x} x={x} y={-h} width={g} height={h * 2} fill={color} opacity={0.9} />);
+  } else if (id === "lattice") {
+    // Lines of icing crossing in tall diamonds: one path, so a crossing is no stronger than the lines.
+    const [gx, gy] = [7, 10];
+    const across = w / 2 + (h * gx) / gy;
+    let d = "";
+    for (let i = -Math.ceil(across / gx); i * gx <= across; i++)
+      for (const lean of [-1, 1]) {
+        const run = ((lean * h) / 2) * (gx / gy);
+        d += `M${i * gx - run} ${y0}L${i * gx + run} ${-y0}`;
+      }
+    els.push(<path key="lattice" d={d} fill="none" stroke={color} strokeWidth={1.2} />);
   } else if (id === "ribbon" || id === "ribbon-cross") {
     els.push(<rect key="v" x={-5} y={-h} width={10} height={h * 2} fill={color} opacity={0.9} />);
     if (id === "ribbon-cross")
@@ -128,14 +139,14 @@ export function StickerArt({ el, color, solidOnly }: { el: Pick<StickerElement, 
         // A paper part is filled white and a solid part in the ink, in the drawing's order.
         paperParts(el.sticker).includes(i) || solidParts(el.sticker).includes(i) ? (
           <path
-            key={d}
+            key={i}
             d={stretchPath(d, el.w, el.h)}
             fill={paperParts(el.sticker).includes(i) ? "#FFFFFF" : (el.color ?? color)}
             fillRule="evenodd"
             stroke="none"
           />
         ) : (
-          !solidOnly && <path key={d} d={stretchPath(d, el.w, el.h)} />
+          !solidOnly && <path key={i} d={stretchPath(d, el.w, el.h)} />
         ),
       )}
     </g>

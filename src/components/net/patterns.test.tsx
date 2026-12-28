@@ -51,4 +51,9 @@ describe("the new patterns", () => {
     // One stripe right in the page's middle, so a hem of scallops one stripe wide each lines up with them.
     expect(rects.some((r) => Math.abs(Number(r.getAttribute("x")) + AWNING_STRIPE / 2) < 1e-6)).toBe(true);
   });
+
+  it("draw a lattice of icing as one path, so where its lines cross they are no stronger", () => {
+    expect(PATTERNS as readonly string[]).toContain("lattice");
+    expect(shapes("lattice" as PatternId)).toBe(1);
+  });
 });

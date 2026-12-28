@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { stickerOn } from "./design";
+import type { Face } from "./net";
 import { paperParts, solidParts, STICKER_LINE, STICKERS, stickerLine, stretchPath } from "./stickers";
 
 describe("stretchPath", () => {
@@ -26,6 +28,24 @@ describe("stickerLine", () => {
   });
 });
 
+describe("a sticker put on a page", () => {
+  const face: Face = { id: "wall", name: "Wall", points: [[0, 0], [60, 0], [60, 40], [0, 40]] };
+
+  it("runs from edge to edge where it is drawn for that, low as a band", () => {
+    for (const id of ["icing", "roof-icing", "candy-stripe"] as const) {
+      const el = stickerOn(face, id);
+      expect(el.w, id).toBe(60);
+      expect(el.h, id).toBeLessThan(40);
+    }
+  });
+
+  it("is a small square otherwise", () => {
+    const el = stickerOn(face, "peppermint");
+    expect(el.w).toBe(el.h);
+    expect(el.w).toBeLessThan(20);
+  });
+});
+
 describe("the stickers", () => {
   it("include drawings for the boxes: a blossom, a sprig, a teacup, a slice of cake and cherries", () => {
     const ids = STICKERS.map((s) => s.id as string);
@@ -35,6 +55,11 @@ describe("the stickers", () => {
   it("include botanical drawings, a leafy heart, a scalloped frame and cake layers to stretch along a wall", () => {
     const ids = STICKERS.map((s) => s.id as string);
     for (const id of ["fern", "mushroom", "clover", "berries", "leaf", "wreath", "frame", "layers"]) expect(ids).toContain(id);
+  });
+
+  it("include drawings for a gingerbread house: its man, sweets, icing, a window and a door", () => {
+    const ids = STICKERS.map((s) => s.id as string);
+    for (const id of ["gingerbread", "candy-cane", "peppermint", "snowflake", "icing", "roof-icing", "candy-stripe", "sweet-window", "sweet-door"]) expect(ids).toContain(id);
   });
 
   it("are each drawn within the 32 grid, their lines a little in from its edge so they are not cut off", () => {

@@ -1,6 +1,7 @@
 import { AWNING_STRIPE, labelOn, normalizeDesign, stickerOn, textOn, type Design, type FaceDesign, type FaceElement, type FontId } from "./design";
 import type { LabelId } from "./labels";
 import heartBox from "./examples/heart-box.json";
+import { gingerbreadDesign } from "./gingerbread";
 import { PHOTO_BOOTH, photoBoothDesign } from "./photobooth";
 import { TICKET_DISPENSER, ticketDispenserDesign } from "./tickets";
 import { apply, artFrame, autoTabs, classifyEdges, foldTransforms, seamEdges, type Face, type FlapKind, type Mat, type NetTemplate, type Tab, type Vec2, type Vec3 } from "./net";
@@ -319,6 +320,9 @@ function prism(len: number, a: number): NetTemplate {
   };
 }
 
+/** The little house: its width, depth, the height of its walls and of its gables over them. */
+const HOUSE = [56, 48, 40, 26] as const;
+
 /** The templates on the shelf: the cube first, then the newest first. */
 export const TEMPLATES: NetTemplate[] = [
   box("cube", "Cube", "Six equal squares. The classic photo cube.", 50, 50, 50),
@@ -330,7 +334,7 @@ export const TEMPLATES: NetTemplate[] = [
   cakeBox(80, 40),
   tuckBox("heart-box", "Heart box", "A tall carton with a heart window.", [54, 34, 100], { shape: "heart", size: 0.62, y: 0.46 }),
   tuckBox("tea-box", "Tea box", "A tall carton with a tuck flap at each end.", [54, 34, 100]),
-  house(56, 48, 40, 26),
+  house(...HOUSE),
 ];
 
 /** Taken off the shelf, but still there for designs already made from them. */
@@ -392,15 +396,6 @@ const EXAMPLE_SKETCHES: Record<string, Record<string, Sketch>> = {
     back: f(BLUSH, "ribbon"),
     left: f(BLUSH, "ribbon"),
     right: f(BLUSH, "ribbon"),
-  },
-  "little-house": {
-    floor: f(PAPER),
-    front: f(PAPER, "none", "home"),
-    back: f(PAPER, "dots"),
-    left: f(MIST, "dots"),
-    right: f(MIST, "dots"),
-    "roof-left": f(DUSK, "stripes"),
-    "roof-right": f(DUSK, "stripes"),
   },
   pyramid: {
     base: f(MIST),
@@ -543,6 +538,7 @@ export const EXAMPLE_DESIGNS: Record<string, Design> = {
   ...Object.fromEntries(Object.entries(EXAMPLE_SKETCHES).map(([slug, sketch]) => [slug, fromSketch(getTemplate(slug)?.faces ?? [], sketch)])),
   // Fiona's own design, made in the design zone and kept as it was drawn.
   "heart-box": normalizeDesign(heartBox, getTemplate("heart-box")?.faces ?? []),
+  "little-house": gingerbreadDesign(...HOUSE),
   [PHOTO_BOOTH.slug]: photoBoothDesign(),
   [TICKET_DISPENSER.slug]: ticketDispenserDesign(),
 };
