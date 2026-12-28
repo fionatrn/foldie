@@ -1,9 +1,11 @@
 // The milk carton: four walls round a square foot, two roofs leaning in to a ridge with a fin standing on each, the sides
 // tucked in between them, and a snap-lock below, so it is filled from there once its top is glued.
 
-import type { Design } from "./design";
+import type { Design, FaceElement, TextElement } from "./design";
+import { textBox } from "./elements";
 import { drawing, page } from "./machine";
 import type { Face, NetTemplate, Tab, Vec2 } from "./net";
+import type { StickerId } from "./stickers";
 
 /** Its foot is `w` mm square, its walls `h` tall, its roofs `roof` long up to the ridge, the fins on them `fin` high. */
 const SIZE = { w: 50, h: 92, roof: 32, fin: 12 };
@@ -73,55 +75,123 @@ function carton({ w, h, roof, fin }: typeof SIZE): NetTemplate {
 export const MILK_CARTON = carton(SIZE);
 
 // ---------------------------------------------------------------------------
-// Its example design: a pale blue sky over a wave of milk that runs round all four walls, a cow standing in it, under a blush roof.
+// Its example design: chocolate milk, set as a printed carton is. Cocoa and oat on cream; the oat runs down from the gable in
+// one wave round all four walls, the name large in front, what is in it, how to have it and small print on the others.
 
-const MIST = "#CFD9E4";
-const DUSK = "#6A83A3";
-const BLUSH = "#F4B6C4";
-const WHITE = "#FFFFFF";
-const INK = "#3A3836";
+const COCOA = "#4E3B34";
+const OAT = "#DCC7A8";
+const CARAMEL = "#B08E68";
+const CREAM = "#FBF7EF";
 
-/** How much of each wall, from its foot up, the milk's wave takes, crests and all. */
-const MILK = 50;
+/** How far down each wall the oat comes, troughs and all. */
+const OAT_DEEP = 23.5;
+/** How far in from a wall's folds its print keeps. */
+const SIDE = 5;
+
+/** What a glass holds, as on any carton's side; the finer rows are part of the one before. */
+const CONTENTS: [what: string, much: string, fine?: true][] = [
+  ["Energy", "154 kcal"],
+  ["Fat", "4.8 g"],
+  ["of which saturates", "3.1 g", true],
+  ["Carbohydrate", "21 g"],
+  ["of which sugars", "20 g", true],
+  ["Protein", "6.8 g"],
+  ["Calcium", "240 mg"],
+];
 
 export function milkCartonDesign(): Design {
   const { sticker, text, shape } = drawing("milk");
-  const { w, h, fin } = SIZE;
-  const foot = h / 2;
-  const milk = () => sticker("milk-wave", 0, foot - MILK / 2, w, MILK, WHITE);
-  // Light, so the folds slanting across the gables show on the net.
-  const corner = page(BLUSH);
-  const roof = (words: string) => page(BLUSH, [sticker("splash", 0, 7.5, 13, 13, WHITE), text(words, 0, -6, 5.8, INK, "sunny")]);
-  const finned = (words: string) => page(DUSK, [text(words, 0, fin * 0.04, 4.2, WHITE, "sunny")]);
-  const gable = () => page(BLUSH, [shape("heart", 0, 1, 7, 6.4, WHITE)]);
+  const { w, h } = SIZE;
+  const head = -h / 2;
+  const print = w / 2 - SIDE;
+  const round = (words: string, x: number, y: number, size: number, color = COCOA, bold = true) => text(words, x, y, size, color, "round", bold);
+  /** Set from the left edge of the print, or up to its right one: a text's place is its middle, so it goes by its width. */
+  const flush = (words: string, side: -1 | 1, y: number, size: number, color = COCOA, bold = true, inset = 0): TextElement => {
+    const el: TextElement = { ...round(words, 0, y, size, color, bold), align: side < 0 ? "left" : "right" };
+    return { ...el, x: side * (print - textBox(el).w / 2) - side * inset };
+  };
+  const rule = (y: number, line = 0.2) => shape("square", 0, y, 2 * print, line, COCOA);
+  const wave = () => ({ ...sticker("milk-wave", 0, head + OAT_DEEP / 2, w, OAT_DEEP, OAT), flipY: true as const });
+  const wall = (elements: FaceElement[]) => page(CREAM, [wave(), ...elements]);
+  /** The name in its two lines, set close, its middle at (x, y). */
+  const name = (x: number, y: number, size: number, color = COCOA) => [round("choco", x, y - size * 0.39, size, color), round("milk", x, y + size * 0.39, size, color)];
+  /** A sign on a round cocoa ground, its word under it. */
+  const sign = (id: StickerId, words: string, x: number, y: number) => [
+    shape("circle", x, y, 9.6, 9.6, COCOA),
+    sticker(id, x, y, 6, 6, CREAM),
+    round(words, x, y + 6.5, 2.1),
+  ];
+  /** A small sign drawn in a ring. */
+  const ring = (id: StickerId, x: number, y: number) => [
+    shape("circle", x, y, 6.6, 6.6, CREAM, { outline: COCOA, line: 0.3 }),
+    sticker(id, x, y, 4.4, 4.4, COCOA),
+  ];
+  const fin = (words: string) =>
+    page(COCOA, [
+      ...name(-14, 0, 4.4, CREAM),
+      shape("square", 11.5, 0, 19, 7.4, OAT, { radius: 3.7 }),
+      round(`best before\n${words}`, 11.5, 0, 2.3),
+    ]);
+  const oat = () => page(OAT);
+
+  let row = -19.4;
   return {
-    front: page(MIST, [
-      milk(),
-      text("milk", 0, -26, 23, DUSK, "sunny"),
-      sticker("cow", 0, 7, 36, 36, INK),
-      text("fresh this morning", 0, 36, 5, DUSK, "sunny"),
+    front: wall([
+      sticker("splash", -14.5, head + 8.4, 10, 10, COCOA),
+      flush("made with", 1, head + 6, 3, COCOA, false),
+      flush("real cocoa", 1, head + 9.8, 4.2),
+      ...name(0, -9.4, 15.5),
+      round("the everyday original", 0, 5.4, 3),
+      sticker("cocoa-bean", -15.4, 23.4, 10.5, 12.5, CARAMEL, -28),
+      sticker("cocoa-bean", 15.6, 17.4, 9.5, 11.5, CARAMEL, 32),
+      sticker("chocolate", 0, 20.4, 28, 28, COCOA),
+      ...(["cow", "clover", "leaf", "heart", "snowflake"] as const).flatMap((id, i) => ring(id, (i - 2) * 8.3, 38.4)),
     ]),
-    back: page(MIST, [
-      milk(),
-      text("shake it,\npour it,\nshare it", 0, -25, 8.4, DUSK, "sunny"),
-      sticker("milk-bottle", 0, 16, 34, 34, DUSK),
+    left: wall([
+      flush("What's inside", -1, head + 6.4, 4.4),
+      flush("one glass, 200 ml", -1, head + 11, 2.5, COCOA, false),
+      rule(-22, 0.6),
+      ...CONTENTS.flatMap(([what, much, fine]) => {
+        const y = row;
+        row += 4.4;
+        return [flush(what, -1, y, 2.4, COCOA, !fine, fine ? 2 : 0), flush(much, 1, y, 2.4, COCOA, !fine), rule(y + 2.2)];
+      }),
+      sticker("cow", -11, 22.5, 15, 15, COCOA),
+      round("whole milk,\ncocoa, a little\nsugar. that's it.", 8.4, 22.5, 2.9),
+      sticker("barcode", 9.5, 37.6, 20, 8.6, COCOA),
+      round("200 ml", -12, 37.6, 4.4),
     ]),
-    left: page(MIST, [
-      milk(),
-      sticker("splash", 0, -24, 26, 26, WHITE),
-      sticker("blossom", -11, 28, 15, 15, DUSK, -12),
-      sticker("blossom", 9, 20, 20, 20, DUSK, 14),
+    right: wall([
+      ...sign("snowflake", "keep cool", -14.6, head + 6.6),
+      ...sign("mini-carton", "shake well", 0, head + 6.6),
+      ...sign("heart", "enjoy", 14.6, head + 6.6),
+      sticker("splash", 0, -8.6, 44, 30, OAT),
+      round("milk\n94%", 0, -15.6, 2.8),
+      round("cocoa\n2%", -13.6, -12.2, 2.3),
+      round("sugar\n4%", 13.6, -12.2, 2.3),
+      sticker("milk-bottle", 0, 24, 37, 39, COCOA),
+      ...name(0, 33, 5.2),
     ]),
-    right: page(MIST, [milk(), text("moo", 0, -26, 17, DUSK, "sunny"), sticker("splash", 0, 18, 26, 26, MIST)]),
-    "roof-front": roof("one pint of cosy"),
-    "roof-back": roof("keep me cool"),
-    "fin-front": finned("best before breakfast"),
-    "fin-back": finned("best before bedtime"),
-    "gable-left": gable(),
-    "gable-right": gable(),
-    "gable-left-front": corner,
-    "gable-left-back": corner,
-    "gable-right-front": corner,
-    "gable-right-back": corner,
+    back: wall([
+      round("SHAKE", 0, -18.6, 10.4),
+      round("IT UP", 0, -11.8, 3.6),
+      round("POUR", 0, -4.6, 10.4),
+      round("IT COLD", 0, 2.2, 3.6),
+      round("SHARE", 0, 9.4, 10.4),
+      round("IT ROUND", 0, 16.2, 3.6),
+      rule(21, 0.4),
+      round("Good for slow mornings, long\nafternoons and the last ten\nminutes before bed.", 0, 27.4, 2.5, COCOA, false),
+      ...name(0, 39, 5.4),
+    ]),
+    "roof-front": oat(),
+    "roof-back": oat(),
+    "fin-front": fin("breakfast"),
+    "fin-back": fin("bedtime"),
+    "gable-left": oat(),
+    "gable-right": oat(),
+    "gable-left-front": oat(),
+    "gable-left-back": oat(),
+    "gable-right-front": oat(),
+    "gable-right-back": oat(),
   };
 }

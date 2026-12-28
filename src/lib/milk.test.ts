@@ -101,16 +101,25 @@ describe("the milk carton", () => {
     expect(printSheets(milk, 1, DEFAULT_PAPER)).toHaveLength(1);
   });
 
-  it("wears its look: milk in one wave round all four walls, a cow in front, its name on it", () => {
+  it("wears its look: one wave coming down from the gable round all four walls, its name in front, what is in it on a side", () => {
     const design = exampleDesign("milk-carton");
-    const waves = WALLS.map((id) => design[id].elements.flatMap((e) => (e.kind === "sticker" && e.sticker === "milk-wave" ? [[e.x, e.y, e.w, e.h]] : [])));
+    const waves = WALLS.map((id) => design[id].elements.flatMap((e) => (e.kind === "sticker" && e.sticker === "milk-wave" ? [[e.x, e.y, e.w, e.h, e.flipY]] : [])));
     for (const w of waves) expect(w).toEqual(waves[0]);
     expect(waves[0]).toHaveLength(1);
-    // From fold to fold and down to the foot.
-    const [x, y, w, h] = waves[0][0];
-    expect([x, w]).toEqual([0, 50]);
-    expect(y + h / 2).toBeCloseTo(46, 5);
-    expect(design.front.elements.some((e) => e.kind === "sticker" && e.sticker === "cow")).toBe(true);
-    expect(design.front.elements.some((e) => e.kind === "text" && e.text === "milk")).toBe(true);
+    // From fold to fold, upside down, on from the gable's edge.
+    const [x, y, w, h, over] = waves[0][0] as [number, number, number, number, boolean];
+    expect([x, w, over]).toEqual([0, 50, true]);
+    expect(y - h / 2).toBeCloseTo(-46, 5);
+    const words = (id: string) => design[id].elements.flatMap((e) => (e.kind === "text" ? [e.text] : []));
+    expect(words("front")).toEqual(expect.arrayContaining(["choco", "milk"]));
+    expect(words("left")).toEqual(expect.arrayContaining(["Energy", "Protein"]));
+  });
+
+  it("is printed in cocoa, oat and cream alone, the lighter ones where the gable's slanting folds must show", () => {
+    const design = exampleDesign("milk-carton");
+    const fills = new Set(Object.values(design).map((f) => f.fill));
+    expect(fills.size).toBe(3);
+    for (const [id, f] of Object.entries(design)) if (/^(roof|gable)/.test(id)) expect(f.fill, id).toBe(design["roof-front"].fill);
+    expect(design["fin-front"].fill).not.toBe(design["roof-front"].fill);
   });
 });

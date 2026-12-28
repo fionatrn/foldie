@@ -74,9 +74,9 @@ describe("the stickers", () => {
     for (const id of ["gingerbread", "candy-cane", "peppermint", "snowflake", "icing", "roof-icing", "candy-stripe", "sweet-window", "sweet-door", "lollipop", "holly", "flourish", "curls", "heart-spray", "beads"]) expect(ids).toContain(id);
   });
 
-  it("include drawings for a milk carton: a cow, a bottle, a splash and a wave of milk", () => {
+  it("include drawings for a milk carton: a cow, chocolate, a bottle, a splash, a wave of milk and a barcode", () => {
     const ids = STICKERS.map((s) => s.id as string);
-    for (const id of ["cow", "milk-bottle", "splash", "milk-wave"]) expect(ids).toContain(id);
+    for (const id of ["cow", "chocolate", "cocoa-bean", "milk-bottle", "mini-carton", "splash", "milk-wave", "barcode"]) expect(ids).toContain(id);
   });
 
   it("draw the milk's wave to go on from page to page: it ends as high as it begins", () => {
