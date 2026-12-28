@@ -235,6 +235,8 @@ export type FaceDesign = {
   pattern: PatternId;
   /** Colours picked for the pattern, in its own order (see `patternColours`); `null` or left out, the one it comes with. */
   inks?: (string | null)[];
+  /** Degrees the pattern is laid, clockwise, from the page's own way up; left out, it runs with it. */
+  patternTurn?: number;
   image?: string;
   /** Where the photo sits; left out, it covers the face. */
   photo?: PhotoPlace;
@@ -327,6 +329,7 @@ export function normalizeDesign(raw: unknown, faces: Face[]): Design {
       fill: typeof v.fill === "string" ? renamedFill(v.fill) : BLANK_FACE.fill,
       pattern: PATTERNS.includes(v.pattern as PatternId) ? (v.pattern as PatternId) : "none",
       ...readInks(v.inks),
+      ...(Number.isFinite(v.patternTurn) ? { patternTurn: v.patternTurn } : {}),
       ...(typeof v.image === "string" ? { image: v.image } : {}),
       ...(isPlace(v.photo) ? { photo: v.photo } : {}),
       elements,

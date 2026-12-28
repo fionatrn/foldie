@@ -217,7 +217,7 @@ function Pages() {
 
 export function DesignZone({ at }: { at: DesignAt }) {
   const router = useRouter();
-  const { id, template, net, design, picks, setDesign, undo, redo, save, name, setName, settleName, storageOk } = useDesign(at);
+  const { id, template, net, design, picks, turnOf, keepTurn, setDesign, undo, redo, save, name, setName, settleName, storageOk } = useDesign(at);
   /** Just saved: the save button shows a tick for a moment. */
   const [saved, setSaved] = useState(false);
   const savedTimer = useRef<number | null>(null);
@@ -530,11 +530,19 @@ export function DesignZone({ at }: { at: DesignAt }) {
     const fill = part === 0 ? hex : current.fill;
     setDesign({ ...design, [selected]: { ...current, fill, inks } }, undefined, pattern === "none" ? picks : { ...picks, [pattern]: { fill, inks } });
   };
-  /** A pattern brings its page colour too. */
+  /**
+   * A pattern brings its page colour too, and runs the right way up as the page is turned now. The one already on the page,
+   * picked again, keeps its colours and is only laid anew to that.
+   */
   const pickPattern = (pattern: PatternId) => {
-    if (pattern === current.pattern) return;
+    const turn = selected && pattern !== "none" ? turnOf(selected) : 0;
+    const patternTurn = turn ? -turn : undefined;
+    if (pattern === current.pattern) {
+      if (patternTurn !== current.patternTurn) update({ patternTurn });
+      return;
+    }
     setPart(0);
-    update(freshPattern(pattern, current.fill, picks));
+    update({ ...freshPattern(pattern, current.fill, picks), patternTurn });
   };
   const pickPage = (id: string | null) => {
     setSelected(id);
@@ -676,7 +684,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
   };
   const applyToAll = () => {
     const next = { ...design };
-    for (const f of net.faces) next[f.id] = { ...(next[f.id] ?? BLANK_FACE), fill: current.fill, pattern: current.pattern, inks: current.inks };
+    for (const f of net.faces) next[f.id] = { ...(next[f.id] ?? BLANK_FACE), fill: current.fill, pattern: current.pattern, inks: current.inks, patternTurn: current.patternTurn };
     setDesign(next);
     flash("Background copied to every page");
   };
@@ -790,6 +798,8 @@ export function DesignZone({ at }: { at: DesignAt }) {
               design={design}
               selected={selected}
               onSelect={clickPage}
+              turnOf={turnOf}
+              onTurn={keepTurn}
               onChange={(next, group) => selected && setDesign({ ...design, [selected]: next }, group)}
               active={active}
               onActive={pickElement}
@@ -803,6 +813,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
               progress={progress}
               selected={selected}
               onSelect={clickPage}
+              turnOf={turnOf}
               onPickElement={pickOnShape}
               controls={flat ? null : controls}
               overview={overview}
