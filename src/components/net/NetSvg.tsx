@@ -48,7 +48,12 @@ export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSe
       };
   const INK = "#3A3836";
   // Printed, folds are faint and fine: there to find, not to be seen on the folded shape.
-  const fold = print ? { stroke: "#000000", strokeOpacity: 0.15, strokeWidth: 0.15 / scale } : { stroke: "#6A83A3" };
+  // On a small drawing (a card's preview) they are grey and finer than the cuts, so the artwork stays in front.
+  const fold = print
+    ? { stroke: "#000000", strokeOpacity: 0.15, strokeWidth: 0.15 / scale }
+    : width
+      ? { stroke: "#8E8A86", style: { strokeWidth: `max(0.8px, 0.55 * ${width})` } }
+      : { stroke: "#6A83A3" };
   const foldDash = print ? `${2 / scale} ${1.4 / scale}` : "5 4";
   const focus = selected && faces.has(selected) ? selected : null;
   /** Paper-coloured veil over what is not being worked on. */
