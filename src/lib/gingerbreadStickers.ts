@@ -97,13 +97,6 @@ const ROOF_HEM = hem([[0, 9.2], [6, 4.8], [11, 10.6], [14.6, 4.8], [18.4, 8.2], 
   return [(x / w) * 32, (((out * slope) / (w / 2) + y) / h) * 32];
 });
 
-/** A teardrop of icing: its point at `from`, its round end `long` away at `deg`. */
-function drop([x, y]: Pt, deg: number, long: number, wide: number) {
-  const a = (deg * Math.PI) / 180;
-  const at = (u: number, v: number) => `${num(x + u * Math.cos(a) - v * Math.sin(a))} ${num(y + u * Math.sin(a) + v * Math.cos(a))}`;
-  return `M${at(0, 0)}C${at(long * 0.45, -wide * 0.35)} ${at(long * 0.98, -wide)} ${at(long, 0)}C${at(long * 0.98, wide)} ${at(long * 0.45, wide * 0.35)} ${at(0, 0)}Z`;
-}
-
 /** A holly leaf from `from` out at `deg`: its edge in scoops between its points. */
 function hollyLeaf([x, y]: Pt, deg: number) {
   const a = (deg * Math.PI) / 180;
@@ -140,8 +133,12 @@ function arch(x0: number, x1: number, top: number, spring: number, foot: number)
   const [a, b] = [rx * 0.5523, ry * 0.5523];
   return `M${x0} ${foot}L${x0} ${spring}C${x0} ${spring - b} ${mid - a} ${top} ${mid} ${top}C${mid + a} ${top} ${x1} ${spring - b} ${x1} ${spring}L${x1} ${foot}Z`;
 }
-/** A point `d` out from the middle at `deg`. */
-const ray = (deg: number, d: number): Pt => [16 + d * Math.cos((deg * Math.PI) / 180), 16 + d * Math.sin((deg * Math.PI) / 180)];
+/** One of a snowflake's arms, out from its middle at `deg`: two pairs of twigs, the inner ones longer. */
+function flakeArm(deg: number) {
+  const a = (deg * Math.PI) / 180;
+  const at = (out: number, off: number): Pt => [16 + out * Math.cos(a) - off * Math.sin(a), 16 + out * Math.sin(a) + off * Math.cos(a)];
+  return line([[16, 16], at(13.8, 0)]) + line([at(9.6, 3.9), at(5.8, 0), at(9.6, -3.9)]) + line([at(13, 2.7), at(10.2, 0), at(13, -2.7)]);
+}
 
 export const GINGERBREAD_STICKERS = [
   {
@@ -175,11 +172,7 @@ export const GINGERBREAD_STICKERS = [
   {
     id: "snowflake",
     name: "Snow",
-    paths: [
-      [0, 90, 180, 270].map((a) => line([[16, 16], ray(a, 11)])).join("") + [45, 135, 225, 315].map((a) => line([[16, 16], ray(a, 8)])).join(""),
-      [0, 90, 180, 270].map((a) => oval(...ray(a, 12.6), 1.9, 1.9)).join("") + [45, 135, 225, 315].map((a) => oval(...ray(a, 9.4), 1.5, 1.5)).join(""),
-    ],
-    solid: [1],
+    paths: [[-90, -30, 30, 90, 150, 210].map(flakeArm).join("")],
   },
   {
     // Runs along the top of a wall.
@@ -242,31 +235,34 @@ export const GINGERBREAD_STICKERS = [
     paper: [2, 4],
   },
   {
-    // A spray of icing, as piped over a door or under a window.
+    // A bud between two curls, as piped over a door or under a window.
     id: "flourish",
     name: "Flourish",
-    paths: [[-90, -48, -132, -10, -170].map((a, i) => drop([16, 23], a, [16, 14.4, 14.4, 13.4, 13.4][i], 4.2)).join("") + oval(16, 27, 1.5, 1.5)],
-    solid: [0],
+    paths: [
+      "M16.1 20.6C12.4 16.6 12.6 10.4 16.3 5C19.7 10.2 19.8 16.4 16.1 20.6Z",
+      "M16 28.6C16.1 26 16 23.4 16.1 20.6",
+      "M16 27C10.6 26.8 5.2 23.8 4.8 18.4C4.6 14.8 7.8 13 10 14.6C11.8 16 10.8 18.8 8.8 18.3" + "M16 27C21.2 27 26.6 24.2 27.2 19C27.6 15.4 24.6 13.2 22.2 14.7C20.4 15.9 21.2 18.7 23.2 18.4",
+    ],
   },
   {
-    // Two curls of icing either side of a drop, the one a little fuller than the other.
+    // Two curls of icing either side of a little heart, the one a little fuller than the other.
     id: "curls",
     name: "Curls",
     paths: [
-      "M14.2 22.4C10.6 25 4.9 23.4 4.5 18.6C4.2 14.4 7.8 11.8 10.6 13.8C12.8 15.4 11.7 18.7 9.4 18.4C7.9 18.2 7.7 16.6 8.7 16" +
-        "M17.8 22.4C21.2 24.7 26.6 23.7 27.3 19C27.9 15 24.8 12.2 21.8 13.8C19.4 15.1 20 18.4 22.3 18.5C23.9 18.5 24.3 16.9 23.4 16.2",
-      drop([16, 21.6], -91, 11, 3) + oval(16, 25.4, 1.4, 1.4) + oval(3.6, 12, 1.1, 1.1) + oval(28.5, 12.4, 1.1, 1.1),
+      "M14.6 24.4C10.6 26.4 4.9 24.4 4.5 19.4C4.2 15.2 7.8 12.6 10.6 14.6C12.8 16.2 11.7 19.5 9.4 19.2C7.9 19 7.7 17.4 8.7 16.8" +
+        "M17.4 24.4C21.2 26.1 26.6 24.5 27.3 19.8C27.9 15.8 24.8 13 21.8 14.6C19.4 15.9 20 19.2 22.3 19.3C23.9 19.3 24.3 17.7 23.4 17",
+      "M16 15.4C14.2 14 12.6 12.6 12.6 10.7C12.6 9.4 13.5 8.6 14.5 8.6C15.2 8.6 15.7 9 16.1 9.7C16.5 9 17.1 8.5 17.8 8.6C18.8 8.7 19.6 9.6 19.5 10.8C19.4 12.7 17.8 14.1 16 15.4Z",
+      "M16 20L16.1 20.1M5.4 10.8L5.5 10.9M26.6 11.2L26.7 11.3",
     ],
-    solid: [1],
   },
   {
     id: "heart-spray",
     name: "Spray",
     paths: [
-      "M16 21.8C13 19.6 9.9 17.2 9.9 13.8C9.9 11.7 11.4 10.2 13.2 10.2C14.5 10.2 15.5 11 16.1 12.2C16.7 11 17.7 10.1 19 10.2C20.9 10.3 22.2 11.8 22.1 13.9C21.9 17.3 18.9 19.7 16 21.8Z",
-      drop([22.6, 18.6], -30, 8.4, 2.6) + drop([22, 20.6], 8, 7.4, 2.4) + drop([9.4, 18.6], 208, 8.2, 2.6) + drop([10, 20.6], 173, 7.6, 2.4) + oval(16, 25.4, 1.2, 1.2) + oval(12.6, 24.4, 0.9, 0.9) + oval(19.4, 24.4, 0.9, 0.9),
+      "M16 22.4C12.8 20 9.6 17.4 9.6 13.8C9.6 11.6 11.2 10 13.1 10C14.5 10 15.5 10.8 16.1 12.1C16.7 10.8 17.8 9.9 19.1 10C21.1 10.1 22.5 11.7 22.4 13.9C22.2 17.5 19.1 20.1 16 22.4Z",
+      "M24.6 16.6C26.8 15.8 28.4 14 28.9 11.6M23.2 20.2C25.6 20.6 28 19.8 29.8 18" + "M7.4 16.4C5.2 15.4 3.8 13.6 3.3 11.2M8.8 20.2C6.4 20.4 4 19.4 2.4 17.6",
+      "M16 26.4L16.1 26.5M11.8 25L11.9 25.1M20.2 25.2L20.3 25.3",
     ],
-    solid: [0, 1],
   },
   {
     id: "beads",

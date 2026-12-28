@@ -69,6 +69,10 @@ describe("the stickers", () => {
     for (const id of ["gingerbread", "candy-cane", "peppermint", "snowflake", "icing", "roof-icing", "candy-stripe", "sweet-window", "sweet-door", "lollipop", "holly", "flourish", "curls", "heart-spray", "beads"]) expect(ids).toContain(id);
   });
 
+  it("draw the snowflake and the icing's ornaments in lines alone, as the star or the heart are", () => {
+    for (const id of ["snowflake", "flourish", "curls", "heart-spray"]) expect([...solidParts(id), ...paperParts(id)], id).toEqual([]);
+  });
+
   it("are each drawn within the 32 grid, their lines a little in from its edge so they are not cut off", () => {
     for (const s of STICKERS)
       for (const [i, d] of s.paths.entries()) {
