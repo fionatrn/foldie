@@ -61,6 +61,13 @@ function stripOutline(x: number, y: number): Vec2[] {
   return [[x, y], [x + TICKET.w, y], ...right, [x + TICKET.w, y + len], [x, y + len], ...left];
 }
 
+/** How many tickets of the first strip hang out of the slot on the folded machine, the rest of it out of sight inside. */
+const OUT = 2;
+/** How far the first of them leans out from the front (degrees), and the next: down until its end lies on the table. */
+const TILT = 80;
+const DROP = LOW / 2 - SLOT.y - TICKET.h * Math.cos((TILT * Math.PI) / 180);
+const BEND = TILT - (Math.acos(DROP / TICKET.h) * 180) / Math.PI;
+
 /** The flaps under the panel: slanting in so far at their low end that the right one clears the panel on the flat net. */
 const WING = { depth: 12, low: 30, high: 6 };
 
@@ -105,6 +112,17 @@ function ticketDispenser(): NetTemplate {
     // Read along the strip, as a row of tickets.
     upright: 90,
   }));
+  // The tickets hanging out: the last ones of the first strip, each a stretch of it, bending at the tear.
+  const [hanging, ...loose] = strips;
+  const out = Array.from({ length: OUT }, (_, i) => {
+    const from = TICKET.h * (PER_STRIP - OUT + i);
+    return {
+      id: `${hanging.id}-out-${i + 1}`,
+      name: hanging.name,
+      points: hanging.points.filter(([, y]) => y >= from && y <= from + TICKET.h),
+      ...(i && { fold: BEND }),
+    };
+  });
   const perforations: InnerLine[] = strips.flatMap((s, i) =>
     Array.from({ length: PER_STRIP - 1 }, (_, k) => {
       const [x, y] = [STRIPS_X + i * (TICKET.w + 4), TICKET.h * (k + 1)];
@@ -122,8 +140,9 @@ function ticketDispenser(): NetTemplate {
     pieces: [
       // It has no page to stand on: its front stands up from its foot.
       { root: "front", name: "Dispenser", stands: [[0, Y.foot], [W, Y.foot]] },
+      { root: hanging.id, name: hanging.name, on: { face: "front", at: onFront(0, SLOT.y), from: [STRIPS_X + TICKET.w / 2, TICKET.h * (PER_STRIP - OUT)], tilt: TILT }, bent: out },
       // Torn off and handed out, not kept on the machine: they show on the flat net and the print only.
-      ...strips.map((s) => ({ root: s.id, name: s.name, flatOnly: true })),
+      ...loose.map((s) => ({ root: s.id, name: s.name, flatOnly: true })),
     ],
   };
 }

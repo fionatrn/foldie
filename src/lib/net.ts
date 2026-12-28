@@ -28,6 +28,8 @@ export type Face = {
   hinge?: { parent: string; a: Vec2; b: Vec2 };
   /** Folded, how many layers out it lies among sides in one plane with it (see `liftLayers`). */
   layer?: number;
+  /** On the folded shape only: the page this side is a stretch of (see `PieceInfo.bent`). That page's art shows on it, cut to its outline. */
+  page?: Face;
 };
 
 /**
@@ -68,6 +70,11 @@ export type PieceInfo = {
   stands?: [Vec2, Vec2];
   /** Shown only while the net lies flat (and printed): folded, it would just lie loose about the shape. */
   flatOnly?: boolean;
+  /**
+   * How a piece of one page shows once the net folds, where it bends without being creased, or is partly out of sight: the
+   * stretches of that page to see, each on from the one before. The first is glued on as the piece is (`on`).
+   */
+  bent?: Omit<Face, "page">[];
 };
 
 export type NetTemplate = {
@@ -503,12 +510,12 @@ export function camera(yawDeg: number, pitchDeg: number): Mat {
   return [cf, sf, 0, 0, -sp * sf, sp * cf, -cp, 0, cp * sf, -cp * cf, -sp, 0];
 }
 
-/** Outer size of the folded shape in mm (net units are mm), times `scale`: width, depth, height. */
+/** Outer size of the folded shape in mm (net units are mm), times `scale`: width, depth, height. A bent piece hanging out of it does not count. */
 export function foldedSize(net: NetTemplate, scale = 1): [number, number, number] {
   const transforms = foldTransforms(net, 1);
   const lo = [Infinity, Infinity, Infinity];
   const hi = [-Infinity, -Infinity, -Infinity];
-  for (const f of net.faces)
+  for (const f of net.faces.filter((f) => !f.page))
     for (const [x, y] of f.points) {
       const p = apply(transforms.get(f.id)!, [x, y, 0]);
       for (let i = 0; i < 3; i++) {
