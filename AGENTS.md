@@ -2,6 +2,10 @@
 
 Build every feature and bug fix test-first with the `/mattpocock-skills:tdd` skill: load it before writing the first line of code.
 
+## Design work
+
+`/impeccable` (vendored in `.claude/skills/impeccable`) helps with design work. foldie's own rules win over its advice: the UX principle in `README.md` and the pinned brand decisions in `PRODUCT.md`.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

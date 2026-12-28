@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* Agent skills name classes in their docs; keep those out of the site CSS. */
+@source not "../../.claude";
 
 @theme inline {
   --color-paper: #ffffff;
