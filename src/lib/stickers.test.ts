@@ -82,6 +82,16 @@ describe("the stickers", () => {
     expect(Math.min(...before)).toBeLessThan(0.1);
   });
 
+  it("keep the lollipop's stick behind its sweet: drawn first, from the edge down", () => {
+    const { paths, solid } = STICKERS.find((s) => s.id === "lollipop") as { paths: readonly string[]; solid: readonly number[] };
+    const ys = (d: string) => d.match(/-?\d*\.?\d+/g)!.map(Number).filter((_, i) => i % 2);
+    const [disc, stick] = [ys(paths[solid[0]]), ys(paths[0])];
+    expect(solid[0]).toBeGreaterThan(0);
+    expect(Math.min(...stick)).toBeGreaterThanOrEqual(Math.max(...disc));
+    // As long as three quarters of the sweet, at the least.
+    expect(Math.max(...stick) - Math.min(...stick)).toBeGreaterThan((Math.max(...disc) - Math.min(...disc)) * 0.75);
+  });
+
   it("are each drawn within the 32 grid, their lines a little in from its edge so they are not cut off", () => {
     for (const s of STICKERS)
       for (const [i, d] of s.paths.entries()) {

@@ -203,6 +203,12 @@ describe("the example designs", () => {
     expect(on("back")).toContain("gingerbread");
   });
 
+  it("keep the gingerbread house's lollipops round", () => {
+    const lollies = EXAMPLE_DESIGNS["little-house"].front.elements.filter((e) => e.kind === "sticker" && e.sticker === "lollipop").map(elementBox);
+    expect(lollies).toHaveLength(2);
+    for (const { w, h } of lollies) expect(w).toBe(h);
+  });
+
   it("run the gingerbread house's icing down both slopes of its gables, eave to eave", () => {
     const front = getTemplate("little-house")!.faces.find((f) => f.id === "front")!;
     const { w, h } = artFrame(front);

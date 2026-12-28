@@ -110,12 +110,14 @@ function hollyLeaf([x, y]: Pt, deg: number) {
 }
 const LEAVES = [hollyLeaf([15, 18.6], 205), hollyLeaf([17, 18.6], -62)];
 
+/** A lollipop's sweet: the height of its middle and its radius. */
+const LOLLY = { y: 9.6, r: 8 };
 /** A lollipop's swirl: out from its middle to its edge, then once round it, closing on its own line at the stick. */
 const SPIRAL = line(
   Array.from({ length: 131 }, (_, i): Pt => {
     const turns = i / 40;
-    const r = 9.8 * Math.min(turns / 2.25, 1);
-    return [16 + r * Math.cos(turns * 2 * Math.PI), 11 + r * Math.sin(turns * 2 * Math.PI)];
+    const r = LOLLY.r * Math.min(turns / 2.25, 1);
+    return [16 + r * Math.cos(turns * 2 * Math.PI), LOLLY.y + r * Math.sin(turns * 2 * Math.PI)];
   }),
 );
 
@@ -223,9 +225,10 @@ export const GINGERBREAD_STICKERS = [
   {
     id: "lollipop",
     name: "Lolly",
-    paths: [oval(16, 11, 9.8, 9.8), SPIRAL, "M16 20.8L16 30.9"],
-    solid: [0],
-    piped: [1],
+    // The stick first: its round end lies under the icing round the sweet.
+    paths: [line([[16, LOLLY.y + LOLLY.r + 0.4], [16, 30.9]]), oval(16, LOLLY.y, LOLLY.r, LOLLY.r), SPIRAL],
+    solid: [1],
+    piped: [2],
   },
   {
     id: "holly",

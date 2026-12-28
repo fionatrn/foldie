@@ -61,7 +61,7 @@ export function gingerbreadDesign(w: number, d: number, h: number, g: number): D
       text("home sweet home", eaves + 7.6, 4.4),
       sticker("beads", 0, foot - 12.5, 25, 25, CHERRY),
       sticker("sweet-door", 0, foot - 10, 17, 20, BLUSH),
-      ...[-1, 1].map((side) => sticker("lollipop", side * 16, foot - 10.5, 15, 17, BAKED)),
+      ...[-1, 1].map((side) => sticker("lollipop", side * 16, foot - 11.8, 20, 20, BAKED)),
     ]),
     back: gable([
       sticker("holly", 0, eaves - 6.5, 12, 12, BAKED),
