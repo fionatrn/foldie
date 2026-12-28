@@ -27,7 +27,7 @@ export const FONTS = [
   { id: "sunny", name: "Sunny", family: "var(--font-sunshiney), cursive", glyph: 0.5 },
   { id: "round", name: "Round", family: "var(--font-nunito), sans-serif", glyph: 0.55 },
   { id: "modern", name: "Modern", family: "var(--font-montserrat), sans-serif", glyph: 0.58 },
-  { id: "serif", name: "Serif", family: "var(--font-lora), serif", glyph: 0.52 },
+  { id: "serif", name: "Serif", family: "var(--font-playfair), serif", glyph: 0.52 },
   { id: "typewriter", name: "Typewriter", family: "var(--font-typewriter), monospace", glyph: 0.6 },
   { id: "mono", name: "Mono", family: "var(--font-space-mono), monospace", glyph: 0.62 },
   { id: "script", name: "Script", family: "var(--font-pacifico), cursive", glyph: 0.62 },

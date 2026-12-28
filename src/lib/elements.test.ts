@@ -207,6 +207,7 @@ describe("textBox", () => {
   // The words' true widths at size 10, measured from the font files.
   it.each([
     ["modern", 78.8],
+    ["serif", 70.3],
     ["mono", 85.7],
     ["elegant", 61.1],
     ["ballet", 63.7],

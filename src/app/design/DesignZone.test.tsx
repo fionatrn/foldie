@@ -1017,6 +1017,7 @@ describe("design page: fonts and the clipboard", () => {
 
   it.each([
     ["Modern", "--font-montserrat"],
+    ["Serif", "--font-playfair"],
     ["Mono", "--font-space-mono"],
     ["Elegant", "--font-pinyon"],
     ["Ballet", "--font-ballet"],
