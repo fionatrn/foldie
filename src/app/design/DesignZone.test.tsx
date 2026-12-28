@@ -561,6 +561,14 @@ describe("design page: stickers", () => {
     expect(names).toEqual(expect.arrayContaining(["Star", "Heart", "Bow", "Flower"]));
   });
 
+  it("lets a name too long for its tile break at a syllable, still read out as one word", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await openTool(user, "Stickers");
+    const [tile] = within(within(tools()).getByRole("group", { name: "Stickers" })).getAllByRole("button", { name: "Instructions" });
+    expect(tile).toHaveTextContent("Instruc\u00ADtions");
+  });
+
   it("puts a sticker in the middle of the page, picked, with the net flat and the page close up", async () => {
     const user = userEvent.setup();
     render(<DesignZone at={NEW_CUBE} />);
