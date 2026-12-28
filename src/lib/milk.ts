@@ -121,11 +121,6 @@ export function milkCartonDesign(): Design {
     sticker(id, x, y, 6, 6, CREAM),
     round(words, x, y + 6.5, 2.1),
   ];
-  /** A drop of oat with `words` on its round end. */
-  const drop = (x: number, y: number, size: number, words?: string, letters = 0) => [
-    sticker("milk-drop", x, y, size, size, OAT),
-    ...(words ? [round(words, x + size * 0.01, y - size * 0.04, letters)] : []),
-  ];
   /** A small sign drawn in a ring. */
   const ring = (id: StickerId, x: number, y: number) => [
     shape("circle", x, y, 6.6, 6.6, CREAM, { outline: COCOA, line: 0.3 }),
@@ -170,12 +165,11 @@ export function milkCartonDesign(): Design {
       ...sign("snowflake", "keep cool", -14.6, head + 6.6),
       ...sign("mini-carton", "shake well", 0, head + 6.6),
       ...sign("heart", "enjoy", 14.6, head + 6.6),
-      // Drops leaning one way out of the bottle, what is in it written on the three big ones.
-      ...drop(-19.8, -3.4, 8),
-      ...drop(-10.8, -9, 17, "cocoa\n2%", 2.3),
-      ...drop(2.4, -11, 23, "milk\n94%", 3),
-      ...drop(14.6, -4.6, 17, "sugar\n4%", 2.3),
-      ...drop(19.8, 5.4, 8),
+      // Out of the bottle, what is in it written on the three big drops.
+      sticker("splash", 3, -8.8, 43, 31, OAT),
+      round("milk\n94%", -4.5, -14.8, 3),
+      round("cocoa\n2%", 4.9, -9.6, 2.1),
+      round("sugar\n4%", 14.8, -8.4, 2.5),
       sticker("milk-bottle", 0, 24, 37, 39, COCOA),
       ...name(0, 33, 5.2),
     ]),

@@ -17,17 +17,13 @@ const HORNS = "M11.4 7.2C9.6 6.2 8.9 4.2 9.6 2.2C10.6 3.8 12.2 4.6 13.9 6.1" + "
 /** The patch over one eye, running up to the brow and out to the ear. */
 const PATCH = "M17.6 6C19.9 6.2 21.6 7.4 22.4 9.2C23.4 11.4 23.1 14 22.6 16.6C20.6 18 17.9 16.8 17.4 14.2C17 11.8 19 10.2 17.6 6Z";
 
-/** How far (degrees) every drop leans to the right, and how much its round end curls back up. */
-const LEAN = 30;
-const CURL = 0.12;
-const [LEAN_X, LEAN_Y] = [Math.sin((LEAN * Math.PI) / 180), Math.cos((LEAN * Math.PI) / 180)];
-
-/** A drop flying up to the right, its point at `tip`, `long` long and `wide` wide. */
-function drop([x, y]: Pt, long: number, wide: number) {
+/** A drop flying up, its point at `tip`, `long` long and `wide` wide, leaning `lean`° to the right. */
+function drop([x, y]: Pt, long: number, wide: number, lean: number) {
+  const [sin, cos] = [Math.sin((lean * Math.PI) / 180), Math.cos((lean * Math.PI) / 180)];
   /** A point `up` of its length from its point, `off` of its width to the right of its middle line. */
   const at = (off: number, up: number) => {
-    const [u, v] = [off * wide + CURL * up * up * long, up * long];
-    return `${Math.round((x + u * LEAN_Y + v * LEAN_X) * 100) / 100} ${Math.round((y + u * LEAN_X - v * LEAN_Y) * 100) / 100}`;
+    const [u, v] = [off * wide, up * long];
+    return `${Math.round((x + u * cos + v * sin) * 100) / 100} ${Math.round((y + u * sin - v * cos) * 100) / 100}`;
   };
   return (
     `M${at(0, 0)}C${at(0.16, 0.26)} ${at(0.5, 0.46)} ${at(0.5, 0.72)}C${at(0.5, 0.89)} ${at(0.28, 1)} ${at(0, 1)}` +
@@ -35,18 +31,14 @@ function drop([x, y]: Pt, long: number, wide: number) {
   );
 }
 
-/** The splash's drops from the left: each one's width, length and how far its point lies up along its lean. */
-const DROPS = [[4, 8.6, 5.2], [5.9, 14, 2.4], [6.8, 17.6, -0.6], [5, 11.2, 0.6], [3.1, 6.6, 1.6]];
-const SPLASH = (() => {
-  const GAP = 1.2;
-  const across = DROPS.reduce((sum, [wide]) => sum + wide, GAP * (DROPS.length - 1));
-  let from = -across / 2;
-  return DROPS.map(([wide, long, up]) => {
-    const [m, s] = [from + wide / 2, up - 7.6];
-    from += wide + GAP;
-    return drop([16 + m * LEAN_Y + s * LEAN_X, 16 + m * LEAN_X - s * LEAN_Y], long, wide);
-  }).join("");
-})();
+/** The splash: where its drops fly out from, how far off that their points start, and each one's lean, length and width from the left. */
+const FAN = { x: 12.4, y: 29, clear: 4.5, drops: [[-32, 11.5, 4.6], [-5, 21, 7.6], [20, 15, 5.4], [45, 18, 6.8], [72, 8.5, 4]] };
+const SPLASH = FAN.drops
+  .map(([lean, long, wide]) => {
+    const t = (lean * Math.PI) / 180;
+    return drop([FAN.x + FAN.clear * Math.sin(t), FAN.y - FAN.clear * Math.cos(t)], long, wide, lean);
+  })
+  .join("");
 
 /** A bar of chocolate, three squares by four, lying aslant, a bite out of its top corner. */
 const TILT = (-16 * Math.PI) / 180;
@@ -139,7 +131,7 @@ export const MILK_STICKERS = [
     piped: [1],
   },
   {
-    // Five drops flying up side by side, fitted to each other, all leaning one way.
+    // Five drops fanning out from one spot, each its own size.
     id: "splash",
     name: "Splash",
     paths: [SPLASH],
@@ -149,7 +141,7 @@ export const MILK_STICKERS = [
     // One of them alone, plump enough to write on.
     id: "milk-drop",
     name: "Drop",
-    paths: [drop([5.4, 29.6], 26, 17)],
+    paths: [drop([6.6, 28.6], 26, 17, 30)],
     solid: [0],
   },
   {
