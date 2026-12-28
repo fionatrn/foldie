@@ -4,6 +4,7 @@ import heartBox from "./examples/heart-box.json";
 import { gingerbreadDesign } from "./gingerbread";
 import { PHOTO_BOOTH, photoBoothDesign } from "./photobooth";
 import { ATM, atmDesign } from "./atm";
+import { MILK_CARTON, milkCartonDesign } from "./milk";
 import { TICKET_DISPENSER, ticketDispenserDesign } from "./tickets";
 import { apply, artFrame, autoTabs, classifyEdges, foldTransforms, seamEdges, type Face, type FlapKind, type Mat, type Mount, type NetTemplate, type PieceInfo, type Tab, type Vec2, type Vec3 } from "./net";
 import { withClosures, type Closure } from "./boxes";
@@ -328,6 +329,7 @@ const HOUSE = [56, 48, 40, 26] as const;
 /** The templates on the shelf: the cube first, then the newest first. */
 export const TEMPLATES: NetTemplate[] = [
   box("cube", "Cube", "Six equal squares. The classic photo cube.", 50, 50, 50),
+  MILK_CARTON,
   ATM,
   TICKET_DISPENSER,
   PHOTO_BOOTH,
@@ -543,6 +545,7 @@ export const EXAMPLE_DESIGNS: Record<string, Design> = {
   "heart-box": normalizeDesign(heartBox, getTemplate("heart-box")?.faces ?? []),
   "little-house": gingerbreadDesign(...HOUSE),
   [PHOTO_BOOTH.slug]: photoBoothDesign(),
+  [MILK_CARTON.slug]: milkCartonDesign(),
   [ATM.slug]: atmDesign(),
   [TICKET_DISPENSER.slug]: ticketDispenserDesign(),
 };

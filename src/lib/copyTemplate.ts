@@ -28,7 +28,7 @@ export function copyTemplate(t: NetTemplate): CustomNet {
     return id;
   };
   const pages: Record<string, Page> = Object.fromEntries(
-    t.faces.map((f) => [f.id, { corners: f.points.map(corner), fold: f.fold ?? 90, name: f.name, ...(f.upright && { upright: f.upright }) }]),
+    t.faces.map((f) => [f.id, { corners: f.points.map(corner), fold: f.fold ?? 90, name: f.name, ...(f.upright && { upright: f.upright }), ...(f.layer && { layer: f.layer }) }]),
   );
   const parts = partsOf(t);
   const stands = Object.fromEntries((t.pieces ?? []).flatMap((p) => (p.stands ? [[p.root, p.stands]] : [])));

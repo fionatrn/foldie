@@ -195,3 +195,11 @@ describe("closing a copied machine another way", () => {
     expect(closureAt(net, { page: "back", edge: 0 })).toBe("tuck");
   });
 });
+
+describe("a copy of the milk carton", () => {
+  it("keeps its gable's corners under the roofs, not drawn through them", () => {
+    const layers = (t: { faces: { id: string; layer?: number }[] }) => t.faces.map((f) => [f.id, f.layer ?? 0]);
+    const milk = getTemplate("milk-carton")!;
+    expect(layers(customToTemplate(copyTemplate(milk)))).toEqual(layers(milk));
+  });
+});
