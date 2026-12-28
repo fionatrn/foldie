@@ -54,7 +54,7 @@ export function TileName({ label, name, onPick, onRename }: { label: string; nam
     );
   }
   return (
-    <span aria-hidden className={`${box} ${onRename ? "cursor-text" : "cursor-pointer"}`} onClick={onPick} onDoubleClick={onRename && (() => setEditing(true))}>
+    <span aria-hidden className={`${box} mt-[13px]! leading-[20px]! max-sm:leading-[18px]! ${onRename ? "cursor-text" : "cursor-pointer"}`} onClick={onPick} onDoubleClick={onRename && (() => setEditing(true))}>
       {name}
     </span>
   );

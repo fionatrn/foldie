@@ -55,9 +55,9 @@ import { defaultName } from "@/lib/designs";
 import { NAME_MAX } from "@/lib/templates";
 import { ColourRow } from "./ColourRow";
 import { FoldStage } from "./FoldStage";
+import { PickName } from "./PickName";
 import { StartOverDialog } from "./StartOverDialog";
 import { TextBar } from "./TextBar";
-import { TileName } from "./TileName";
 import { useDoubleClick } from "./useDoubleClick";
 import { Workspace, type WorkspaceHandle } from "./Workspace";
 import { cssBox } from "@/lib/zoom";
@@ -961,7 +961,6 @@ export function DesignZone({ at }: { at: DesignAt }) {
                           <button
                             key={p}
                             type="button"
-                            aria-label={PATTERN_LABEL[p]}
                             aria-pressed={current.pattern === p}
                             onClick={() => pickPattern(p)}
                             className="group block min-w-0 text-center"
@@ -974,7 +973,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                             >
                               <FaceArt face={SAMPLE_FACE} design={p === current.pattern ? { ...BLANK_FACE, fill: current.fill, pattern: p, inks: current.inks } : { ...BLANK_FACE, ...freshPattern(p, BLANK_FACE.fill, picks) }} clipId={`pat-${p}`} />
                             </svg>
-                            <TileName name={PATTERN_LABEL[p]} />
+                            <PickName>{PATTERN_LABEL[p]}</PickName>
                           </button>
                         ))}
                       </div>
@@ -1051,7 +1050,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                 {tool === "shapes" && (
                   <div role="group" aria-label="Shapes" className="grid grid-cols-4 items-start gap-3">
                     {SHAPES.map((s) => (
-                      <button key={s.id} type="button" aria-label={s.name} onClick={() => addShape(s.id)} className="group block min-w-0 text-center">
+                      <button key={s.id} type="button" onClick={() => addShape(s.id)} className="group block min-w-0 text-center">
                         <svg
                           viewBox="-20 -20 40 40"
                           aria-hidden
@@ -1059,7 +1058,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                         >
                           <ShapeArt el={{ shape: s.id, x: 0, y: 0, w: 24 / Math.max(1, s.aspect), h: (24 / Math.max(1, s.aspect)) * s.aspect, rotate: 0, line: 1.6 }} color="#3A3836" />
                         </svg>
-                        <TileName name={s.name} />
+                        <PickName>{s.name}</PickName>
                       </button>
                     ))}
                   </div>
@@ -1069,7 +1068,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                 {tool === "stickers" && (
                   <div role="group" aria-label="Stickers" className="grid grid-cols-4 items-start gap-3">
                     {STICKERS.map((s) => (
-                      <button key={s.id} type="button" aria-label={s.name} onClick={() => addSticker(s.id)} className="group block min-w-0 text-center">
+                      <button key={s.id} type="button" onClick={() => addSticker(s.id)} className="group block min-w-0 text-center">
                         <svg
                           viewBox="-20 -20 40 40"
                           aria-hidden
@@ -1077,7 +1076,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                         >
                           <StickerArt el={{ sticker: s.id, x: 0, y: 0, w: 28, h: 28 * (acrossPage(s.id) ?? 1), rotate: 0 }} color="#3A3836" />
                         </svg>
-                        <TileName name={s.name} />
+                        <PickName>{s.name}</PickName>
                       </button>
                     ))}
                   </div>
@@ -1090,7 +1089,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                       const w = 34;
                       const h = Math.min(30, w * Math.max(l.aspect, 0.5));
                       return (
-                        <button key={l.id} type="button" aria-label={l.name} onClick={() => addLabel(l.id)} className="group block min-w-0 text-center">
+                        <button key={l.id} type="button" onClick={() => addLabel(l.id)} className="group block min-w-0 text-center">
                           <svg
                             viewBox="-20 -20 40 40"
                             aria-hidden
@@ -1098,7 +1097,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                           >
                             <LabelArt el={{ id: l.id, kind: "label", label: l.id, text: "", x: 0, y: 0, w, h, rotate: 0 }} color="#3A3836" />
                           </svg>
-                          <TileName name={l.name} />
+                          <PickName>{l.name}</PickName>
                         </button>
                       );
                     })}

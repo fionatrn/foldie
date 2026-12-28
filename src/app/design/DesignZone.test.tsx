@@ -561,12 +561,12 @@ describe("design page: stickers", () => {
     expect(names).toEqual(expect.arrayContaining(["Star", "Heart", "Bow", "Flower"]));
   });
 
-  it("lets a name too long for its tile break at a syllable, still read out as one word", async () => {
+  it("names every sticker in words short enough for its tile", async () => {
     const user = userEvent.setup();
     renderOnLid();
     await openTool(user, "Stickers");
-    const [tile] = within(within(tools()).getByRole("group", { name: "Stickers" })).getAllByRole("button", { name: "Instructions" });
-    expect(tile).toHaveTextContent("Instruc\u00ADtions");
+    const names = within(within(tools()).getByRole("group", { name: "Stickers" })).getAllByRole("button").map((b) => b.textContent!);
+    expect(names.filter((n) => n.split(" ").some((word) => word.length > 8))).toEqual([]);
   });
 
   it("puts a sticker in the middle of the page, picked, with the net flat and the page close up", async () => {
