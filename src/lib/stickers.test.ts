@@ -73,6 +73,15 @@ describe("the stickers", () => {
     for (const id of ["snowflake", "flourish", "curls", "heart-spray"]) expect([...solidParts(id), ...paperParts(id)], id).toEqual([]);
   });
 
+  it("close the lollipop's swirl: its line ends where it has been before", () => {
+    const { paths, piped } = STICKERS.find((s) => s.id === "lollipop") as { paths: readonly string[]; piped: readonly number[] };
+    const n = paths[piped[0]].match(/-?\d*\.?\d+/g)!.map(Number);
+    const pts = Array.from({ length: n.length / 2 }, (_, i) => [n[2 * i], n[2 * i + 1]]);
+    const [x, y] = pts[pts.length - 1];
+    const before = pts.slice(0, -10).map((p) => Math.hypot(p[0] - x, p[1] - y));
+    expect(Math.min(...before)).toBeLessThan(0.1);
+  });
+
   it("are each drawn within the 32 grid, their lines a little in from its edge so they are not cut off", () => {
     for (const s of STICKERS)
       for (const [i, d] of s.paths.entries()) {

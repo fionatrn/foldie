@@ -110,11 +110,12 @@ function hollyLeaf([x, y]: Pt, deg: number) {
 }
 const LEAVES = [hollyLeaf([15, 18.6], 205), hollyLeaf([17, 18.6], -62)];
 
-/** A lollipop's swirl, out from its middle. */
+/** A lollipop's swirl: out from its middle to its edge, then once round it, closing on its own line at the stick. */
 const SPIRAL = line(
-  Array.from({ length: 61 }, (_, i): Pt => {
-    const t = i / 60;
-    return [16 + 7.6 * t * Math.cos(t * 5 * Math.PI), 11 + 7.6 * t * Math.sin(t * 5 * Math.PI)];
+  Array.from({ length: 131 }, (_, i): Pt => {
+    const turns = i / 40;
+    const r = 9.8 * Math.min(turns / 2.25, 1);
+    return [16 + r * Math.cos(turns * 2 * Math.PI), 11 + r * Math.sin(turns * 2 * Math.PI)];
   }),
 );
 
