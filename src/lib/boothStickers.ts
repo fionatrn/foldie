@@ -112,7 +112,7 @@ export const BOOTH_STICKERS = [
   },
   {
     id: "notes",
-    name: "Instructions",
+    name: "Guide",
     paths: [
       "M7 3.5L25 3.5C25.8 3.5 26.5 4.2 26.5 5L26.5 27C26.5 27.8 25.8 28.5 25 28.5L7 28.5C6.2 28.5 5.5 27.8 5.5 27L5.5 5C5.5 4.2 6.2 3.5 7 3.5Z",
       "M9 8L20.5 8",
@@ -147,7 +147,7 @@ export const BOOTH_STICKERS = [
   },
   {
     id: "instructions",
-    name: "Instructions",
+    name: "Guide",
     paths: [
       card(0, 0, 32, 32, 2),
       // Its header and the step numbers' squares, in the ink.

@@ -55,6 +55,7 @@ import { defaultName } from "@/lib/designs";
 import { NAME_MAX } from "@/lib/templates";
 import { ColourRow } from "./ColourRow";
 import { FoldStage } from "./FoldStage";
+import { PickName } from "./PickName";
 import { StartOverDialog } from "./StartOverDialog";
 import { TextBar } from "./TextBar";
 import { useDoubleClick } from "./useDoubleClick";
@@ -955,7 +956,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                       <ColourRow label="Colours" swatches={swatches} value={inUse[part].hex} onPick={colourPart} onMix={saveColour} onEdit={editColour} />
                     </div>
                     <span aria-hidden className="block border-t-[length:var(--line)] border-dashed border-ink-soft/40" />
-                      <div role="group" aria-label="Patterns" className="grid grid-cols-4 items-start gap-3 max-sm:-mx-4 max-sm:flex max-sm:overflow-x-auto max-sm:px-4 max-sm:pb-1 max-sm:[scrollbar-width:none] max-sm:gap-2 max-sm:[&>button]:w-[52px] max-sm:[&>button]:shrink-0 max-sm:[&>button>span]:text-[14px] max-sm:[&>button>span]:leading-[18px] max-sm:[&_svg]:rounded-[9px] sm:max-lg:grid-cols-7">
+                      <div role="group" aria-label="Patterns" className="grid grid-cols-4 items-start gap-3 max-sm:-mx-4 max-sm:flex max-sm:overflow-x-auto max-sm:px-4 max-sm:pb-1 max-sm:[scrollbar-width:none] max-sm:gap-2 max-sm:[&>button]:w-[52px] max-sm:[&>button]:shrink-0 max-sm:[&_svg]:rounded-[9px] sm:max-lg:grid-cols-7">
                         {OFFERED_PATTERNS.map((p) => (
                           <button
                             key={p}
@@ -972,7 +973,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                             >
                               <FaceArt face={SAMPLE_FACE} design={p === current.pattern ? { ...BLANK_FACE, fill: current.fill, pattern: p, inks: current.inks } : { ...BLANK_FACE, ...freshPattern(p, BLANK_FACE.fill, picks) }} clipId={`pat-${p}`} />
                             </svg>
-                            <span className="mt-1.5 block">{PATTERN_LABEL[p]}</span>
+                            <PickName>{PATTERN_LABEL[p]}</PickName>
                           </button>
                         ))}
                       </div>
@@ -1047,7 +1048,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
 
                 {/* Shapes go on the page one click each, outlined in the ink that suits it; the bar over the stage fills them. */}
                 {tool === "shapes" && (
-                  <div role="group" aria-label="Shapes" className="grid grid-cols-4 gap-3">
+                  <div role="group" aria-label="Shapes" className="grid grid-cols-4 items-start gap-3">
                     {SHAPES.map((s) => (
                       <button key={s.id} type="button" onClick={() => addShape(s.id)} className="group block min-w-0 text-center">
                         <svg
@@ -1057,7 +1058,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                         >
                           <ShapeArt el={{ shape: s.id, x: 0, y: 0, w: 24 / Math.max(1, s.aspect), h: (24 / Math.max(1, s.aspect)) * s.aspect, rotate: 0, line: 1.6 }} color="#3A3836" />
                         </svg>
-                        <span className="mt-1.5 block">{s.name}</span>
+                        <PickName>{s.name}</PickName>
                       </button>
                     ))}
                   </div>
@@ -1065,7 +1066,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
 
                 {/* Stickers go on the page one click each, in the ink that suits it; the bar over the stage sets another. */}
                 {tool === "stickers" && (
-                  <div role="group" aria-label="Stickers" className="grid grid-cols-4 gap-3">
+                  <div role="group" aria-label="Stickers" className="grid grid-cols-4 items-start gap-3">
                     {STICKERS.map((s) => (
                       <button key={s.id} type="button" onClick={() => addSticker(s.id)} className="group block min-w-0 text-center">
                         <svg
@@ -1075,7 +1076,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                         >
                           <StickerArt el={{ sticker: s.id, x: 0, y: 0, w: 28, h: 28 * (acrossPage(s.id) ?? 1), rotate: 0 }} color="#3A3836" />
                         </svg>
-                        <span className="mt-1.5 block">{s.name}</span>
+                        <PickName>{s.name}</PickName>
                       </button>
                     ))}
                   </div>
@@ -1083,7 +1084,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
 
                 {/* Labels to write in: one click puts it on the page, a double-click there writes in it. */}
                 {tool === "labels" && (
-                  <div role="group" aria-label="Text stickers" className="grid grid-cols-3 gap-3">
+                  <div role="group" aria-label="Text stickers" className="grid grid-cols-3 items-start gap-3">
                     {LABELS.map((l) => {
                       const w = 34;
                       const h = Math.min(30, w * Math.max(l.aspect, 0.5));
@@ -1096,7 +1097,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                           >
                             <LabelArt el={{ id: l.id, kind: "label", label: l.id, text: "", x: 0, y: 0, w, h, rotate: 0 }} color="#3A3836" />
                           </svg>
-                          <span className="mt-1.5 block">{l.name}</span>
+                          <PickName>{l.name}</PickName>
                         </button>
                       );
                     })}
