@@ -1041,6 +1041,16 @@ describe("design page: fonts and the clipboard", () => {
     expect(within(textBar()).getByText("Ballet", { selector: "[aria-label=Font] *" })).toHaveStyle({ transform: "translateY(0.164em)" });
   });
 
+  it("lists the plain fonts first, then the hand-drawn ones, with new text still in Hand", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addText(user);
+    expect(drawnText("your text").getAttribute("style")).toContain("--font-swanky");
+    const fonts = await openList(user, "Font", "Fonts");
+    const names = within(fonts).getAllByRole("button").map((b) => b.textContent!.replace("Aa", ""));
+    expect(names).toEqual(["Serif", "Modern", "Round", "Mono", "Typed", "Hand", "Sunny", "Chewy", "Elegant", "Ballet"]);
+  });
+
   it("shows a text kept in Script, a font no longer there, in Chewy", async () => {
     const user = userEvent.setup();
     renderOnLid(kept({ lid: { fill: "#FFFFFF", pattern: "none", elements: [{ id: "t", kind: "text", text: "sweet", x: 0, y: 0, size: 8, rotate: 0, font: "script" }] } }));
