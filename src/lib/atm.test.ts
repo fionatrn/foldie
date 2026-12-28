@@ -89,12 +89,12 @@ describe("ATM", () => {
     pieces.forEach(([a, p], i) => pieces.slice(i + 1).forEach(([b, q]) => expect(overlap(p, q), `${a} ${b}`).toBe(false)));
   });
 
-  it("pays out two notes from its slot, bending down on to the table; the other strips show on the flat net only", () => {
-    expect(netPieces(atm).map((p) => p.name)).toEqual(["ATM", "Notes 1", "Notes 2", "Notes 3", "Notes 4"]);
+  it("pays out two notes from its slot, bending down on to the table; its one strip has four", () => {
+    expect(netPieces(atm).map((p) => p.name)).toEqual(["ATM", "Notes"]);
     const shown = inView(atm, 1);
     const out = shown.faces.filter((f) => f.page);
-    expect(out.map((f) => f.page!.id)).toEqual(["notes-1", "notes-1"]);
-    expect(shown.faces.some((f) => /^notes-\d$/.test(f.id))).toBe(false);
+    expect(out.map((f) => f.page!.id)).toEqual(["notes", "notes"]);
+    expect(shown.faces.some((f) => f.id === "notes")).toBe(false);
     const slot = atm.lines!.find((l) => l.face === "front" && l.kind === "slit")!;
     const wide = Math.abs(slot.b[0] - slot.a[0]);
     const pts = out.flatMap((f) => world(shown, f.id));
@@ -102,23 +102,27 @@ describe("ATM", () => {
     expect(Math.min(...pts.map((p) => side(p)[1]))).toBeCloseTo(0, 0);
     expect(Math.max(...pts.map((p) => side(p)[0]))).toBeLessThan(0.1);
     // Notes tear off along perforations.
-    expect(atm.lines!.filter((l) => l.face === "notes-1" && l.kind === "perforation")).toHaveLength(3);
+    expect(atm.lines!.filter((l) => l.face === "notes" && l.kind === "perforation")).toHaveLength(3);
   });
 
-  it("prints at its own size on A4, on two sheets at most, and is taller than it is wide", () => {
+  it("prints at its own size on A4, on one sheet, and is taller than it is wide", () => {
     expect(fitsOn(atm, 1, DEFAULT_PAPER)).toBe(true);
-    expect(printSheets(atm, 1, DEFAULT_PAPER).length).toBeLessThanOrEqual(2);
+    expect(printSheets(atm, 1, DEFAULT_PAPER).length).toBe(1);
     const [w, , h] = foldedSize(inView(atm, 1));
     expect(h).toBeGreaterThan(w * 1.4);
   });
 
-  it("wears its look: ATM on the sign, the screen between buttons over card slot and keypad, its own play money", () => {
+  it("wears its look: ATM on the sign, the screen between buttons over card slot and keypad, coins and its own play money", () => {
     const design = exampleDesign("atm");
     const words = (face: string) => design[face].elements.flatMap((e) => (e.kind === "text" ? [e.text] : [])).join(" ");
     const stickers = (face: string) => design[face].elements.flatMap((e) => (e.kind === "sticker" ? [e.sticker] : []));
     expect(words("sign")).toBe("ATM");
     expect(words("panel")).toMatch(/take your\ncash/i);
     expect([...stickers("panel")].sort()).toEqual(["buttons", "buttons", "card-slot", "keypad"]);
-    ["5", "10", "20", "50"].forEach((value, i) => expect(words(`notes-${i + 1}`).split(" ")).toContain(value));
+    // Coins, not the dispenser's hearts: on the sign, a side and each note.
+    expect(stickers("sign")).toEqual(["coin", "coin"]);
+    expect(stickers("left")).toEqual(["coin", "coin", "coin"]);
+    expect(stickers("notes")).toEqual(["coin", "coin", "coin", "coin"]);
+    expect(Object.values(design).flatMap((f) => f.elements).some((e) => e.kind === "shape" && e.shape === "heart")).toBe(false);
   });
 });

@@ -132,8 +132,9 @@ export function machine({ slug, name, blurb, body: bodyName, size, slot, slips }
   const stripsX = 2 * (w + d) + STRIPS_CLEAR;
   const stripX = (i: number) => stripsX + i * (slips.w + STRIPS_GAP);
   const strips: Face[] = Array.from({ length: slips.strips }, (_, i) => ({
-    id: `${slips.id}-${i + 1}`,
-    name: `${slips.name} ${i + 1}`,
+    // Numbered where there are several.
+    id: slips.strips > 1 ? `${slips.id}-${i + 1}` : slips.id,
+    name: slips.strips > 1 ? `${slips.name} ${i + 1}` : slips.name,
     points: stripOutline(slips, stripX(i), 0),
     // Read along the strip, as a row of slips.
     upright: 90,

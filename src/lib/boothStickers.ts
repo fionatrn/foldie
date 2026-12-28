@@ -47,6 +47,25 @@ function stripe(cx: number, cy: number, r: number, a: number, b: number) {
   return poly(keep(keep(ring, (p) => p[0] + p[1] - a), (p) => b - p[0] - p[1]));
 }
 
+/** A dollar sign about (cx, cy) as an outline: its S a band along two arcs, a stub of its bar above and below. */
+function dollar(cx: number, cy: number) {
+  const [rx, ry, half] = [4, 3, 1.15];
+  const STEPS = 10;
+  /** Along the S, from its upper end: over the top and round the left to the middle, then round the right to its lower end. */
+  const arc = (y: number, from: number, to: number) =>
+    Array.from({ length: STEPS + 1 }, (_, i): { at: Pt; out: Pt } => {
+      const a = ((from + ((to - from) * i) / STEPS) * Math.PI) / 180;
+      const [c, s] = [Math.cos(a), Math.sin(a)];
+      const l = Math.hypot(c / rx, s / ry);
+      const side = to > from ? half : -half;
+      return { at: [cx + rx * c, y + ry * s], out: [(c / rx / l) * side, (s / ry / l) * side] };
+    });
+  const line = [...arc(cy - ry, -25, -270), ...arc(cy + ry, -90, 155).slice(1)];
+  const edge = (k: number) => line.map(({ at, out }): Pt => [at[0] + k * out[0], at[1] + k * out[1]]);
+  const end = 2 * ry + half;
+  return poly([...edge(1), ...edge(-1).reverse()]) + box(cx - 0.9, cy - end - 2, cx + 0.9, cy - end) + box(cx - 0.9, cy + end, cx + 0.9, cy + end + 2);
+}
+
 const KEYS = [0, 1, 2, 3].flatMap((r) => [0, 1, 2].map((c) => card(5 + c * 8, 5 + r * 6, 11 + c * 8, 9.6 + r * 6, 0.8))).join("");
 
 export const BOOTH_STICKERS = [
@@ -154,6 +173,13 @@ export const BOOTH_STICKERS = [
     name: "Buttons",
     paths: [[0, 1, 2, 3].map((k) => card(0, k * 9, 32, k * 9 + 5, 2, 8)).join("")],
     solid: [0],
+  },
+  {
+    id: "coin",
+    name: "Coin",
+    paths: [oval(16, 16, 16, 16), oval(16, 16, 13.6, 13.6) + oval(16, 16, 12.6, 12.6) + dollar(16, 16)],
+    solid: [0],
+    paper: [1],
   },
   {
     id: "card-slot",

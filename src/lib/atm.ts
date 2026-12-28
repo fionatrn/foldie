@@ -1,5 +1,5 @@
 // The ATM: the ticket dispenser's bigger brother, its front bending once more over the panel into an upright sign. Its screen,
-// buttons, card slot and keypad are printed on the panel, and it pays out strips of its own play money.
+// buttons, card slot and keypad are printed on the panel, and it pays out a strip of its own play money.
 
 import type { Design, FaceElement } from "./design";
 import { drawing, machine, page, panelLength } from "./machine";
@@ -7,12 +7,12 @@ import { drawing, machine, page, panelLength } from "./machine";
 // 6.6 cm wide, 4.6 deep, 10 tall: the front goes straight up 3.4 cm, the panel leans back, the sign stands up again on it.
 const SIZE = { w: 66, d: 46, low: 34, run: 20, rise: 47, sign: 19 };
 const SLOT = { y: -10, w: 38 };
-const NOTES = { id: "notes", name: "Notes", w: 24, h: 44, perStrip: 4, strips: 4, out: 2, tilt: 80 };
+const NOTES = { id: "notes", name: "Notes", w: 24, h: 44, perStrip: 4, strips: 1, out: 2, tilt: 80 };
 
 export const ATM = machine({
   slug: "atm",
   name: "ATM",
-  blurb: "A little cash machine, with strips of tear-off play money.",
+  blurb: "A little cash machine, with a strip of tear-off play money.",
   body: "ATM",
   size: SIZE,
   slot: SLOT,
@@ -20,7 +20,7 @@ export const ATM = machine({
 });
 
 // ---------------------------------------------------------------------------
-// Its example design: the tea box's sage and deep green, the ticket dispenser's red and slate, notes in four soft colours.
+// Its example design: the tea box's sage and deep green, the ticket dispenser's red and slate, green notes, golden coins.
 
 const SAGE = "#BFD1B5";
 const SHADE = "#A3BA98";
@@ -30,25 +30,19 @@ const RED = "#D9455F";
 const BUTTER = "#EFD58A";
 const SLATE = "#41505E";
 const KEYS = "#B9C4D0";
-/** Each strip's worth, its paper, the lighter field on it and its ink. */
-const NOTE_LOOKS = [
-  { worth: "5", fill: "#DCE7D5", field: "#F1F6EE", ink: MOSS },
-  { worth: "10", fill: "#F4B6C4", field: "#FBE3E9", ink: "#7A2E4C" },
-  { worth: "20", fill: BUTTER, field: "#FAF1D6", ink: "#7A5A1E" },
-  { worth: "50", fill: "#CFD9E4", field: "#EEF2F6", ink: SLATE },
-];
+const GOLD = "#D9A93B";
+/** A note's paper, and the lighter field on it. */
+const NOTE = { fill: "#DCE7D5", field: "#F1F6EE" };
 
-/** One strip of notes: across it, each with its worth at both ends and a heart in a ring between them. */
-function strip({ text, shape }: ReturnType<typeof drawing>, s: number): FaceElement[] {
-  const { worth, field, ink } = NOTE_LOOKS[s];
+/** The strip of notes: across it, each with its worth at both ends and a coin between them. */
+function strip({ sticker, text, shape }: ReturnType<typeof drawing>): FaceElement[] {
   return Array.from({ length: NOTES.perStrip }, (_, i) => {
     const cx = (i + 0.5 - NOTES.perStrip / 2) * NOTES.h;
     return [
-      shape("square", cx, 0, NOTES.h - 6, NOTES.w - 6, field, { radius: 1.5, outline: ink, line: 0.5 }),
-      shape("circle", cx, 0, 12, 12, WHITE, { outline: ink, line: 0.5 }),
-      shape("heart", cx, 0.3, 6, 5.5, ink),
-      text(worth, cx - 12.5, 0.2, 6, ink, "round", true),
-      text(worth, cx + 12.5, 0.2, 6, ink, "round", true),
+      shape("square", cx, 0, NOTES.h - 6, NOTES.w - 6, NOTE.field, { radius: 1.5, outline: MOSS, line: 0.5 }),
+      sticker("coin", cx, 0, 12, 12, MOSS),
+      text("5", cx - 12.5, 0.2, 6, MOSS, "round", true),
+      text("5", cx + 12.5, 0.2, 6, MOSS, "round", true),
     ];
   }).flat();
 }
@@ -60,7 +54,7 @@ export function atmDesign(): Design {
   /** Along the middle of the band under the screen. */
   const row = foot - 10;
   return {
-    sign: page(MOSS, [text("ATM", 0, 0.6, 11, WHITE, "round", true), shape("heart", -24, 0, 6, 5.5, WHITE), shape("heart", 24, 0, 6, 5.5, WHITE)]),
+    sign: page(MOSS, [text("ATM", 0, 0.6, 11, WHITE, "round", true), sticker("coin", -24, 0, 8, 8, GOLD), sticker("coin", 24, 0, 8, 8, GOLD)]),
     // The leaning panel: the screen between two rows of buttons; below, on a deeper band, a card slot, the keypad and its three
     // coloured keys, and where the receipt comes out.
     panel: page(SAGE, [
@@ -85,8 +79,8 @@ export function atmDesign(): Design {
     ]),
     top: page(SAGE),
     back: page(SAGE),
-    left: page(SAGE, [shape("heart", 2, 12, 9, 8.3, MOSS), shape("heart", -7, 2, 5, 4.6, WHITE), shape("heart", 9, 0, 6, 5.5, RED)]),
+    left: page(SAGE, [sticker("coin", 1, 13, 11, 11, GOLD), sticker("coin", -8, 2, 7, 7, MOSS), sticker("coin", 8, 0, 8, 8, GOLD)]),
     right: page(SAGE, [text("cash\n& love", 0, 8, 6, MOSS, "script")]),
-    ...Object.fromEntries(NOTE_LOOKS.map((look, s) => [`notes-${s + 1}`, page(look.fill, strip(draw, s))])),
+    notes: page(NOTE.fill, strip(draw)),
   };
 }
