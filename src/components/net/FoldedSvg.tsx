@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
-import { accentOn, BLANK_FACE, shapeLine, type Design, type FaceDesign, type FaceElement, type ShapeElement } from "@/lib/design";
+import { BLANK_FACE, patternColours, shapeLine, type Design, type FaceDesign, type FaceElement, type ShapeElement } from "@/lib/design";
 import { depthOrder } from "@/lib/depthOrder";
 import { pickAt } from "@/lib/elements";
 import { inView } from "@/lib/pieces";
@@ -16,7 +16,7 @@ import { withWallGaps } from "@/lib/walls";
 import { inside as within, LINE_STYLE } from "@/lib/lines";
 import { cm } from "@/lib/paper";
 import { windowOutline, windowPath } from "@/lib/windows";
-import { mergedPattern, movePoints } from "@/lib/patterns";
+import { mergedPattern, moveMark } from "@/lib/patterns";
 import { EYE_DISTANCE, perspective, type Mat3 } from "@/lib/perspective";
 import { shapeOf } from "@/lib/shapes";
 import { FaceArt, inkLinesOf, pageInk, PatternMark, type InkLine } from "./FaceArt";
@@ -158,7 +158,7 @@ export function FoldedSvg({
   const ownerOf = (id: string) => (isFlap(id) ? id.slice(0, id.indexOf("~")) : id);
   const designOf = (id: string) => {
     const own = design[ownerOf(id)] ?? BLANK_FACE;
-    return isFlap(id) ? { ...BLANK_FACE, fill: own.fill, pattern: own.pattern } : own;
+    return isFlap(id) ? { ...BLANK_FACE, fill: own.fill, pattern: own.pattern, inks: own.inks } : own;
   };
   const transforms = liftLayers(net, liftLocked(net, foldTransforms(net, progress), progress), progress);
   const cam = view ?? camera(yaw, pitch);
@@ -290,12 +290,12 @@ export function FoldedSvg({
   const patternOn = (face: NetTemplate["faces"][number], m: Mat, design: FaceDesign) => {
     const plane: Mat3 = [m[0], m[1], m[3], m[4], m[5], m[7], m[8], m[9], m[11]];
     const map = mul3(flipY, eyeAt.homography(plane));
-    const { cx, cy, rot, w, h } = artFrame(face);
+    const { cx, cy, rot } = artFrame(face);
     const { grow } = project(face, m, "", 0, 0, 0);
-    return mergedPattern(design.pattern, { w, h }).map((mark) => ({
+    return mergedPattern(design.pattern, face).map((mark) => ({
       mark,
       // Its marks are small or straight, so moving their points alone sets them right.
-      d: movePoints(mark.d, (p) => through(map, place(p, cx, cy, rot))),
+      d: moveMark(mark, (p) => through(map, place(p, cx, cy, rot))),
       width: mark.line && mark.line * grow,
     }));
   };
@@ -432,7 +432,7 @@ export function FoldedSvg({
                             </clipPath>
                             <g clipPath={`url(#${idPrefix}-${id}-${i})`}>
                               {patternOn(face, m, designOf(face.id)).map((p, j) => (
-                                <PatternMark key={j} mark={p.mark} d={p.d} color={accentOn(designOf(face.id).fill)} width={p.width} />
+                                <PatternMark key={j} mark={p.mark} d={p.d} colours={patternColours(designOf(face.id)).map((c) => c.css)} width={p.width} />
                               ))}
                             </g>
                           </svg>

@@ -1,11 +1,19 @@
 // The patterns a page can carry, as plain paths in mm about the page's middle: drawn as they are on the flat net and the
 // print, and set in perspective one by one on the folded shape, where no line may be part of a side's picture.
 
-import { AWNING_STRIPE, type PatternId } from "./design";
-import type { Vec2 } from "./net";
+import { AWNING_STRIPE, mixed, type PatternId } from "./design";
+import { artFrame, type Face, type Vec2 } from "./net";
+import { isTiled, tiledMarks, type Box } from "./patternTiles";
 
-/** One mark of a pattern: a path of M, L, C and Z, filled, or stroked `line` mm wide too (`filled: false`, only stroked). */
-export type Mark = { d: string; line?: number; filled?: false; opacity?: number };
+/**
+ * One mark of a pattern: a path of M, L, C and Z, filled, or stroked `line` mm wide too (`filled: false`, only stroked).
+ * `ink` is which of the page's colours it is drawn in (see `patternColours`; left out, the pattern's first), and `mix` how
+ * far it is from the page's colour to that one: a fade is laid in many plain marks, as a gradient can't be set in perspective.
+ */
+export type Mark = { d: string; line?: number; filled?: false; opacity?: number; ink?: number; mix?: number };
+
+/** The colour a mark is drawn in, out of the page's colours. */
+export const markColour = ({ ink = 1, mix }: Mark, colours: string[]) => (mix === undefined ? colours[ink] : mixed(colours[0], colours[ink], mix));
 
 /** A little sprig, 1 long, its stem's foot at the origin, pointing up: two leaves off a short stem, the leaves pattern's mark. */
 const LEAF = "M0,0.5 L0,-0.55 M0,0.18 C-0.18,0.1 -0.5,-0.05 -0.5,-0.3 C-0.26,-0.32 -0.06,-0.12 0,0.18Z M0,-0.12 C0.18,-0.2 0.5,-0.35 0.5,-0.6 C0.26,-0.62 0.06,-0.42 0,-0.12Z";
@@ -15,7 +23,7 @@ const HEART =
 const SPARKLE = "M0,-1 C0.12,-0.12 0.12,-0.12 1,0 C0.12,0.12 0.12,0.12 0,1 C-0.12,0.12 -0.12,0.12 -1,0 C-0.12,-0.12 -0.12,-0.12 0,-1Z";
 const DOT = "M0,-1 C0.5523,-1 1,-0.5523 1,0 C1,0.5523 0.5523,1 0,1 C-0.5523,1 -1,0.5523 -1,0 C-1,-0.5523 -0.5523,-1 0,-1Z";
 
-const num = (v: number) => String(Math.round(v * 1000) / 1000);
+export const num = (v: number) => String(Math.round(v * 1000) / 1000);
 
 /** A path of M, L, C and Z with each of its points, handles too, moved by `to`. */
 export const movePoints = (d: string, to: (p: Vec2) => Vec2) =>
@@ -30,7 +38,7 @@ function put(d: string, x: number, y: number, size: number, deg = 0) {
 const box = (x: number, y: number, w: number, h: number) => `M${num(x)} ${num(y)}L${num(x + w)} ${num(y)}L${num(x + w)} ${num(y + h)}L${num(x)} ${num(y + h)}Z`;
 
 /** A pattern's marks, covering a w × h box about the origin. */
-export function patternMarks(id: PatternId, w: number, h: number): Mark[] {
+function patternMarks(id: PatternId, w: number, h: number): Mark[] {
   const x0 = -w / 2;
   const y0 = -h / 2;
   const marks: Mark[] = [];
@@ -81,24 +89,68 @@ export function patternMarks(id: PatternId, w: number, h: number): Mark[] {
   return marks;
 }
 
+/** The box a page takes in its art's upright frame, about the frame's origin. */
+export function artBox(face: Face): Box {
+  const { cx, cy, rot } = artFrame(face);
+  const a = (-rot * Math.PI) / 180;
+  const at = face.points.map(([x, y]) => [(x - cx) * Math.cos(a) - (y - cy) * Math.sin(a), (x - cx) * Math.sin(a) + (y - cy) * Math.cos(a)]);
+  const [xs, ys] = [at.map((p) => p[0]), at.map((p) => p[1])];
+  const [x, y] = [Math.min(...xs), Math.min(...ys)];
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+
 /** How much bigger than its page a pattern is laid out: a triangle's middle is not the middle of its box. */
 const PAST = 1.5;
-export const pagePattern = (id: PatternId, { w, h }: { w: number; h: number }) => patternMarks(id, w * PAST, h * PAST);
+/** The marks of a page's pattern, about its art's middle. */
+export function pagePattern(id: PatternId, face: Face): Mark[] {
+  if (isTiled(id)) return kept(id, artBox(face), tiledMarks);
+  const { w, h } = artFrame(face);
+  return patternMarks(id, w * PAST, h * PAST);
+}
 
-const merged = new Map<string, Mark[]>();
-/** A page's pattern in as few paths as show the same, for drawing it afresh with every turn. Kept, as pages keep their size. */
-export function mergedPattern(id: PatternId, { w, h }: { w: number; h: number }): Mark[] {
-  const key = `${id} ${num(w)} ${num(h)}`;
-  const known = merged.get(key);
+const laid = new Map<string, Mark[]>();
+/** Marks once worked out, as pages keep their size. */
+function kept<T extends string>(id: T, box: Box, make: (id: T, box: Box) => Mark[], as = "") {
+  const key = [as, id, ...[box.x, box.y, box.w, box.h].map(num)].join(" ");
+  const known = laid.get(key);
   if (known) return known;
-  const marks: Mark[] = [];
-  for (const m of pagePattern(id, { w, h })) {
-    // The two ribbons lie on one another: each stays its own, so they show where they cross.
-    const same = id === "ribbon-cross" ? undefined : marks.find((k) => k.line === m.line && k.filled === m.filled && k.opacity === m.opacity);
-    if (same) same.d += m.d;
-    else marks.push({ ...m });
-  }
-  if (merged.size > 200) merged.clear();
-  merged.set(key, marks);
+  if (laid.size > 200) laid.clear();
+  const marks = make(id, box);
+  laid.set(key, marks);
   return marks;
+}
+
+/** A page's pattern in as few paths as show the same, for drawing it afresh with every turn. */
+export function mergedPattern(id: PatternId, face: Face): Mark[] {
+  return kept(id, artBox(face), () => {
+    const marks: Mark[] = [];
+    for (const m of pagePattern(id, face)) {
+      // The two ribbons lie on one another: each stays its own, so they show where they cross.
+      const same = id === "ribbon-cross" ? undefined : marks.find((k) => k.line === m.line && k.filled === m.filled && k.opacity === m.opacity && k.ink === m.ink && k.mix === m.mix);
+      if (same) same.d += m.d;
+      else marks.push({ ...m });
+    }
+    return marks;
+  }, "merged");
+}
+
+/** A path cut once into its letters and numbers. */
+type Cut = { letters: string[]; at: Float64Array };
+const cuts = new WeakMap<Mark, Cut>();
+/** A kept mark's path with each of its points moved by `to`, as `movePoints` does: quick, for the longest patterns move with every turn. */
+export function moveMark(mark: Mark, to: (p: Vec2) => Vec2) {
+  let cut = cuts.get(mark);
+  if (!cut) {
+    const at: number[] = [];
+    const letters = mark.d.replace(/(-?\d*\.?\d+(?:e-?\d+)?)[\s,]+(-?\d*\.?\d+(?:e-?\d+)?)/gi, (_, x, y) => (at.push(Number(x), Number(y)), "|")).split("|");
+    cut = { letters, at: Float64Array.from(at) };
+    cuts.set(mark, cut);
+  }
+  const { letters, at } = cut;
+  let d = letters[0];
+  for (let i = 0; i < at.length; i += 2) {
+    const [x, y] = to([at[i], at[i + 1]]);
+    d += Math.round(x * 1000) / 1000 + " " + Math.round(y * 1000) / 1000 + letters[i / 2 + 1];
+  }
+  return d;
 }

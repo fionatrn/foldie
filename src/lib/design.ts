@@ -36,11 +36,29 @@ export const DEFAULT_FONT: FontId = "hand";
 /** The font a text is set in; unknown or missing ids read as the default. */
 export const fontOf = (el: { font?: string }) => FONTS.find((f) => f.id === el.font) ?? FONTS[0];
 
-export const PATTERNS = ["none", "dots", "stars", "stripes", "checks", "ribbon", "ribbon-cross", "leaves", "hearts", "awning", "lattice"] as const;
+export const PATTERNS = ["none", "dots", "stars", "stripes", "checks", "ribbon", "ribbon-cross", "leaves", "hearts", "awning", "lattice", "fawn", "zebra", "tiger", "arcs", "leopard", "little-stars", "bands", "piped", "fade"] as const;
 /** How wide (mm) each of an awning's stripes is: a shop box's awning has one scallop to a stripe. */
 export const AWNING_STRIPE = 8;
 
 export type PatternId = (typeof PATTERNS)[number];
+
+/**
+ * The colours a pattern brings along: the page's, taken on as the pattern is picked, and its own, each with a name for its
+ * button. A colour left `null` follows the page's. A pattern not listed is drawn in one ink that suits any page.
+ */
+const PATTERN_COLOURS: Partial<Record<PatternId, { page: string; name?: string; inks: [name: string, hex: string | null][] }>> = {
+  fawn: { page: "#A8845A", inks: [["Spots", "#F6ECDD"], ["Back", null]] },
+  zebra: { page: "#F4B6C4", inks: [["Stripes", "#93374D"]] },
+  tiger: { page: "#E3A661", inks: [["Fur", "#FAF0DF"], ["Stripes", "#141110"]] },
+  arcs: { page: "#7C8A58", inks: [["Lines", "#DCE3BC"]] },
+  leopard: { page: "#E6C9A5", inks: [["Centres", "#B27F5B"], ["Spots", "#3B2021"]] },
+  "little-stars": { page: "#503A36", inks: [["Stars", "#EFD58A"]] },
+  bands: { page: "#FAF1D4", inks: [["Band 1", "#F4B6C4"], ["Band 2", "#A67C69"], ["Band 3", "#BDC48C"]] },
+  piped: { page: "#843444", inks: [["Stripes", "#93B4CF"], ["Edges", "#FBF4EE"]] },
+  fade: { page: "#FBF3F0", name: "Top", inks: [["Bottom", "#DC5583"]] },
+};
+/** The page colour a pattern comes with, if it has colours of its own. */
+export const pageColourOf = (pattern: PatternId) => PATTERN_COLOURS[pattern]?.page;
 
 /**
  * Something placed on a face. Positions live in the face's upright art frame
@@ -169,6 +187,8 @@ export const PHOTO_ID = "photo";
 export type FaceDesign = {
   fill: string;
   pattern: PatternId;
+  /** Colours picked for the pattern, in its own order (see `patternColours`); `null` or left out, the one it comes with. */
+  inks?: (string | null)[];
   image?: string;
   /** Where the photo sits; left out, it covers the face. */
   photo?: PhotoPlace;
@@ -260,6 +280,7 @@ export function normalizeDesign(raw: unknown, faces: Face[]): Design {
     out[id] = {
       fill: typeof v.fill === "string" ? renamedFill(v.fill) : BLANK_FACE.fill,
       pattern: PATTERNS.includes(v.pattern as PatternId) ? (v.pattern as PatternId) : "none",
+      ...(Array.isArray(v.inks) ? { inks: v.inks.map((c) => (typeof c === "string" && isHex(c) ? c : null)) } : {}),
       ...(typeof v.image === "string" ? { image: v.image } : {}),
       ...(isPlace(v.photo) ? { photo: v.photo } : {}),
       elements,
@@ -332,6 +353,31 @@ export function inkOn(hex: string) {
 }
 export function accentOn(hex: string) {
   return swatchFor(hex).dark ? "rgba(255,255,255,0.75)" : "#6A83A3";
+}
+
+const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const hexOf = (rgb: number[]) => `#${rgb.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`.toUpperCase();
+/** The colour `by` of the way (0 to 1) from one `#rrggbb` to another; the other where either is not written so. */
+export function mixed(from: string, to: string, by: number) {
+  if (!isHex(from) || !isHex(to)) return to;
+  const b = channels(to);
+  return hexOf(channels(from).map((v, i) => v + (b[i] - v) * by));
+}
+/** A page's colour in a much deeper tone of itself. */
+const deepOf = (hex: string) => (isHex(hex) ? hexOf(channels(hex).map((v) => v + 0.7 * (255 * (v / 255) ** 2.25 - v))) : hex);
+
+/** A colour in use on a page: `css` as it is drawn, `hex` as it looks. */
+export type PatternColour = { name: string; hex: string; css: string };
+/** The colours in use in a page's background: the page's own first, then its pattern's. */
+export function patternColours({ fill, pattern, inks }: Pick<FaceDesign, "fill" | "pattern" | "inks">): PatternColour[] {
+  const own = PATTERN_COLOURS[pattern];
+  const base = { name: own?.name ?? "Page", hex: fill, css: fill };
+  if (pattern === "none") return [base];
+  if (!own) {
+    const veil = swatchFor(fill).dark;
+    return [base, inks?.[0] ? { name: "Pattern", hex: inks[0], css: inks[0] } : { name: "Pattern", hex: veil ? mixed(fill, "#FFFFFF", 0.75) : accentOn(fill), css: accentOn(fill) }];
+  }
+  return [base, ...own.inks.map(([name, hex], i) => { const c = inks?.[i] ?? hex ?? deepOf(fill); return { name, hex: c, css: c }; })];
 }
 
 // ---------------------------------------------------------------------------

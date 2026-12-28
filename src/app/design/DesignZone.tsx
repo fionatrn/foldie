@@ -21,6 +21,8 @@ import {
   loadColours,
   MAX_COLOURS,
   PALETTE,
+  pageColourOf,
+  patternColours,
   PATTERNS,
   PHOTO_COVER,
   PHOTO_ID,
@@ -70,6 +72,15 @@ const PATTERN_LABEL: Record<PatternId, string> = {
   hearts: "Hearts",
   awning: "Awning",
   lattice: "Lattice",
+  fawn: "Fawn",
+  zebra: "Zebra",
+  tiger: "Tiger",
+  arcs: "Arcs",
+  leopard: "Leopard",
+  "little-stars": "Little stars",
+  bands: "Bands",
+  piped: "Piped",
+  fade: "Fade",
 };
 const SAMPLE_FACE: Face = { id: "sample", name: "", points: [[0, 0], [40, 0], [40, 40], [0, 40]] };
 /** What the stage keeps free at its edges (px) with no card over it; the top keeps space for the text bar. */
@@ -321,6 +332,8 @@ export function DesignZone({ at }: { at: DesignAt }) {
       return next;
     });
   }, []);
+  /** Which of the background's colours the swatches change: 0 the page's own, then its pattern's. */
+  const [partPicked, setPart] = useState(0);
   /** The look new text starts in: the font, ink, weight and alignment picked last. */
   const [look, setLook] = useState<TextLook>({});
   /** The text, sticker or photo last copied or cut here. */
@@ -507,8 +520,21 @@ export function DesignZone({ at }: { at: DesignAt }) {
     if (!selected) return;
     setDesign({ ...design, [selected]: { ...current, ...patch } }, group);
   };
+  const inUse = patternColours(current);
+  const part = partPicked < inUse.length ? partPicked : 0;
+  const colourPart = (hex: string) => {
+    if (part === 0) return update({ fill: hex });
+    update({ inks: inUse.slice(1).map((_, i) => (i === part - 1 ? hex : (current.inks?.[i] ?? null))) });
+  };
+  /** A pattern with colours of its own brings its page colour too. */
+  const pickPattern = (pattern: PatternId) => {
+    if (pattern === current.pattern) return;
+    setPart(0);
+    update({ pattern, fill: pageColourOf(pattern) ?? current.fill, inks: undefined });
+  };
   const pickPage = (id: string | null) => {
     setSelected(id);
+    setPart(0);
     setActive(null);
     // Closing the "Select a page" bar holds until the next time no page is picked.
     setNoticeClosed(false);
@@ -646,7 +672,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
   };
   const applyToAll = () => {
     const next = { ...design };
-    for (const f of net.faces) next[f.id] = { ...(next[f.id] ?? BLANK_FACE), fill: current.fill, pattern: current.pattern };
+    for (const f of net.faces) next[f.id] = { ...(next[f.id] ?? BLANK_FACE), fill: current.fill, pattern: current.pattern, inks: current.inks };
     setDesign(next);
     flash("Background copied to every page");
   };
@@ -899,18 +925,39 @@ export function DesignZone({ at }: { at: DesignAt }) {
                 <h1 className={`${title} ${resting} max-sm:text-[22px]! max-sm:leading-[28px]! sm:max-lg:text-[28px] sm:max-lg:leading-[34px]`}>{TOOLS.find((t) => t.id === tool)!.name}</h1>
 
                 <fieldset disabled={!face} className={`mt-4 min-w-0 max-sm:mt-2 ${resting}`}>
-                {/* The page's ground: a colour, and a pattern drawn over it in a darker tone of that colour. */}
+                {/* The page's ground: its colour, and a pattern over it. A patterned page has a button for each colour in it: the one
+                    pressed is the one the swatches change. */}
                 {tool === "background" && (
-                  <div className="space-y-5">
-                    <ColourRow label="Colours" swatches={swatches} value={current.fill} onPick={(fill) => update({ fill })} onMix={saveColour} onEdit={editColour} />
+                  <div className="space-y-5 max-sm:space-y-2.5">
+                    <div className="space-y-4 max-sm:space-y-2">
+                      {inUse.length > 1 && (
+                        <div role="group" aria-label="Colours in use" className="flex flex-wrap gap-x-1 gap-y-1.5 max-sm:-mx-4 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-4 max-sm:[scrollbar-width:none]">
+                          {inUse.map((c, i) => (
+                            <button
+                              key={c.name}
+                              type="button"
+                              aria-pressed={i === part}
+                              onClick={() => setPart(i)}
+                              className={`flex shrink-0 items-center gap-2 rounded-full border-[length:var(--line)] py-1 pl-1.5 pr-3 transition-colors max-sm:py-0 max-sm:leading-[26px] ${
+                                i === part ? "border-dusk text-dusk" : "border-transparent hover:text-dusk"
+                              }`}
+                            >
+                              <span aria-hidden className="size-5 rounded-full border-[length:var(--line)] border-ink-soft/30" style={{ background: c.hex }} />
+                              {c.name}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      <ColourRow label="Colours" swatches={swatches} value={inUse[part].hex} onPick={colourPart} onMix={saveColour} onEdit={editColour} />
+                    </div>
                     <span aria-hidden className="block border-t-[length:var(--line)] border-dashed border-ink-soft/40" />
-                      <div role="group" aria-label="Patterns" className="grid grid-cols-4 gap-3 max-sm:-mx-4 max-sm:flex max-sm:overflow-x-auto max-sm:px-4 max-sm:pb-1 max-sm:[scrollbar-width:none] max-sm:gap-2 max-sm:[&>button]:w-[52px] max-sm:[&>button]:shrink-0 max-sm:[&>button>span]:text-[14px] max-sm:[&>button>span]:leading-[18px] max-sm:[&_svg]:rounded-[9px] sm:max-lg:grid-cols-7">
+                      <div role="group" aria-label="Patterns" className="grid grid-cols-4 items-start gap-3 max-sm:-mx-4 max-sm:flex max-sm:overflow-x-auto max-sm:px-4 max-sm:pb-1 max-sm:[scrollbar-width:none] max-sm:gap-2 max-sm:[&>button]:w-[52px] max-sm:[&>button]:shrink-0 max-sm:[&>button>span]:text-[14px] max-sm:[&>button>span]:leading-[18px] max-sm:[&_svg]:rounded-[9px] sm:max-lg:grid-cols-7">
                         {PATTERNS.map((p) => (
                           <button
                             key={p}
                             type="button"
                             aria-pressed={current.pattern === p}
-                            onClick={() => update({ pattern: p })}
+                            onClick={() => pickPattern(p)}
                             className="group block min-w-0 text-center"
                           >
                             <svg
@@ -919,7 +966,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                                 current.pattern === p ? "border-dusk" : "border-transparent"
                               }`}
                             >
-                              <FaceArt face={SAMPLE_FACE} design={{ fill: current.fill, pattern: p, elements: [] }} clipId={`pat-${p}`} />
+                              <FaceArt face={SAMPLE_FACE} design={p === current.pattern ? { ...BLANK_FACE, fill: current.fill, pattern: p, inks: current.inks } : { ...BLANK_FACE, fill: pageColourOf(p) ?? current.fill, pattern: p }} clipId={`pat-${p}`} />
                             </svg>
                             <span className="mt-1.5 block">{PATTERN_LABEL[p]}</span>
                           </button>
