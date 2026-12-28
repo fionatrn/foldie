@@ -1,13 +1,13 @@
 // A design as a file of its own: taken out of this browser to keep, move or hand over, and opened back in.
 
-import { normalizeDesign } from "./design";
-import { designKey, getDesignInfo, loadPrint, newDesignId, storeDesign, storePrint, type PrintSettings } from "./designs";
+import { normalizeDesign, normalizePicks, type PatternPicks } from "./design";
+import { designKey, getDesignInfo, loadPicks, loadPrint, newDesignId, storeDesign, storePicks, storePrint, type PrintSettings } from "./designs";
 import { getSaved, loadSaved, newSavedId, readSavedTemplate, SAVED_EVENT, SAVED_KEY, savedId, savedSlug, storeSaved, type SavedTemplate } from "./finish";
 import { EXAMPLE_DESIGNS } from "./templates";
 import { loadNet } from "./useDesign";
 
 /** What a design file holds. `template` is the slug it is drawn on; `own`, that template where it is the user's own. */
-type DesignFileData = { foldie: "design"; version: 1; name?: string; template: string; pages: unknown; print?: PrintSettings; own?: SavedTemplate };
+type DesignFileData = { foldie: "design"; version: 1; name?: string; template: string; pages: unknown; print?: PrintSettings; patternColours?: PatternPicks; own?: SavedTemplate };
 
 /** Why a file could not be opened: not a design file, or one on a template this site doesn't know, or no room left. */
 export type OpenFailure = "broken" | "template" | "full";
@@ -18,12 +18,14 @@ export function designFile(id: string): { name: string; text: string } | null {
   const raw = info && localStorage.getItem(designKey(id));
   if (!info || !raw) return null;
   const own = savedId(info.template);
+  const picks = loadPicks(id);
   const data: DesignFileData = {
     foldie: "design",
     version: 1,
     name: info.name,
     template: info.template,
     pages: JSON.parse(raw),
+    ...(Object.keys(picks).length && { patternColours: picks }),
     ...(loadPrint(id) && { print: loadPrint(id)! }),
     ...(own && getSaved(own) && { own: getSaved(own)! }),
   };
@@ -104,6 +106,7 @@ export function openDesignFile(text: string): { ok: true; id: string } | { ok: f
     undo();
     return { ok: false, why: "full" };
   }
+  storePicks(id, normalizePicks(data.patternColours));
   const print = data.print;
   if (print && typeof print.paper === "string" && typeof print.scale === "number" && print.scale > 0) storePrint(id, print);
   return { ok: true, id };

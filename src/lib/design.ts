@@ -77,10 +77,28 @@ const LATER_COLOURS: Partial<Record<PatternId, { fill: string; inks: string[] }>
 };
 /** How strong the ink of some of them was on those pages; they are drawn in full now. */
 const FAINT: Partial<Record<PatternId, number>> = { checks: 0.35, awning: 0.9, stripes: 0.8 };
-/** What picking a pattern puts on a page: the pattern in the colours it comes with, on the page's own colour if it brings none. */
-export function freshPattern(pattern: PatternId, fill: string): Pick<FaceDesign, "fill" | "pattern" | "inks"> {
-  return { pattern, fill: PATTERN_COLOURS[pattern]?.page ?? fill, inks: undefined, ...LATER_COLOURS[pattern] };
+/** The colours last picked for each pattern in a design: its page's, and its own as in `FaceDesign.inks`. */
+export type PatternPicks = Partial<Record<PatternId, Pick<FaceDesign, "fill" | "inks">>>;
+/**
+ * What picking a pattern puts on a page: the pattern in the colours last picked for it, or else the ones it comes with,
+ * on the page's own colour if it brings none.
+ */
+export function freshPattern(pattern: PatternId, fill: string, picks: PatternPicks = {}): Pick<FaceDesign, "fill" | "pattern" | "inks"> {
+  const own = picks[pattern] ?? LATER_COLOURS[pattern] ?? { fill: PATTERN_COLOURS[pattern]?.page ?? fill };
+  return { pattern, fill: own.fill, inks: own.inks };
 }
+/** Stored picks, anything broken left out. */
+export function normalizePicks(raw: unknown): PatternPicks {
+  const out: PatternPicks = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const id of PATTERNS) {
+    const v = (raw as Record<string, Partial<FaceDesign> | null | undefined>)[id];
+    if (id !== "none" && v && typeof v.fill === "string" && isHex(v.fill)) out[id] = { fill: v.fill, ...readInks(v.inks) };
+  }
+  return out;
+}
+/** Stored inks, with `null` for any that is no colour; nothing where there are none. */
+const readInks = (raw: unknown) => (Array.isArray(raw) ? { inks: raw.map((c) => (typeof c === "string" && isHex(c) ? c : null)) } : {});
 
 /**
  * Something placed on a face. Positions live in the face's upright art frame
@@ -302,7 +320,7 @@ export function normalizeDesign(raw: unknown, faces: Face[]): Design {
     out[id] = {
       fill: typeof v.fill === "string" ? renamedFill(v.fill) : BLANK_FACE.fill,
       pattern: PATTERNS.includes(v.pattern as PatternId) ? (v.pattern as PatternId) : "none",
-      ...(Array.isArray(v.inks) ? { inks: v.inks.map((c) => (typeof c === "string" && isHex(c) ? c : null)) } : {}),
+      ...readInks(v.inks),
       ...(typeof v.image === "string" ? { image: v.image } : {}),
       ...(isPlace(v.photo) ? { photo: v.photo } : {}),
       elements,
