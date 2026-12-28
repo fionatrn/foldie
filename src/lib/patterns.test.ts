@@ -81,6 +81,11 @@ describe("the colours in use on a page", () => {
     expect(patternColours({ ...BLANK_FACE, pattern: "hearts" })[1].css).toBe("#6A83A3");
     // The checks were a faint 35 % of the ink, and are now drawn in full.
     expect(patternColours({ ...BLANK_FACE, pattern: "checks" })[1].css).toBe("#CBD4DF");
+    // So were the awning at 90 % and the stripes at 80 %, all in one colour.
+    expect(patternColours({ ...BLANK_FACE, pattern: "awning" })[1].css).toBe("#798FAC");
+    const stripes = patternColours({ ...BLANK_FACE, pattern: "stripes" }).map((c) => c.css);
+    expect(stripes).toEqual(["#FFFFFF", "#889CB5"]);
+    expect(new Set(pagePattern("stripes", page(40, 40)).map((m) => markColour(m, stripes)))).toEqual(new Set(["#889CB5"]));
     expect(pagePattern("checks", page(40, 40)).every((m) => m.opacity === undefined)).toBe(true);
   });
 

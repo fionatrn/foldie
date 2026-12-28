@@ -12,8 +12,8 @@ import { isTiled, tiledMarks, type Box } from "./patternTiles";
  */
 export type Mark = { d: string; line?: number; filled?: false; opacity?: number; ink?: number; mix?: number };
 
-/** The colour a mark is drawn in, out of the page's colours. */
-export const markColour = ({ ink = 1, mix }: Mark, colours: string[]) => (mix === undefined ? colours[ink] : mixed(colours[0], colours[ink], mix));
+/** The colour a mark is drawn in, out of the page's colours: the pattern's first where the page has none for it. */
+export const markColour = ({ ink = 1, mix }: Mark, colours: string[]) => (mix === undefined ? (colours[ink] ?? colours[1]) : mixed(colours[0], colours[ink], mix));
 
 /** A little sprig, 1 long, its stem's foot at the origin, pointing up: two leaves off a short stem, the leaves pattern's mark. */
 const LEAF = "M0,0.5 L0,-0.55 M0,0.18 C-0.18,0.1 -0.5,-0.05 -0.5,-0.3 C-0.26,-0.32 -0.06,-0.12 0,0.18Z M0,-0.12 C0.18,-0.2 0.5,-0.35 0.5,-0.6 C0.26,-0.62 0.06,-0.42 0,-0.12Z";
@@ -62,7 +62,7 @@ function patternMarks(id: PatternId, w: number, h: number): Mark[] {
     for (let i = -span; i < span; i += 6) {
       const at = (y: number) => i + (y + span) / 2;
       if (Math.max(at(y0), at(-y0)) < x0 || Math.min(at(y0), at(-y0)) > -x0) continue;
-      marks.push({ d: `M${num(at(y0))} ${num(y0)}L${num(at(-y0))} ${num(-y0)}`, line: 1.3, filled: false, opacity: 0.8 });
+      marks.push({ d: `M${num(at(y0))} ${num(y0)}L${num(at(-y0))} ${num(-y0)}`, line: 1.3, filled: false, ink: Math.round((i + span) / 6) % 2 ? 2 : 1 });
     }
   } else if (id === "checks") {
     const g = 8;
@@ -70,7 +70,7 @@ function patternMarks(id: PatternId, w: number, h: number): Mark[] {
   } else if (id === "awning") {
     // Wide stripes straight down the page, as on a shop's awning, one right in its middle.
     const g = AWNING_STRIPE;
-    for (let x = -g / 2 - g * 2 * Math.ceil(w / 2 / (g * 2)); x < w / 2; x += g * 2) marks.push({ d: box(x, y0, g, h), opacity: 0.9 });
+    for (let x = -g / 2 - g * 2 * Math.ceil(w / 2 / (g * 2)); x < w / 2; x += g * 2) marks.push({ d: box(x, y0, g, h) });
   } else if (id === "lattice") {
     // Lines of icing crossing in tall diamonds: one path, so a crossing is no stronger than the lines.
     const [gx, gy] = [7, 10];

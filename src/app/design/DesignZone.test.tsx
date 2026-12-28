@@ -1375,6 +1375,18 @@ describe("design page: tool rows", () => {
       expect([...lid().querySelectorAll("[data-pattern]")].some((p) => p.hasAttribute("opacity"))).toBe(false);
     });
 
+    it("has the awning, the sparkles and the stripes in colours of their own", async () => {
+      const user = userEvent.setup();
+      renderOnLid();
+      flatten();
+      const look = async (name: string) => (await pick(user, name), [ground(), ...[...lid().querySelectorAll("[data-pattern]")].flatMap((p) => [p.getAttribute("fill"), p.getAttribute("stroke")])].filter((c, i, all) => c && c !== "none" && all.indexOf(c) === i));
+      expect(await look("Awning")).toEqual(["#503A36", "#7C8A58"]);
+      expect(await look("Sparkles")).toEqual(["#EFD58A", "#FFFFFF"]);
+      expect(new Set(await look("Stripes"))).toEqual(new Set(["#843444", "#93B4CF", "#FBF4EE"]));
+      expect(within(parts()).getAllByRole("button")).toHaveLength(3);
+      expect(lid().querySelector("[data-pattern][opacity]")).toBeNull();
+    });
+
     it("goes to every page with its colours", async () => {
       const user = userEvent.setup();
       renderOnLid();
