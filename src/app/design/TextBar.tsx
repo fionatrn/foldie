@@ -309,7 +309,7 @@ export function TextBar({
           </svg>
         </button>
         {open === "font" && (
-          <div role="group" aria-label="Fonts" className={`${popover} grid w-max grid-cols-3 gap-3`}>
+          <div role="group" aria-label="Fonts" className={`${popover} grid w-max grid-cols-3 gap-3 sm:grid-cols-5`}>
             {FONTS.map((f) => (
               <button
                 key={f.id}
@@ -327,7 +327,7 @@ export function TextBar({
                 >
                   Aa
                 </span>
-                <span className="mt-1.5 block">{f.name}</span>
+                <span className="-mx-2 mt-1.5 block">{f.name}</span>
               </button>
             ))}
           </div>

@@ -1015,6 +1015,20 @@ describe("design page: fonts and the clipboard", () => {
     for (const t of drawn) expect(t.closest("text")!.getAttribute("style")).toContain("--font-typewriter");
   });
 
+  it.each([
+    ["Modern", "--font-montserrat"],
+    ["Mono", "--font-space-mono"],
+    ["Elegant", "--font-pinyon"],
+    ["Ballet", "--font-ballet"],
+  ])("sets a text in %s", async (name, family) => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addText(user);
+    await user.click(within(await openList(user, "Font", "Fonts")).getByRole("button", { name }));
+    expect(within(textBar()).getByRole("button", { name: "Font" })).toHaveTextContent(name);
+    expect(drawnText("your text").getAttribute("style")).toContain(family);
+  });
+
   it("copies the picked text and pastes it beside itself, with its font, and picks the copy", async () => {
     const user = userEvent.setup();
     renderOnLid();

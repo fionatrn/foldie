@@ -26,9 +26,13 @@ export const FONTS = [
   { id: "hand", name: "Hand", family: "var(--font-swanky), cursive", glyph: 0.5 },
   { id: "sunny", name: "Sunny", family: "var(--font-sunshiney), cursive", glyph: 0.5 },
   { id: "round", name: "Round", family: "var(--font-nunito), sans-serif", glyph: 0.55 },
+  { id: "modern", name: "Modern", family: "var(--font-montserrat), sans-serif", glyph: 0.58 },
   { id: "serif", name: "Serif", family: "var(--font-lora), serif", glyph: 0.52 },
   { id: "typewriter", name: "Typewriter", family: "var(--font-typewriter), monospace", glyph: 0.6 },
+  { id: "mono", name: "Mono", family: "var(--font-space-mono), monospace", glyph: 0.62 },
   { id: "script", name: "Script", family: "var(--font-pacifico), cursive", glyph: 0.62 },
+  { id: "elegant", name: "Elegant", family: "var(--font-pinyon), cursive", glyph: 0.45 },
+  { id: "ballet", name: "Ballet", family: "var(--font-ballet), cursive", glyph: 0.47 },
 ] as const;
 export type FontId = (typeof FONTS)[number]["id"];
 export const DEFAULT_FONT: FontId = "hand";

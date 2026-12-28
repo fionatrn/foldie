@@ -203,6 +203,18 @@ describe("textBox", () => {
   it("is wider in a wide font", () => {
     expect(textBox({ ...hello, font: "typewriter" }).w).toBeGreaterThan(textBox(hello).w);
   });
+
+  // The words' true widths at size 10, measured from the font files.
+  it.each([
+    ["modern", 78.8],
+    ["mono", 85.7],
+    ["elegant", 61.1],
+    ["ballet", 63.7],
+  ] as const)("fits the words set in %s, without much room left over", (font, width) => {
+    const box = textBox({ ...hello, text: "Happy Birthday", size: 10, font });
+    expect(box.w).toBeGreaterThanOrEqual(width);
+    expect(box.w).toBeLessThan(width * 1.1);
+  });
 });
 
 describe("elementAt", () => {
