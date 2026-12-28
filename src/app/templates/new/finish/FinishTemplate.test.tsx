@@ -672,6 +672,19 @@ describe("undo on the finish screen", () => {
     }
   });
 
+  it("moves the picked window half a mm with an arrow key, 5 mm with Shift", async () => {
+    const user = userEvent.setup();
+    render(<FinishTemplate />);
+    await user.click(page(2));
+    await user.click(screen.getByRole("button", { name: "Add window" }));
+    const x = () => Number(windows()[0].getAttribute("d")!.match(/-?[\d.]+/)![0]);
+    const start = x();
+    await user.keyboard("{ArrowRight}");
+    expect(x() - start).toBeCloseTo(0.5);
+    await user.keyboard("{Shift>}{ArrowLeft}{/Shift}");
+    expect(x() - start).toBeCloseTo(-4.5);
+  });
+
   it("undoes a held arrow key in one go", async () => {
     const user = userEvent.setup();
     render(<FinishTemplate />);

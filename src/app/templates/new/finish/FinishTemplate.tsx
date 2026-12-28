@@ -15,7 +15,7 @@ import { textOn, type Design } from "@/lib/design";
 import { finishFrom, innerCuts, keepCustomNet, loadCustomNet, savedSlug, slotsOf, type CutSides } from "@/lib/finish";
 import { ICON_LINE, LINE } from "@/lib/line";
 import { artFrame, bounds, centroid, classifyEdges, edgeParts, flapDepth, flapPolygons, netBounds, pageHeight, tabOf, tabPolygon, tabSides, type Face, type NetTemplate, type Tab, type Vec2 } from "@/lib/net";
-import { customToTemplate, newId, type CustomNet } from "@/lib/templates";
+import { customToTemplate, newId, withParts, type CustomNet } from "@/lib/templates";
 import { useHistory } from "@/lib/useHistory";
 import { newWindow, towards, windowPath, type Window } from "@/lib/windows";
 import { NUMBER } from "../NetStage";
@@ -26,6 +26,7 @@ import { shapedPages, type EdgeProfile, type EdgeShape } from "@/lib/edges";
 import { slotOutline, withLocks } from "@/lib/flaps";
 import { halfMoonLock } from "@/lib/moons";
 import { keepOn, LINE_STYLE, moveOn, newLine, type InnerLine } from "@/lib/lines";
+import { nudgeOf } from "@/lib/nudge";
 import { freeHand, MIDDLE_SNAP, snapAngle, snapEnd, snapMiddle } from "@/lib/snap";
 
 const INK = "#3A3836";
@@ -47,8 +48,7 @@ const KNOB_ICON = 27;
 const ON_FILL = "#F8F4EF";
 /** The smallest a window can be made, in mm each way. */
 const WINDOW_MIN = 4;
-/** How far (mm) a pasted window sits from the one it was copied from, and an arrow key moves one (with shift, five times as far). */
-const NUDGE = 1;
+/** How far (mm) a pasted window sits from the one it was copied from. */
 const PASTE_OFFSET = 5;
 /** The round buttons over the page picked. */
 const addButton =
@@ -101,7 +101,7 @@ function Finish({ net }: { net: CustomNet }) {
   const stage = useRef<SVGSVGElement>(null);
 
   const cuts = innerCuts(shapeOnly);
-  const template = withLocks<NetTemplate>({ ...shapeOnly, tabs, slots: slotsOf(cuts, sides), windows, lines, profiles });
+  const template = withLocks<NetTemplate>({ ...withParts(shapeOnly, net), tabs, slots: slotsOf(cuts, sides), windows, lines, profiles });
   const shaped = shapedPages(template);
   const edges = classifyEdges(template);
   const faces = new Map(template.faces.map((f) => [f.id, f]));
@@ -372,6 +372,7 @@ function Finish({ net }: { net: CustomNet }) {
     if ((e.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable='true']")) return;
     const mod = e.ctrlKey || e.metaKey;
     const k = e.key.toLowerCase();
+    const nudge = nudgeOf(e);
     if (mod && !e.altKey && (k === "z" || (k === "y" && !e.shiftKey))) {
       e.preventDefault();
       const to = k === "z" && !e.shiftKey ? undo() : redo();
@@ -389,19 +390,17 @@ function Finish({ net }: { net: CustomNet }) {
     } else if (!mod && pickedLine && (e.key === "Delete" || e.key === "Backspace")) {
       deleteLine(pickedLine.id);
       e.preventDefault();
-    } else if (!mod && pickedLine && e.key.startsWith("Arrow")) {
-      const step = e.shiftKey ? NUDGE * 5 : NUDGE;
+    } else if (!mod && pickedLine && nudge) {
       if (!e.repeat) runs.current++;
-      const [dx, dy] = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key] ?? [0, 0];
+      const [dx, dy] = nudge;
       changeLine(pickedLine.id, (l) => moveOn(l, dx, dy, faces.get(l.face)!), `nudge:${runs.current}`);
       e.preventDefault();
     } else if (!mod && pickedWin && (e.key === "Delete" || e.key === "Backspace")) {
       deleteWindow(pickedWin.id);
       e.preventDefault();
-    } else if (!mod && pickedWin && e.key.startsWith("Arrow")) {
-      const step = e.shiftKey ? NUDGE * 5 : NUDGE;
+    } else if (!mod && pickedWin && nudge) {
       if (!e.repeat) runs.current++;
-      const [dx, dy] = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key] ?? [0, 0];
+      const [dx, dy] = nudge;
       reshape(pickedWin.id, (w) => ({ ...w, x: w.x + dx, y: w.y + dy }), `nudge:${runs.current}`);
       e.preventDefault();
     } else if (e.key === "Escape" && (picked || pickedLineId || pickedEdge || page)) {

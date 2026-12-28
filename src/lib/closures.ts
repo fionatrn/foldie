@@ -1,8 +1,8 @@
 // Closing the ends of a custom net's boxes: a snap-lock, or a page with a tuck flap. What closed the end before gives way,
 // and the walls stay where they are.
 
-import { boxesOf, endWith, flapsOf, type Box, type BoxEnd, type Closure, type ClosureKind } from "./boxes";
-import { apply, classifyEdges, type NetTemplate, type Vec2, type Vec3 } from "./net";
+import { boxesOf, endWith, flapsOf, type BoxEnd, type Closure, type ClosureKind } from "./boxes";
+import { apply, classifyEdges, type NetTemplate, type Vec2 } from "./net";
 import { keepFolds, netPieces, posed } from "./pieces";
 import { SNAP_SMALLEST } from "./snapLock";
 import { customToTemplate, fillHole, newId, overlap, removePages, type CustomNet } from "./templates";
@@ -171,14 +171,14 @@ export function turnClosure(net: CustomNet, at: EndRef): CustomNet | string {
   return NO_ROOM;
 }
 
-/** Which way `end` of `box` faces as the net stands in the editor, up being -z: to the side for a box that lies. */
-export function facing(net: NetTemplate, box: Box, end: BoxEnd): "up" | "down" | "side" {
+/** Which way `end` faces as the net stands in the editor, up being -z: to the side for a box that lies. */
+export function facing(net: NetTemplate, end: BoxEnd): "up" | "down" | "side" {
   const m = posed(net);
-  const middle = (e: BoxEnd) => {
-    const ps = e.edges.flatMap((x) => [x.a, x.b].map((p) => apply(m.get(x.face)!, [p[0], p[1], 0])));
-    return [0, 1, 2].map((i) => ps.reduce((s, p) => s + p[i], 0) / ps.length) as Vec3;
-  };
-  const [to, from] = [middle(end), middle(box.ends.find((e) => e !== end)!)];
+  const faces = new Map(net.faces.map((f) => [f.id, f]));
+  // Its walls run away from it, each along the edge beside its own.
+  const { face, edge } = end.edges[0];
+  const pts = faces.get(face)!.points;
+  const [to, from] = [1, 2].map((k) => pts[(edge + k) % pts.length]).map((p) => apply(m.get(face)!, [p[0], p[1], 0]));
   const way = to.map((v, i) => v - from[i]);
   const down = way[2] / Math.hypot(...way);
   return down > 0.5 ? "down" : down < -0.5 ? "up" : "side";

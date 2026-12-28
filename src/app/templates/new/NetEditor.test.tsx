@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CUSTOM_NET_KEY } from "@/lib/design";
-import { cubeCustomNet, customToTemplate, emptyCustomNet, type CustomNet } from "@/lib/templates";
+import { copyTemplate } from "@/lib/copyTemplate";
+import { cubeCustomNet, customToTemplate, emptyCustomNet, getTemplate, type CustomNet } from "@/lib/templates";
 import { boxOf } from "@/lib/boxes";
 import { facing, setClosure } from "@/lib/closures";
 import { edgeLength } from "@/lib/lengths";
@@ -588,11 +589,30 @@ describe("building a template: whole objects", () => {
     expect(within(yellow()!).getByRole("button", { name: "Closure: Mailer lid" })).toBeInTheDocument();
   });
 
+  it("swaps the snap-lock under a copied ticket dispenser, its sides slanting further up, for a tuck bottom", () => {
+    start(copyTemplate(getTemplate("ticket-dispenser")!));
+    render(<NetEditor />);
+    click(stage().querySelector("[data-flap][data-end]")!);
+    fireEvent.click(within(yellow()!).getByRole("button", { name: "Closure: Snap-lock" }));
+    fireEvent.click(screen.getByRole("button", { name: "Tuck bottom" }));
+    expect(within(yellow()!).getByRole("button", { name: "Closure: Tuck bottom" })).toBeInTheDocument();
+    expect(kept().closures!.map((c) => c.kind)).toEqual(["tuck"]);
+  });
+
+  it("offers no gable or mailer's lid on a top whose walls are no rectangles", () => {
+    start(copyTemplate(getTemplate("atm")!));
+    render(<NetEditor />);
+    click(stage().querySelector('[data-page="top"]')!);
+    fireEvent.click(within(yellow()!).getByRole("button", { name: "Closure: Tuck flap" }));
+    const names = within(screen.getByRole("group", { name: "Closures" })).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
+    expect(names).toEqual(["Tuck flap", "Tuck flap notch"]);
+  });
+
   it("still names a snap-lock kept on top of a box, though it is no choice there any more", () => {
     const cube = cubeCustomNet();
     const net = customToTemplate(cube);
     const box = net.faces.map((f) => boxOf(net, f.id)).find((b) => b)!;
-    const [{ face, edge }] = box.ends.find((e) => facing(net, box, e) === "up")!.edges;
+    const [{ face, edge }] = box.ends.find((e) => facing(net, e) === "up")!.edges;
     start(setClosure(cube, { page: face, edge }, "snap") as CustomNet);
     render(<NetEditor />);
     click(stage().querySelector("[data-flap]")!);

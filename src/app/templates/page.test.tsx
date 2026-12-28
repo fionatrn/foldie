@@ -79,6 +79,19 @@ describe("templates page", () => {
     expect(JSON.parse(localStorage.getItem("foldie:custom-net") ?? "{}")).toMatchObject({ id: "t1", name: "Mine 1" });
   });
 
+  it("opens a copy of one of our templates in the editor from its change button, a new one of the user's own", async () => {
+    const user = userEvent.setup();
+    saveMine(1);
+    render(<TemplatesPage />);
+    const change = screen.getByRole("link", { name: "Change template: Tea box" });
+    expect(change).toHaveAttribute("href", "/templates/new");
+    await user.click(change);
+    const open = JSON.parse(localStorage.getItem("foldie:custom-net")!);
+    expect(open.name).toBe("My Tea box");
+    expect(open.id).toBeUndefined();
+    expect(JSON.parse(localStorage.getItem(SAVED_KEY)!)).toHaveLength(1);
+  });
+
   it("shows the designs on the selected template, each opening where it was left", () => {
     storeDesign("a", "cube", {});
     storeDesign("b", "cube", {});

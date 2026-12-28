@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Design } from "@/lib/design";
@@ -73,6 +73,10 @@ async function pickAnother(user: ReturnType<typeof userEvent.setup>, name: strin
   await user.click(page(name));
 }
 
+/** A click away from the last one: without a place, all clicks land on one spot, and two in a row are a double-click. */
+const clickElsewhere = (user: ReturnType<typeof userEvent.setup>, target: Element) =>
+  user.pointer({ keys: "[MouseLeft]", target, coords: { clientX: 400, clientY: 400 } });
+
 /** The drawn text on the net (not the box around it). */
 const drawnText = (text: string) => within(surface()).getByText(text, { selector: "tspan" }).closest("text")!;
 
@@ -96,6 +100,93 @@ async function openList(user: User, button: string, list: string) {
   await user.click(within(textBar()).getByRole("button", { name: button }));
   return within(textBar()).getByRole("group", { name: list });
 }
+
+describe("design page: a double-click picks a page as one click does", () => {
+  /** A press and click on `target` at one place on screen (px). */
+  const clickAt = (target: Element, x = 300, y = 300) => {
+    fireEvent.pointerDown(target, { clientX: x, clientY: y, pointerId: 1, button: 0 });
+    fireEvent.pointerUp(target, { clientX: x, clientY: y, pointerId: 1 });
+    fireEvent.click(target, { clientX: x, clientY: y });
+  };
+  const hello = { kind: "text", id: "t1", text: "hello", x: 0, y: 0, size: 8, rotate: 0, font: "hand", color: "#3A3836" };
+  const withText = () => kept({ back: { fill: "#FFFFFF", pattern: "none", image: null, elements: [hello] } });
+  const label = () => within(surface()).getByRole("button", { name: "Text: hello" });
+
+  it("leaves a text alone that comes under the second click", () => {
+    render(<DesignZone at={withText()} />);
+    flatten();
+    clickAt(page("Back"));
+    clickAt(label());
+    fireEvent.doubleClick(label());
+
+    expect(veiled("Front")).toBe(true);
+    expect(label()).toHaveAttribute("aria-pressed", "false");
+    expect(Math.abs(turn())).toBe(180);
+  });
+
+  it("keeps the page when the net has moved another one under the second click", () => {
+    render(<DesignZone at={NEW_CUBE} />);
+    flatten();
+    clickAt(page("Back"));
+    clickAt(page("Front"));
+
+    expect(veiled("Back")).toBe(false);
+    expect(veiled("Front")).toBe(true);
+  });
+
+  it("goes over to the page first clicked when another was picked", () => {
+    renderOnLid();
+    flatten();
+    clickAt(page("Back"));
+    clickAt(page("Front"));
+
+    expect(veiled("Back")).toBe(false);
+    expect(veiled("Front")).toBe(true);
+  });
+
+  it("keeps the side of the folded shape first clicked", () => {
+    render(<DesignZone at={NEW_CUBE} />);
+    clickAt(shapeSide("front"));
+    clickAt(shapeSide("lid"));
+
+    expect(veiled("Front")).toBe(false);
+    expect(veiled("Lid")).toBe(true);
+  });
+
+  it("picks a text clicked elsewhere on the page right after", () => {
+    render(<DesignZone at={withText()} />);
+    flatten();
+    clickAt(page("Back"));
+    clickAt(label(), 360, 300);
+    expect(label()).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("turns the page all the way when a text on it is clicked while it still turns", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
+    try {
+      render(<DesignZone at={withText()} />);
+      flatten();
+      await waitFor(() => expect(foldSlider()).toHaveValue("0"));
+      clickAt(page("Back"));
+      await waitFor(() => expect(turn()).not.toBe(0));
+      clickAt(label(), 360, 300);
+
+      expect(label()).toHaveAttribute("aria-pressed", "true");
+      await waitFor(() => expect(Math.abs(turn())).toBe(180));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("picks a text in the same place once the double-click is over", async () => {
+    render(<DesignZone at={withText()} />);
+    flatten();
+    clickAt(page("Back"));
+    await new Promise((r) => setTimeout(r, 550));
+    clickAt(label());
+    expect(label()).toHaveAttribute("aria-pressed", "true");
+  });
+});
 
 describe("design page: picking and zooming", () => {
   it("leads back to the templates from one of ours", () => {
@@ -285,7 +376,7 @@ describe("design page: picking and zooming", () => {
     const start = zoom();
     await pickAnother(user, "Back");
 
-    await user.click(page("Base"));
+    await clickElsewhere(user, page("Base"));
 
     expect(screen.getByText("Select a page")).toBeInTheDocument();
     expect(veiled("Back")).toBe(false);
@@ -1132,7 +1223,7 @@ describe("design page: layout", () => {
     await user.click(shapeSide("front"));
     expect(screen.queryByText("Select a page")).not.toBeInTheDocument();
 
-    await user.click(shapeStage());
+    await clickElsewhere(user, shapeStage());
 
     expect(screen.getByText("Select a page")).toBeInTheDocument();
   });
@@ -1581,6 +1672,75 @@ describe("design page: the text bar", () => {
     await user.dblClick(within(surface()).getByRole("button", { name: "Text: your text" }));
     await user.click(within(textBar()).getByRole("button", { name: "Underline" }));
     expect(screen.getByRole("textbox", { name: "Edit text" })).toHaveFocus();
+  });
+});
+
+describe("design page: moving with the arrow keys", () => {
+  const box = (name: string | RegExp) => within(surface()).getByRole("button", { name });
+  /** Where the box called `name` is on its page, in mm. */
+  const at = (name: string | RegExp) => box(name).getAttribute("transform")!.match(/-?[\d.]+/g)!.slice(0, 2).map(Number);
+
+  it("moves the picked text half a mm with each arrow, 5 mm with Shift", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addText(user);
+
+    await user.keyboard("{ArrowRight}{ArrowRight}{ArrowDown}");
+    expect(at("Text: your text")).toEqual([1, 0.5]);
+    await user.keyboard("{ArrowLeft}{ArrowUp}");
+    expect(at("Text: your text")).toEqual([0.5, 0]);
+    await user.keyboard("{Shift>}{ArrowRight}{ArrowUp}{/Shift}");
+    expect(at("Text: your text")).toEqual([5.5, -5]);
+  });
+
+  it("moves the picked photo", async () => {
+    const user = userEvent.setup();
+    renderOnLid(kept({ lid: { fill: "#FFFFFF", pattern: "none", image: "data:image/png;base64,AAAA", photo: { x: 4, y: 2, scale: 0.5, rotate: 20 }, elements: [] } }));
+    fireEvent.pointerDown(box("Photo"), { pointerId: 1, button: 0 });
+    fireEvent.pointerUp(surface(), { pointerId: 1 });
+
+    await user.keyboard("{ArrowLeft}{ArrowDown}");
+    expect(at("Photo")).toEqual([3.5, 2.5]);
+  });
+
+  it("goes the way the arrow points on screen with the net turned", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addText(user);
+    await user.click(screen.getByRole("button", { name: "Turn" }));
+    expect(turn()).toBe(90);
+    const before = onScreen(at("Text: your text") as [number, number]);
+
+    await user.keyboard("{ArrowRight}");
+    const after = onScreen(at("Text: your text") as [number, number]);
+    expect(after[0]).toBeGreaterThan(before[0]);
+    expect(after[1]).toBeCloseTo(before[1]);
+  });
+
+  it("undoes a key held down in one go, and presses one by one", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addText(user);
+
+    await user.keyboard("{ArrowRight}{ArrowDown>4/}");
+    expect(at("Text: your text")).toEqual([0.5, 2]);
+    await user.keyboard("{Control>}z{/Control}");
+    expect(at("Text: your text")).toEqual([0.5, 0]);
+    await user.keyboard("{Control>}z{/Control}");
+    expect(at("Text: your text")).toEqual([0, 0]);
+  });
+
+  it("leaves the arrows to a text being written and to the question whether to start over", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addText(user);
+    await user.dblClick(box("Text: your text"));
+    await user.keyboard("{ArrowLeft}{Escape}");
+    expect(at("Text: your text")).toEqual([0, 0]);
+
+    await user.click(screen.getByRole("button", { name: "Start over" }));
+    await user.keyboard("{ArrowLeft}{Escape}");
+    expect(at("Text: your text")).toEqual([0, 0]);
   });
 });
 

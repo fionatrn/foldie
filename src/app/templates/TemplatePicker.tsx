@@ -18,7 +18,7 @@ import { ICON_LINE, smallLine } from "@/lib/line";
 import { netBounds, type NetTemplate } from "@/lib/net";
 import type { Design } from "@/lib/design";
 import { deleteDesignsOn, designsOn, getDesignInfo, designsServerSnapshot, designsSnapshot, loadDesignPages, subscribeDesigns } from "@/lib/designs";
-import { deleteSaved, editSaved, renameSaved, savedId, savedServerSnapshot, savedSnapshot, savedToTemplate, startNewNet, subscribeSaved } from "@/lib/finish";
+import { changeTemplate, deleteSaved, editSaved, renameSaved, savedId, savedServerSnapshot, savedSnapshot, savedToTemplate, startNewNet, subscribeSaved } from "@/lib/finish";
 import { StartOverDialog } from "@/app/design/StartOverDialog";
 import { EXAMPLE_DESIGNS, TEMPLATES } from "@/lib/templates";
 
@@ -122,20 +122,18 @@ export function TemplatePicker() {
             />
           </span>
         </button>
-        {id && (
-          // As the round buttons on a net being finished: the way back into the editor with this template.
-          <Link
-            href="/templates/new"
-            aria-label={`Edit ${t.name}`}
-            data-tip="Edit"
-            onClick={() => editSaved(t.slug)}
-            className={`absolute right-2 top-2 grid size-[42px] place-items-center rounded-full bg-dusk transition-[background-color,opacity] duration-150 hover:bg-ink focus-visible:opacity-100 group-hover/tile:opacity-100 ${on ? "opacity-100" : "opacity-0"}`}
-          >
-            <svg width={27} height={27} viewBox="0 0 22 22" aria-hidden fill="none" stroke="#F8F4EF" strokeWidth={ICON_LINE} strokeLinecap="round" strokeLinejoin="round">
-              <path d="M14.5 4.5l3 3L8 17l-4 1 1-4z M12.5 6.5l3 3" vectorEffect="non-scaling-stroke" />
-            </svg>
-          </Link>
-        )}
+        {/* As the round buttons on a net being finished: into the editor, back with the user's own template or with a copy of one of ours. */}
+        <Link
+          href="/templates/new"
+          aria-label={id ? `Edit ${t.name}` : `Change template: ${t.name}`}
+          data-tip={id ? "Edit" : "Change template"}
+          onClick={() => (id ? editSaved(t.slug) : changeTemplate(t.slug))}
+          className={`absolute right-2 top-2 grid size-[42px] place-items-center rounded-full bg-dusk transition-[background-color,opacity] duration-150 hover:bg-ink focus-visible:opacity-100 group-hover/tile:opacity-100 ${on ? "opacity-100" : "opacity-0"}`}
+        >
+          <svg width={27} height={27} viewBox="0 0 22 22" aria-hidden fill="none" stroke="#F8F4EF" strokeWidth={ICON_LINE} strokeLinecap="round" strokeLinejoin="round">
+            <path d="M14.5 4.5l3 3L8 17l-4 1 1-4z M12.5 6.5l3 3" vectorEffect="non-scaling-stroke" />
+          </svg>
+        </Link>
         {id && (
           <button
             type="button"

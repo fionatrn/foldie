@@ -6,7 +6,7 @@ import { cartonPage, FRONT, LARGEST, layCarton, newCarton, smallest, wallPage, t
 import { closureOn, type EndRef } from "./closures";
 import { apply, classifyEdges, foldTree, IDENTITY, mul, netBounds, translation, type Mat, type NetTemplate, type Vec2, type Vec3 } from "./net";
 import { netPieces, pieceNet, posed, type Piece } from "./pieces";
-import { customToTemplate, newId, removePages, type CustomNet } from "./templates";
+import { customToTemplate, newId, removePages, type CustomNet, type Part } from "./templates";
 
 /** A side of an object that can be pulled; the one across stays, and its bottom always does. */
 export type CartonSide = "left" | "right" | "front" | "back" | "top";
@@ -48,6 +48,7 @@ function shifted(part: CustomNet, by: Vec2): CustomNet {
     ...part,
     points: each(part.points, move),
     ...(part.holes && { holes: part.holes.map((w) => ({ ...w, x: w.x + by[0], y: w.y + by[1] })) }),
+    ...(part.lines && { lines: part.lines.map((l) => ({ ...l, a: move(l.a), b: move(l.b) })) }),
     ...(part.stands && { stands: each(part.stands, ([a, b]): [Vec2, Vec2] => [move(a), move(b)]) }),
   };
 }
@@ -55,6 +56,18 @@ function shifted(part: CustomNet, by: Vec2): CustomNet {
 type Bounds = ReturnType<typeof netBounds>;
 const boxOf = (t: NetTemplate, root: string): Bounds => netBounds(pieceNet(t, root));
 const meet = (a: Bounds, b: Bounds) => a.minX < b.maxX + 1 && b.minX < a.maxX + 1 && a.minY < b.maxY + 1 && b.minY < a.maxY + 1;
+
+/** What `part` is glued by once piece `piece` lies `by` mm further right on the flat net: its own points where it is that piece (`own`), and the point it is glued at where that is on it. */
+function shiftPart(part: Part, own: boolean, piece: Piece, by: number): Part {
+  const move = ([x, y]: Vec2): Vec2 => [x + by, y];
+  const { on, bent, outline } = part;
+  return {
+    ...part,
+    ...(on && { on: { ...on, ...(own && on.from && { from: move(on.from) }), ...(piece.faces.includes(on.face) && { at: move(on.at) }) } }),
+    ...(own && bent && { bent: bent.map((f) => ({ ...f, points: f.points.map(move) })) }),
+    ...(own && outline && { outline: outline.map(move) }),
+  };
+}
 
 /** `net` with piece `piece` laid `by` mm further right on the flat net; on the table it stays put. */
 export function shiftPiece(net: CustomNet, piece: Piece, by: number): CustomNet {
@@ -66,6 +79,7 @@ export function shiftPiece(net: CustomNet, piece: Piece, by: number): CustomNet 
       ...net,
       points: pick(net.points, (k) => corners.has(k)),
       ...(net.holes && { holes: net.holes.filter(mine) }),
+      ...(net.lines && { lines: net.lines.filter(mine) }),
       ...(net.stands && { stands: pick(net.stands, (k) => k === piece.root) }),
     },
     [by, 0],
@@ -74,7 +88,9 @@ export function shiftPiece(net: CustomNet, piece: Piece, by: number): CustomNet 
     ...net,
     points: { ...net.points, ...moved.points },
     ...(net.holes && { holes: [...net.holes.filter((w) => !mine(w)), ...moved.holes!] }),
+    ...(net.lines && { lines: [...net.lines.filter((l) => !mine(l)), ...moved.lines!] }),
     ...(net.stands && { stands: { ...net.stands, ...moved.stands } }),
+    ...(net.parts && { parts: Object.fromEntries(Object.entries(net.parts).map(([root, p]) => [root, shiftPart(p, root === piece.root, piece, by)])) }),
     poses: { ...net.poses, [piece.root]: mul(net.poses?.[piece.root] ?? IDENTITY, translation([-by, 0, 0])) },
   };
 }
@@ -181,6 +197,7 @@ export function lidOn(net: CustomNet, at: EndRef, kind: "gable" | "mailer"): { n
   const is = (e: EndEdge) => e.face === at.page && e.edge === at.edge;
   const box = boxesOf(t).find((b) => b.ends.some((e) => e.edges.some(is)));
   if (!box) return "It needs four walls round it";
+  if (box.ends.length < 2) return "Its walls would have to be rectangles";
   const [top, below] = box.ends[0].edges.some(is) ? box.ends : [box.ends[1], box.ends[0]];
   const pages = boxPages(t, box, top, below);
   if (!pages) return "Another page hangs on this box";
