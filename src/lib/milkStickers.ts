@@ -4,6 +4,8 @@
 
 import { box, oval, poly, type Pt } from "./boothStickers";
 
+const num = (v: number) => String(Math.round(v * 100) / 100);
+
 /** The top of the milk, `x` from 0 to 1 across the page: one slow swell with a lower one after it, as high and as steep at either end. */
 const swell = (x: number) => 6.4 - 4 * Math.sin(2 * Math.PI * x + 2.5) - 1.1 * Math.sin(4 * Math.PI * x + 1.2);
 const WAVE_STEPS = 48;
@@ -17,28 +19,38 @@ const HORNS = "M11.4 7.2C9.6 6.2 8.9 4.2 9.6 2.2C10.6 3.8 12.2 4.6 13.9 6.1" + "
 /** The patch over one eye, running up to the brow and out to the ear. */
 const PATCH = "M17.6 6C19.9 6.2 21.6 7.4 22.4 9.2C23.4 11.4 23.1 14 22.6 16.6C20.6 18 17.9 16.8 17.4 14.2C17 11.8 19 10.2 17.6 6Z";
 
-/** A drop flying up, its point at `tip`, `long` long and `wide` wide, leaning `lean`° to the right. */
-function drop([x, y]: Pt, long: number, wide: number, lean: number) {
-  const [sin, cos] = [Math.sin((lean * Math.PI) / 180), Math.cos((lean * Math.PI) / 180)];
-  /** A point `up` of its length from its point, `off` of its width to the right of its middle line. */
-  const at = (off: number, up: number) => {
-    const [u, v] = [off * wide, up * long];
-    return `${Math.round((x + u * cos + v * sin) * 100) / 100} ${Math.round((y + u * sin - v * cos) * 100) / 100}`;
-  };
+/** A drop in flight: it sets off at `from` degrees and bends round to `to` (0 up, 90 right), `long` long, its round head `wide` wide. */
+type Drop = [from: number, to: number, long: number, wide: number];
+
+/** Drop `drop`'s outline, its point at `tip`: two sides swinging out along its bend, the inner one hollow, round a round head. */
+function drop(tip: Pt, [from, to, long, wide]: Drop) {
+  const way = (deg: number): Pt => [Math.sin((deg * Math.PI) / 180), -Math.cos((deg * Math.PI) / 180)];
+  const go = (p: Pt, q: Pt, k: number): Pt => [p[0] + q[0] * k, p[1] + q[1] * k];
+  const at = (p: Pt) => `${num(p[0])} ${num(p[1])}`;
+  const [out, on] = [way(from), way(to)];
+  const across: Pt = [-on[1], on[0]];
+  const r = wide / 2;
+  const neck = long - r;
+  // The middle of its head: at the end of an arc `neck` long.
+  const half = (((to - from) / 2) * Math.PI) / 180;
+  const mid = go(tip, way((from + to) / 2), (neck * Math.sin(half)) / half);
+  const [right, left, end] = [go(mid, across, r), go(mid, across, -r), go(mid, on, r)];
+  const K = 0.5523 * r;
+  const start = at(go(tip, out, neck * 0.38));
   return (
-    `M${at(0, 0)}C${at(0.16, 0.26)} ${at(0.5, 0.46)} ${at(0.5, 0.72)}C${at(0.5, 0.89)} ${at(0.28, 1)} ${at(0, 1)}` +
-    `C${at(-0.28, 1)} ${at(-0.5, 0.89)} ${at(-0.5, 0.72)}C${at(-0.5, 0.46)} ${at(-0.16, 0.26)} ${at(0, 0)}Z`
+    `M${at(tip)}C${start} ${at(go(right, on, -neck * 0.42))} ${at(right)}` +
+    `C${at(go(right, on, K))} ${at(go(end, across, K))} ${at(end)}C${at(go(end, across, -K))} ${at(go(left, on, K))} ${at(left)}` +
+    `C${at(go(left, on, -neck * 0.42))} ${start} ${at(tip)}Z`
   );
 }
 
-/** The splash: where its drops fly out from, how far off that their points start, and each one's lean, length and width from the left. */
-const FAN = { x: 12.4, y: 29, clear: 4.5, drops: [[-32, 11.5, 4.6], [-5, 21, 7.6], [20, 15, 5.4], [45, 18, 6.8], [72, 8.5, 4]] };
-const SPLASH = FAN.drops
-  .map(([lean, long, wide]) => {
-    const t = (lean * Math.PI) / 180;
-    return drop([FAN.x + FAN.clear * Math.sin(t), FAN.y - FAN.clear * Math.cos(t)], long, wide, lean);
-  })
-  .join("");
+/** The splash: where its drops fly out from, how far off that their points start, and the drops from the left. */
+const FAN = { x: 14, y: 27.4, clear: 3.6 };
+const FAN_DROPS: Drop[] = [[-40, -95, 12.5, 5.6], [0, -55, 22.5, 8.6], [8, 44, 14.5, 5.4], [38, 94, 17, 6.8], [78, 136, 9, 4.4]];
+const SPLASH = FAN_DROPS.map((d) => {
+  const t = (d[0] * Math.PI) / 180;
+  return drop([FAN.x + FAN.clear * Math.sin(t), FAN.y - FAN.clear * Math.cos(t)], d);
+}).join("");
 
 /** A bar of chocolate, three squares by four, lying aslant, a bite out of its top corner. */
 const TILT = (-16 * Math.PI) / 180;
@@ -131,7 +143,7 @@ export const MILK_STICKERS = [
     piped: [1],
   },
   {
-    // Five drops fanning out from one spot, each its own size.
+    // Five drops fanning out from one spot, bending outwards, each its own size.
     id: "splash",
     name: "Splash",
     paths: [SPLASH],
@@ -141,7 +153,7 @@ export const MILK_STICKERS = [
     // One of them alone, plump enough to write on.
     id: "milk-drop",
     name: "Drop",
-    paths: [drop([6.6, 28.6], 26, 17, 30)],
+    paths: [drop([7.4, 30.6], [0, 50, 28, 16])],
     solid: [0],
   },
   {

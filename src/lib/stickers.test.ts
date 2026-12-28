@@ -92,6 +92,11 @@ describe("the stickers", () => {
     leans.slice(1).forEach((l, i) => expect(l - leans[i]).toBeGreaterThan(15));
     // The fan as a whole leans to the right.
     expect(leans.reduce((a, b) => a + b) / 5).toBeGreaterThan(10);
+    // Each bends outwards on its way: it sets off steeper than it ends up.
+    drops.forEach((d, i) => {
+      const start = (Math.atan2(d[1][0] - d[0][0], d[0][1] - d[1][1]) * 180) / Math.PI;
+      expect((leans[i] - start) * Math.sign(leans[i])).toBeGreaterThan(15);
+    });
     // Their points lie close round the spot they come from.
     const [xs, ys] = [0, 1].map((k) => drops.map((d) => d[0][k]));
     expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(8);
