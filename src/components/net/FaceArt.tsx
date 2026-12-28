@@ -95,6 +95,7 @@ export function LabelArt({ el, color, lines = true }: { el: LabelElement; color:
   return (
     <g>
       {lines && <path
+        data-label={el.label}
         d={labelOf(el.label).path(el.w, el.h)}
         transform={`translate(${el.x} ${el.y}) rotate(${el.rotate})`}
         fill="none"

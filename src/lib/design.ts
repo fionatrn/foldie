@@ -2,8 +2,8 @@
 
 import { artFrame, type Face } from "./net";
 import { isLabel, LABELS, type LabelId } from "./labels";
-import { isShape, SHAPE_LINE, SHAPES, type ShapeId } from "./shapes";
-import { acrossPage, isSticker, type StickerId } from "./stickers";
+import { isShape, SHAPES, type ShapeId } from "./shapes";
+import { acrossPage, isSticker, stickerLine, type StickerId } from "./stickers";
 
 /** A colour to pick; `mine` where the user mixed and saved it, so they can change or delete it. */
 export type Swatch = { id: string; name: string; hex: string; dark: boolean; mine?: boolean };
@@ -137,7 +137,7 @@ export type ShapeElement = {
   fill?: string;
   /** `false` leaves the outline off, for a filled shape; left out, it is drawn. */
   outline?: false;
-  /** Width of the outline in mm; left out, `SHAPE_LINE`. */
+  /** Width of the outline in mm; left out, it goes by the shape's size, as a sticker's line does. */
   line?: number;
   /** How round its corners are, in mm, where it has corners; left out, sharp. */
   radius?: number;
@@ -238,8 +238,8 @@ export function shapeOn(face: Face, shape: ShapeId, id = newElementId()): ShapeE
   return { id, kind: "shape", shape, x: 0, y: triangle && rot === 0 ? h * 0.12 : 0, w: across, h: across * aspect, rotate: 0 };
 }
 
-/** How wide a shape's outline is drawn, in mm: none when it is left off. */
-export const shapeLine = (el: Pick<ShapeElement, "outline" | "line">) => (el.outline === false ? 0 : (el.line ?? SHAPE_LINE));
+/** How wide a shape's outline is drawn, in mm: as set, else as a sticker's as large; none when it is left off. */
+export const shapeLine = (el: Pick<ShapeElement, "w" | "h" | "outline" | "line">) => (el.outline === false ? 0 : (el.line ?? stickerLine(el.w, el.h)));
 
 /**
  * Bring a stored design up to the current shape. Designs saved before

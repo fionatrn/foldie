@@ -7,14 +7,29 @@ import { MILK_STICKERS } from "./milkStickers";
 
 export const STICKER_GRID = 32;
 
-/** A sticker's line, as a share of its shorter side: as fine as the app's own icons. */
-export const STICKER_LINE = 1.9 / STICKER_GRID;
+/**
+ * A sticker's line, as a share of its shorter side, from `FULL_SIDE` up. A text's strokes in the hand
+ * font are 0.0566 of its size, and a text is first set half as large as a sticker (see `textOn`,
+ * `stickerOn`): with half that share, the two match.
+ */
+const STICKER_LINE = 0.0566 / 2;
 
-/** The widest a sticker's line gets (mm): a big sticker keeps a fine line, not a thick one. */
-export const STICKER_LINE_MAX = 0.7;
+/** Below this size (mm) a line gets finer more slowly than its drawing gets smaller. */
+const FULL_SIDE = 20;
 
-/** A w × h sticker's line width (mm): in proportion to its shorter side, up to STICKER_LINE_MAX. */
-export const stickerLine = (w: number, h: number) => Math.min(STICKER_LINE * Math.min(w, h), STICKER_LINE_MAX);
+/** The widest line of a sticker that runs across a whole page (mm): it is low, however wide. */
+const ACROSS_LINE_MAX = 0.7;
+
+/**
+ * The line width (mm) of anything w × h drawn in lines, a sticker, a text sticker or a shape, unless
+ * set by hand. It goes by the thing's own size, as a text's strokes do. In full proportion, small
+ * things would look faint beside the rest; at one width, their drawing would clog. So below
+ * `FULL_SIDE` it goes by the cube root: half as large, a line a fifth finer.
+ */
+export const stickerLine = (w: number, h: number) => {
+  const side = Math.min(w, h);
+  return STICKER_LINE * (side < FULL_SIDE ? FULL_SIDE * Math.cbrt(side / FULL_SIDE) : side);
+};
 
 /**
  * A drawing's path on the 32 grid, stretched to w × h and centred on the origin. The points move,
@@ -241,7 +256,8 @@ export function acrossPage(id: string): number | null {
 }
 
 /** The line width (mm) a sticker is drawn with: a low one that runs across a page has the line of a square one as wide. */
-export const lineOf = (el: { sticker: string; w: number; h: number }) => stickerLine(el.w, acrossPage(el.sticker) ? el.w : el.h);
+export const lineOf = (el: { sticker: string; w: number; h: number }) =>
+  acrossPage(el.sticker) ? Math.min(stickerLine(el.w, el.w), ACROSS_LINE_MAX) : stickerLine(el.w, el.h);
 
 /** Which of a sticker's paths are piped: lines like its others, but white, as icing on its ink. */
 export function pipedParts(id: string): readonly number[] {
