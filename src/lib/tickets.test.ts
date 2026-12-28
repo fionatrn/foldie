@@ -136,18 +136,39 @@ describe("ticket dispenser", () => {
     }
   });
 
-  it("has a slot in its front to pull them from; its ticket strips show on the flat net only, not standing folded", () => {
-    expect(dispenser.lines!.some((l) => l.face === "front" && l.kind === "slit")).toBe(true);
+  it("has a slot in its front with two tickets of the first strip hanging out of it; the other strips show on the flat net only", () => {
+    const slot = dispenser.lines!.find((l) => l.face === "front" && l.kind === "slit")!;
     const strips = ["tickets-1", "tickets-2", "tickets-3", "tickets-4"];
-    const ids = (progress: number) => inView(dispenser, progress).faces.map((f) => f.id);
-    expect(ids(0)).toEqual(expect.arrayContaining(strips));
+    const ids = (net: typeof dispenser) => net.faces.map((f) => f.id);
+    expect(ids(inView(dispenser, 0))).toEqual(expect.arrayContaining(strips));
     for (const progress of [0.5, 1]) {
-      expect(ids(progress).filter((id) => strips.includes(id))).toEqual([]);
-      expect(ids(progress)).toEqual(expect.arrayContaining(["front", "panel", "top", "back", "left", "right"]));
-      expect(inView(dispenser, progress).lines!.every((l) => !strips.includes(l.face))).toBe(true);
+      const shown = inView(dispenser, progress);
+      expect(ids(shown)).toEqual(expect.arrayContaining(["front", "panel", "top", "back", "left", "right"]));
+      const out = shown.faces.filter((f) => f.page);
+      expect(out.map((f) => f.page!.id)).toEqual(["tickets-1", "tickets-1"]);
+      expect(shown.faces).toHaveLength(8);
     }
+    // Folded: out of the slot, no wider than it, bending down on to the table and not through it.
+    const shown = inView(dispenser, 1);
+    const t = foldTransforms(shown, 1);
+    const [first, second] = shown.faces.filter((f) => f.page).map((f) => f.points.map((p) => apply(t.get(f.id)!, [p[0], p[1], 0])));
+    const [a, b] = [world("front", slot.a), world("front", slot.b)];
+    const outward = Math.sign(a[1] - corners("back")[0][1]);
+    const off = (p: Vec3) => (p[1] - a[1]) * outward;
+    expect(Math.min(...first.map(off))).toBeCloseTo(0, 0);
+    for (const p of [...first, ...second]) {
+      expect(off(p)).toBeGreaterThan(-0.1);
+      expect(p[0]).toBeGreaterThan(Math.min(a[0], b[0]));
+      expect(p[0]).toBeLessThan(Math.max(a[0], b[0]));
+      expect(-p[2]).toBeGreaterThan(-0.1);
+      expect(-p[2]).toBeLessThan(-a[2] + 1);
+    }
+    expect(Math.max(...second.map(off))).toBeGreaterThan(50);
+    expect(Math.min(...second.map((p) => -p[2]))).toBeLessThan(1);
+    const steep = (id: string) => Math.abs(t.get(id)![9]);
+    const [one, two] = shown.faces.filter((f) => f.page).map((f) => f.id);
+    expect(steep(two)).toBeGreaterThan(steep(one));
   });
-
 
   it("prints at its own size on A4, on two sheets at most", () => {
     expect(fitsOn(dispenser, 1, DEFAULT_PAPER)).toBe(true);

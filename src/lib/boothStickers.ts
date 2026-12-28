@@ -1,4 +1,4 @@
-// Stickers for the photo booth and the ticket dispenser: in the hand of the other stickers, fine ink lines on the 32 grid.
+// Stickers for the photo booth, the ticket dispenser and the ATM: in the hand of the other stickers, fine ink lines on the 32 grid.
 // Some are whole little pictures, one sticker each, not shapes stacked on one another: their `paper` parts
 // (by path) are filled white and their `solid` parts in the ink, in the drawing's order, under its lines.
 
@@ -21,15 +21,15 @@ export function oval(cx: number, cy: number, rx: number, ry: number) {
   );
 }
 
-/** A box with round corners of radius r. */
-function card(x0: number, y0: number, x1: number, y1: number, r: number) {
-  const k = r * 0.45;
+/** A box with round corners of radius r; `rx` across, where the drawing is made for a page place that is not square. */
+function card(x0: number, y0: number, x1: number, y1: number, r: number, rx = r) {
+  const [k, kx] = [r * 0.45, rx * 0.45];
   const p = (x: number, y: number) => `${num(x)} ${num(y)}`;
   return (
-    `M${p(x0 + r, y0)}L${p(x1 - r, y0)}C${p(x1 - k, y0)} ${p(x1, y0 + k)} ${p(x1, y0 + r)}` +
-    `L${p(x1, y1 - r)}C${p(x1, y1 - k)} ${p(x1 - k, y1)} ${p(x1 - r, y1)}` +
-    `L${p(x0 + r, y1)}C${p(x0 + k, y1)} ${p(x0, y1 - k)} ${p(x0, y1 - r)}` +
-    `L${p(x0, y0 + r)}C${p(x0, y0 + k)} ${p(x0 + k, y0)} ${p(x0 + r, y0)}Z`
+    `M${p(x0 + rx, y0)}L${p(x1 - rx, y0)}C${p(x1 - kx, y0)} ${p(x1, y0 + k)} ${p(x1, y0 + r)}` +
+    `L${p(x1, y1 - r)}C${p(x1, y1 - k)} ${p(x1 - kx, y1)} ${p(x1 - rx, y1)}` +
+    `L${p(x0 + rx, y1)}C${p(x0 + kx, y1)} ${p(x0, y1 - k)} ${p(x0, y1 - r)}` +
+    `L${p(x0, y0 + r)}C${p(x0, y0 + k)} ${p(x0 + kx, y0)} ${p(x0 + rx, y0)}Z`
   );
 }
 
@@ -45,6 +45,36 @@ function stripe(cx: number, cy: number, r: number, a: number, b: number) {
       return fp >= 0 ? [p, ...cut] : cut;
     });
   return poly(keep(keep(ring, (p) => p[0] + p[1] - a), (p) => b - p[0] - p[1]));
+}
+
+/** A dollar sign about (cx, cy), drawn as thick as its line with round ends: its S, a band along two arcs, and its bar, showing above and below. */
+function dollar(cx: number, cy: number): [s: string, bar: string] {
+  const [rx, ry, half] = [4.8, 3.6, 1.4];
+  const STEPS = 24;
+  /** Along the S, from its upper end: over the top and round the left to the middle, then round the right to its lower end. */
+  const arc = (y: number, from: number, to: number) =>
+    Array.from({ length: STEPS + 1 }, (_, i): { at: Pt; out: Pt } => {
+      const a = ((from + ((to - from) * i) / STEPS) * Math.PI) / 180;
+      const [c, s] = [Math.cos(a), Math.sin(a)];
+      const l = Math.hypot(c / rx, s / ry);
+      const side = to > from ? half : -half;
+      return { at: [cx + rx * c, y + ry * s], out: [(c / rx / l) * side, (s / ry / l) * side] };
+    });
+  const line = [...arc(cy - ry, -25, -270), ...arc(cy + ry, -90, 155).slice(1)];
+  const edge = (k: number) => line.map(({ at, out }): Pt => [at[0] + k * out[0], at[1] + k * out[1]]);
+  /** Half round the line's end `e`, from its outer edge (`dir` 1) or its inner one to the other. */
+  const cap = ({ at, out }: { at: Pt; out: Pt }, dir: number) =>
+    Array.from({ length: 7 }, (_, i): Pt => {
+      const a = ((i + 1) / 8) * Math.PI;
+      const [c, s] = [Math.cos(a) * dir, Math.sin(a) * dir];
+      return [at[0] + out[0] * c - out[1] * s, at[1] + out[1] * c + out[0] * s];
+    });
+  const end = 2 * ry;
+  const stub = (y0: number, y1: number) => card(cx - half * 0.8, y0, cx + half * 0.8, y1, half * 0.8);
+  return [
+    poly([...edge(1), ...cap(line[line.length - 1], 1), ...edge(-1).reverse(), ...cap(line[0], -1)]),
+    stub(cy - end - half - 2.2, cy - end) + stub(cy + end, cy + end + half + 2.2),
+  ];
 }
 
 const KEYS = [0, 1, 2, 3].flatMap((r) => [0, 1, 2].map((c) => card(5 + c * 8, 5 + r * 6, 11 + c * 8, 9.6 + r * 6, 0.8))).join("");
@@ -147,6 +177,20 @@ export const BOOTH_STICKERS = [
     name: "Lights",
     paths: [card(0, 0, 32, 32, 2), [-2, -1, 0, 1, 2].map((k) => oval(16, 16 + k * 6.4, 11, 2.1)).join("")],
     paper: [0],
+  },
+  {
+    // An ATM's buttons beside its screen. Drawn for a tall strip, about 1 : 4.
+    id: "buttons",
+    name: "Buttons",
+    paths: [[0, 1, 2, 3].map((k) => card(0, k * 9, 32, k * 9 + 5, 2, 8)).join("")],
+    solid: [0],
+  },
+  {
+    id: "coin",
+    name: "Coin",
+    paths: [oval(16, 16, 16, 16), ...dollar(16, 16)],
+    solid: [0],
+    paper: [1, 2],
   },
   {
     id: "card-slot",

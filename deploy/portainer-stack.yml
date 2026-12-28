@@ -20,7 +20,7 @@
 
 services:
   web:
-    image: ghcr.io/fionatrn/foldie:sha-6bcc00e
+    image: ghcr.io/fionatrn/foldie:sha-bfd6132
     container_name: foldie
     restart: unless-stopped
     ports:
@@ -28,6 +28,10 @@ services:
     read_only: true
     tmpfs:
       - /app/.next/cache
+    # CSS und JS früherer Versionen, damit Tabs von vor einem Deploy heil bleiben.
+    # Der Container räumt selbst auf: 30 Tage nachdem eine Version ersetzt wurde.
+    volumes:
+      - static:/app/.next/static
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -43,3 +47,6 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+
+volumes:
+  static:

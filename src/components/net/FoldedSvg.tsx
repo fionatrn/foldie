@@ -193,7 +193,8 @@ export function FoldedSvg({
     const m = mul(cam, transforms.get(side.id)!);
     // A half-moon is a part of its page: the page's own art shows on it, cut to its outline.
     const moonOn = moons.get(side.id);
-    const face = net.faces.find((f) => f.id === moonOn) ?? side;
+    // So is a stretch of a bent page, but that page itself is not among the sides.
+    const face = net.faces.find((f) => f.id === moonOn) ?? side.page ?? side;
     const pts = side.points.map((p) => apply(m, [p[0], p[1], 0]));
     // Normal of the printed side (+z in net space), rotation part only.
     const n: Vec3 = [m[2], m[6], m[10]];
@@ -210,8 +211,9 @@ export function FoldedSvg({
     const slits = (net.locks ?? []).filter((s) => !s.width).map((s, i) => ({ ...s, id: `slit-${i}`, kind: "slit" as const }));
     const inner = [...(net.lines ?? []), ...slits].filter((l) => l.face === side.id).map((l) => ({ id: l.id, kind: l.kind, a: toScreen(apply(m, [l.a[0], l.a[1], 0])), b: toScreen(apply(m, [l.b[0], l.b[1], 0])) }));
     // Its outline as cut, where its edges are shaped: notches and rounded corners left open.
-    const cut = moonOn ? undefined : shaped.get(side.id)?.outline;
-    const outline = moonOn ? onScreen(side.points) : cut && onScreen(cut);
+    const partOfPage = moonOn || side.page;
+    const cut = partOfPage ? undefined : shaped.get(side.id)?.outline;
+    const outline = partOfPage ? onScreen(side.points) : cut && onScreen(cut);
     const world = cut ? cut.map((p) => apply(m, [p[0], p[1], 0])) : pts;
     return { sideId: side.id, face, m, world, screen: pts.map(toScreen), front, light, holes, inner, outline };
   });
@@ -554,12 +556,12 @@ export function FoldedSvg({
 /**
  * The three outer measures of the folded shape (its box's width, depth and height), each drawn
  * along the box edge that shows most on the outside of the picture, lowest first, so the lines
- * stand clear of the shape. `out` is the screen direction (unit) to push the line and label off it.
+ * stand clear of the shape. A bent piece hanging out of it is not measured. `out` is the screen direction (unit) to push the line and label off it.
  */
 function measureLines(net: NetTemplate, transforms: Map<string, Mat>, cam: Mat, toScreen: (p: Vec3) => Vec2, scale: number) {
   const lo = [Infinity, Infinity, Infinity];
   const hi = [-Infinity, -Infinity, -Infinity];
-  for (const f of net.faces)
+  for (const f of net.faces.filter((f) => !f.page))
     for (const [x, y] of f.points) {
       const p = apply(transforms.get(f.id)!, [x, y, 0]);
       for (let i = 0; i < 3; i++) {
