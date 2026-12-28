@@ -1,85 +1,29 @@
-import { accentOn, AWNING_STRIPE, fontOf, inkOn, PHOTO_COVER, shapeLine, type FaceDesign, type FaceElement, type LabelElement, type ShapeElement, type StickerElement, type TextElement } from "@/lib/design";
+import { accentOn, fontOf, inkOn, PHOTO_COVER, shapeLine, type FaceDesign, type FaceElement, type LabelElement, type ShapeElement, type StickerElement, type TextElement } from "@/lib/design";
 import { labelText, photoBox, textBox } from "@/lib/elements";
 import { labelOf } from "@/lib/labels";
 import { artFrame, type Face, type Vec2 } from "@/lib/net";
+import { pagePattern, type Mark } from "@/lib/patterns";
 import { shapeOf } from "@/lib/shapes";
-import { paperParts, pathsOf, solidParts, stickerLine, stretchPath } from "@/lib/stickers";
+import { lineOf, paperParts, pathsOf, pipedParts, solidParts, stickerLine, stretchPath } from "@/lib/stickers";
 
-/** A little sprig, 1 long, its stem's foot at the origin, pointing up: two leaves off a short stem, the leaves pattern's mark. */
-const LEAF = "M0,0.5 L0,-0.55 M0,0.18 C-0.18,0.1 -0.5,-0.05 -0.5,-0.3 C-0.26,-0.32 -0.06,-0.12 0,0.18Z M0,-0.12 C0.18,-0.2 0.5,-0.35 0.5,-0.6 C0.26,-0.62 0.06,-0.42 0,-0.12Z";
-/** A small heart, 2 across, centred on the origin. */
-const HEART =
-  "M0,0.9 C-0.35,0.62 -1,0.2 -1,-0.32 C-1,-0.72 -0.66,-0.95 -0.36,-0.95 C-0.16,-0.95 -0.04,-0.84 0,-0.68 C0.04,-0.84 0.16,-0.95 0.36,-0.95 C0.66,-0.95 1,-0.72 1,-0.32 C1,0.2 0.35,0.62 0,0.9Z";
-const SPARKLE = "M0,-1 C0.12,-0.12 0.12,-0.12 1,0 C0.12,0.12 0.12,0.12 0,1 C-0.12,0.12 -0.12,0.12 -1,0 C-0.12,-0.12 -0.12,-0.12 0,-1Z";
-
-/** Pattern shapes covering a w×h box centred on the origin. */
+/** A page's pattern, about its middle. */
 function Pattern({ id, w, h, color }: { id: FaceDesign["pattern"]; w: number; h: number; color: string }) {
-  const x0 = -w / 2;
-  const y0 = -h / 2;
-  const els: React.ReactNode[] = [];
-  if (id === "dots") {
-    const g = 7;
-    for (let y = y0 + g / 2, r = 0; y < h / 2; y += g, r++)
-      for (let x = x0 + (r % 2 ? g : g / 2); x < w / 2; x += g)
-        els.push(<circle key={`${x},${y}`} cx={x} cy={y} r={0.9} fill={color} />);
-  } else if (id === "stars") {
-    const g = 13;
-    for (let y = y0 + g / 2, r = 0; y < h / 2 + g; y += g * 0.8, r++)
-      for (let x = x0 + (r % 2 ? g : g / 2); x < w / 2 + g; x += g)
-        els.push(
-          <path key={`${x},${y}`} d={SPARKLE} fill={color} transform={`translate(${x} ${y}) scale(${r % 3 ? 2 : 2.8})`} />,
-        );
-  } else if (id === "stripes") {
-    const g = 6;
-    const span = w + h;
-    for (let i = -span; i < span; i += g)
-      els.push(
-        <line key={i} x1={i} y1={-span} x2={i + span} y2={span} stroke={color} strokeWidth={1.3} opacity={0.8} />,
-      );
-  } else if (id === "checks") {
-    const g = 8;
-    for (let y = y0, r = 0; y < h / 2; y += g, r++)
-      for (let x = x0 + (r % 2) * g; x < w / 2; x += g * 2)
-        els.push(<rect key={`${x},${y}`} x={x} y={y} width={g} height={g} fill={color} opacity={0.35} />);
-  } else if (id === "leaves") {
-    // Little leaves on stems, each turned its own way, in staggered rows.
-    const g = 11;
-    for (let y = y0 + g / 2, r = 0; y < h / 2 + g; y += g * 0.85, r++)
-      for (let x = x0 + (r % 2 ? g : g / 2), i = 0; x < w / 2 + g; x += g, i++)
-        els.push(
-          <path
-            key={`${x},${y}`}
-            d={LEAF}
-            fill={color}
-            stroke={color}
-            strokeWidth={0.07}
-            strokeLinecap="round"
-            transform={`translate(${x} ${y}) rotate(${((r * 3 + i * 5) % 7) * 50 - 150}) scale(${(r + i) % 3 ? 4.6 : 5.6})`}
-          />,
-        );
-  } else if (id === "hearts") {
-    const g = 10;
-    for (let y = y0 + g / 2, r = 0; y < h / 2 + g; y += g * 0.8, r++)
-      for (let x = x0 + (r % 2 ? g : g / 2), i = 0; x < w / 2 + g; x += g, i++)
-        els.push(
-          <path
-            key={`${x},${y}`}
-            d={HEART}
-            fill={color}
-            transform={`translate(${x} ${y}) rotate(${(i + r) % 2 ? -12 : 12}) scale(1.5)`}
-          />,
-        );
-  } else if (id === "awning") {
-    // Wide stripes straight down the page, as on a shop's awning, one right in its middle.
-    const g = AWNING_STRIPE;
-    for (let x = -g / 2 - g * 2 * Math.ceil(w / 2 / (g * 2)); x < w / 2; x += g * 2)
-      els.push(<rect key={x} x={x} y={-h} width={g} height={h * 2} fill={color} opacity={0.9} />);
-  } else if (id === "ribbon" || id === "ribbon-cross") {
-    els.push(<rect key="v" x={-5} y={-h} width={10} height={h * 2} fill={color} opacity={0.9} />);
-    if (id === "ribbon-cross")
-      els.push(<rect key="h" x={-w} y={-5} width={w * 2} height={10} fill={color} opacity={0.9} />);
-  }
-  return <>{els}</>;
+  return pagePattern(id, { w, h }).map((m, i) => <PatternMark key={i} mark={m} d={m.d} color={color} width={m.line} />);
+}
+
+/** One mark of a pattern along `d`, its line `width` wide where it has one. */
+export function PatternMark({ mark, d, color, width }: { mark: Mark; d: string; color: string; width?: number }) {
+  return (
+    <path
+      data-pattern
+      d={d}
+      fill={mark.filled === false ? "none" : color}
+      stroke={width ? color : undefined}
+      strokeWidth={width}
+      strokeLinecap={width && mark.filled !== false ? "round" : undefined}
+      opacity={mark.opacity}
+    />
+  );
 }
 
 /** One text block, centred on its own (x, y) in the face's upright frame. */
@@ -120,7 +64,7 @@ export function StickerArt({ el, color, solidOnly }: { el: Pick<StickerElement, 
       transform={`translate(${el.x} ${el.y}) rotate(${el.rotate})`}
       fill="none"
       stroke={el.color ?? color}
-      strokeWidth={stickerLine(el.w, el.h)}
+      strokeWidth={lineOf(el)}
       strokeLinecap="round"
       strokeLinejoin="round"
     >
@@ -128,14 +72,14 @@ export function StickerArt({ el, color, solidOnly }: { el: Pick<StickerElement, 
         // A paper part is filled white and a solid part in the ink, in the drawing's order.
         paperParts(el.sticker).includes(i) || solidParts(el.sticker).includes(i) ? (
           <path
-            key={d}
+            key={i}
             d={stretchPath(d, el.w, el.h)}
             fill={paperParts(el.sticker).includes(i) ? "#FFFFFF" : (el.color ?? color)}
             fillRule="evenodd"
             stroke="none"
           />
         ) : (
-          !solidOnly && <path key={d} d={stretchPath(d, el.w, el.h)} />
+          !solidOnly && <path key={i} d={stretchPath(d, el.w, el.h)} stroke={pipedParts(el.sticker).includes(i) ? "#FFFFFF" : undefined} />
         ),
       )}
     </g>
@@ -206,11 +150,12 @@ export type InkLine = { d: string; color: string; width: number; x: number; y: n
 export function inkLinesOf(el: FaceElement, ink: string): InkLine[] {
   if (el.kind === "text" || el.kind === "shape") return [];
   const paths = el.kind === "sticker" ? pathsOf(el).map((d) => stretchPath(d, el.w, el.h)) : [labelOf(el.label).path(el.w, el.h)];
-  const width = stickerLine(el.w, el.h);
+  const width = el.kind === "sticker" ? lineOf(el) : stickerLine(el.w, el.h);
   const name = el.kind === "sticker" ? el.sticker : el.label;
   // Solid parts are painted with the picture, under what goes on after them.
+  const piped = el.kind === "sticker" ? pipedParts(el.sticker) : [];
   const solid = el.kind === "sticker" ? [...solidParts(el.sticker), ...paperParts(el.sticker)] : [];
-  return paths.flatMap((d, i) => (solid.includes(i) ? [] : [{ d, color: el.color ?? ink, width, x: el.x, y: el.y, rotate: el.rotate, name }]));
+  return paths.flatMap((d, i) => (solid.includes(i) ? [] : [{ d, color: piped.includes(i) ? "#FFFFFF" : (el.color ?? ink), width, x: el.x, y: el.y, rotate: el.rotate, name }]));
 }
 
 /** The lines of all a face's stickers and labels, bottom up. */
@@ -237,8 +182,8 @@ export function FaceArt({
   design: FaceDesign;
   clipId: string;
   lines?: boolean;
-  /** `false` leaves the page's colour, pattern and photo out, for elements drawn over them apart. */
-  ground?: boolean;
+  /** `false` leaves the page's colour, pattern and photo out, for elements drawn over them apart; or only one of them is drawn. */
+  ground?: boolean | "colour" | "photo";
   /** Windows cut out of the face, as paths in net coordinates: the art leaves them open. */
   holes?: string[];
   /** The face's outline as cut, where its edges are shaped: the art keeps inside it. */
@@ -258,10 +203,10 @@ export function FaceArt({
         </clipPath>
       </defs>
       <g clipPath={`url(#${clipId})`}>
-        {ground && <polygon points={poly} fill={design.fill} />}
+        {(ground === true || ground === "colour") && <polygon data-ground points={poly} fill={design.fill} />}
         <g transform={`translate(${cx} ${cy}) rotate(${rot})`}>
-          {ground && <Pattern id={design.pattern} w={w * 1.5} h={h * 1.5} color={accentOn(design.fill)} />}
-          {ground && design.image && (
+          {ground === true && <Pattern id={design.pattern} w={w} h={h} color={accentOn(design.fill)} />}
+          {(ground === true || ground === "photo") && design.image && (
             <image
               href={design.image}
               transform={`translate(${place.x} ${place.y}) rotate(${place.rotate})${place.flipX || place.flipY ? ` scale(${place.flipX ? -1 : 1} ${place.flipY ? -1 : 1})` : ""}`}

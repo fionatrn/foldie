@@ -32,7 +32,7 @@ describe("flaps on the flat net", () => {
     const { container } = render(<NetSvg net={cube} design={design} idPrefix="t" print />);
     const tab = container.querySelector(`[data-flap="c1_2:0"]`)!;
     expect(tab.querySelector(`polygon[fill="#F6C1CC"]`)).not.toBeNull();
-    expect(tab.querySelectorAll("circle").length).toBeGreaterThan(0);
+    expect(tab.querySelectorAll("[data-pattern]").length).toBeGreaterThan(0);
     expect(container.querySelector(`[data-flap="c2_1:0"] polygon[fill="#F6C1CC"]`)).toBeNull();
   });
 });

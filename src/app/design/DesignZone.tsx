@@ -45,7 +45,7 @@ import type { Face } from "@/lib/net";
 import { iconStroke } from "@/lib/line";
 import { LABELS, type LabelId } from "@/lib/labels";
 import { SHAPES, type ShapeId } from "@/lib/shapes";
-import { STICKERS, type StickerId } from "@/lib/stickers";
+import { acrossPage, STICKERS, type StickerId } from "@/lib/stickers";
 import { useDesign, type DesignAt } from "@/lib/useDesign";
 import { defaultName } from "@/lib/designs";
 import { NAME_MAX } from "@/lib/templates";
@@ -67,6 +67,7 @@ const PATTERN_LABEL: Record<PatternId, string> = {
   leaves: "Leaves",
   hearts: "Hearts",
   awning: "Awning",
+  lattice: "Lattice",
 };
 const SAMPLE_FACE: Face = { id: "sample", name: "", points: [[0, 0], [40, 0], [40, 40], [0, 40]] };
 /** What the stage keeps free at its edges (px) with no card over it; the top keeps space for the text bar. */
@@ -982,7 +983,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                           aria-hidden
                           className="block aspect-square w-full rounded-[12px] bg-[#FFFCFA] transition-[scale] group-hover:scale-110"
                         >
-                          <StickerArt el={{ sticker: s.id, x: 0, y: 0, w: 28, h: 28, rotate: 0 }} color="#3A3836" />
+                          <StickerArt el={{ sticker: s.id, x: 0, y: 0, w: 28, h: 28 * (acrossPage(s.id) ?? 1), rotate: 0 }} color="#3A3836" />
                         </svg>
                         <span className="mt-1.5 block">{s.name}</span>
                       </button>

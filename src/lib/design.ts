@@ -3,7 +3,7 @@
 import { artFrame, type Face } from "./net";
 import { isLabel, LABELS, type LabelId } from "./labels";
 import { isShape, SHAPE_LINE, SHAPES, type ShapeId } from "./shapes";
-import { isSticker, type StickerId } from "./stickers";
+import { acrossPage, isSticker, type StickerId } from "./stickers";
 
 /** A colour to pick; `mine` where the user mixed and saved it, so they can change or delete it. */
 export type Swatch = { id: string; name: string; hex: string; dark: boolean; mine?: boolean };
@@ -36,7 +36,7 @@ export const DEFAULT_FONT: FontId = "hand";
 /** The font a text is set in; unknown or missing ids read as the default. */
 export const fontOf = (el: { font?: string }) => FONTS.find((f) => f.id === el.font) ?? FONTS[0];
 
-export const PATTERNS = ["none", "dots", "stars", "stripes", "checks", "ribbon", "ribbon-cross", "leaves", "hearts", "awning"] as const;
+export const PATTERNS = ["none", "dots", "stars", "stripes", "checks", "ribbon", "ribbon-cross", "leaves", "hearts", "awning", "lattice"] as const;
 /** How wide (mm) each of an awning's stripes is: a shop box's awning has one scallop to a stripe. */
 export const AWNING_STRIPE = 8;
 
@@ -207,12 +207,17 @@ export function textOn(face: Face, text: string, id = newElementId(), font?: Fon
   };
 }
 
-/** A sticker in the middle of a face, a third of its shorter side across; nudged down on an upright triangle, as text is. */
+/**
+ * A sticker in the middle of a face, a third of its shorter side across; nudged down on an upright triangle, as text is.
+ * One drawn to run across a page is as wide as the face.
+ */
 export function stickerOn(face: Face, sticker: StickerId, id = newElementId()): StickerElement {
   const { w, h, rot } = artFrame(face);
   const triangle = face.points.length === 3;
   const size = Math.max(6, Math.min(w, h) * (triangle ? 0.28 : 0.34));
-  return { id, kind: "sticker", sticker, x: 0, y: triangle && rot === 0 ? h * 0.12 : 0, w: size, h: size, rotate: 0 };
+  const across = acrossPage(sticker);
+  const [sw, sh] = across ? [w, w * across] : [size, size];
+  return { id, kind: "sticker", sticker, x: 0, y: triangle && rot === 0 ? h * 0.12 : 0, w: sw, h: sh, rotate: 0 };
 }
 
 /** A text sticker in the middle of a face, a little over half its shorter side across. */
