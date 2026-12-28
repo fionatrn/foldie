@@ -1,5 +1,6 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { BLANK_FACE } from "@/lib/design";
 import { finishedTemplate } from "@/lib/finish";
 import { smallLine } from "@/lib/line";
 import { cubeCustomNet } from "@/lib/templates";
@@ -29,5 +30,24 @@ describe("folds on a net drawn small, as on a template card", () => {
       expect(f).toHaveAttribute("stroke", "#6A83A3");
       expect(f.style.strokeWidth).toBe("");
     }
+  });
+});
+
+describe("the seam where two pages meet, seen through the gaps of a fold", () => {
+  const green = Object.fromEntries(cube.faces.map((f) => [f.id, { ...BLANK_FACE, fill: "#BFD1B3" }]));
+
+  it("has the page's colour under it, so the ground doesn't shine through", () => {
+    const c = render(<NetSvg net={cube} design={green} idPrefix="t" line="2px" />).container;
+    const place = (l: Element) => ["x1", "y1", "x2", "y2"].map((k) => l.getAttribute(k)).join(" ");
+    const seams = [...c.querySelectorAll("[data-seam]")];
+    expect(seams.map(place).sort()).toEqual(folds(c).map(place).sort());
+    for (const s of seams) {
+      expect(s).toHaveAttribute("stroke", "#BFD1B3");
+      expect(s.compareDocumentPosition(c.querySelector("[data-face]")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  });
+
+  it("stays off the print sheet", () => {
+    expect(render(<NetSvg net={cube} design={green} idPrefix="t" print />).container.querySelector("[data-seam]")).toBeNull();
   });
 });

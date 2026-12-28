@@ -76,6 +76,24 @@ export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSe
       className={className}
       xmlns="http://www.w3.org/2000/svg"
     >
+      {/* Under each fold, its page's colour: two pages that only touch let the ground through along their smoothed edges, seen in the gaps of the dashes. */}
+      {!print &&
+        edges
+          .filter((e) => e.kind !== "cut")
+          .map((e) => (
+            <line
+              key={`seam-${e.face}-${e.edge}`}
+              data-seam=""
+              x1={e.a[0]}
+              y1={e.a[1]}
+              x2={e.b[0]}
+              y2={e.b[1]}
+              stroke={(design[e.face] ?? BLANK_FACE).fill}
+              strokeWidth={2}
+              vectorEffect="non-scaling-stroke"
+            />
+          ))}
+
       {edges
         .filter((e) => e.kind === "tab")
         .map((e) => {
