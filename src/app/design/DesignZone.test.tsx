@@ -172,8 +172,7 @@ describe("design page: a double-click picks a page as one click does", () => {
       clickAt(label(), 360, 300);
 
       expect(label()).toHaveAttribute("aria-pressed", "true");
-      // The glide draws every frame in full: on a busy machine (CI) that takes longer than waitFor's one second.
-      await waitFor(() => expect(Math.abs(turn())).toBe(180), { timeout: 4000 });
+      await waitFor(() => expect(Math.abs(turn())).toBe(180));
     } finally {
       vi.unstubAllGlobals();
     }
