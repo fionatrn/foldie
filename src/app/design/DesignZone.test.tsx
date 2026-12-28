@@ -1336,7 +1336,7 @@ describe("design page: tool rows", () => {
       await user.click(within(parts()).getByRole("button", { name: "Pattern" }));
       await user.click(within(colours()).getByRole("button", { name: "Blush" }));
       expect(inks()).toEqual(["#F4B6C4"]);
-      expect(ground()).toBe("#F1E4CF");
+      expect(ground()).toBe("#F4B6C4");
     });
 
     it("leaves the other patterns' samples as they are while its colours change", async () => {
@@ -1381,7 +1381,7 @@ describe("design page: tool rows", () => {
       flatten();
       const look = async (name: string) => (await pick(user, name), [ground(), ...[...lid().querySelectorAll("[data-pattern]")].flatMap((p) => [p.getAttribute("fill"), p.getAttribute("stroke")])].filter((c, i, all) => c && c !== "none" && all.indexOf(c) === i));
       expect(await look("Leaves")).toEqual(["#7C8A58", "#DCE3BC"]);
-      expect(await look("Polka dot")).toEqual(["#F1E4CF", "#7A4F3C"]);
+      expect(await look("Polka dot")).toEqual(["#F4B6C4", "#503A36"]);
       expect(await look("Cross")).toEqual(["#93B4CF", "#843444"]);
       expect(await look("Lattice")).toEqual(["#6A83A3", "#FAF1D4"]);
       expect(await look("Awning")).toEqual(["#503A36", "#7C8A58"]);

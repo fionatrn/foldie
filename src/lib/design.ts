@@ -68,7 +68,7 @@ const LATER_COLOURS: Partial<Record<PatternId, { fill: string; inks: string[] }>
   hearts: { fill: "#F4B6C4", inks: ["#93374D"] },
   checks: { fill: "#7C8A58", inks: ["#DCE3BC"] },
   leaves: { fill: "#7C8A58", inks: ["#DCE3BC"] },
-  dots: { fill: "#F1E4CF", inks: ["#7A4F3C"] },
+  dots: { fill: "#F4B6C4", inks: ["#503A36"] },
   "ribbon-cross": { fill: "#93B4CF", inks: ["#843444"] },
   lattice: { fill: "#6A83A3", inks: ["#FAF1D4"] },
   awning: { fill: "#503A36", inks: ["#7C8A58"] },
