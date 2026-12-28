@@ -2,14 +2,14 @@
 // Some are whole little pictures, one sticker each, not shapes stacked on one another: their `paper` parts
 // (by path) are filled white and their `solid` parts in the ink, in the drawing's order, under its lines.
 
-type Pt = [number, number];
+export type Pt = [number, number];
 
 const num = (v: number) => String(Math.round(v * 100) / 100);
-const poly = (pts: Pt[]) => pts.map(([x, y], i) => `${i ? "L" : "M"}${num(x)} ${num(y)}`).join("") + "Z";
-const box = (x0: number, y0: number, x1: number, y1: number) => poly([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
+export const poly = (pts: Pt[]) => pts.map(([x, y], i) => `${i ? "L" : "M"}${num(x)} ${num(y)}`).join("") + "Z";
+export const box = (x0: number, y0: number, x1: number, y1: number) => poly([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
 
 /** An ellipse about (cx, cy), as four curves. */
-function oval(cx: number, cy: number, rx: number, ry: number) {
+export function oval(cx: number, cy: number, rx: number, ry: number) {
   const k = 0.5523;
   const [a, b] = [rx * k, ry * k];
   const p = (x: number, y: number) => `${num(x)} ${num(y)}`;

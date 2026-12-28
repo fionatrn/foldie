@@ -193,6 +193,31 @@ describe("the example designs", () => {
     expect(heart.front.elements.filter((e) => e.kind === "shape" && e.shape === "heart")).toHaveLength(4);
   });
 
+  it("dress the little house as a gingerbread house: icing on every wall, a lattice roof, a door in front, a gingerbread man behind", () => {
+    const house = EXAMPLE_DESIGNS["little-house"];
+    const on = (face: string) => house[face].elements.flatMap((e) => (e.kind === "sticker" ? [e.sticker as string] : []));
+    for (const gable of ["front", "back"]) expect(on(gable), gable).toEqual(expect.arrayContaining(["roof-icing", "candy-stripe", "icing"]));
+    for (const wall of ["left", "right"]) expect(on(wall), wall).toEqual(expect.arrayContaining(["icing", "sweet-window", "heart-spray"]));
+    for (const roof of ["roof-left", "roof-right"]) expect(house[roof].pattern, roof).toBe("lattice");
+    expect(on("front")).toEqual(expect.arrayContaining(["sweet-door", "lollipop", "curls", "beads"]));
+    expect(on("back")).toContain("gingerbread");
+  });
+
+  it("keep the gingerbread house's lollipops round", () => {
+    const lollies = EXAMPLE_DESIGNS["little-house"].front.elements.filter((e) => e.kind === "sticker" && e.sticker === "lollipop").map(elementBox);
+    expect(lollies).toHaveLength(2);
+    for (const { w, h } of lollies) expect(w).toBe(h);
+  });
+
+  it("run the gingerbread house's icing down both slopes of its gables, eave to eave", () => {
+    const front = getTemplate("little-house")!.faces.find((f) => f.id === "front")!;
+    const { w, h } = artFrame(front);
+    const icing = EXAMPLE_DESIGNS["little-house"].front.elements.find((e) => e.kind === "sticker" && (e.sticker as string) === "roof-icing")!;
+    const box = elementBox(icing);
+    expect(box.w).toBeCloseTo(w);
+    expect(icing.y - box.h / 2).toBeCloseTo(-h / 2);
+  });
+
   it("stretch the cake layers along the slice's side walls", () => {
     for (const side of ["left", "right"]) {
       const [layers] = EXAMPLE_DESIGNS["cake-slice"][side].elements.filter(
@@ -209,7 +234,9 @@ describe("the example designs", () => {
       for (const face of t.faces) {
         const { w, h } = artFrame(face);
         for (const el of EXAMPLE_DESIGNS[t.slug]?.[face.id]?.elements ?? []) {
-          const box = elementBox(el);
+          // One stood on its end takes up its height across the page, and its width up it.
+          const size = elementBox(el);
+          const box = Math.abs(el.rotate) === 90 ? { w: size.h, h: size.w } : size;
           expect(Math.abs(el.x) + box.w / 2, `${t.slug} ${face.id}`).toBeLessThanOrEqual(w / 2);
           expect(Math.abs(el.y) + box.h / 2, `${t.slug} ${face.id}`).toBeLessThanOrEqual(h / 2);
         }

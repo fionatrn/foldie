@@ -42,13 +42,23 @@ describe("the new patterns", () => {
         <FaceArt face={face} design={{ fill: "#FFFFFF", pattern: "awning", elements: [] }} clipId="c" />
       </svg>,
     );
-    const rects = [...container.querySelectorAll("g g rect")];
+    // Each stripe's box, from its path's corners.
+    const rects = [...container.querySelectorAll("[data-pattern]")].map((p) => {
+      const n = p.getAttribute("d")!.match(/-?\d*\.?\d+/g)!.map(Number);
+      const [xs, ys] = [n.filter((_, i) => i % 2 === 0), n.filter((_, i) => i % 2)];
+      return { x: Math.min(...xs), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
+    });
     expect(rects.length).toBeGreaterThan(2);
     for (const r of rects) {
-      expect(Number(r.getAttribute("height"))).toBeGreaterThanOrEqual(40);
-      expect(Number(r.getAttribute("width"))).toBe(AWNING_STRIPE);
+      expect(r.height).toBeGreaterThanOrEqual(40);
+      expect(r.width).toBe(AWNING_STRIPE);
     }
     // One stripe right in the page's middle, so a hem of scallops one stripe wide each lines up with them.
-    expect(rects.some((r) => Math.abs(Number(r.getAttribute("x")) + AWNING_STRIPE / 2) < 1e-6)).toBe(true);
+    expect(rects.some((r) => Math.abs(r.x + AWNING_STRIPE / 2) < 1e-6)).toBe(true);
+  });
+
+  it("draw a lattice of icing as one path, so where its lines cross they are no stronger", () => {
+    expect(PATTERNS as readonly string[]).toContain("lattice");
+    expect(shapes("lattice" as PatternId)).toBe(1);
   });
 });
