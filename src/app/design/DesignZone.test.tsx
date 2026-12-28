@@ -1306,7 +1306,7 @@ describe("design page: tool rows", () => {
       await pick(user, "Leopard");
       expect(ground()).toBe("#E6C9A5");
       // An older pattern takes the page as it is.
-      await pick(user, "Dots");
+      await pick(user, "Polka dot");
       expect(ground()).toBe("#E6C9A5");
     });
 
@@ -1332,7 +1332,7 @@ describe("design page: tool rows", () => {
       await pick(user, "Plain");
       await user.click(within(colours()).getByRole("button", { name: "Paper" }));
       expect(within(tools()).queryByRole("group", { name: "Colours in use" })).not.toBeInTheDocument();
-      await pick(user, "Dots");
+      await pick(user, "Polka dot");
       await user.click(within(parts()).getByRole("button", { name: "Pattern" }));
       await user.click(within(colours()).getByRole("button", { name: "Blush" }));
       expect(inks()).toEqual(["#F4B6C4"]);
@@ -1344,7 +1344,7 @@ describe("design page: tool rows", () => {
       renderOnLid();
       flatten();
       const sample = (name: string) => within(within(tools()).getByRole("group", { name: "Patterns" })).getByRole("button", { name }).querySelector("svg")!.innerHTML;
-      const others = ["Plain", "Dots", "Lattice", "Zebra"];
+      const others = ["Plain", "Polka dot", "Lattice", "Zebra"];
       const before = others.map(sample);
       await pick(user, "Leopard");
       expect(others.map(sample)).toEqual(before);
@@ -1352,6 +1352,13 @@ describe("design page: tool rows", () => {
       await user.click(within(colours()).getByRole("button", { name: "Blush" }));
       expect(others.map(sample)).toEqual(before);
       expect(sample("Leopard")).not.toBe(leopard);
+    });
+
+    it("is offered as Polka dot or Cross, and no longer as Ribbon", () => {
+      renderOnLid();
+      const names = within(within(tools()).getByRole("group", { name: "Patterns" })).getAllByRole("button").map((b) => b.textContent);
+      expect(names).toEqual(expect.arrayContaining(["Polka dot", "Cross"]));
+      for (const gone of ["Dots", "Bow", "Ribbon"]) expect(names).not.toContain(gone);
     });
 
     it("goes to every page with its colours", async () => {

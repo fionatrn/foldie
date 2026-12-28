@@ -41,6 +41,9 @@ export const PATTERNS = ["none", "dots", "stars", "stripes", "checks", "ribbon",
 export const AWNING_STRIPE = 8;
 
 export type PatternId = (typeof PATTERNS)[number];
+/** The patterns offered: a single ribbon no longer is, but is still drawn on the designs that carry one. */
+export type OfferedPattern = Exclude<PatternId, "ribbon">;
+export const OFFERED_PATTERNS = PATTERNS.filter((p): p is OfferedPattern => p !== "ribbon");
 
 /**
  * The colours a pattern brings along: the page's, taken on as the pattern is picked, and its own, each with a name for its

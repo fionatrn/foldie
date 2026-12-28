@@ -23,7 +23,8 @@ import {
   PALETTE,
   pageColourOf,
   patternColours,
-  PATTERNS,
+  OFFERED_PATTERNS,
+  type OfferedPattern,
   PHOTO_COVER,
   PHOTO_ID,
   readImage,
@@ -60,14 +61,13 @@ import { useDoubleClick } from "./useDoubleClick";
 import { Workspace, type WorkspaceHandle } from "./Workspace";
 import { cssBox } from "@/lib/zoom";
 
-const PATTERN_LABEL: Record<PatternId, string> = {
+const PATTERN_LABEL: Record<OfferedPattern, string> = {
   none: "Plain",
-  dots: "Dots",
+  dots: "Polka dot",
   stars: "Stars",
   stripes: "Stripes",
   checks: "Checks",
-  ribbon: "Ribbon",
-  "ribbon-cross": "Bow",
+  "ribbon-cross": "Cross",
   leaves: "Leaves",
   hearts: "Hearts",
   awning: "Awning",
@@ -952,7 +952,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                     </div>
                     <span aria-hidden className="block border-t-[length:var(--line)] border-dashed border-ink-soft/40" />
                       <div role="group" aria-label="Patterns" className="grid grid-cols-4 items-start gap-3 max-sm:-mx-4 max-sm:flex max-sm:overflow-x-auto max-sm:px-4 max-sm:pb-1 max-sm:[scrollbar-width:none] max-sm:gap-2 max-sm:[&>button]:w-[52px] max-sm:[&>button]:shrink-0 max-sm:[&>button>span]:text-[14px] max-sm:[&>button>span]:leading-[18px] max-sm:[&_svg]:rounded-[9px] sm:max-lg:grid-cols-7">
-                        {PATTERNS.map((p) => (
+                        {OFFERED_PATTERNS.map((p) => (
                           <button
                             key={p}
                             type="button"

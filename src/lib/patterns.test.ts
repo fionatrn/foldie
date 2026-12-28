@@ -85,3 +85,23 @@ describe("the colours in use on a page", () => {
     expect(read(undefined)).not.toHaveProperty("inks");
   });
 });
+
+describe("the hearts", () => {
+  const page: Face = { id: "a", name: "", points: [[0, 0], [60, 0], [60, 60], [0, 60]] };
+  const boxes = (id: "hearts" | "dots") =>
+    pagePattern(id, page).map(({ d }) => {
+      const n = d.match(/-?\d*\.?\d+/g)!.map(Number);
+      const [xs, ys] = [n.filter((_, i) => i % 2 === 0), n.filter((_, i) => i % 2)];
+      return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+    });
+
+  it("sit where the polka dots sit, all upright and of one size", () => {
+    const [hearts, dots] = [boxes("hearts"), boxes("dots")];
+    expect(hearts).toHaveLength(dots.length);
+    hearts.forEach((h, i) => {
+      expect(Math.hypot(h.x - dots[i].x, h.y - dots[i].y)).toBeLessThan(0.1);
+      expect(h.w).toBeCloseTo(hearts[0].w, 1);
+      expect(h.h).toBeCloseTo(hearts[0].h, 1);
+    });
+  });
+});

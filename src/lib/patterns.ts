@@ -49,7 +49,7 @@ function patternMarks(id: PatternId, w: number, h: number): Mark[] {
   };
   if (id === "dots") rows(7, 7, 0, (x, y) => ({ d: put(DOT, x, y, 0.9) }));
   else if (id === "stars") rows(13, 13 * 0.8, 13, (x, y, r) => ({ d: put(SPARKLE, x, y, r % 3 ? 2 : 2.8) }));
-  else if (id === "hearts") rows(10, 8, 10, (x, y, r, i) => ({ d: put(HEART, x, y, 1.5, (i + r) % 2 ? -12 : 12) }));
+  else if (id === "hearts") rows(7, 7, 0, (x, y) => ({ d: put(HEART, x, y, 1) }));
   else if (id === "leaves")
     // Little leaves on stems, each turned its own way, in staggered rows.
     rows(11, 11 * 0.85, 11, (x, y, r, i) => {
