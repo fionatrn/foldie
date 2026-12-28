@@ -28,6 +28,16 @@ export function stretchPath(d: string, w: number, h: number) {
   });
 }
 
+/** A sticker's paths on the 32 grid, mirrored as it is: its points move, so its lines stay lines wherever they are drawn. */
+export function pathsOf(el: { sticker: string; flipX?: true; flipY?: true }): readonly string[] {
+  const { paths } = stickerOf(el.sticker);
+  if (!el.flipX && !el.flipY) return paths;
+  return paths.map((d) => {
+    let i = 0;
+    return d.replace(/-?\d*\.?\d+/g, (n) => ((i++ % 2 === 0 ? el.flipX : el.flipY) ? String(Math.round((STICKER_GRID - Number(n)) * 1000) / 1000) : n));
+  });
+}
+
 export const STICKERS = [
   {
     id: "star",

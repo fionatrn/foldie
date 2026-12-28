@@ -76,6 +76,9 @@ export type TextAlign = (typeof TEXT_ALIGNS)[number];
 /** The look a text is set in, apart from its words, place, size and turn: what new text takes over from the last one. */
 export type TextLook = Pick<TextElement, "font" | "color" | "bold" | "italic" | "underline" | "align">;
 
+/** Seen in a mirror: left and right swapped, top and bottom swapped, or both; left out, neither. Swapped before it is turned. */
+export type Mirrored = { flipX?: true; flipY?: true };
+
 /** A sticker: one of `STICKERS`, drawn in a box `w` × `h` mm, centred on (x, y). */
 export type StickerElement = {
   id: string;
@@ -90,7 +93,7 @@ export type StickerElement = {
   rotate: number;
   /** Fixed ink colour; left out, it picks one that reads on the face. */
   color?: string;
-};
+} & Mirrored;
 
 /**
  * A text sticker: one of `LABELS`, w × h mm, centred on (x, y), with words inside. The words are
@@ -156,7 +159,7 @@ export const hasWords = (el: FaceElement): el is TextElement | LabelElement => e
  * the face's middle), its size as a share of the face's own box, and its turn
  * in degrees, clockwise. Left out, the photo covers the face.
  */
-export type PhotoPlace = { x: number; y: number; scale: number; rotate: number };
+export type PhotoPlace = { x: number; y: number; scale: number; rotate: number } & Mirrored;
 
 export const PHOTO_COVER: PhotoPlace = { x: 0, y: 0, scale: 1, rotate: 0 };
 
