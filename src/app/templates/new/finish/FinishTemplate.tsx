@@ -15,7 +15,7 @@ import { textOn, type Design } from "@/lib/design";
 import { finishFrom, innerCuts, keepCustomNet, loadCustomNet, savedSlug, slotsOf, type CutSides } from "@/lib/finish";
 import { ICON_LINE, LINE } from "@/lib/line";
 import { artFrame, bounds, centroid, classifyEdges, edgeParts, flapDepth, flapPolygons, netBounds, pageHeight, tabOf, tabPolygon, tabSides, type Face, type NetTemplate, type Tab, type Vec2 } from "@/lib/net";
-import { customToTemplate, newId, type CustomNet } from "@/lib/templates";
+import { customToTemplate, newId, withParts, type CustomNet } from "@/lib/templates";
 import { useHistory } from "@/lib/useHistory";
 import { newWindow, towards, windowPath, type Window } from "@/lib/windows";
 import { NUMBER } from "../NetStage";
@@ -101,7 +101,7 @@ function Finish({ net }: { net: CustomNet }) {
   const stage = useRef<SVGSVGElement>(null);
 
   const cuts = innerCuts(shapeOnly);
-  const template = withLocks<NetTemplate>({ ...shapeOnly, tabs, slots: slotsOf(cuts, sides), windows, lines, profiles });
+  const template = withLocks<NetTemplate>({ ...withParts(shapeOnly, net), tabs, slots: slotsOf(cuts, sides), windows, lines, profiles });
   const shaped = shapedPages(template);
   const edges = classifyEdges(template);
   const faces = new Map(template.faces.map((f) => [f.id, f]));

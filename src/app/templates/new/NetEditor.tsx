@@ -23,7 +23,7 @@ import { classifyEdges, foldTree, seamEdges, tabOf } from "@/lib/net";
 import { netLengths, sameLength, setEdgeLength } from "@/lib/lengths";
 import { addObject, freeObject, lidOn, objectOf, removeObject, resizeObject, setObjectEnd, turnObjectEnd, turnsEnd } from "@/lib/objects";
 import { openingAt } from "@/lib/opening";
-import { addPiece, holdStill, keepFolds, movePiece, netPieces } from "@/lib/pieces";
+import { addPiece, holdStill, keepFolds, movePiece, netPieces, putPiece } from "@/lib/pieces";
 import {
   cubeCustomNet,
   customToTemplate,
@@ -37,6 +37,7 @@ import {
   removeCorner,
   removePages,
   roundCorner,
+  withParts,
   type CustomNet,
   type Page,
 } from "@/lib/templates";
@@ -450,6 +451,9 @@ export function NetEditor() {
     ]),
   );
 
+  /** The small net beside the shape folds up as the finished template does, its strips hanging out of it. */
+  const preview = withParts(template, net);
+
   /** What the bar above the shape is for: the picked object, else the picked corner, else the picked edge, else the picked pages. */
   const bar = object ? "Box" : corner ? "Corner" : pickedSpot ? "Edge" : cells.length ? (one ? "Page" : "Pages") : closure === "snap" ? "Snap-lock" : null;
 
@@ -629,7 +633,7 @@ export function NetEditor() {
               updatePages([id], { fold: deg }, group);
             }}
             onHoldStill={(page, neighbour, group) => change((n) => holdStill(n, page, neighbour), group)}
-            onTurnPiece={(root, pose, group) => change((n) => ({ ...n, poses: { ...n.poses, [root]: pose } }), group)}
+            onTurnPiece={(root, pose, group) => change((n) => putPiece(n, root, pose), group)}
             spots={spots}
             edge={edge}
             onEdge={(spot) => (letGo(), setEdge(`${spot.face}:${spot.edge}`))}
@@ -734,7 +738,7 @@ export function NetEditor() {
               }}
             >
               <FoldViewer
-                net={template}
+                net={preview}
                 design={previewDesign}
                 backs={backs}
                 idPrefix="editor-3d"
@@ -780,7 +784,7 @@ export function NetEditor() {
                   </button>
                 </div>
                 <FoldViewer
-                  net={template}
+                  net={preview}
                   design={previewDesign}
                   backs={backs}
                   idPrefix="editor-3d-open"

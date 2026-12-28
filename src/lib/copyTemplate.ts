@@ -1,0 +1,85 @@
+// A built-in template turned into a net of the user's own, to change in the editor: the same pages, flaps, windows, lines and
+// pieces, blank, under a name of its own.
+
+import { apply, seamEdges, translation, type NetTemplate, type Tab, type Vec2 } from "./net";
+import { netPieces, placed } from "./pieces";
+import { customToTemplate, NAME_MAX, type CustomNet, type Page, type PageFlap, type Part } from "./templates";
+
+/** How far (mm) clear of the folded shape its loose strips lie on the table in the editor. */
+const BESIDE = 20;
+
+const where = (t: { face: string; edge: number }) => `${t.face}:${t.edge}`;
+/** A plain glue tab, as an edge gets by itself where it meets another once folded. */
+const isPlain = (tab: Tab) => (tab.kind ?? "glue") === "glue" && !Object.entries(tab).some(([k, v]) => v !== undefined && !["face", "edge", "kind"].includes(k));
+
+export function copyTemplate(t: NetTemplate): CustomNet {
+  // Corners in one place on the flat net are one corner, shared by the pages that meet there.
+  const points: Record<string, Vec2> = {};
+  const known = new Map<string, string>();
+  const corner = (p: Vec2) => {
+    const key = p.map((v) => Math.round(v * 100)).join();
+    let id = known.get(key);
+    if (!id) {
+      id = `p${known.size}`;
+      known.set(key, id);
+      points[id] = [p[0], p[1]];
+    }
+    return id;
+  };
+  const pages: Record<string, Page> = Object.fromEntries(
+    t.faces.map((f) => [f.id, { corners: f.points.map(corner), fold: f.fold ?? 90, name: f.name, ...(f.upright && { upright: f.upright }) }]),
+  );
+  const parts = partsOf(t);
+  const stands = Object.fromEntries((t.pieces ?? []).flatMap((p) => (p.stands ? [[p.root, p.stands]] : [])));
+  const net: CustomNet = {
+    name: `My ${t.name}`.slice(0, NAME_MAX).trimEnd(),
+    root: t.root,
+    points,
+    pages,
+    ...(t.windows?.length && { holes: t.windows }),
+    ...(t.lines?.length && { lines: t.lines }),
+    ...(Object.keys(stands).length && { stands }),
+    ...(Object.keys(parts).length && { parts }),
+  };
+  return structuredClone(besideShape(withFlapsOf(net, t)));
+}
+
+/** What a net's pieces are called and where they are glued, as a custom net keeps it. */
+function partsOf(t: NetTemplate): Record<string, Part> {
+  return Object.fromEntries(
+    (t.pieces ?? []).map(({ root, name, on, bent, flatOnly }) => {
+      const outline = bent && t.faces.find((f) => f.id === root)!.points;
+      return [root, { ...(name && { name }), ...(on && { on }), ...(bent && { bent, outline }), ...(flatOnly && { flatOnly }) }];
+    }),
+  );
+}
+
+/** `net` with the flaps `t` has. Its glue tabs go on following the folded shape. */
+function withFlapsOf(net: CustomNet, t: NetTemplate): CustomNet {
+  const flap = ({ face, edge, ...rest }: Tab, kind = rest.kind): PageFlap => {
+    const { corners } = net.pages[face];
+    return { page: face, from: corners[edge], to: corners[(edge + 1) % corners.length], ...rest, ...(kind && { kind }) } as PageFlap;
+  };
+  const meeting = seamEdges(customToTemplate(net));
+  // A glue tab goes on whichever of the two edges that meet the template has it on, as long as they do.
+  const own = t.tabs.map((tab) => ({ ...flap(tab), ...(isPlain(tab) && meeting.has(where(tab)) && { meets: true }) }));
+  const wants = new Set(t.tabs.map(where));
+  const extra = customToTemplate({ ...net, flaps: own }).tabs.filter((tab) => !wants.has(where(tab)));
+  const flaps = [...own, ...extra.map((tab) => ({ ...flap(tab), kind: "none" as const }))];
+  return flaps.length ? { ...net, flaps } : net;
+}
+
+/** `net` with its loose strips lying close beside the folded shape on the table, wherever they are on the flat net. */
+function besideShape(net: CustomNet): CustomNet {
+  const t = customToTemplate(net);
+  const at = placed(t);
+  const faces = new Map(t.faces.map((f) => [f.id, f]));
+  const xs = (ids: string[]) => ids.flatMap((id) => faces.get(id)!.points.map((p) => apply(at.get(id)!, [p[0], p[1], 0])[0]));
+  const isLoose = (root: string) => !!(net.parts?.[root]?.bent || net.parts?.[root]?.flatOnly);
+  const pieces = netPieces(t);
+  const loose = pieces.filter((p) => isLoose(p.root));
+  if (!loose.length) return net;
+  const right = Math.max(...xs(pieces.filter((p) => !isLoose(p.root)).flatMap((p) => p.faces)));
+  const by = right + BESIDE - Math.min(...xs(loose.flatMap((p) => p.faces)));
+  return { ...net, poses: { ...net.poses, ...Object.fromEntries(loose.map((p) => [p.root, translation([by, 0, 0])])) } };
+}

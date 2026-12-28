@@ -5,11 +5,12 @@ import { gingerbreadDesign } from "./gingerbread";
 import { PHOTO_BOOTH, photoBoothDesign } from "./photobooth";
 import { ATM, atmDesign } from "./atm";
 import { TICKET_DISPENSER, ticketDispenserDesign } from "./tickets";
-import { apply, artFrame, autoTabs, classifyEdges, foldTransforms, seamEdges, type Face, type FlapKind, type Mat, type NetTemplate, type Tab, type Vec2, type Vec3 } from "./net";
+import { apply, artFrame, autoTabs, classifyEdges, foldTransforms, seamEdges, type Face, type FlapKind, type Mat, type Mount, type NetTemplate, type PieceInfo, type Tab, type Vec2, type Vec3 } from "./net";
 import { withClosures, type Closure } from "./boxes";
 import type { Carton } from "./cartons";
 import { clampRadius, fullRadius } from "./corners";
 import type { StickerId } from "./stickers";
+import { inside as within, type InnerLine } from "./lines";
 import { fitsOn, type Window, type WindowShape } from "./windows";
 
 const rect = (x: number, y: number, w: number, h: number): Vec2[] => [
@@ -556,10 +557,16 @@ export function exampleDesign(slug: string): Design {
 // moved moves on every page it belongs to and the fold between them holds.
 
 /** A page: its corners (ids into the net's points), clockwise on screen, and how far it folds from the page it hangs on. */
-export type Page = { corners: string[]; fold: number; name?: string; /** Folded, how many layers out it lies over a page in one plane with it. */ layer?: number };
+export type Page = { corners: string[]; fold: number; name?: string; /** Degrees its artwork is turned, so it stands upright once folded. */ upright?: number; /** Folded, how many layers out it lies over a page in one plane with it. */ layer?: number };
 
 /** A flap put on the edge between two corners of a page, in place of a glue tab; "none" keeps that edge free of one. */
-export type PageFlap = Omit<Tab, "face" | "edge" | "kind"> & { page: string; from: string; to: string; kind?: FlapKind | "none" };
+export type PageFlap = Omit<Tab, "face" | "edge" | "kind"> & { page: string; from: string; to: string; kind?: FlapKind | "none"; /** A glue tab there only as long as the edge meets another one once folded. */ meets?: boolean };
+
+/** What a piece of a net copied from a built-in template is called, and how it goes on the finished shape: see `PieceInfo`. */
+export type Part = Pick<PieceInfo, "name" | "on" | "bent" | "flatOnly"> & {
+  /** Its page's outline when `bent` was made: once it has another, the piece no longer bends that way. */
+  outline?: Vec2[];
+};
 
 export type CustomNet = {
   name: string;
@@ -580,6 +587,10 @@ export type CustomNet = {
   flaps?: PageFlap[];
   /** Holes cut in its pages from the start, as in a handle: finishing it begins with them. */
   holes?: Window[];
+  /** Lines drawn on its pages from the start, as a slot is: finishing it begins with them. */
+  lines?: InnerLine[];
+  /** Its pieces' names and where they are glued, each by the page the piece folds round. */
+  parts?: Record<string, Part>;
   /** The line (flat net, mm) a piece without a base stands on once folded, by its root page: as if a base folded there. */
   stands?: Record<string, [Vec2, Vec2]>;
   /** The objects in it still worked out from their size: see `Carton`. */
@@ -592,7 +603,8 @@ export const newId = (prefix: string) => `${prefix}${Date.now().toString(36)}${(
 
 export function customToTemplate(net: CustomNet): NetTemplate {
   const t = customShape(net);
-  const own = ownFlaps(net);
+  const seams = net.flaps?.some((f) => f.meets) && seamEdges(t);
+  const own = ownFlaps(net).flatMap(({ meets, ...f }) => (meets && seams && !seams.has(`${f.face}:${f.edge}`) ? [] : [f]));
   const tabs = [...autoTabs(t, new Set(own.map((f) => `${f.face}:${f.edge}`))), ...own.flatMap(({ kind, ...f }) => (kind === "none" ? [] : [{ ...f, ...(kind && { kind }) }]))];
   return withClosures({ ...t, tabs }, net.closures);
 }
@@ -619,22 +631,55 @@ function customShape(net: CustomNet): NetTemplate {
       fold: page.fold,
       ...(round.some(Boolean) && { round }),
       ...(page.layer && { layer: page.layer }),
+      ...(page.upright && { upright: page.upright }),
     };
   });
   const holes = net.holes?.filter((w) => faces.some((f) => f.id === w.face && fitsOn(w, f)));
-  const placed = [...new Set([...Object.keys(net.poses ?? {}), ...Object.keys(net.stands ?? {})])].filter((id) => net.pages[id]);
+  const lines = net.lines?.filter((l) => net.pages[l.face]);
+  const placed = [...new Set([net.stands, net.parts, net.poses].flatMap((x) => Object.keys(x ?? {})))].filter((id) => net.pages[id]);
   return {
     slug: "custom",
     name: net.name || TEMPLATE_DEFAULT,
     blurb: "Your own net.",
     root: net.pages[net.root] ? net.root : ids[0],
     faces,
-    ...((net.poses || net.stands) && {
-      pieces: placed.map((root) => ({ root, ...(net.poses?.[root] && { pose: net.poses[root] }), ...(net.stands?.[root] && { stands: net.stands[root] }) })),
+    ...((net.poses || net.stands || net.parts) && {
+      pieces: placed.map((root) => {
+        const { name, on, bent } = net.parts?.[root] ?? {};
+        return {
+          root,
+          ...(name && { name }),
+          // A piece that bends only once finished (see `withParts`) lies loose until then.
+          ...(on && !bent && holds(on, faces) && { on }),
+          ...(net.poses?.[root] && { pose: net.poses[root] }),
+          ...(net.stands?.[root] && { stands: net.stands[root] }),
+        };
+      }),
     }),
     ...(holes?.length && { windows: holes }),
+    ...(lines?.length && { lines }),
     // Glue tabs come from the folded shape: wherever two cut edges meet.
     tabs: [],
+  };
+}
+
+/** Whether the page a piece is glued to is there still, and reaches as far as the point it is glued at. */
+const holds = (on: Mount, faces: Face[]) => faces.some((f) => f.id === on.face && within(on.at, f.points));
+
+/**
+ * `t`, made from `net`, with its pieces as they are on the finished shape: strips hanging out of it bent, and those that go
+ * with it loose out of the way. In the editor they lie on the table instead.
+ */
+export function withParts(t: NetTemplate, net: CustomNet): NetTemplate {
+  if (!net.parts) return t;
+  const same = (a: Vec2[], b: Vec2[] = []) => a.length === b.length && a.every((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1]) < 0.01);
+  return {
+    ...t,
+    pieces: t.pieces?.map((p) => {
+      const { on, bent, outline, flatOnly } = net.parts![p.root] ?? {};
+      if (on && bent && holds(on, t.faces) && same(t.faces.find((f) => f.id === p.root)!.points, outline)) return { ...p, on, bent };
+      return bent || flatOnly ? { ...p, flatOnly: true } : p;
+    }),
   };
 }
 
@@ -1060,6 +1105,8 @@ export function removePages(net: CustomNet, ids: string[]): CustomNet {
   const kept = {
     ...(net.flaps && { flaps: net.flaps.filter((f) => pages[f.page]) }),
     ...(net.holes && { holes: net.holes.filter((w) => pages[w.face]) }),
+    ...(net.lines && { lines: net.lines.filter((l) => pages[l.face]) }),
+    ...(net.parts && { parts: Object.fromEntries(Object.entries(net.parts).filter(([id]) => pages[id])) }),
   };
   return { ...withoutRound(net, Object.keys(net.points).filter((id) => !used.has(id))), ...kept, pages, points, root: pages[net.root] ? net.root : Object.keys(pages)[0] };
 }
