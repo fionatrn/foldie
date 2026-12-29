@@ -3,6 +3,7 @@ import type { LabelId } from "./labels";
 import cakeBoxDesign from "./examples/cake-box.json";
 import cosmeticBoxDesign from "./examples/cosmetic-box.json";
 import heartBox from "./examples/heart-box.json";
+import shopBoxDesign from "./examples/shop-box.json";
 import { gingerbreadDesign } from "./gingerbread";
 import { PHOTO_BOOTH, photoBoothDesign } from "./photobooth";
 import { ATM, atmDesign } from "./atm";
@@ -550,28 +551,6 @@ const EXAMPLE_SKETCHES: Record<string, Record<string, Sketch>> = {
     right: f(DUSK, "stars", undefined, { stickers: [dab("bow", 0, 0.25, 0.7, 0, PAPER)] }),
     base: f(MIST),
   },
-  "shop-box": {
-    // A sweet shop: white walls, a blush striped awning, cherry red lettering.
-    front: f(PAPER, "none", undefined, {
-      words: [{ text: "sweet shop", y: 0.41, size: 0.11, font: "serif", ink: CHERRY }],
-      stickers: [dab("sparkle", -0.4, 0.41, 0.1, 0, CHERRY), dab("sparkle", 0.4, 0.41, 0.1, 0, CHERRY)],
-    }),
-    awning: f(BLUSH, "awning"),
-    "awning-left": f(BLUSH),
-    "awning-right": f(BLUSH),
-    lid: f(BLUSH, "dots"),
-    back: f(PAPER, "none", undefined, {
-      labels: [{ label: "banner", text: "thank you", at: [0, -0.1], size: 0.8, ink: CHERRY, font: "serif" }],
-      stickers: [dab("heart", -0.25, 0.2, 0.16, -12, CHERRY), dab("heart", 0.25, 0.2, 0.16, 12, CHERRY)],
-    }),
-    left: f(PAPER, "none", undefined, {
-      labels: [{ label: "ticket", text: "fresh daily", at: [0, -0.2], size: 0.85, ink: CHERRY, font: "typewriter" }],
-      stickers: [dab("cherries", 0, 0.25, 0.5, 0, CHERRY)],
-    }),
-    right: f(PAPER, "none", undefined, { stickers: [dab("cake", 0, -0.15, 0.6, 0, CHERRY), dab("cherries", 0, 0.28, 0.4, 10, CHERRY)] }),
-    base: f(PAPER),
-  },
-
 };
 
 /** Turn a face-by-face sketch into a design, placing each text, sticker and label on its face. */
@@ -609,6 +588,7 @@ export const EXAMPLE_DESIGNS: Record<string, Design> = {
   "cake-box": normalizeDesign(cakeBoxDesign, getTemplate("cake-box")?.faces ?? []),
   "cosmetic-box": normalizeDesign(cosmeticBoxDesign, getTemplate("cosmetic-box")?.faces ?? []),
   "heart-box": normalizeDesign(heartBox, getTemplate("heart-box")?.faces ?? []),
+  "shop-box": normalizeDesign(shopBoxDesign, getTemplate("shop-box")?.faces ?? []),
   "little-house": gingerbreadDesign(...HOUSE),
   [PHOTO_BOOTH.slug]: photoBoothDesign(),
   [MILK_CARTON.slug]: milkCartonDesign(),

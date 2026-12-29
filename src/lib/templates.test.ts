@@ -260,7 +260,6 @@ describe("the example designs", () => {
     expect(stickers("tea-box")).toEqual(expect.arrayContaining(["teacup", "blossom", "sprig", "fern"]));
     expect(stickers("cake-slice")).toEqual(expect.arrayContaining(["layers", "frame", "wreath"]));
     expect(stickers("display-box")).toEqual(expect.arrayContaining(["moon", "bow", "sparkle"]));
-    expect(stickers("shop-box")).toEqual(expect.arrayContaining(["cherries", "cake"]));
   });
 
   it("dress the heart box as Fiona drew it: red and blush, Sweethearts on its front, back and lid, a tag on the back", () => {
@@ -296,6 +295,20 @@ describe("the example designs", () => {
     expect(box.left.patternTurn).toBe(-180);
     expect(box.lid.elements.flatMap((e) => (e.kind === "text" ? [e.text] : []))).toEqual(["Made with Love"]);
     expect([box.lid.fill, box.base.fill]).toEqual(["#7FF9FF", "#7FF9FF"]);
+  });
+
+  it("dress the shop box as Fiona drew it: a candy shop with fawn walls, a pink striped awning, hearts on the back and right, cherries on the right", () => {
+    const shop = EXAMPLE_DESIGNS["shop-box"];
+    for (const page of ["front", "back", "left", "right", "base"]) expect(shop[page], page).toMatchObject({ pattern: "fawn", fill: "#D1B391" });
+    expect(shop.awning).toMatchObject({ pattern: "awning", fill: "#FBDFE5", inks: ["#F4B6C4"] });
+    for (const page of ["lid", "awning-left", "awning-right"]) expect(shop[page], page).toMatchObject({ pattern: "none", fill: "#F4B6C4" });
+    expect(shop.front.elements.flatMap((e) => (e.kind === "text" ? [e.text] : []))).toEqual(["Candy Shop"]);
+    const stickers = (page: string) => shop[page].elements.flatMap((e) => (e.kind === "sticker" ? [e.sticker] : []));
+    expect(stickers("back")).toEqual(["heart", "heart"]);
+    expect(stickers("right")).toEqual(["cherries", "heart", "heart"]);
+    // The band under the awning runs on around the three walls behind it.
+    for (const page of ["back", "left", "right"])
+      expect(shop[page].elements.filter((e) => e.kind === "shape" && e.shape === "square" && e.fill === "#F4B6C4"), page).toHaveLength(1);
   });
 
   it("dress the little house as a gingerbread house: icing on every wall, a lattice roof, a door in front, a gingerbread man behind", () => {
@@ -338,9 +351,9 @@ describe("the example designs", () => {
   });
 
   it("keep every sticker and text within its page", () => {
-    // Three designs were drawn by hand in the design zone and are kept as drawn: the heart box's shapes and the cake box's bands
-    // run off the edge, and the cosmetic box's lip gloss is far slimmer than the square it is drawn in.
-    for (const t of TEMPLATES.filter((t) => !["heart-box", "cosmetic-box", "cake-box"].includes(t.slug)))
+    // Fiona's designs were drawn by hand in the design zone and are kept as drawn: the heart box's shapes and the bands of the
+    // cake box and the shop box run off the edge, and the cosmetic box's lip gloss is far slimmer than the square it is drawn in.
+    for (const t of TEMPLATES.filter((t) => !["heart-box", "cosmetic-box", "cake-box", "shop-box"].includes(t.slug)))
       for (const face of t.faces) {
         const { w, h } = artFrame(face);
         for (const el of EXAMPLE_DESIGNS[t.slug]?.[face.id]?.elements ?? []) {
