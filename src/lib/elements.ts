@@ -253,14 +253,19 @@ const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 const sameCover = (a: PhotoPlace, b: PhotoPlace) =>
   a.x === b.x && a.y === b.y && !a.flipX && !a.flipY && !!a.sideways === !!b.sideways && near(a.wide ?? 1, b.wide ?? 1) && near(a.tall ?? 1, b.tall ?? 1) && near(a.scale, b.scale);
 
-/** `place` with its box made `w` × `h` mm about the same middle. */
-function boxed(place: PhotoPlace, face: { w: number; h: number }, { w, h }: { w: number; h: number }): PhotoPlace {
+/** `place` without a stretch of its own: a picture there is cut to its box. */
+function cutToBox(place: PhotoPlace): PhotoPlace {
   const plain = { ...place };
   delete plain.wide;
   delete plain.tall;
+  return plain;
+}
+
+/** `place` with its box made `w` × `h` mm about the same middle. */
+function boxed(place: PhotoPlace, face: { w: number; h: number }, { w, h }: { w: number; h: number }): PhotoPlace {
+  const plain = cutToBox(place);
   const full = photoBox(plain, face);
-  const [wide, tall] = [w / full.w, h / full.h];
-  return { ...plain, ...(wide !== 1 && { wide }), ...(tall !== 1 && { tall }) };
+  return { ...plain, wide: w / full.w, tall: h / full.h };
 }
 
 /** A picture of `shape` (its width over its height) put where `place` is, all of it to see: as large as fits in the face's box, scaled. */
@@ -274,12 +279,27 @@ export function wholePhoto(place: PhotoPlace, face: { w: number; h: number }, sh
  * it, so that making it smaller brings that in. Until its `shape` is known, the face's own box.
  */
 export function coveringPhoto(face: { w: number; h: number }, shape: number | undefined): PhotoPlace {
-  return shape ? boxed(PHOTO_COVER, face, { w: Math.max(face.w, face.h * shape), h: Math.max(face.h, face.w / shape) }) : PHOTO_COVER;
+  return uncutPhoto(PHOTO_COVER, face, shape);
 }
 
-/** A photo's place on the face `from` as it is on the face `to`: the same size in mm. */
-export function photoOnto(place: PhotoPlace, from: { w: number; h: number }, to: { w: number; h: number }): PhotoPlace {
-  return from.w === to.w && from.h === to.h ? place : boxed(place, to, photoBox(place, from));
+/**
+ * A place from before photos had their own shape, cut to its page's, with what was cut off back: the
+ * same middle, the picture as large as it was. Any other, or one whose `shape` is not known yet, as it is.
+ */
+export function uncutPhoto(place: PhotoPlace, face: { w: number; h: number }, shape: number | undefined): PhotoPlace {
+  if (!shape || isUncut(place)) return place;
+  const { w, h } = photoBox(place, face);
+  return boxed(place, face, { w: Math.max(w, h * shape), h: Math.max(h, w / shape) });
+}
+
+/** Whether a photo at `place` fills its box whole, stretched to it, rather than cut to it. */
+export const isUncut = (place: PhotoPlace) => place.wide !== undefined || place.tall !== undefined;
+
+/** A photo's place on the face `from` as it is on the face `to`: the same size in mm, all of the picture, once its `shape` is known. */
+export function photoOnto(place: PhotoPlace, from: { w: number; h: number }, to: { w: number; h: number }, shape?: number): PhotoPlace {
+  if (from.w === to.w && from.h === to.h) return place;
+  const whole = uncutPhoto(place, from, shape);
+  return isUncut(whole) ? boxed(whole, to, photoBox(whole, from)) : place;
 }
 
 /** A picture of `shape` in the middle of a face shown turned `turn` degrees clockwise: the right way up, as large as fits whole on it. */
@@ -298,7 +318,10 @@ function uprightPhoto(face: { w: number; h: number }, turn: number, shape: numbe
  * in where the one `before` it was moved to by hand. Until its `shape` is known, it covers the face.
  */
 export function newPhotoPlace(face: { w: number; h: number }, turn: number, shape: number | undefined, before?: { place: PhotoPlace; shape?: number }): PhotoPlace | undefined {
-  if (!shape) return coverPhoto(face, turn, before?.place);
+  if (!shape) {
+    const place = coverPhoto(face, turn, before?.place);
+    return place && cutToBox(place);
+  }
   if (before) {
     const back = -before.place.rotate;
     const asPut = sameCover(before.place, coverPhoto(face, back) ?? PHOTO_COVER) || (before.shape && sameCover(before.place, uprightPhoto(face, back, before.shape)));

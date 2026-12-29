@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PHOTO_COVER, PHOTO_ID, type LabelElement, type PhotoPlace, type ShapeElement, type StickerElement, type TextElement } from "./design";
-import { coverPhoto, elementAt, elementBox, labelText, newPhotoPlace, pickAt, pasteElement, coveringPhoto, photoBox, photoOnto, restack, wrapWords, resizeElement, resizePhoto, rotateText, stretchElement, stretchPhoto, textBox, wholePhoto } from "./elements";
+import { coverPhoto, elementAt, elementBox, labelText, newPhotoPlace, pickAt, pasteElement, coveringPhoto, photoBox, photoOnto, restack, wrapWords, resizeElement, resizePhoto, rotateText, stretchElement, stretchPhoto, textBox, uncutPhoto, wholePhoto } from "./elements";
 import type { Face } from "./net";
 
 const hello: TextElement = { id: "a", kind: "text", text: "hello", x: 10, y: 5, size: 8, rotate: 0 };
@@ -287,6 +287,15 @@ describe("a photo's whole picture", () => {
     expect(photoBox(coveringPhoto(face, undefined), face)).toEqual(face);
   });
 
+  it("comes back about the same middle for a photo cut to its page's shape before", () => {
+    const cut: PhotoPlace = { x: 5, y: 2, scale: 0.5, rotate: 30 };
+    const whole = uncutPhoto(cut, face, 4);
+    expect(whole).toMatchObject({ x: 5, y: 2, rotate: 30 });
+    expect(photoBox(whole, face)).toEqual({ w: 40, h: 10 });
+    // One pulled out of shape by hand stays so.
+    expect(uncutPhoto({ ...cut, wide: 3 }, face, 4)).toEqual({ ...cut, wide: 3 });
+  });
+
   it("keeps its size on another page", () => {
     const place: PhotoPlace = { x: 5, y: 2, scale: 0.5, rotate: 0, wide: 0.5 };
     expect(photoBox(photoOnto(place, face, { w: 50, h: 50 }), { w: 50, h: 50 })).toEqual({ w: 10, h: 10 });
@@ -401,6 +410,11 @@ describe("a photo put on a turned page", () => {
     const [c, s] = [Math.cos(Math.PI / 6), Math.sin(Math.PI / 6)];
     expect(w * c + h * s).toBeLessThanOrEqual(90 + 1e-6);
     expect(w * s + h * c).toBeCloseTo(40);
+  });
+
+  it("is cut to its box, not squashed into the one before's, until its shape is known", () => {
+    const stretched: PhotoPlace = { x: 4, y: 0, scale: 0.5, rotate: 0, wide: 3, tall: 1 };
+    expect(newPhotoPlace(face, 0, undefined, { place: stretched })).toEqual({ x: 4, y: 0, scale: 0.5, rotate: 0 });
   });
 
   it("turns with the page where the one before was only put there whole, and stays where that was moved to by hand", () => {
