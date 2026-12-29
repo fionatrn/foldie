@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { MIRROR_ICON } from "@/app/design/TextBar";
 import { deleteHover, panel } from "@/components/appStyles";
-import { MIRROR_ICON } from "@/components/mirrorIcon";
 import { TechniqueIcon } from "@/components/TechniqueIcon";
 import { iconStroke } from "@/lib/line";
 import { EDGE_PROFILES, type EdgeProfile } from "@/lib/edges";
