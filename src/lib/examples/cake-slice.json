@@ -3,35 +3,35 @@
     "fill": "#FFFFFF",
     "pattern": "none",
     "image": "/examples/cake-slice/side.jpg",
-    "photo": {"x": 1.1482053047889664, "y": -0.8723104068733996, "scale": 1.10147556047464, "rotate": 0, "flipX": true, "wide": 1.0920603333400194, "tall": 0.9604026435912246},
+    "photo": {"x": 1.1482053047889664, "y": -0.8723104068733996, "scale": 1.10147556047464, "rotate": 0, "flipX": true, "wide": 1.0920603333400194, "tall": 1.4595138159559053},
     "elements": []
   },
   "left": {
     "fill": "#FFFFFF",
     "pattern": "none",
     "image": "/examples/cake-slice/side.jpg",
-    "photo": {"x": -1.3669059085760367, "y": -1.091016273879152, "scale": 1.10147556047464, "rotate": 0, "wide": 1.0920603333400194, "tall": 0.9604026435912246},
+    "photo": {"x": -1.3669059085760367, "y": -1.091016273879152, "scale": 1.10147556047464, "rotate": 0, "wide": 1.0920603333400194, "tall": 1.459513815955905},
     "elements": []
   },
   "back": {
     "fill": "#FFFFFF",
     "pattern": "none",
     "image": "/examples/cake-slice/back.jpg",
-    "photo": {"x": 0, "y": 1.0925165299628077, "scale": 1.0448659433643375, "rotate": 0, "wide": 1.0274682473680146, "tall": 1.2722085423557181},
+    "photo": {"x": 0, "y": 1.0925165299628077, "scale": 1.0448659433643375, "rotate": 0, "wide": 1.0548505028109503, "tall": 1.2722085423557181},
     "elements": []
   },
   "lid": {
     "fill": "#FFFFFF",
     "pattern": "none",
     "image": "/examples/cake-slice/lid.jpg",
-    "photo": {"x": -9.683715925830986, "y": 4.054933410030079, "scale": 1, "rotate": -110, "sideways": true, "tall": 1.4723961030517492, "wide": 1.0849842910841863},
+    "photo": {"x": -9.683715925830986, "y": 4.054933410030079, "scale": 1, "rotate": -110, "sideways": true, "wide": 1.717981275070519, "tall": 1.4723961030517492},
     "elements": []
   },
   "base": {
     "fill": "#FFFFFF",
     "pattern": "none",
     "image": "/examples/cake-slice/base.jpg",
-    "photo": {"x": -10.943909873613975, "y": -3.7653616259462126, "scale": 1.02154977592606, "rotate": -71, "sideways": true, "tall": 1.433679840664487, "wide": 1.1797148502974015},
+    "photo": {"x": -10.943909873613975, "y": -3.7653616259462126, "scale": 1.02154977592606, "rotate": -71, "sideways": true, "wide": 1.6728074161583866, "tall": 1.433679840664487},
     "elements": []
   }
 }

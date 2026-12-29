@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { flapId, flapPolygons, isFlap, withFlaps } from "./flaps";
-import { elementBox } from "./elements";
+import { elementBox, photoBox } from "./elements";
 import { apply, artFrame, classifyEdges, foldTransforms, netBounds, tabOf, type Vec3 } from "./net";
 import { fitsOn } from "./windows";
 import { AWNING_STRIPE } from "./design";
@@ -387,6 +387,13 @@ describe("the example designs", () => {
     expect(slice.left.image).toBe(slice.right.image);
     expect([!!slice.left.photo!.flipX, !!slice.right.photo!.flipX]).toEqual([false, true]);
     expect(new Set([slice.left, slice.back, slice.lid, slice.base].map((p) => p.image)).size).toBe(4);
+    // Each in its own proportions: a photo is stretched with its box, which Fiona drew when it was still cut to it.
+    const shape: Record<string, number> = { side: 1100 / 619, back: 885 / 657, lid: 825 / 1100, base: 825 / 1100 };
+    for (const face of getTemplate("cake-slice")!.faces) {
+      const page = slice[face.id];
+      const { w, h } = photoBox(page.photo!, artFrame(face));
+      expect(w / h, face.id).toBeCloseTo(shape[page.image!.match(/(\w+)\.jpg$/)![1]], 3);
+    }
   });
 
   it("keep every sticker and text within its page", () => {

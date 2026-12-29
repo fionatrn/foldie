@@ -36,7 +36,7 @@ import {
   type TextElement,
 } from "@/lib/design";
 import { usePhotoShape } from "./usePhotoShape";
-import { coveringPhoto, elementBox, type Grip, labelText, photoBox, resizeElement, resizePhoto, rotateText, stretchElement, stretchPhoto, textBox } from "@/lib/elements";
+import { coveringPhoto, elementBox, type Grip, labelText, photoBox, resizeElement, resizePhoto, rotateText, stretchElement, stretchPhoto, textBox, uncutPhoto } from "@/lib/elements";
 import { LINE } from "@/lib/line";
 import { artFrame, type Face, type NetTemplate, type Vec2 } from "@/lib/net";
 import { labelOf } from "@/lib/labels";
@@ -415,7 +415,8 @@ export function Workspace({ net, design, selected, onSelect, turnOf, onTurn, onC
     const d = drag.current;
     if (d && "photo" in d) {
       const p = toFrame(e);
-      const at = d.from;
+      // Sized or stretched, one cut to its page's shape from before gets the rest of its picture back.
+      const at = d.mode === "move" || d.mode === "turn" || !face ? d.from : uncutPhoto(d.from, artFrame(face), shape);
       if (d.mode === "resize" && face) setPhotoDraft(resizePhoto(at, artFrame(face), d.grip, d.start, p));
       else if ((d.mode === "width" || d.mode === "height") && face) setPhotoDraft(stretchPhoto(at, artFrame(face), d.grip, p));
       else if (d.mode === "turn") setPhotoDraft(rotateText(at, p, freeHand(e)));

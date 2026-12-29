@@ -196,7 +196,7 @@ function withPhoto(onPage: FaceDesign, face: Face, image: string, turn: number):
 
 /** `onPage` with `clip` pasted on, and the id of what was pasted, to pick. A photo takes the place of the page's own. */
 function withPasted(onPage: FaceDesign, face: Face, clip: Clip): [FaceDesign, string] {
-  if (clip.kind === "photo") return [{ ...onPage, image: clip.image, photo: clip.photo && photoOnto(clip.photo, clip.from, artFrame(face)) }, PHOTO_ID];
+  if (clip.kind === "photo") return [{ ...onPage, image: clip.image, photo: clip.photo && photoOnto(clip.photo, clip.from, artFrame(face), photoShape(clip.image)) }, PHOTO_ID];
   const el = pasteElement(clip.el, face, onPage.elements);
   return [{ ...onPage, elements: [...onPage.elements, el] }, el.id];
 }
