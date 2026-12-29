@@ -153,8 +153,16 @@ describe("a mailer box standing open", () => {
         const inner = xs(flapId(w, 0));
         expect(Math.max(...inner) - Math.min(...inner), w).toBeLessThan(0.1);
         const off = Math.abs(xs(w)[0] - middle) - Math.abs(inner[0] - middle);
-        expect(off, w).toBeGreaterThan(2);
-        expect(off, w).toBeLessThan(9);
+        // Its own layer adds a hair.
+        expect(off, w).toBeCloseTo(0.3, 1);
+        // The dust flaps of the front and back lie between the two, not through the inner one.
+        const between = t.tabs.filter((x) => x.kind === "dust" && x.face !== "o-top").map((x) => xs(flapId(x.face, x.edge))).filter((x) => x.some((v) => Math.abs(v - xs(w)[0]) < 1));
+        expect(between, w).toHaveLength(2);
+        for (const x of between.flat()) {
+          const inside = Math.abs(xs(w)[0] - middle) - Math.abs(x - middle);
+          expect(inside, w).toBeGreaterThan(-0.01);
+          expect(inside, w).toBeLessThan(off);
+        }
         // From the rim down to the base.
         expect(Math.max(...height(at(flapId(w, 0)))), w).toBeCloseTo(25, 0);
         const rim = at(`${w}~${flapId(w, 0)}`);

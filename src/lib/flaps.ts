@@ -4,12 +4,14 @@
 import { apply, centroid, classifyEdges, flapDepth, flapPolygon, flapPolygons, foldTransforms, lockSpans, mul, pageHeight, translation, type Face, type Mat, type NetTemplate, type Slot, type Tab, type Vec2, type Vec3 } from "./net";
 
 import { halfMoonLock } from "./moons";
-import { withWallGaps } from "./walls";
+import { WALL_GAP, withWallGaps } from "./walls";
 
 export { flapDepth, flapPolygon, flapPolygons, SHOULDER } from "./net";
 
 /** How far (degrees) a tuck or dust flap folds: just past square, so it lies inside the box rather than in its wall. */
 export const FLAP_FOLD = 92;
+/** How far a dust flap `depth` mm deep folds in a box with double walls: its tip halfway into the gap between the two, not through the inner one. */
+const betweenWalls = (depth: number) => 90 + (Math.asin(Math.min(1, WALL_GAP / 2 / depth)) * 180) / Math.PI;
 /** A lock tab does not fold: it goes on straight from its page, through the slot its edge comes to rest on. */
 const LOCK_FOLD = 0;
 /** A double wall folds right back, down the inside of its page. */
@@ -38,6 +40,15 @@ export function withFlaps(net: NetTemplate): NetTemplate {
   if (!folding.length) return net;
   const faces = new Map(net.faces.map((f) => [f.id, f]));
   const edges = classifyEdges(net);
+  const doubled = folding.some((t) => t.kind === "wall");
+  const foldOf = (t: Tab, [a, b, ...rest]: Vec2[]) => {
+    if (t.kind === "lock") return LOCK_FOLD;
+    if (t.kind === "wall") return WALL_FOLD;
+    if (t.fold !== undefined) return t.fold;
+    if (t.kind !== "dust" || !doubled) return FLAP_FOLD;
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    return betweenWalls(Math.max(...rest.map((p) => Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / len)));
+  };
   const added = folding.flatMap((t) => {
     const face = faces.get(t.face);
     const e = edges.find((x) => x.kind === "tab" && x.face === t.face && x.edge === t.edge);
@@ -49,7 +60,7 @@ export function withFlaps(net: NetTemplate): NetTemplate {
       name: `${face.name} flap`,
       points,
       upright: face.upright,
-      fold: t.kind === "lock" ? LOCK_FOLD : t.kind === "wall" ? WALL_FOLD : (t.fold ?? FLAP_FOLD),
+      fold: foldOf(t, points),
       // Folded back on its page, it lies inside it.
       ...(t.kind === "wall" && { layer: 1 }),
       // It folds about its own base: the whole edge for a tuck or dust flap, a nub's base for a lock tab.
@@ -96,10 +107,10 @@ export function liftLayers(net: NetTemplate, transforms: Map<string, Mat>, progr
 /** How near (mm) a lock tab's edge must come to a page, once folded, to rest on it; and how much longer its slot is each side. */
 const REST = 0.5;
 const SLOT_PLAY = 0.5;
-/** How wide (mm) a lock tab's slot is cut: room for two layers of card. */
-export const SLOT_WIDTH = 1.5;
-/** How far (mm) a double wall stands off its page once made up, for its slots: a card's thickness and a little play. */
-const SLOT_GAP = 1;
+/** How wide (mm) a lock tab's slot is cut: room for paper, and still a hole to cut out. */
+const SLOT_WIDTH = 0.5;
+/** How far (mm) the middle of a double wall's slot lies off the fold to its page: its near side is where the double wall comes down. */
+const SLOT_GAP = WALL_GAP + SLOT_WIDTH / 2;
 
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -137,7 +148,7 @@ export function lockSlots(net: NetTemplate): Slot[] {
     const e = edges.find((x) => x.kind === "tab" && x.face === tab.face && x.edge === tab.edge);
     return e ? [{ face: tab.face, a: e.a, b: e.b }] : [];
   });
-  // A double wall's nubs stand on its far edge; it stands a card off its page, so its slots come just inside the fold.
+  // A double wall's nubs stand on its far edge; it stands a hair off its page, so its slots come just inside the fold.
   const folded = walls.length ? withWallGaps(withFlaps(net), SLOT_GAP) : net;
   const faces = new Map(net.faces.map((f) => [f.id, f]));
   const far = walls.flatMap((tab) => {
