@@ -6,7 +6,7 @@ import { defaultName, getDesignInfo, loadDesignPages, loadPicks, loadRow, loadTu
 import { photosOn } from "./elements";
 import { getSaved, savedId, savedToTemplate } from "./finish";
 import type { NetTemplate } from "./net";
-import { photosFit, photosKept, photosWaiting } from "./photos";
+import { isUnread, photosFit, photosKept, photosWaiting } from "./photos";
 import { EXAMPLE_TURNS, exampleDesign, getTemplate } from "./templates";
 
 /** Steps kept to undo; the oldest go first. */
@@ -159,7 +159,7 @@ export function useDesign(at: DesignAt) {
 
   // A template's stand-in is there to pick only while it is on a page.
   const onPages = new Set(rowWith([], net, design));
-  const photos = row.filter((p) => !isStandIn(p) || onPages.has(p));
+  const photos = row.filter((p) => !isUnread(p) && (!isStandIn(p) || onPages.has(p)));
 
   return { id, template, net, design, photos, addPhotos, picks, turnOf, keepTurn, setDesign, undo, redo, save, name, setName, settleName, storageOk };
 }

@@ -3,7 +3,7 @@
 import { normalizeDesign, normalizePicks, type PatternPicks } from "./design";
 import { designKey, getDesignInfo, loadPicks, loadPrint, loadRow, loadTurns, newDesignId, normalizeTurns, storeDesign, storePicks, storePrint, storeTurns, type PageTurns, type PrintSettings } from "./designs";
 import { getSaved, loadSaved, newSavedId, readSavedTemplate, SAVED_EVENT, SAVED_KEY, savedId, savedSlug, storeSaved, type SavedTemplate } from "./finish";
-import { unpackPhotos } from "./photos";
+import { isUnread, unpackPhotos } from "./photos";
 import { EXAMPLE_DESIGNS } from "./templates";
 import { loadNet } from "./useDesign";
 
@@ -21,7 +21,7 @@ export function designFile(id: string): { name: string; text: string } | null {
   const own = savedId(info.template);
   const picks = loadPicks(id);
   const turns = loadTurns(id);
-  const row = loadRow(id);
+  const row = loadRow(id).filter((p) => !isUnread(p));
   const data: DesignFileData = {
     foldie: "design",
     version: 1,

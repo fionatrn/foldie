@@ -168,12 +168,11 @@ function keepRow(id: string, packed: string[]) {
   }
 }
 
-/** The photos to pick for design `id`, also the ones on none of its pages, in order. */
+/** The photos to pick for design `id`, also the ones on none of its pages, in order. One that can't be read keeps its name, so keeping the row again loses nothing. */
 export function loadRow(id: string): string[] {
   try {
     const row = unpackPhotos(localStorage.getItem(rowKey(id)) ?? "[]");
-    // One the store doesn't have shows nothing to pick.
-    return Array.isArray(row) ? row.filter((p): p is string => typeof p === "string" && !p.startsWith("foldie-photo:")) : [];
+    return Array.isArray(row) ? row.filter((p): p is string => typeof p === "string") : [];
   } catch {
     return [];
   }

@@ -133,6 +133,9 @@ function write(id: string) {
   writing.add(done);
 }
 
+/** Whether `photo` is only the name of one that couldn't be read: nothing to show. */
+export const isUnread = (photo: string) => NAME.test(photo);
+
 /** Whether photos are still on their way into the store. */
 export const photosWaiting = () => writing.size > 0;
 

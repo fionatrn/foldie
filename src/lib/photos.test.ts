@@ -161,6 +161,18 @@ describe("photos in designs", () => {
     expect(next.loadRow("a")).toEqual([]);
   });
 
+  it("on no page are not lost where they can't be read for once", async () => {
+    const first = await visit();
+    first.storeDesign("a", "cube", page(1), undefined, [photo(1), photo(2)]);
+    await first.photosKept();
+    const store = globalThis.indexedDB;
+    globalThis.indexedDB = { open: () => { throw new DOMException("no", "UnknownError"); } } as unknown as IDBFactory;
+    const bad = await visit();
+    bad.storeDesign("a", "cube", bad.loadDesignPages("a", cube.faces)!, undefined, bad.loadRow("a"));
+    globalThis.indexedDB = store;
+    expect((await visit()).loadRow("a")).toEqual([photo(1), photo(2)]);
+  });
+
   it("on no page take no room from the designs where the browser has no large store", async () => {
     globalThis.indexedDB = { open: () => { throw new DOMException("no", "SecurityError"); } } as unknown as IDBFactory;
     const first = await visit();
