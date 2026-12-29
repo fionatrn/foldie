@@ -29,6 +29,7 @@ import {
   PHOTO_ID,
   readImage,
   labelOn,
+  laidTo,
   saveColours,
   shapeOn,
   stickerOn,
@@ -387,7 +388,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
       if (!face || isTyping()) return;
       const text = (e.clipboardData?.getData("text/plain") ?? "").trim();
       const mine = clip && (!text || text === clipText(clip).trim()) ? clip : null;
-      const from: Clip | null = mine ?? (text ? { kind: "element", el: { ...textOn(face, text.slice(0, 200)), ...look } } : null);
+      const from: Clip | null = mine ?? (text ? { kind: "element", el: { ...laidTo(textOn(face, text.slice(0, 200)), turnOf(face.id)), ...look } } : null);
       if (!from) return;
       e.preventDefault();
       const [next, id] = withPasted(onPage, face, from);
@@ -402,7 +403,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
       document.removeEventListener("cut", onCopy);
       document.removeEventListener("paste", onPaste);
     };
-  }, [net, design, selected, active, look, clip, setDesign]);
+  }, [net, design, selected, active, look, clip, turnOf, setDesign]);
 
   // Ctrl/⌘ + Z undoes the last change, and again the one before; Ctrl/⌘ + Shift + Z or Ctrl + Y brings it back.
   // While a field is being written in, the keys undo the writing there instead.
@@ -577,7 +578,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
   /** New text sits in the middle of the page, picked, with the net laid flat and the page close up. */
   const addText = () => {
     if (!face) return;
-    const el = { ...textOn(face, "your text"), ...look };
+    const el = { ...laidTo(textOn(face, "your text"), turnOf(face.id)), ...look };
     update({ elements: [...current.elements, el] });
     setActive(el.id);
     foldTo(0);
@@ -593,7 +594,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
   /** A sticker put on the page sits in its middle, picked, with the net laid flat and the page close up. */
   const addSticker = (sticker: StickerId) => {
     if (!face) return;
-    const el = stickerOn(face, sticker);
+    const el = stickerOn(face, sticker, undefined, turnOf(face.id));
     update({ elements: [...current.elements, el] });
     setActive(el.id);
     foldTo(0);
@@ -602,7 +603,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
   /** A shape put on the page sits in its middle, picked, with the net laid flat and the page close up. */
   const addShape = (shape: ShapeId) => {
     if (!face) return;
-    const el = shapeOn(face, shape);
+    const el = laidTo(shapeOn(face, shape), turnOf(face.id));
     update({ elements: [...current.elements, el] });
     setActive(el.id);
     foldTo(0);
@@ -611,7 +612,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
   /** A text sticker put on the page sits in its middle, picked, ready to be written in, with the page close up. */
   const addLabel = (label: LabelId) => {
     if (!face) return;
-    const el = { ...labelOn(face, label), ...(look.font && { font: look.font }) };
+    const el = { ...laidTo(labelOn(face, label), turnOf(face.id)), ...(look.font && { font: look.font }) };
     update({ elements: [...current.elements, el] });
     setActive(el.id);
     foldTo(0);

@@ -492,6 +492,25 @@ describe("design page: the way round a page was last turned", () => {
     expect(stripes("lid")).toBe("down");
   });
 
+  it("is how new texts, stickers, shapes and text stickers go on it, and words pasted from elsewhere", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    flatten();
+    fireEvent.click(dial());
+    await addText(user);
+    await openTool(user, "Stickers");
+    await user.click(within(within(tools()).getByRole("group", { name: "Stickers" })).getAllByRole("button")[0]);
+    await openTool(user, "Shapes");
+    await user.click(within(within(tools()).getByRole("group", { name: "Shapes" })).getAllByRole("button")[0]);
+    await openTool(user, "Text stickers");
+    await user.click(within(within(tools()).getByRole("group", { name: "Text stickers" })).getAllByRole("button")[0]);
+    fireEvent.paste(document, { clipboardData: { getData: () => "from elsewhere" } });
+
+    const { id } = loadDesigns()[0];
+    const on = JSON.parse(localStorage.getItem(`foldie:my-design:${id}`)!).lid.elements.slice(-5);
+    expect(on.map((e: { kind: string; rotate: number }) => [e.kind, e.rotate])).toEqual([["text", -90], ["sticker", -90], ["shape", -90], ["label", -90], ["text", -90]]);
+  });
+
   it("leaves a pattern its colours when it is laid anew, and goes to every page with it", () => {
     renderOnLid();
     flatten();

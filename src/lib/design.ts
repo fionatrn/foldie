@@ -1,5 +1,6 @@
 // What the user paints onto each face of a net.
 
+import { wrap } from "./camera";
 import { artFrame, type Face } from "./net";
 import { isLabel, LABELS, type LabelId } from "./labels";
 import { isShape, SHAPES, type ShapeId } from "./shapes";
@@ -259,6 +260,9 @@ export function newElementId() {
     : `el-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+/** `el` laid the right way up for a page shown turned `turn` degrees clockwise. */
+export const laidTo = <T extends FaceElement>(el: T, turn: number): T => (turn ? { ...el, rotate: wrap(-turn) } : el);
+
 /** A text block placed where a face's single line of text used to sit, sized to fit the face. */
 export function textOn(face: Face, text: string, id = newElementId(), font?: FontId): TextElement {
   const { w, h, rot } = artFrame(face);
@@ -277,15 +281,16 @@ export function textOn(face: Face, text: string, id = newElementId(), font?: Fon
 
 /**
  * A sticker in the middle of a face, a third of its shorter side across; nudged down on an upright triangle, as text is.
- * One drawn to run across a page is as wide as the face.
+ * One drawn to run across a page is as wide as the face. All as the page shows turned `turn` degrees clockwise.
  */
-export function stickerOn(face: Face, sticker: StickerId, id = newElementId()): StickerElement {
+export function stickerOn(face: Face, sticker: StickerId, id = newElementId(), turn = 0): StickerElement {
   const { w, h, rot } = artFrame(face);
   const triangle = face.points.length === 3;
   const size = Math.max(6, Math.min(w, h) * (triangle ? 0.28 : 0.34));
   const across = acrossPage(sticker);
-  const [sw, sh] = across ? [w, w * across] : [size, size];
-  return { id, kind: "sticker", sticker, x: 0, y: triangle && rot === 0 ? h * 0.12 : 0, w: sw, h: sh, rotate: 0 };
+  const wide = Math.round(turn / 90) % 2 ? h : w;
+  const [sw, sh] = across ? [wide, wide * across] : [size, size];
+  return laidTo({ id, kind: "sticker", sticker, x: 0, y: triangle && rot === 0 ? h * 0.12 : 0, w: sw, h: sh, rotate: 0 }, turn);
 }
 
 /** A text sticker in the middle of a face, a little over half its shorter side across. */
