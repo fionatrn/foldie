@@ -145,6 +145,9 @@ export type TextLook = Pick<TextElement, "font" | "color" | "bold" | "italic" | 
 /** Seen in a mirror: left and right swapped, top and bottom swapped, or both; left out, neither. Swapped before it is turned. */
 export type Mirrored = { flipX?: true; flipY?: true };
 
+/** On a page with a photo: lying under it; left out, over it. */
+export type Layered = { under?: true };
+
 /** A sticker: one of `STICKERS`, drawn in a box `w` × `h` mm, centred on (x, y). */
 export type StickerElement = {
   id: string;
@@ -215,7 +218,7 @@ export type ShapeLook = Pick<ShapeElement, "color" | "filled" | "fill" | "outlin
 /** What the bar over the stage sets on the picked element: a text's look, or a shape's. */
 export type ElementStyle = TextLook & Partial<ShapeLook>;
 
-export type FaceElement = TextElement | StickerElement | LabelElement | ShapeElement;
+export type FaceElement = (TextElement | StickerElement | LabelElement | ShapeElement) & Layered;
 
 /** Elements with words in them, to write in: texts and text stickers. */
 export const hasWords = (el: FaceElement): el is TextElement | LabelElement => el.kind === "text" || el.kind === "label";
@@ -250,7 +253,7 @@ export type FaceDesign = {
   image?: string;
   /** Where the photo sits; left out, it covers the face. */
   photo?: PhotoPlace;
-  /** Drawn in order: later ones sit on top. */
+  /** Drawn in order: later ones sit on top. The photo lies between those marked `under` and the rest (see `layersAround`). */
   elements: FaceElement[];
 };
 

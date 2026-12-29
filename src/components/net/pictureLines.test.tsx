@@ -44,6 +44,28 @@ describe("no line lies in a side's picture on the folded shape", () => {
   });
 });
 
+describe("a photo between the things on its page", () => {
+  const text = { kind: "text" as const, text: "hello", x: 0, y: 0, size: 5, rotate: 0 };
+  const things: FaceElement[] = [
+    { ...at, id: "a", kind: "shape", shape: "circle", under: true },
+    { ...text, id: "b", under: true },
+    { ...at, id: "c", kind: "sticker", sticker: "star" },
+    { ...text, id: "d", text: "bye" },
+  ];
+  const order = (side: Element) =>
+    [...side.querySelectorAll("[data-ground], [data-pattern], image, text, [data-shape], [data-sticker] path, [data-ink]")]
+      .map((e) => (e.tagName === "text" ? e.textContent : e.tagName === "image" ? "photo" : e.hasAttribute("data-ground") ? "colour" : e.hasAttribute("data-pattern") ? "pattern" : e.hasAttribute("data-shape") ? "circle" : "star"))
+      .filter((n, i, all) => n !== all[i - 1]);
+  const lying = ["circle", "hello", "photo", "star", "bye"];
+
+  it.each(["none", "lattice"] as const)("lies there on the flat net, on paper and on the folded shape, on the pattern %s", (pattern) => {
+    const design = page(pattern, things, { image: "data:image/png;base64,AA==" });
+    const all = ["colour", ...(pattern === "none" ? [] : ["pattern"]), ...lying];
+    expect(order(render(<NetSvg net={cube} design={design} idPrefix="n" />).container.querySelector('[data-face="front"]')!)).toEqual(all);
+    expect(order(folded(design))).toEqual(all);
+  });
+});
+
 describe("a pattern on the folded shape", () => {
   it("lies over the page's colour, under its photo and what is put on it", () => {
     const side = folded(page("lattice", [{ id: "t", kind: "text", text: "hello", x: 0, y: 0, size: 5, rotate: 0 }], { image: "data:image/png;base64,AA==" }));

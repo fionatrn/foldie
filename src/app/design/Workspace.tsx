@@ -36,7 +36,7 @@ import {
   type TextElement,
 } from "@/lib/design";
 import { usePhotoShape } from "./usePhotoShape";
-import { coveringPhoto, elementBox, type Grip, labelText, photoBox, resizeElement, resizePhoto, rotateText, stretchElement, stretchPhoto, textBox, uncutPhoto, isUncut } from "@/lib/elements";
+import { coveringPhoto, elementBox, type Grip, labelText, layersAround, photoBox, resizeElement, resizePhoto, rotateText, stretchElement, stretchPhoto, textBox, uncutPhoto, isUncut } from "@/lib/elements";
 import { pullCrop, slideCrop, wholePicture } from "@/lib/crop";
 import { PhotoArt } from "@/components/net/FaceArt";
 import { LINE } from "@/lib/line";
@@ -564,6 +564,25 @@ export function Workspace({ net, design, tryOn = (page) => page, selected, onSel
   // A text sticker's words are written at the size they are fitted to, refitted with every letter.
   const writing: TextElement | null =
     editingEl?.kind === "text" ? editingEl : editingEl?.kind === "label" ? labelText(editingEl) : null;
+  const { under, over } = layersAround({ elements });
+  const elementBoxOf = (el: FaceElement) => (
+    <ElementBox
+      key={el.id}
+      at={el}
+      size={elementBox(el)}
+      label={
+        el.kind === "text"
+          ? `Text: ${el.text}`
+          : el.kind === "label"
+            ? `Text sticker: ${labelOf(el.label).name}${el.text.trim() ? `, ${el.text}` : ""}`
+            : el.kind === "shape"
+              ? `Shape: ${shapeOf(el.shape).name}`
+              : `Sticker: ${stickerOf(el.sticker).name}`
+      }
+      picked={el.id === active}
+      onDrag={(e) => startDrag(e, el, "move")}
+    />
+  );
   const whole = inRoom((vw, vh) => fitNet(net, vw, vh), size, room);
   const lo = whole.s * MIN_ZOOM;
 
@@ -635,7 +654,8 @@ export function Workspace({ net, design, tryOn = (page) => page, selected, onSel
         </g>
         {frame && (
           <g data-page-frame transform={`matrix(${frame.join(" ")})`}>
-            {/* The photo lies under the texts, so they stay on top to pick. */}
+            {/* In the order they lie in, so the one on top is there to pick. */}
+            {!cropped && under.map(elementBoxOf)}
             {photo && face && !cropped && (
               <ElementBox
                 at={photo}
@@ -645,24 +665,7 @@ export function Workspace({ net, design, tryOn = (page) => page, selected, onSel
                 onDrag={(e) => startPhotoDrag(e, photo, "move")}
               />
             )}
-            {!cropped && elements.map((el) => (
-              <ElementBox
-                key={el.id}
-                at={el}
-                size={elementBox(el)}
-                label={
-                  el.kind === "text"
-                    ? `Text: ${el.text}`
-                    : el.kind === "label"
-                      ? `Text sticker: ${labelOf(el.label).name}${el.text.trim() ? `, ${el.text}` : ""}`
-                      : el.kind === "shape"
-                        ? `Shape: ${shapeOf(el.shape).name}`
-                        : `Sticker: ${stickerOf(el.sticker).name}`
-                }
-                picked={el.id === active}
-                onDrag={(e) => startDrag(e, el, "move")}
-              />
-            ))}
+            {!cropped && over.map(elementBoxOf)}
             {/* The picked one's handles lie over everything, so nothing put on it takes their press. */}
             {cropped && face && page.image && (
               <CropFrame

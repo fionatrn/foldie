@@ -41,7 +41,7 @@ import {
   type ElementStyle,
   type TextLook,
 } from "@/lib/design";
-import { coveringPhoto, labelText, mirrored, newPhotoPlace, pasteElement, photoOnto, restack } from "@/lib/elements";
+import { coveringPhoto, labelText, layerIds, mirrored, newPhotoPlace, pasteElement, photoOnto, restackPage, withoutPhoto } from "@/lib/elements";
 import { photoShape, readPhotoShape } from "@/lib/photoShape";
 import { editSaved, savedId } from "@/lib/finish";
 import { roomAround, sameRoom, type Room } from "@/lib/room";
@@ -195,7 +195,7 @@ function markedClip(field: Element | null, onPage: FaceDesign, active: string | 
 
 /** `onPage` with the picked text, sticker or photo taken off. */
 function without(onPage: FaceDesign, active: string): FaceDesign {
-  return active === PHOTO_ID ? { ...onPage, image: undefined, photo: undefined } : { ...onPage, elements: onPage.elements.filter((e) => e.id !== active) };
+  return active === PHOTO_ID ? withoutPhoto(onPage) : { ...onPage, elements: onPage.elements.filter((e) => e.id !== active) };
 }
 
 /** Where the photo on `onPage` is. */
@@ -497,7 +497,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
           else setActive(null);
         } else if (e.key === "Delete" || e.key === "Backspace") {
           e.preventDefault();
-          setDesign({ ...design, [pageId]: { ...onPage, image: undefined, photo: undefined } });
+          setDesign({ ...design, [pageId]: withoutPhoto(onPage) });
           setActive(null);
         }
       };
@@ -713,8 +713,9 @@ export function DesignZone({ at }: { at: DesignAt }) {
     setActive(el.id);
   };
   /** Where the picked thing is among the page's things, bottom up. */
-  const layerAt = activeEl ? current.elements.indexOf(activeEl) : -1;
-  const moveLayer = (by: 1 | -1) => activeEl && update({ elements: restack(current.elements, activeEl.id, by) });
+  const stack = layerIds(current);
+  const layerAt = active ? stack.indexOf(active) : -1;
+  const moveLayer = (by: 1 | -1) => face && active && update(restackPage(current, artFrame(face), active, by));
   /** The picked sticker or photo as a mirror shows it. */
   /** Puts the frame to crop the photo on it, with the net laid flat and the page close up, or takes it off. */
   const cropPicked = () => {
@@ -944,9 +945,9 @@ export function DesignZone({ at }: { at: DesignAt }) {
                 cropping={cropping}
                 onMirror={activeEl?.kind === "sticker" || photoPicked ? mirrorPicked : undefined}
                 layer={
-                  activeEl && current.elements.length > 1
+                  layerAt >= 0 && stack.length > 1
                     ? {
-                        forward: layerAt < current.elements.length - 1 ? () => moveLayer(1) : undefined,
+                        forward: layerAt < stack.length - 1 ? () => moveLayer(1) : undefined,
                         backward: layerAt > 0 ? () => moveLayer(-1) : undefined,
                       }
                     : undefined
@@ -1136,7 +1137,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                               }}
                               onDragEnd={() => (draggedPhoto.current = null)}
                               onClick={() => {
-                                if (face) update(on ? { image: undefined, photo: undefined } : withPhoto(current, face, src, turnOf(face.id)));
+                                if (face) update(on ? withoutPhoto(current) : withPhoto(current, face, src, turnOf(face.id)));
                                 if (on) setActive(null);
                                 else showPhoto();
                               }}

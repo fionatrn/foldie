@@ -2331,6 +2331,65 @@ describe("design page: tool rows", () => {
     });
   });
 
+  describe("on layers with the rest of the page", () => {
+    const image = "data:image/png;base64,AAAA";
+    const heart = { id: "s", kind: "shape", shape: "heart", x: 0, y: 0, w: 20, h: 20, rotate: 0, filled: true };
+    const lid = (elements: unknown[], more = {}) => kept({ lid: { fill: "#FFFFFF", pattern: "none", image, elements, ...more } });
+    const pick = (name: string) => {
+      fireEvent.pointerDown(within(surface()).getByRole("button", { name }), { pointerId: 1, button: 0 });
+      fireEvent.pointerUp(surface(), { pointerId: 1 });
+    };
+    const order = () => [...surface().querySelectorAll("[data-face] :is(image, path[data-shape])")].map((e) => e.getAttribute("data-shape") ?? "photo");
+    /** What can be pressed on the page, bottom up: the topmost gets the press. */
+    const boxes = () => within(surface()).getAllByRole("button").map((b) => b.getAttribute("aria-label")).filter((n) => n === "Photo" || n === "Shape: Heart");
+    const button = (bar: string, name: string) => within(screen.getByRole("toolbar", { name: bar })).getByRole("button", { name });
+
+    it("brings the photo forward over what lies on it, and sends it back", async () => {
+      const user = userEvent.setup();
+      renderOnLid(lid([heart]));
+      pick("Photo");
+      expect(order()).toEqual(["photo", "heart"]);
+      expect(button("Photo", "Send backward")).toBeDisabled();
+      await user.click(button("Photo", "Bring forward"));
+      expect(order()).toEqual(["heart", "photo"]);
+      expect(boxes()).toEqual(["Shape: Heart", "Photo"]);
+      expect(button("Photo", "Bring forward")).toBeDisabled();
+      await user.click(button("Photo", "Send backward"));
+      expect(order()).toEqual(["photo", "heart"]);
+    });
+
+    it("sends the only other thing on the page behind the photo, and takes that back with undo", async () => {
+      const user = userEvent.setup();
+      renderOnLid(lid([heart]));
+      pick("Shape: Heart");
+      await user.click(button("Shape", "Send backward"));
+      expect(order()).toEqual(["heart", "photo"]);
+      expect(button("Shape", "Send backward")).toBeDisabled();
+      fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+      expect(order()).toEqual(["photo", "heart"]);
+    });
+
+    it("offers no layers for a photo alone on its page", () => {
+      renderOnLid(lid([]));
+      pick("Photo");
+      expect(screen.queryByRole("button", { name: "Bring forward" })).toBeNull();
+    });
+
+    it.each(["Delete key", "bar", "card"])("puts the next photo at the bottom again once one in front was taken off (%s)", async (how) => {
+      const user = userEvent.setup();
+      renderOnLid(lid([{ ...heart, under: true }]));
+      await openTool(user, "Photo");
+      const card = () => within(within(tools()).getByRole("group", { name: "Photos" })).getByRole("button", { name: "Photo 1" });
+      pick("Photo");
+      await user.click(button("Photo", "Copy"));
+      if (how === "Delete key") fireEvent.keyDown(window, { key: "Delete" });
+      else await user.click(how === "bar" ? button("Photo", "Delete") : card());
+      expect(order()).toEqual(["heart"]);
+      await user.click(screen.getByRole("button", { name: "Paste" }));
+      expect(order()).toEqual(["photo", "heart"]);
+    });
+  });
+
   it("mirrors the picked photo from the bar, and back to how it came", async () => {
     const user = userEvent.setup();
     renderOnLid(kept({ lid: { fill: "#FFFFFF", pattern: "none", image: "data:image/png;base64,AAAA", photo: { x: 4, y: 2, scale: 0.5, rotate: 20 }, elements: [] } }));

@@ -223,6 +223,25 @@ export function TextBar({
       <Divider />
     </>
   );
+  const layers = layer && (
+    <>
+      <button type="button" aria-label="Bring forward" data-tip="Bring forward" disabled={!layer.forward} onClick={layer.forward} className={`${toggle(false)} disabled:pointer-events-none disabled:opacity-35`}>
+        <Icon>
+          {/* The top one of two layers, filled. */}
+          <path d="M4 13.5l7 3.5 7-3.5" />
+          <path d="M11 4.5l7 3.5-7 3.5-7-3.5z" fill="currentColor" />
+        </Icon>
+      </button>
+      <button type="button" aria-label="Send backward" data-tip="Send backward" disabled={!layer.backward} onClick={layer.backward} className={`${toggle(false)} disabled:pointer-events-none disabled:opacity-35`}>
+        <Icon>
+          {/* The bottom one of two layers, filled. */}
+          <path d="M11 10.5l7 3.5-7 3.5-7-3.5z" fill="currentColor" />
+          <path d="M4 8l7-3.5 7 3.5" />
+        </Icon>
+      </button>
+      <Divider />
+    </>
+  );
   if (!el) {
     return (
       <div
@@ -231,6 +250,7 @@ export function TextBar({
         onMouseDown={(e) => e.preventDefault()}
         className={`${panel} pointer-events-auto flex w-max max-w-full items-center justify-center gap-0.5 min-h-[46px] rounded-[23px] px-3 py-0 max-sm:min-h-[38px] max-sm:gap-0 max-sm:px-1.5 max-sm:py-[5px] lg:max-w-[calc(100*var(--vw)-448px-2*var(--side))] motion-safe:animate-[pop_160ms_ease-out]`}
       >
+        {layers}
         {onCrop && (
           <>
             <button type="button" aria-label="Crop" data-tip="Crop" aria-pressed={cropping} onClick={onCrop} className={toggle(cropping)}>
@@ -510,25 +530,7 @@ export function TextBar({
       )}
 
       <Divider />
-      {layer && (
-        <>
-          <button type="button" aria-label="Bring forward" data-tip="Bring forward" disabled={!layer.forward} onClick={layer.forward} className={`${toggle(false)} disabled:pointer-events-none disabled:opacity-35`}>
-            <Icon>
-              {/* The top one of two layers, filled. */}
-              <path d="M4 13.5l7 3.5 7-3.5" />
-              <path d="M11 4.5l7 3.5-7 3.5-7-3.5z" fill="currentColor" />
-            </Icon>
-          </button>
-          <button type="button" aria-label="Send backward" data-tip="Send backward" disabled={!layer.backward} onClick={layer.backward} className={`${toggle(false)} disabled:pointer-events-none disabled:opacity-35`}>
-            <Icon>
-              {/* The bottom one of two layers, filled. */}
-              <path d="M11 10.5l7 3.5-7 3.5-7-3.5z" fill="currentColor" />
-              <path d="M4 8l7-3.5 7 3.5" />
-            </Icon>
-          </button>
-          <Divider />
-        </>
-      )}
+      {layers}
       {mirror}
       {edit}
     </div>
