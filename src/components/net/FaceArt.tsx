@@ -1,4 +1,4 @@
-import { fontOf, inkOn, patternColours, PHOTO_COVER, shapeLine, type FaceDesign, type FaceElement, type LabelElement, type ShapeElement, type StickerElement, type TextElement } from "@/lib/design";
+import { fontOf, inkOn, isSeeThrough, patternColours, PHOTO_COVER, shapeLine, type FaceDesign, type FaceElement, type LabelElement, type ShapeElement, type StickerElement, type TextElement } from "@/lib/design";
 import { labelText, photoBox, textBox } from "@/lib/elements";
 import { labelOf } from "@/lib/labels";
 import { artFrame, type Face, type Vec2 } from "@/lib/net";
@@ -139,8 +139,8 @@ export function ShapeArt({
   );
 }
 
-/** The ink that reads on a page: white over a photo, else the one that suits its colour. */
-export const pageInk = (design: FaceDesign) => (design.image ? "#FFFFFF" : inkOn(design.fill));
+/** The ink that reads on a page: white over a photo that hides it, else the one that suits its colour. */
+export const pageInk = (design: FaceDesign) => (design.image && !isSeeThrough(design.image) ? "#FFFFFF" : inkOn(design.fill));
 
 /** A sticker's or label's line on a face: its path, ink and width (mm), where it sits, and which sticker or label it is. */
 export type InkLine = { d: string; color: string; width: number; x: number; y: number; rotate: number; name: string };

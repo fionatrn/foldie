@@ -3,6 +3,7 @@
 import { CURSORS, resizeCursor } from "@/components/cursors";
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { createPortal } from "react-dom";
+import { pageInk } from "@/components/net/FaceArt";
 import { NetSvg } from "@/components/net/NetSvg";
 import {
   apply,
@@ -24,7 +25,6 @@ import {
 import {
   BLANK_FACE,
   fontOf,
-  inkOn,
   hasWords,
   markFor,
   PHOTO_COVER,
@@ -603,7 +603,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
       </svg>
 
       {/* The text being written: plain HTML at screen size over the page, so the caret is a normal hairline at any zoom. */}
-      {writing && frame && <TextField el={writing} value={editingEl?.kind === "label" ? editingEl.text : undefined} ink={writing.color ?? (page.image ? "#FFFFFF" : inkOn(page.fill))} frame={frame} onText={(text) => rewrite(writing.id, text, `write:${writing.id}`)} onDone={finishEditing} />}
+      {writing && frame && <TextField el={writing} value={editingEl?.kind === "label" ? editingEl.text : undefined} ink={writing.color ?? pageInk(page)} frame={frame} onText={(text) => rewrite(writing.id, text, `write:${writing.id}`)} onDone={finishEditing} />}
 
       {controls &&
         createPortal(
