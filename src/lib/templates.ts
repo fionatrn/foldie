@@ -154,8 +154,8 @@ function mysteryBox(s: number, h: number): NetTemplate {
     name: "Mystery box",
     blurb: "A six-sided box for a little surprise.",
     root: "base",
-    // Its front well before the left wall, turned just so far that the right one is not yet seen as a sliver.
-    yaw: -22,
+    // Its front nearly facing you, a wall seen on either side of it.
+    yaw: -10,
     faces: [
       // Each a sixth of the way round from the one before.
       ...walls.map(([id, name], i): Face => ({ id, name, points: rect(i * s, 0, s, h), fold: id === "front" ? 90 : 60 })),
