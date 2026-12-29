@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { MIRROR_ICON } from "@/app/design/TextBar";
 import { deleteHover, panel } from "@/components/appStyles";
 import { TechniqueIcon } from "@/components/TechniqueIcon";
 import { iconStroke } from "@/lib/line";
@@ -206,8 +207,8 @@ export function FlapBar({
       {flap !== "moon" && <DepthInput depth={depth} onDepth={onDepth} />}
       {flap === "dust" && (
         <button type="button" aria-label="Mirror flap" data-tip="Mirror flap" onClick={onMirror} className={round}>
-          <svg width="24" height="24" viewBox="0 0 22 22" fill="none" aria-hidden>
-            <path d="M11 3.5v15M8.5 6.5 4 16h4.5zM13.5 6.5 18 16h-4.5z" stroke="currentColor" strokeWidth={iconStroke(24, 22)} strokeLinejoin="round" strokeLinecap="round" />
+          <svg width="27" height="27" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth={iconStroke(27, 22)} strokeLinejoin="round" strokeLinecap="round" aria-hidden>
+            {MIRROR_ICON}
           </svg>
         </button>
       )}
