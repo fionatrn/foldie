@@ -46,7 +46,7 @@ describe("the mystery box, first seen", () => {
   it.each([
     ["on its card", <FoldedSvg key="a" net={net} design={{}} idPrefix="a" fit />],
     ["in the preview beside the cards", <FoldViewer key="b" net={net} design={{}} idPrefix="b" />],
-    ["on the design page", <FoldStage key="c" net={net} design={{}} progress={1} selected={null} onSelect={() => {}} />],
+    ["on the design page", <FoldStage key="c" net={net} design={{}} progress={1} selected={null} turnOf={() => 0} onSelect={() => {}} />],
   ])("shows its front well before the walls beside it %s", (_, view) => {
     const { container } = render(view);
     const front = drawn(container, "front");
