@@ -10,6 +10,8 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/designs", useRouter: ()
 const shelf = () => screen.getByRole("region", { name: "Your designs" });
 const tiles = () => within(shelf()).queryAllByRole("button").filter((b) => b.hasAttribute("aria-pressed"));
 const card = () => screen.getByRole("complementary", { name: "Selected design" });
+/** The small card of a design on the shelf, its buttons with it. */
+const smallCard = (name: string) => within(within(shelf()).getByRole("button", { name }).closest("li")!);
 
 describe("designs page", () => {
   beforeEach(() => {
@@ -73,6 +75,31 @@ describe("designs page", () => {
     await user.click(within(screen.getByRole("alertdialog", { name: "Delete My Cube Design?" })).getByRole("button", { name: "Delete" }));
     expect(loadDesigns().map((d) => d.id)).toEqual(["a"]);
     expect(tiles().map((t) => t.getAttribute("aria-label"))).toEqual(["My Cube Design"]);
+  });
+
+  it("copies, deletes and downloads a design from its small card, without picking it first", async () => {
+    const user = userEvent.setup();
+    storeDesign("a", "cube", {}, "Older");
+    storeDesign("b", "cube", {}, "Newer");
+    URL.createObjectURL = vi.fn(() => "blob:x");
+    URL.revokeObjectURL = vi.fn();
+    const names: string[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      names.push(this.download);
+    });
+    render(<DesignsPage />);
+    await user.click(tiles()[0]);
+    await user.click(smallCard("Older").getByRole("button", { name: "Download Older" }));
+    click.mockRestore();
+    expect(names).toEqual(["Older.foldie.json"]);
+
+    await user.click(smallCard("Older").getByRole("button", { name: "Delete Older" }));
+    await user.click(within(screen.getByRole("alertdialog", { name: "Delete Older?" })).getByRole("button", { name: "Delete" }));
+    expect(loadDesigns().map((d) => d.id)).toEqual(["b"]);
+    expect(within(card()).getByRole("heading", { level: 2 })).toHaveTextContent("Newer");
+
+    await user.click(smallCard("Newer").getByRole("button", { name: "Copy Newer" }));
+    expect(within(card()).getByRole("heading", { level: 2 })).toHaveTextContent("Newer copy");
   });
 
   it("downloads the picked design as a file of its own", async () => {
