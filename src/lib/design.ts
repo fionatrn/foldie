@@ -457,7 +457,7 @@ export function saveColours(colours: string[]) {
   }
 }
 
-/** Read an image file and shrink it so a handful fit into local storage. */
+/** Read an image file and shrink it to what print needs: 1100 px across a playing card is over 300 dpi. */
 export async function readImage(file: File, maxSide = 1100): Promise<string> {
   const url = URL.createObjectURL(file);
   try {
