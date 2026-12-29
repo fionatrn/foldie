@@ -225,9 +225,13 @@ export const hasWords = (el: FaceElement): el is TextElement | LabelElement => e
  * in degrees, clockwise. Pulled wider or taller alone, `wide` and `tall` say how many times;
  * the picture is stretched with its box. With neither, from before photos had their own shape, it is
  * cut to the box instead.
+ * `crop` is the part of the picture that shows, filling the box; left out, all of it.
  * Left out, the photo covers the face.
  */
-export type PhotoPlace = { x: number; y: number; scale: number; rotate: number; wide?: number; tall?: number } & Mirrored;
+export type PhotoPlace = { x: number; y: number; scale: number; rotate: number; wide?: number; tall?: number; crop?: Crop } & Mirrored;
+
+/** A part of a picture, as shares of its width and height from its top left, before it is mirrored. */
+export type Crop = { x: number; y: number; w: number; h: number };
 
 export const PHOTO_COVER: PhotoPlace = { x: 0, y: 0, scale: 1, rotate: 0 };
 
@@ -332,7 +336,7 @@ export function normalizeDesign(raw: unknown, faces: Face[]): Design {
       pattern: PATTERNS.includes(v.pattern as PatternId) ? (v.pattern as PatternId) : "none",
       ...readInks(v.inks),
       ...(typeof v.image === "string" ? { image: v.image } : {}),
-      ...(isPlace(v.photo) ? { photo: v.photo } : {}),
+      ...(isPlace(v.photo) ? { photo: readPlace(v.photo) } : {}),
       elements,
     };
   }
@@ -347,6 +351,22 @@ function isPlace(p: unknown): p is PhotoPlace {
   const q = p as Partial<PhotoPlace>;
   const { wide = 1, tall = 1 } = q;
   return [q.x, q.y, q.scale, q.rotate, wide, tall].every((n) => typeof n === "number" && Number.isFinite(n)) && q.scale! > 0 && wide > 0 && tall > 0;
+}
+
+/** A stored place, without its crop where that is no part of a picture. */
+function readPlace(place: PhotoPlace): PhotoPlace {
+  if (place.crop === undefined || isCrop(place.crop)) return place;
+  const rest = { ...place };
+  delete rest.crop;
+  return rest;
+}
+
+function isCrop(c: unknown): c is Crop {
+  if (!c || typeof c !== "object") return false;
+  const { x, y, w, h } = c as Crop;
+  // Sums of shares may come out a hair over the whole.
+  const over = 1 + 1e-6;
+  return [x, y, w, h].every((n) => typeof n === "number" && Number.isFinite(n)) && x >= -1e-6 && y >= -1e-6 && w > 0 && h > 0 && x + w <= over && y + h <= over;
 }
 
 function isElement(e: unknown): e is FaceElement {

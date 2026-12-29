@@ -176,7 +176,7 @@ export function mirrored<T extends { rotate: number } & Mirrored>(el: T, along: 
 export type Grip = [-1 | 0 | 1, -1 | 0 | 1];
 
 /** `v` (in the box's own frame) turned `deg` onto the page. */
-function turned([x, y]: Vec2, deg: number): Vec2 {
+export function turned([x, y]: Vec2, deg: number): Vec2 {
   const t = (deg * Math.PI) / 180;
   return [x * Math.cos(t) - y * Math.sin(t), x * Math.sin(t) + y * Math.cos(t)];
 }
@@ -234,7 +234,7 @@ export function photoBox(place: PhotoPlace, face: { w: number; h: number }) {
 }
 
 /** `place` with its box made `w` × `h` mm about the same middle. */
-function boxed(place: PhotoPlace, face: { w: number; h: number }, { w, h }: { w: number; h: number }): PhotoPlace {
+export function boxed(place: PhotoPlace, face: { w: number; h: number }, { w, h }: { w: number; h: number }): PhotoPlace {
   const plain = { ...place };
   delete plain.wide;
   delete plain.tall;
@@ -245,7 +245,10 @@ function boxed(place: PhotoPlace, face: { w: number; h: number }, { w, h }: { w:
 /** A picture of `shape` (its width over its height) put where `place` is, all of it to see: as large as fits in the face's box, scaled. */
 export function wholePhoto(place: PhotoPlace, face: { w: number; h: number }, shape: number): PhotoPlace {
   const { w, h } = photoBox({ ...place, wide: 1, tall: 1 }, face);
-  return boxed(place, face, { w: Math.min(w, h * shape), h: Math.min(h, w / shape) });
+  const next = boxed(place, face, { w: Math.min(w, h * shape), h: Math.min(h, w / shape) });
+  // What was cropped off was another picture's.
+  delete next.crop;
+  return next;
 }
 
 /**
@@ -267,7 +270,7 @@ export function uncutPhoto(place: PhotoPlace, face: { w: number; h: number }, sh
 }
 
 /** Whether a photo at `place` fills its box whole, stretched to it, rather than cut to it. */
-export const isUncut = (place: PhotoPlace) => place.wide !== undefined || place.tall !== undefined;
+export const isUncut = (place: Pick<PhotoPlace, "wide" | "tall">) => place.wide !== undefined || place.tall !== undefined;
 
 /** A photo's place on the face `from` as it is on the face `to`: the same size in mm, all of the picture, once its `shape` is known. */
 export function photoOnto(place: PhotoPlace, from: { w: number; h: number }, to: { w: number; h: number }, shape?: number): PhotoPlace {
