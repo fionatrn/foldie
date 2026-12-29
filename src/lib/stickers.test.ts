@@ -26,6 +26,11 @@ describe("stickerLine", () => {
     expect(stickerLine(20, 30)).toBeCloseTo(0.566);
     expect(stickerLine(2.5, 30)).toBeCloseTo(0.283);
   });
+
+  it("comes in whole thousandths of a millimetre, so the server and every browser write the same width", () => {
+    // Two sizes from the templates page whose widths Node and Chrome ended differently, in the 16th digit.
+    for (const [side, width] of [[16.128, 0.527], [7.56, 0.409]]) expect(stickerLine(side, 40)).toBe(width);
+  });
 });
 
 describe("a sticker put on a page", () => {
