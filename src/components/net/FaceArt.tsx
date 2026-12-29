@@ -1,5 +1,5 @@
 import { fontOf, inkOn, patternColours, PHOTO_COVER, shapeLine, type FaceDesign, type FaceElement, type LabelElement, type ShapeElement, type StickerElement, type TextElement } from "@/lib/design";
-import { labelText, photoBox, textBox } from "@/lib/elements";
+import { labelText, layersAround, photoBox, textBox } from "@/lib/elements";
 import { labelOf } from "@/lib/labels";
 import { artFrame, type Face, type Vec2 } from "@/lib/net";
 import { markColour, pagePattern, type Mark } from "@/lib/patterns";
@@ -197,6 +197,17 @@ export function FaceArt({
   const ink = pageInk(design);
   const place = design.photo ?? PHOTO_COVER;
   const photo = photoBox(place, { w, h });
+  const { under, over } = layersAround(design);
+  const art = (el: FaceElement) =>
+    el.kind === "sticker" ? (
+      <StickerArt key={el.id} el={el} color={ink} solidOnly={!lines} />
+    ) : el.kind === "shape" ? (
+      <ShapeArt key={el.id} el={el} color={ink} />
+    ) : el.kind === "label" ? (
+      <LabelArt key={el.id} el={el} color={ink} lines={lines} />
+    ) : (
+      el.text && <TextArt key={el.id} el={el} color={ink} />
+    );
 
   return (
     <g>
@@ -209,6 +220,7 @@ export function FaceArt({
         {(ground === true || ground === "colour") && <polygon data-ground points={poly} fill={design.fill} />}
         <g transform={`translate(${cx} ${cy}) rotate(${rot})`}>
           {ground === true && <Pattern face={face} design={design} />}
+          {under.map(art)}
           {(ground === true || ground === "photo") && design.image && (
             <image
               href={design.image}
@@ -220,17 +232,7 @@ export function FaceArt({
               preserveAspectRatio="xMidYMid slice"
             />
           )}
-          {design.elements.map((el) =>
-            el.kind === "sticker" ? (
-              <StickerArt key={el.id} el={el} color={ink} solidOnly={!lines} />
-            ) : el.kind === "shape" ? (
-              <ShapeArt key={el.id} el={el} color={ink} />
-            ) : el.kind === "label" ? (
-              <LabelArt key={el.id} el={el} color={ink} lines={lines} />
-            ) : (
-              el.text && <TextArt key={el.id} el={el} color={ink} />
-            ),
-          )}
+          {over.map(art)}
         </g>
       </g>
     </g>

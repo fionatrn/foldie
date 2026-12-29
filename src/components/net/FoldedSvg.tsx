@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
 import { BLANK_FACE, patternColours, shapeLine, type Design, type FaceDesign, type FaceElement, type ShapeElement } from "@/lib/design";
 import { depthOrder } from "@/lib/depthOrder";
-import { pickAt } from "@/lib/elements";
+import { layersAround, pickAt } from "@/lib/elements";
 import { inView } from "@/lib/pieces";
 import { flattenPath } from "@/lib/flatten";
 import { apply, artFrame, camera, foldTransforms, mul, type Mat, type NetTemplate, type Vec2, type Vec3 } from "@/lib/net";
@@ -316,25 +316,25 @@ export function FoldedSvg({
    * their own. Laid on with the picture, a shape's outline flickered between widths as the shape
    * folded; this way shapes and lines keep one width and still lie between the rest exactly as they
    * do on the page, whatever kind is over or under what. The page's pattern is one of them, between
-   * its colour and its photo: no line of any kind may be in the picture (see pictureLines.test).
+   * its colour and what lies on it: no line of any kind may be in the picture (see pictureLines.test).
    */
   const layersOf = (design: FaceDesign) => {
     const layers: ({ kind: "art"; ground: boolean | "colour" | "photo"; elements: FaceElement[] } | { kind: "pattern" } | { kind: "shape"; el: ShapeElement } | { kind: "lines"; lines: InkLine[] })[] = [];
     const ink = pageInk(design);
+    const { under, over } = layersAround(design);
+    const between = !!design.image && under.length > 0;
     let run: FaceElement[] = [];
-    if (design.pattern !== "none") {
-      layers.push({ kind: "art", ground: "colour", elements: [] }, { kind: "pattern" });
-      if (design.image) layers.push({ kind: "art", ground: "photo", elements: [] });
-    }
+    if (design.pattern !== "none") layers.push({ kind: "art", ground: "colour", elements: [] }, { kind: "pattern" });
+    else if (between) layers.push({ kind: "art", ground: "colour", elements: [] });
     const flush = () => {
       if (!layers.length || run.length) layers.push({ kind: "art", ground: !layers.length, elements: run });
       run = [];
     };
-    for (const el of design.elements) {
+    const add = (el: FaceElement) => {
       if (el.kind === "shape") {
         flush();
         layers.push({ kind: "shape", el });
-        continue;
+        return;
       }
       run.push(el);
       const lines = inkLinesOf(el, ink);
@@ -342,7 +342,12 @@ export function FoldedSvg({
         flush();
         layers.push({ kind: "lines", lines });
       }
-    }
+    };
+    under.forEach(add);
+    if (between) flush();
+    // On plain paper with nothing under it, the photo is in the same picture as the paper.
+    if (design.image && layers.length) layers.push({ kind: "art", ground: "photo", elements: [] });
+    over.forEach(add);
     flush();
     return layers;
   };

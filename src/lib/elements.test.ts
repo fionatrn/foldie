@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { PHOTO_ID, type LabelElement, type PhotoPlace, type ShapeElement, type StickerElement, type TextElement } from "./design";
-import { elementAt, elementBox, labelText, pickAt, pasteElement, restack, wrapWords, resizeElement, resizePhoto, rotateText, stretchElement, textBox } from "./elements";
+import { normalizeDesign, PHOTO_ID, type FaceDesign, type LabelElement, type PhotoPlace, type ShapeElement, type StickerElement, type TextElement } from "./design";
+import { elementAt, elementBox, labelText, pickAt, pasteElement, restack, restackPage, withoutPhoto, wrapWords, resizeElement, resizePhoto, rotateText, stretchElement, textBox } from "./elements";
 import type { Face } from "./net";
 
 const hello: TextElement = { id: "a", kind: "text", text: "hello", x: 10, y: 5, size: 8, rotate: 0 };
@@ -292,6 +292,72 @@ describe("moving an element a layer forward or back", () => {
     // A long bar turned upright reaches down to the box below it; lying flat it would not.
     const bar: ShapeElement = { ...box("bar", 0, 0), w: 40, h: 2, rotate: 90 };
     expect(ids(restack([box("low", 0, 15), box("far", 60), bar], "bar", -1))).toBe("bar low far");
+  });
+});
+
+describe("the page's photo among the layers", () => {
+  const size = { w: 40, h: 40 };
+  const box = (id: string, x: number, more: Partial<ShapeElement> = {}): ShapeElement => ({ id, kind: "shape", shape: "square", x, y: 0, w: 8, h: 8, rotate: 0, filled: true, ...more });
+  // A photo 20 mm across in the middle of the page.
+  const page = (...elements: ShapeElement[]): FaceDesign => ({ fill: "#FFFFFF", pattern: "none", image: "data:x", photo: { x: 0, y: 0, scale: 0.5, rotate: 0 }, elements });
+  /** What a click on the middle picks, once what it hits is taken away again and again: the layers there, top down. */
+  const topDown = (p: FaceDesign) => {
+    const seen: string[] = [];
+    for (let id = pickAt(p, size, [0, 0]); id; id = pickAt(p, size, [0, 0])) {
+      seen.push(id);
+      p = id === PHOTO_ID ? { ...p, image: undefined } : { ...p, elements: p.elements.filter((e) => e.id !== id) };
+    }
+    return seen.join(" ");
+  };
+
+  it("lies under everything until it is moved, as in designs from before", () => {
+    expect(topDown(page(box("a", 0), box("b", 0)))).toBe("b a photo");
+  });
+
+  it("comes forward one layer at a time, up to the top, and goes back again", () => {
+    let p = page(box("a", 0), box("b", 0));
+    p = restackPage(p, size, PHOTO_ID, 1);
+    expect(topDown(p)).toBe("b photo a");
+    p = restackPage(p, size, PHOTO_ID, 1);
+    expect(topDown(p)).toBe("photo b a");
+    expect(restackPage(p, size, PHOTO_ID, 1)).toBe(p);
+    p = restackPage(p, size, PHOTO_ID, -1);
+    expect(topDown(p)).toBe("b photo a");
+    p = restackPage(p, size, PHOTO_ID, -1);
+    expect(topDown(p)).toBe("b a photo");
+    expect(restackPage(p, size, PHOTO_ID, -1)).toBe(p);
+  });
+
+  it("is passed by the things on the page as they are moved", () => {
+    let p = page(box("a", 0));
+    p = restackPage(p, size, "a", -1);
+    expect(topDown(p)).toBe("photo a");
+    p = restackPage(p, size, "a", 1);
+    expect(topDown(p)).toBe("a photo");
+  });
+
+  it("goes past what it does not touch, to over the next one it lies under", () => {
+    const p = restackPage(page(box("far", 18), box("a", 0), box("b", 0)), size, PHOTO_ID, 1);
+    expect(topDown(p)).toBe("b photo a");
+  });
+
+  it("keeps its layer once the design is saved and opened again", () => {
+    const p = restackPage(page(box("a", 0), box("b", 0)), size, PHOTO_ID, 1);
+    const face: Face = { id: "f", label: "", points: [[0, 0], [40, 0], [40, 40], [0, 40]] } as unknown as Face;
+    expect(topDown(normalizeDesign(JSON.parse(JSON.stringify({ f: p })), [face]).f)).toBe("b photo a");
+  });
+
+  it("taken off, leaves nothing behind: the next photo lies under everything again", () => {
+    const off = withoutPhoto(restackPage(page(box("a", 0), box("b", 0)), size, PHOTO_ID, 1));
+    expect(off.image).toBeUndefined();
+    expect(topDown({ ...off, image: "data:y" })).toBe("b a photo");
+  });
+
+  it("does not take a copy of something under it along under it", () => {
+    const p = restackPage(page(box("a", 0)), size, "a", -1);
+    const face: Face = { id: "f", label: "", points: [[0, 0], [40, 0], [40, 40], [0, 40]] } as unknown as Face;
+    const copy = pasteElement(p.elements[0], face, [], "copy");
+    expect(topDown({ ...p, elements: [...p.elements, copy] })).toBe("copy photo a");
   });
 });
 

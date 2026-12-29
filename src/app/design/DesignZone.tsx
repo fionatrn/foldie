@@ -41,10 +41,10 @@ import {
   type ElementStyle,
   type TextLook,
 } from "@/lib/design";
-import { mirrored, pasteElement, restack } from "@/lib/elements";
+import { layerIds, mirrored, pasteElement, restackPage, withoutPhoto } from "@/lib/elements";
 import { editSaved, savedId } from "@/lib/finish";
 import { roomAround, sameRoom, type Room } from "@/lib/room";
-import type { Face } from "@/lib/net";
+import { artFrame, type Face } from "@/lib/net";
 import { nudgeOf } from "@/lib/nudge";
 import { iconStroke } from "@/lib/line";
 import { LABELS, type LabelId } from "@/lib/labels";
@@ -181,7 +181,7 @@ const clipText = (clip: Clip) => (clip.kind === "element" && hasWords(clip.el) ?
 
 /** `onPage` with the picked text, sticker or photo taken off. */
 function without(onPage: FaceDesign, active: string): FaceDesign {
-  return active === PHOTO_ID ? { ...onPage, image: undefined, photo: undefined } : { ...onPage, elements: onPage.elements.filter((e) => e.id !== active) };
+  return active === PHOTO_ID ? withoutPhoto(onPage) : { ...onPage, elements: onPage.elements.filter((e) => e.id !== active) };
 }
 
 /** `onPage` with `clip` pasted on, and the id of what was pasted, to pick. A photo takes the place of the page's own. */
@@ -437,7 +437,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
         if (e.key === "Escape") setActive(null);
         else if (e.key === "Delete" || e.key === "Backspace") {
           e.preventDefault();
-          setDesign({ ...design, [pageId]: { ...onPage, image: undefined, photo: undefined } });
+          setDesign({ ...design, [pageId]: withoutPhoto(onPage) });
           setActive(null);
         }
       };
@@ -636,8 +636,9 @@ export function DesignZone({ at }: { at: DesignAt }) {
     setActive(el.id);
   };
   /** Where the picked thing is among the page's things, bottom up. */
-  const layerAt = activeEl ? current.elements.indexOf(activeEl) : -1;
-  const moveLayer = (by: 1 | -1) => activeEl && update({ elements: restack(current.elements, activeEl.id, by) });
+  const stack = layerIds(current);
+  const layerAt = active ? stack.indexOf(active) : -1;
+  const moveLayer = (by: 1 | -1) => face && active && update(restackPage(current, artFrame(face), active, by));
   /** The picked sticker or photo as a mirror shows it. */
   const mirrorPicked = (along: "x" | "y") => {
     if (activeEl?.kind === "sticker") update({ elements: current.elements.map((e) => (e === activeEl ? mirrored(activeEl, along) : e)) });
@@ -829,9 +830,9 @@ export function DesignZone({ at }: { at: DesignAt }) {
                 onDelete={activeEl || photoPicked ? deletePicked : undefined}
                 onMirror={activeEl?.kind === "sticker" || photoPicked ? mirrorPicked : undefined}
                 layer={
-                  activeEl && current.elements.length > 1
+                  layerAt >= 0 && stack.length > 1
                     ? {
-                        forward: layerAt < current.elements.length - 1 ? () => moveLayer(1) : undefined,
+                        forward: layerAt < stack.length - 1 ? () => moveLayer(1) : undefined,
                         backward: layerAt > 0 ? () => moveLayer(-1) : undefined,
                       }
                     : undefined
@@ -1020,7 +1021,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                               }}
                               onDragEnd={() => (draggedPhoto.current = null)}
                               onClick={() => {
-                                update(on ? { image: undefined, photo: undefined } : { image: src });
+                                update(on ? withoutPhoto(current) : { image: src });
                                 if (on) setActive(null);
                                 else showPhoto();
                               }}
