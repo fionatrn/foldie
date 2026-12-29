@@ -1,7 +1,7 @@
 // The card deck: a tuck box with a thumb notch in its front, and the 52 cards that go in it, each a piece of its own.
 // Folded, it shows as on a table: the box lying on its back, open, a card coming out of it, and others spread around it.
 
-import type { Design, FaceDesign, FaceElement } from "./design";
+import type { Design, FaceDesign, FaceElement, PhotoPlace } from "./design";
 import type { Face, Mount, NetTemplate, Tab, Vec2 } from "./net";
 
 const rect = (x: number, y: number, w: number, h: number): Vec2[] => [
@@ -123,11 +123,12 @@ function cardDeck(): NetTemplate {
 export const CARD_DECK = cardDeck();
 
 // ---------------------------------------------------------------------------
-// Its example design: a grey box, and on every card a picture with its rank and suit in two corners.
+// Its example design, Fiona's own: a box in recycled paper, and on every card a picture with its rank and suit in two corners.
 
 const WHITE = "#FFFFFF";
 const DARK = "#2B2A28";
 const GREY = "#8B8B89";
+const BLUE = "#6A83A3";
 const FONT = "modern";
 
 /** The ink in the upper and the lower corner, on pictures too light there for white. */
@@ -157,12 +158,21 @@ function marks({ id, rank, suit, picture }: Card): FaceElement[] {
 
 export function cardDeckDesign(): Design {
   const plain = (elements: FaceElement[] = []): FaceDesign => ({ fill: GREY, pattern: "none", elements });
-  /** How far down the box its words and the suits on its back sit. */
-  const low = BOX.h / 2 - 10;
+  /** A wall in recycled paper: the picture as large, and as far off the middle, as Fiona laid it there. */
+  const paper = (photo: Partial<PhotoPlace>, tall: number, elements: FaceElement[] = []): FaceDesign => ({
+    ...plain(elements),
+    image: "/examples/card-deck/box.jpg",
+    photo: { x: 0, y: 0, scale: 1, rotate: 0, wide: 1, tall, ...photo },
+  });
   return {
-    front: plain([{ id: "card-deck-name", kind: "text", text: "your card game", x: 0, y: low, size: 5.2, rotate: 0, color: WHITE, font: FONT }]),
-    back: plain(SUITS.map((suit, i) => ({ id: `card-deck-${suit}`, kind: "sticker", sticker: `suit-${suit}`, x: (i - 1.5) * 7.5, y: low, w: 4.4, h: 4.4, rotate: 0, color: WHITE }))),
-    ...Object.fromEntries(["left", "right", "lid", "base"].map((id) => [id, plain()])),
+    front: paper({ scale: 1.093 }, 20 / 21, [
+      { id: "card-deck-name", kind: "text", text: "your \ncard game", x: 0, y: 33.7, size: 5.2, rotate: 0, color: BLUE, font: "round", bold: true },
+    ]),
+    back: paper({ scale: 1.115 }, 20 / 21, SUITS.map((suit, i) => ({ id: `card-deck-${suit}`, kind: "sticker", sticker: `suit-${suit}`, x: (i - 1.5) * 7.5, y: 35.5, w: 4.4, h: 4.4, rotate: 0, color: BLUE }))),
+    left: paper({ x: 17.85, y: 0.4, scale: 3.886 }, 24 / 91),
+    right: paper({ x: 4.41, scale: 4.008 }, 24 / 91),
+    lid: plain(),
+    base: plain(),
     // Files of the site's own: a design begun from it takes hardly any room in the browser. Designs people keep point to
     // them, so they have to stay where they are.
     ...Object.fromEntries(CARDS.map((card) => [card.id, { fill: WHITE, pattern: "none", image: `/examples/card-deck/${card.picture}.jpg`, elements: marks(card) }])),
