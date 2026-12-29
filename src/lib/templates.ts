@@ -91,6 +91,39 @@ function tuckBox(
 }
 
 /**
+ * A cosmetic box, after a net of Fiona's own: a slim tuck end box whose lid and base both hang on the front, where its glue
+ * tab is too, with a thumb notch at the top of the back, behind the lid's tuck flap, to open it by.
+ */
+function cosmeticBox(w: number, d: number, h: number): NetTemplate {
+  // Half the box's width each, so the two at an end lie side by side under its lid.
+  const dust = { kind: "dust", depth: w / 2 - 0.5 } as const;
+  return {
+    slug: "cosmetic-box",
+    name: "Cosmetic box",
+    blurb: "A slim carton with a thumb notch to open it by.",
+    root: "base",
+    faces: [
+      { id: "front", name: "Front", points: rect(0, 0, w, h) },
+      { id: "right", name: "Right", points: rect(w, 0, d, h) },
+      { id: "back", name: "Back", points: rect(w + d, 0, w, h) },
+      { id: "left", name: "Left", points: rect(2 * w + d, 0, d, h) },
+      { id: "lid", name: "Lid", points: rect(0, -d, w, d) },
+      { id: "base", name: "Base", points: rect(0, h, w, d), upright: 180 },
+    ],
+    tabs: [
+      { face: "lid", edge: 0, kind: "tuck" },
+      { face: "base", edge: 2, kind: "tuck" },
+      { face: "right", edge: 0, ...dust },
+      { face: "right", edge: 2, ...dust, mirror: true },
+      { face: "left", edge: 0, ...dust, mirror: true },
+      { face: "left", edge: 2, ...dust },
+      { face: "front", edge: 3 },
+    ],
+    profiles: [{ face: "back", edge: 0, profile: "thumb" }],
+  };
+}
+
+/**
  * A cake box: a square tray whose side walls have ears that tuck behind the front and back, and a lid with a window in it
  * hanging off the back wall, dust flaps at its sides and a tuck flap that goes in behind the front.
  */
@@ -329,6 +362,7 @@ const HOUSE = [56, 48, 40, 26] as const;
 /** The templates on the shelf: the cube first, then the newest first. */
 export const TEMPLATES: NetTemplate[] = [
   box("cube", "Cube", "Six equal squares. The classic photo cube.", 50, 50, 50),
+  cosmeticBox(40, 40, 115),
   MILK_CARTON,
   ATM,
   TICKET_DISPENSER,
@@ -386,6 +420,8 @@ const COCOA = "#7A4E2D";
 const CHERRY = "#B23A48";
 
 const EXAMPLE_SKETCHES: Record<string, Record<string, Sketch>> = {
+  // Blank until Fiona's own design for it is in.
+  "cosmetic-box": Object.fromEntries(["front", "right", "back", "left", "lid", "base"].map((id) => [id, f(PAPER)])),
   cube: {
     lid: f(MIST, "stars"),
     front: f(PAPER, "none", "hello\nyou"),
