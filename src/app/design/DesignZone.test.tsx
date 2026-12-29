@@ -1326,6 +1326,70 @@ describe("design page: fonts and the clipboard", () => {
     expect(within(surface()).getByRole("button", { name: "Text: happy birthday" })).toHaveAttribute("aria-pressed", "true");
   });
 
+  /** Writes `words` in the picked text and marks `part` of them. */
+  const markPart = async (user: ReturnType<typeof userEvent.setup>, words: string, part: string) => {
+    await user.dblClick(within(surface()).getByRole("button", { name: /^Text:/ }));
+    const field = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Edit text" });
+    fireEvent.change(field, { target: { value: words } });
+    field.setSelectionRange(words.indexOf(part), words.indexOf(part) + part.length);
+    return field;
+  };
+
+  it.each(["copy", "cut"] as const)("pastes a part of a text taken with %s while writing as a new text in the same look", async (kind) => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addText(user);
+    await user.click(within(await openList(user, "Font", "Fonts")).getByRole("button", { name: "Script" }));
+    drag(within(surface()).getByRole("button", { name: "Turn text" }), [0, -10], [10, 0]);
+    const field = await markPart(user, "happy birthday", "birthday");
+
+    clipboard(kind);
+    await user.keyboard("{Escape}");
+    expect(field).not.toBeInTheDocument();
+    // New text would start in this look by now, not in the copied one's.
+    await user.click(within(await openList(user, "Font", "Fonts")).getByRole("button", { name: "Serif" }));
+    clipboard("paste", new Map([["text/plain", "birthday"]]));
+
+    const pasted = drawnText("birthday");
+    expect(pasted.getAttribute("style")).toContain("--font-pacifico");
+    const turnIn = (t: Element) => t.getAttribute("transform")!.match(/rotate\(([^)]+)\)/)![1];
+    expect(turnIn(pasted)).toBe(turnIn(drawnText("happy birthday")));
+  });
+
+  it("keeps the look of copied lines when the clipboard hands them back with Windows line ends", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addText(user);
+    await user.click(within(await openList(user, "Font", "Fonts")).getByRole("button", { name: "Script" }));
+    await markPart(user, "for moon\nand sun\nand all", "moon\nand sun");
+    clipboard("copy");
+    await user.keyboard("{Escape}");
+    await user.click(within(await openList(user, "Font", "Fonts")).getByRole("button", { name: "Serif" }));
+
+    clipboard("paste", new Map([["text/plain", "moon\r\nand sun"]]));
+
+    expect(drawnText("moon").getAttribute("style")).toContain("--font-pacifico");
+  });
+
+  it("pastes a part of a text sticker's words as a plain text in its font", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await openTool(user, "Text stickers");
+    await user.click(within(within(tools()).getByRole("group", { name: "Text stickers" })).getByRole("button", { name: "Tag" }));
+    await user.click(within(screen.getByRole("toolbar", { name: "Text sticker" })).getByRole("button", { name: "Font" }));
+    await user.click(within(screen.getByRole("group", { name: "Fonts" })).getByRole("button", { name: "Script" }));
+    await user.dblClick(within(surface()).getByRole("button", { name: /^Text sticker:/ }));
+    screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Edit text" }).setSelectionRange(0, 4);
+    clipboard("copy");
+    await user.keyboard("{Escape}");
+
+    clipboard("paste", new Map([["text/plain", "your"]]));
+
+    expect(within(surface()).getByRole("button", { name: "Text: your" })).toHaveAttribute("aria-pressed", "true");
+    expect(drawnText("your").getAttribute("style")).toContain("--font-pacifico");
+    expect(within(surface()).getAllByRole("button", { name: /^Text sticker:/ })).toHaveLength(1);
+  });
+
   it("leaves copy and paste to the field while the text is being written", async () => {
     const user = userEvent.setup();
     renderOnLid();

@@ -42,7 +42,7 @@ import {
   type ElementStyle,
   type TextLook,
 } from "@/lib/design";
-import { coverPhoto, mirrored, pasteElement, restack } from "@/lib/elements";
+import { coverPhoto, labelText, mirrored, pasteElement, restack } from "@/lib/elements";
 import { editSaved, savedId } from "@/lib/finish";
 import { roomAround, sameRoom, type Room } from "@/lib/room";
 import { artFrame, type Face } from "@/lib/net";
@@ -180,6 +180,17 @@ function clipOf(onPage: FaceDesign, active: string | null): Clip | null {
 
 /** The words a copy puts on the system clipboard: a text's own, none for a sticker or photo. */
 const clipText = (clip: Clip) => (clip.kind === "element" && hasWords(clip.el) ? clip.el.text : "");
+
+/**
+ * The words marked in the field of the text being written, as a text of their own in the look of the one they
+ * are in: a text sticker's words come without the sticker. Null with nothing marked.
+ */
+function markedClip(field: Element | null, onPage: FaceDesign, active: string | null): Clip | null {
+  const el = onPage.elements.find((e) => e.id === active);
+  if (!(field instanceof HTMLTextAreaElement) || !el || !hasWords(el)) return null;
+  const text = field.value.slice(field.selectionStart, field.selectionEnd).trim();
+  return text ? { kind: "element", el: { ...(el.kind === "label" ? labelText(el) : el), text } } : null;
+}
 
 /** `onPage` with the picked text, sticker or photo taken off. */
 function without(onPage: FaceDesign, active: string): FaceDesign {
@@ -380,7 +391,8 @@ export function DesignZone({ at }: { at: DesignAt }) {
   };
 
   // Ctrl/⌘ + C, X and V copy, cut and paste the picked text, sticker or photo, onto this page or another one.
-  // Text copied from elsewhere pastes as a new text. While typing, the keys do what they always do.
+  // Text copied from elsewhere pastes as a new text. While typing, the keys do what they always do; words copied
+  // out of a text being written paste onto a page in that text's look.
   useEffect(() => {
     if (!net) return;
     const pageId = selected;
@@ -388,6 +400,9 @@ export function DesignZone({ at }: { at: DesignAt }) {
     const onPage = (pageId && design[pageId]) || BLANK_FACE;
     const picked = clipOf(onPage, active);
     const onCopy = (e: ClipboardEvent) => {
+      // The field copies or cuts its marked words itself; only their look is kept here.
+      const marked = markedClip(document.activeElement, onPage, active);
+      if (marked) return setClip(marked);
       if (!picked || !pageId || !active || isTyping() || window.getSelection()?.toString()) return;
       e.preventDefault();
       e.clipboardData?.setData("text/plain", clipText(picked));
@@ -398,7 +413,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
     };
     const onPaste = (e: ClipboardEvent) => {
       if (!face || isTyping()) return;
-      const text = (e.clipboardData?.getData("text/plain") ?? "").trim();
+      const text = (e.clipboardData?.getData("text/plain") ?? "").replace(/\r\n?/g, "\n").trim();
       const mine = clip && (!text || text === clipText(clip).trim()) ? clip : null;
       const from: Clip | null = mine ?? (text ? { kind: "element", el: { ...laidTo(textOn(face, text.slice(0, 200)), turnOf(face.id)), ...look } } : null);
       if (!from) return;
