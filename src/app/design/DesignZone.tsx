@@ -852,8 +852,9 @@ export function DesignZone({ at }: { at: DesignAt }) {
           {/* Over the piece: the bar for the picked text.
               Centred over the same stretch as the fold bar along the bottom, so the two line up. */}
           <div
-            // Any button of the bar ends the cropping, before it does its own work.
-            onClickCapture={() => setCropping(false)}
+            // Any button of the bar ends the cropping, before it does its own work. The Crop button does so itself:
+            // the bar is drawn anew before its own click arrives, which would start the cropping again.
+            onClickCapture={(e) => !(e.target as Element).closest('[aria-label="Crop"]') && setCropping(false)}
             className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center-safe gap-2 px-2 text-center lg:left-[calc(var(--side)+448px)] lg:right-[calc(var(--side)+280px)] lg:top-[calc(var(--edge)+62px)]"
           >
             {(activeEl || photoPicked || (face && clip)) && (
