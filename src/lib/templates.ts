@@ -4,7 +4,7 @@ import cakeBoxDesign from "./examples/cake-box.json";
 import cosmeticBoxDesign from "./examples/cosmetic-box.json";
 import displayBoxDesign from "./examples/display-box.json";
 import heartBox from "./examples/heart-box.json";
-import mysteryBoxDesign from "./examples/mystery-box.json";
+import blindBoxDesign from "./examples/blind-box.json";
 import shopBoxDesign from "./examples/shop-box.json";
 import { gingerbreadDesign } from "./gingerbread";
 import { PHOTO_BOOTH, photoBoothDesign } from "./photobooth";
@@ -129,10 +129,10 @@ function cosmeticBox(w: number, d: number, h: number): NetTemplate {
 }
 
 /**
- * A mystery box, as blind box figures come in: six walls `s` mm wide and `h` tall round a hexagon, closed by a glue tab. The
+ * A blind box, as little surprise figures come in: six walls `s` mm wide and `h` tall round a hexagon, closed by a glue tab. The
  * lid and the base both hang on the front and tuck in behind the back, resting on flaps on the four walls between.
  */
-function mysteryBox(s: number, h: number): NetTemplate {
+function blindBox(s: number, h: number): NetTemplate {
   /** The hexagon's depth, from the front to the back. */
   const deep = s * Math.sqrt(3);
   const walls = [
@@ -150,8 +150,9 @@ function mysteryBox(s: number, h: number): NetTemplate {
   const depth = s * 0.45;
   const dust: Pick<Tab, "kind" | "shape" | "depth" | "taper"> = { kind: "dust", shape: "taper", depth, taper: [depth * 0.7, depth * 0.7] };
   return {
+    // Its first name: designs saved on it go by this.
     slug: "mystery-box",
-    name: "Mystery box",
+    name: "Blind box",
     blurb: "A six-sided box for a little surprise.",
     root: "base",
     // Its front nearly facing you, a wall seen on either side of it.
@@ -416,7 +417,7 @@ export const TEMPLATES: NetTemplate[] = [
   PHOTO_BOOTH,
   shopBox(7 * AWNING_STRIPE, 34, 80),
   TICKET_DISPENSER,
-  mysteryBox(30, 90),
+  blindBox(30, 90),
   ATM,
   cakeBox(80, 40),
   tuckBox("heart-box", "Heart box", "A tall carton with a heart window.", [54, 34, 100], { shape: "heart", size: 0.62, y: 0.46 }),
@@ -572,7 +573,7 @@ export const EXAMPLE_DESIGNS: Record<string, Design> = {
   "cosmetic-box": normalizeDesign(cosmeticBoxDesign, getTemplate("cosmetic-box")?.faces ?? []),
   "display-box": normalizeDesign(displayBoxDesign, getTemplate("display-box")?.faces ?? []),
   "heart-box": normalizeDesign(heartBox, getTemplate("heart-box")?.faces ?? []),
-  "mystery-box": normalizeDesign(mysteryBoxDesign, getTemplate("mystery-box")?.faces ?? []),
+  "mystery-box": normalizeDesign(blindBoxDesign, getTemplate("mystery-box")?.faces ?? []),
   "shop-box": normalizeDesign(shopBoxDesign, getTemplate("shop-box")?.faces ?? []),
   "little-house": gingerbreadDesign(...HOUSE),
   [PHOTO_BOOTH.slug]: photoBoothDesign(),
