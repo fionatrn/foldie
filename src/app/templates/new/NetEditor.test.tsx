@@ -3,13 +3,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CUSTOM_NET_KEY } from "@/lib/design";
 import { copyTemplate } from "@/lib/copyTemplate";
 import { cubeCustomNet, customToTemplate, emptyCustomNet, getTemplate, type CustomNet } from "@/lib/templates";
+import { loadCustomNet } from "@/lib/finish";
 import { boxOf } from "@/lib/boxes";
 import { facing, setClosure } from "@/lib/closures";
 import { edgeLength } from "@/lib/lengths";
 import { sleeve } from "@/lib/testNets";
 import { NetEditor } from "./NetEditor";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/templates/new", useRouter: () => ({ push: vi.fn() }) }));
+const push = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ usePathname: () => "/templates/new", useRouter: () => ({ push }) }));
 
 // jsdom has no ResizeObserver; the stage is measured with one.
 globalThis.ResizeObserver ??= class {
@@ -37,6 +39,18 @@ function pickEdge(edge: string) {
   fireEvent.pointerDown(grip, { pointerId: 1, pointerType: "mouse", button: 0, clientX: 10, clientY: 10 });
   fireEvent.pointerUp(grip, { pointerId: 1, pointerType: "mouse", button: 0, clientX: 10, clientY: 10 });
 }
+
+describe("building a template: on to finishing it", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("takes the cube it starts with along, nothing changed on it", () => {
+    render(<NetEditor />);
+    const pages = Object.keys(cubeCustomNet().pages);
+    fireEvent.click(screen.getByRole("button", { name: "Finish template" }));
+    expect(push).toHaveBeenCalledWith("/templates/new/finish");
+    expect(Object.keys(loadCustomNet()?.pages ?? {})).toEqual(pages);
+  });
+});
 
 describe("building a template: an edge's length", () => {
   beforeEach(() => localStorage.clear());

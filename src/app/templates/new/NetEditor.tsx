@@ -142,6 +142,11 @@ export function NetEditor() {
       /* storage full: keep working in memory */
     }
   };
+  /** On to finishing the net, which is read from storage there: one not changed yet is not in it. */
+  const finish = () => {
+    keep(netRef.current);
+    router.push("/templates/new/finish");
+  };
   /** A change made from the net as it is now; changes in one `group` undo as one. */
   const change = (make: (n: CustomNet) => CustomNet, group?: string) => {
     const was = netRef.current;
@@ -825,7 +830,7 @@ export function NetEditor() {
               <SaveIcon done={saved} />
             </button>
             </div>
-            <button type="button" className={`${nextPill} ml-2 whitespace-nowrap max-lg:absolute max-lg:bottom-5 max-lg:right-5 max-lg:h-12 max-sm:h-10 max-sm:shadow-[0_10px_24px_-8px_rgba(58,56,54,0.32)] sm:max-lg:bottom-[38px] sm:max-lg:right-10`} onClick={() => router.push("/templates/new/finish")}>
+            <button type="button" className={`${nextPill} ml-2 whitespace-nowrap max-lg:absolute max-lg:bottom-5 max-lg:right-5 max-lg:h-12 max-sm:h-10 max-sm:shadow-[0_10px_24px_-8px_rgba(58,56,54,0.32)] sm:max-lg:bottom-[38px] sm:max-lg:right-10`} onClick={finish}>
               Finish template
               <DrawnArrow />
             </button>
