@@ -59,12 +59,8 @@ export function TemplatePicker() {
   const shelf = chosenShelf ?? (justSaved ? "mine" : "ours");
   const slug = picked ?? justSaved ?? TEMPLATES[0].slug;
   const selected = all.find((t) => t.slug === slug) ?? TEMPLATES[0];
-  /** How a template looks: the built-in ones as examples, the user's own as their latest design on it. */
-  const designOf = (t: NetTemplate): Design => {
-    if (EXAMPLE_DESIGNS[t.slug]) return EXAMPLE_DESIGNS[t.slug];
-    const latest = designsOn(t.slug, designs)[0];
-    return (latest && loadDesignPages(latest.id, t.faces)) || {};
-  };
+  /** How a template looks: ours with their example, the user's own blank. What was designed on one shows under Your designs. */
+  const designOf = (t: NetTemplate): Design => EXAMPLE_DESIGNS[t.slug] ?? {};
   const onSelected = designsOn(selected.slug, designs);
   const remove = (t: NetTemplate) => {
     const id = savedId(t.slug);
