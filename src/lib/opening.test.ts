@@ -68,6 +68,21 @@ describe("an end standing open", () => {
     }
   });
 
+  it("a mailer's lid put on a net swings up from its wall, the walls keeping still", () => {
+    const net = ok(setClosure(cubeCustomNet(), { page: "c2_2", edge: 0 }, "mailer"));
+    const [was, now] = [closed(net), standing(net, net.closures![0])];
+    for (const id of Object.keys(net.pages).filter((k) => k !== "c2_1")) expect(far(now.get(id)!, was.get(id)!), id).toBeLessThan(0.05);
+    expect(far(now.get("c2_1")!, was.get("c2_1")!)).toBeGreaterThan(20);
+  });
+
+  it("a gable put on a net stands open straight up, the walls keeping still", () => {
+    const net = ok(setClosure(cubeCustomNet(), { page: "c2_2", edge: 0 }, "gable"));
+    const [was, now] = [closed(net), standing(net, net.closures![0])];
+    const walls = ["c2_2", "c2_3", "c2_4", "c1_2", "c3_2"];
+    for (const id of walls) expect(far(now.get(id)!, was.get(id)!), id).toBeLessThan(0.05);
+    for (const id of Object.keys(net.pages).filter((k) => !walls.includes(k))) expect(far(now.get(id)!, was.get(id)!), id).toBeGreaterThan(5);
+  });
+
   it("a snap-lock's four flaps hang down, each from its own wall", () => {
     const net = ok(setClosure(sleeve(), { page: "w0", edge: 2 }, "snap"));
     const at = { page: "w0", edge: 2 };
