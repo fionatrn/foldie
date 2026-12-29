@@ -481,7 +481,7 @@ describe("the shop box", () => {
 
 describe("templates taken off the shelf", () => {
   it("still open designs made from them, but are not offered", () => {
-    for (const slug of ["gift-box", "pyramid", "tent-card"]) {
+    for (const slug of ["cube", "gift-box", "pyramid", "tent-card"]) {
       expect(getTemplate(slug)?.slug).toBe(slug);
       expect(TEMPLATES.some((t) => t.slug === slug)).toBe(false);
     }
