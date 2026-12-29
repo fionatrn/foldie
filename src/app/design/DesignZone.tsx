@@ -218,9 +218,9 @@ function withPasted(onPage: FaceDesign, face: Face, clip: Clip): [FaceDesign, st
 function styled(el: FaceElement, patch: ElementStyle): FaceElement {
   const only = <K extends keyof ElementStyle>(...keys: K[]) => Object.fromEntries(keys.filter((k) => k in patch).map((k) => [k, patch[k]]));
   if (el.kind === "text") return { ...el, ...patch };
-  if (el.kind === "label") return { ...el, ...only("color", "font") };
+  if (el.kind === "label") return { ...el, ...only("color", "line", "font") };
   if (el.kind === "shape") return { ...el, ...only("color", "filled", "fill", "outline", "line", "radius") };
-  return { ...el, ...only("color") };
+  return { ...el, ...only("color", "line") };
 }
 
 /** A field has the keys: the shortcuts here leave them to it. */
@@ -697,7 +697,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
   };
   /**
    * Sets the picked text in a new look (font, ink, weight, alignment), and new text after it.
-   * A picked sticker takes the ink alone, a text sticker the ink and the font, a shape its fill, outline, their
+   * A picked sticker takes the ink and the line's width, a text sticker the font too, a shape its fill, outline, their
    * colours and the outline's width; none of them changes the look of new text.
    */
   const styleElement = (patch: ElementStyle, group?: string) => {

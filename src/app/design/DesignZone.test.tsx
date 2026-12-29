@@ -919,6 +919,38 @@ describe("design page: stickers", () => {
     expect(stickers()).toHaveLength(1);
   });
 
+  it("sets a sticker's line width from the bar, and keeps it as the sticker is sized and after a reload", async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderOnLid(kept({ lid: { fill: "#FFFFFF", pattern: "none", elements: [{ id: "s", kind: "sticker", sticker: "leaf", x: 0, y: 0, w: 20, h: 20, rotate: 0 }] } }));
+    fireEvent.pointerDown(stickers()[0], { pointerId: 1, button: 0 });
+    fireEvent.pointerUp(surface(), { pointerId: 1 });
+    const drawn = () => surface().querySelector('[data-face] [data-sticker="leaf"]')!;
+    const stickerBar = () => within(screen.getByRole("toolbar", { name: "Sticker" }));
+    await user.click(stickerBar().getByRole("button", { name: "Line width" }));
+    const slider = stickerBar().getByRole("slider", { name: "Line width" });
+    // It starts at the width the sticker came with.
+    expect(slider).toHaveValue("0.57");
+    fireEvent.change(slider, { target: { value: "1.5" } });
+    expect(drawn()).toHaveAttribute("stroke-width", "1.5");
+    expect(stickerBar().getByRole("spinbutton", { name: "Line width in mm" })).toHaveValue(1.5);
+
+    drag(within(surface()).getByRole("button", { name: "Resize sticker" }), [10, 10], [20, 20]);
+    expect(drawn()).toHaveAttribute("stroke-width", "1.5");
+
+    unmount();
+    renderOnLid({ id: loadDesigns()[0].id });
+    expect(drawn()).toHaveAttribute("stroke-width", "1.5");
+  });
+
+  it("offers no line width for a sticker without lines", () => {
+    renderOnLid(kept({ lid: { fill: "#FFFFFF", pattern: "none", elements: [{ id: "s", kind: "sticker", sticker: "keypad", x: 0, y: 0, w: 20, h: 20, rotate: 0 }] } }));
+    fireEvent.pointerDown(stickers()[0], { pointerId: 1, button: 0 });
+    fireEvent.pointerUp(surface(), { pointerId: 1 });
+    const stickerBar = within(screen.getByRole("toolbar", { name: "Sticker" }));
+    expect(stickerBar.getByRole("button", { name: "Sticker colour" })).toBeInTheDocument();
+    expect(stickerBar.queryByRole("button", { name: "Line width" })).not.toBeInTheDocument();
+  });
+
   it("mirrors a sticker left to right and top to bottom from the bar, and back", async () => {
     const user = userEvent.setup();
     // A leaf leaning one way: the first point of its first line says which way round it is.
@@ -1215,6 +1247,16 @@ describe("design page: text stickers", () => {
     await user.clear(field);
     await user.type(field, "for you{Escape}", { skipClick: true });
     expect(label()).toHaveAccessibleName("Text sticker: Tag, for you");
+  });
+
+  it("sets the width of a label's outline from the bar", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addLabel(user, "Tag");
+    const labelBar = within(screen.getByRole("toolbar", { name: "Text sticker" }));
+    await user.click(labelBar.getByRole("button", { name: "Line width" }));
+    fireEvent.change(labelBar.getByRole("slider", { name: "Line width" }), { target: { value: "1.5" } });
+    expect(surface().querySelector("[data-face] [data-label]")).toHaveAttribute("stroke-width", "1.5");
   });
 
   it("keeps a label left empty, outline and all", async () => {

@@ -1,10 +1,10 @@
-import { fontOf, inkOn, isSeeThrough, patternColours, PHOTO_COVER, shapeLine, type FaceDesign, type FaceElement, type LabelElement, type PhotoPlace, type ShapeElement, type StickerElement, type TextElement } from "@/lib/design";
+import { fontOf, inkOn, isSeeThrough, labelLine, patternColours, PHOTO_COVER, shapeLine, type FaceDesign, type FaceElement, type LabelElement, type PhotoPlace, type ShapeElement, type StickerElement, type TextElement } from "@/lib/design";
 import { labelText, layersAround, isUncut, photoBox, textBox } from "@/lib/elements";
 import { labelOf } from "@/lib/labels";
 import { artFrame, type Face, type Vec2 } from "@/lib/net";
 import { markColour, pagePattern, type Mark } from "@/lib/patterns";
 import { shapeOf } from "@/lib/shapes";
-import { lineOf, paperParts, pathsOf, pipedParts, solidParts, stickerLine, stretchPath } from "@/lib/stickers";
+import { lineOf, paperParts, pathsOf, pipedParts, solidParts, stretchPath } from "@/lib/stickers";
 
 /** A page's pattern, about its middle. */
 function Pattern({ face, design }: { face: Face; design: FaceDesign }) {
@@ -59,7 +59,7 @@ function TextArt({ el, color }: { el: TextElement; color: string }) {
  * its points, never by scaling the drawing, so its line is one width all round.
  */
 /** One sticker; `solidOnly`, only its paper and solid parts (the folded view draws its lines apart, over the picture). */
-export function StickerArt({ el, color, solidOnly }: { el: Pick<StickerElement, "sticker" | "x" | "y" | "w" | "h" | "rotate" | "color" | "flipX" | "flipY">; color: string; solidOnly?: boolean }) {
+export function StickerArt({ el, color, solidOnly }: { el: Pick<StickerElement, "sticker" | "x" | "y" | "w" | "h" | "rotate" | "color" | "line" | "flipX" | "flipY">; color: string; solidOnly?: boolean }) {
   return (
     <g
       data-sticker={el.sticker}
@@ -102,7 +102,7 @@ export function LabelArt({ el, color, lines = true }: { el: LabelElement; color:
         transform={`translate(${el.x} ${el.y}) rotate(${el.rotate})`}
         fill="none"
         stroke={ink}
-        strokeWidth={stickerLine(el.w, el.h)}
+        strokeWidth={labelLine(el)}
         strokeLinecap="round"
         strokeLinejoin="round"
       />}
@@ -170,7 +170,7 @@ export type InkLine = { d: string; color: string; width: number; x: number; y: n
 export function inkLinesOf(el: FaceElement, ink: string): InkLine[] {
   if (el.kind === "text" || el.kind === "shape") return [];
   const paths = el.kind === "sticker" ? pathsOf(el).map((d) => stretchPath(d, el.w, el.h)) : [labelOf(el.label).path(el.w, el.h)];
-  const width = el.kind === "sticker" ? lineOf(el) : stickerLine(el.w, el.h);
+  const width = el.kind === "sticker" ? lineOf(el) : labelLine(el);
   const name = el.kind === "sticker" ? el.sticker : el.label;
   // Solid parts are painted with the picture, under what goes on after them.
   const piped = el.kind === "sticker" ? pipedParts(el.sticker) : [];
