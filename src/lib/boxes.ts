@@ -194,9 +194,10 @@ export function boxOf(net: NetTemplate, page: string): Box | null {
 
 /**
  * What an end of a box can be closed with; a tuck flap with a notch has one in the wall its tongue goes in behind, to pull
- * it out by. A mailer's lid is a page like a tuck flap's, but has its ears on it, not on the walls.
+ * it out by. A mailer's lid is a page like a tuck flap's, but has its ears on it, not on the walls. A
+ * gable is all pages: see `gablePages`.
  */
-export type ClosureKind = "snap" | "tuck" | "tuck-notch" | "mailer";
+export type ClosureKind = "snap" | "tuck" | "tuck-notch" | "mailer" | "gable";
 /**
  * How an end is closed, kept with the net: the wall's edge it hangs from. A snap-lock's flap with the recess goes there; a
  * tuck flap's or a lid's page hangs there. The flaps themselves are always worked out from the walls (see `closureTabs`).
@@ -221,8 +222,24 @@ export const mailerFlaps = (wide: number, deep: number, high: number): (Omit<Tab
 
 const length = (e: EndEdge) => Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]);
 
+/**
+ * The pages of a gable hung from edge `edge` of wall `page`: its two roofs, from that wall and the one across, each with its
+ * handle, and the flaps over the walls between; null where any is missing.
+ */
+export function gablePages(net: NetTemplate, page: string, edge: number): { roofs: string[]; handles: string[]; sides: string[] } | null {
+  const end = endWith(net, page, edge);
+  if (!end) return null;
+  const over = new Map(classifyEdges({ faces: net.faces, tabs: [] }).flatMap((e) => (e.kind === "fold" && e.other ? [[`${e.face}:${e.edge}`, e.other], [`${e.other.face}:${e.other.edge}`, e]] as const : [])));
+  const [first, left, across, right] = end.edges.map((e) => over.get(`${e.face}:${e.edge}`));
+  const handleOn = (roof?: { face: string; edge: number }) => roof && over.get(`${roof.face}:${(roof.edge + 2) % 4}`);
+  const handles = [first, across].map(handleOn);
+  if (!first || !across || !left || !right || !handles[0] || !handles[1]) return null;
+  return { roofs: [first.face, across.face], handles: handles.map((h) => h!.face), sides: [left.face, right.face] };
+}
+
 /** The flaps of closure `c`, worked out from the walls; null where it does not fit them. */
 export function flapsOf(net: NetTemplate, c: Closure): Tab[] | null {
+  if (c.kind === "gable") return gablePages(net, c.page, c.edge) && [];
   const end = endWith(net, c.page, c.edge);
   if (!end) return null;
   const [first, left, across, right] = end.edges;
