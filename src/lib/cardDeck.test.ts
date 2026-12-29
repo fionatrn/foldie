@@ -105,11 +105,15 @@ describe("the card deck's example design", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it("has a grey box, your card game in white low on its front", () => {
-    const box = BOX.map((id) => design()[id]);
-    expect(new Set(box.map((p) => p.fill))).toEqual(new Set(["#8B8B89"]));
+  it("has a box in recycled paper, its name in blue low on its front and the suits on its back", () => {
+    for (const id of ["front", "back", "left", "right"]) expect(design()[id].image, id).toBe("/examples/card-deck/box.jpg");
+    expect(existsSync("public/examples/card-deck/box.jpg")).toBe(true);
+    for (const id of ["lid", "base"]) expect(design()[id]).toMatchObject({ fill: "#8B8B89", elements: [] });
     const [words] = design().front.elements;
-    expect(words).toMatchObject({ kind: "text", text: "your card game", color: "#FFFFFF" });
+    expect(words).toMatchObject({ kind: "text", text: "your \ncard game", color: "#6A83A3", font: "round", bold: true });
     expect(words.y).toBeGreaterThan(91 * 0.35);
+    expect(design().back.elements.map((e) => e.kind === "sticker" && [e.sticker, e.color])).toEqual(
+      ["heart", "club", "diamond", "spade"].map((suit) => [`suit-${suit}`, "#6A83A3"]),
+    );
   });
 });
