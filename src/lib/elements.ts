@@ -2,6 +2,7 @@
 // (mm from the face's middle), the same frame the elements are stored in.
 
 import { artFrame, type Face, type Vec2 } from "./net";
+import { wrap } from "./camera";
 import { fontOf, newElementId, PHOTO_COVER, PHOTO_ID, type FaceDesign, type FaceElement, type LabelElement, type Mirrored, type PhotoPlace, type TextElement } from "./design";
 import { labelOf } from "./labels";
 import { snapAngle } from "./snap";
@@ -230,8 +231,26 @@ export const MIN_PHOTO_SCALE = 0.1;
 
 /** The box a page's photo fills, unturned, centred on (x, y): the face's own box, scaled. */
 export function photoBox(place: PhotoPlace, face: { w: number; h: number }) {
-  return { w: face.w * place.scale, h: face.h * place.scale };
+  const [w, h] = place.sideways ? [face.h, face.w] : [face.w, face.h];
+  return { w: w * place.scale, h: h * place.scale };
 }
+
+/**
+ * Where a photo put on a face goes, for a page shown turned `turn` degrees clockwise: the right way up, covering the face;
+ * nothing for one not turned. One that takes the place of a photo moved by hand (`before`) stays there.
+ */
+export function coverPhoto(face: { w: number; h: number }, turn: number, before?: PhotoPlace): PhotoPlace | undefined {
+  if (before && !sameCover(before, coverPhoto(face, -before.rotate) ?? PHOTO_COVER)) return before;
+  if (!turn) return undefined;
+  const sideways = Math.round(turn / 90) % 2 !== 0;
+  // What is left of the turn past whole quarters: the box grows until the face's corners are in it.
+  const past = ((turn - Math.round(turn / 90) * 90) * Math.PI) / 180;
+  const [c, s] = [Math.cos(past), Math.abs(Math.sin(past))];
+  const [long, short] = [Math.max(face.w, face.h), Math.min(face.w, face.h)];
+  return { ...PHOTO_COVER, scale: c + (s * long) / short, rotate: wrap(-turn), ...(sideways && { sideways }) };
+}
+const sameCover = (a: PhotoPlace, b: PhotoPlace) =>
+  a.x === b.x && a.y === b.y && !a.flipX && !a.flipY && !!a.sideways === !!b.sideways && Math.abs(a.scale - b.scale) < 1e-9;
 
 /** Drag the photo's `grip` corner from `from` to `to`: it scales about the opposite corner, as a sticker does. */
 export function resizePhoto(place: PhotoPlace, face: { w: number; h: number }, grip: Grip, from: Vec2, to: Vec2): PhotoPlace {

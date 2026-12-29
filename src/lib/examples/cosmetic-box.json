@@ -1,0 +1,307 @@
+{
+  "front": {
+    "fill": "#FBF3F0",
+    "pattern": "fade",
+    "patternTurn": -180,
+    "elements": [
+      {
+        "id": "e24dba3f-9893-4b2c-aa89-497cff3751f1",
+        "kind": "text",
+        "text": "f",
+        "x": 0,
+        "y": -43.011903887176075,
+        "size": 20.340265876812158,
+        "rotate": 90,
+        "bold": true,
+        "font": "modern",
+        "color": "#84181A"
+      },
+      {
+        "id": "7b16a16a-bee4-4fe7-a827-940cc02a723c",
+        "kind": "text",
+        "text": "o",
+        "x": 0,
+        "y": -35.211635525396176,
+        "size": 20.340265876812158,
+        "rotate": 90,
+        "bold": true,
+        "font": "modern",
+        "color": "#84181A"
+      },
+      {
+        "id": "739164fe-a45d-4ca3-a5ae-7dc11368c47d",
+        "kind": "text",
+        "text": "l",
+        "x": 0,
+        "y": -26.739701285068577,
+        "size": 20.340265876812158,
+        "rotate": 90,
+        "bold": true,
+        "font": "modern",
+        "color": "#84181A"
+      },
+      {
+        "id": "35f7317f-0148-47fc-86c3-cc38d4e8c5bc",
+        "kind": "text",
+        "text": "d",
+        "x": 0,
+        "y": -17.870640708763432,
+        "size": 20.340265876812158,
+        "rotate": 90,
+        "bold": true,
+        "font": "modern",
+        "color": "#84181A"
+      },
+      {
+        "id": "100e2c6b-30d9-4cc5-bf60-ed7023f54793",
+        "kind": "text",
+        "text": "i",
+        "x": 0,
+        "y": -9.398666071066831,
+        "size": 20.340265876812158,
+        "rotate": 90,
+        "bold": true,
+        "font": "modern",
+        "color": "#84181A"
+      },
+      {
+        "id": "8690e141-9cdd-4026-b35e-d0e49822fd52",
+        "kind": "text",
+        "text": "e",
+        "x": 0,
+        "y": -2.5269791300549684,
+        "size": 20.340265876812158,
+        "rotate": 90,
+        "bold": true,
+        "font": "modern",
+        "color": "#84181A"
+      },
+      {
+        "id": "cb3ec672-2e42-472a-9fd7-552b48da14c2",
+        "kind": "text",
+        "text": "LIP GLOSS",
+        "x": 11.311704395537845,
+        "y": 22.151386429984584,
+        "size": 2.949555515528152,
+        "rotate": 90,
+        "bold": true,
+        "font": "modern",
+        "color": "#84181A"
+      },
+      {
+        "id": "e082ac1b-0dfc-4320-9a2e-88b74bc99537",
+        "kind": "text",
+        "text": "VOLUME MILKY PINK ",
+        "x": 7.317388028372424,
+        "y": 30.46788548470198,
+        "size": 2.949555515528152,
+        "rotate": 90,
+        "bold": true,
+        "font": "modern",
+        "color": "#84181A"
+      },
+      {
+        "id": "63767b98-8d55-4d28-bec8-4359cc76ba00",
+        "kind": "text",
+        "text": "13ml / Net.",
+        "x": -8.567493721912928,
+        "y": 21.59882490839678,
+        "size": 2.949555515528152,
+        "rotate": 90,
+        "bold": false,
+        "font": "modern",
+        "color": "#84181A"
+      },
+      {
+        "id": "c5a73e3e-fd3a-4394-b21c-b9fc1181c549",
+        "kind": "text",
+        "text": "0.44 US Fl Oz.",
+        "x": -12.826554246835244,
+        "y": 24.355575458112398,
+        "size": 2.949555515528152,
+        "rotate": 90,
+        "bold": false,
+        "font": "modern",
+        "color": "#84181A"
+      }
+    ]
+  },
+  "right": {
+    "fill": "#FBF3F0",
+    "pattern": "fade",
+    "patternTurn": -180,
+    "elements": [
+      {
+        "id": "e5f74902-3d30-4caf-a093-d3fc834592d3",
+        "kind": "shape",
+        "shape": "circle",
+        "x": 0,
+        "y": -1,
+        "w": 16.023089991239317,
+        "h": 16.023089991239317,
+        "rotate": 0,
+        "fill": "#84181A",
+        "color": "#84181A"
+      },
+      {
+        "id": "7ec04bf4-a1d7-4d2d-b497-8a7a3ca69b73",
+        "kind": "shape",
+        "shape": "circle",
+        "x": -0.5360597089952197,
+        "y": -29.661397849100744,
+        "w": 16.023089991239317,
+        "h": 16.023089991239317,
+        "rotate": 0,
+        "fill": "#84181A",
+        "color": "#84181A"
+      },
+      {
+        "id": "1144cb6b-58e2-47ae-888f-d4c0f0c96319",
+        "kind": "shape",
+        "shape": "circle",
+        "x": 0,
+        "y": 27.870283668002394,
+        "w": 16.023089991239317,
+        "h": 16.023089991239317,
+        "rotate": 0,
+        "fill": "#84181A",
+        "color": "#84181A"
+      },
+      {
+        "id": "603c4e0e-3cbf-4abc-813b-45233dfaa665",
+        "kind": "shape",
+        "shape": "star",
+        "x": 0,
+        "y": -1.2945432240654449,
+        "w": 6.940369852187835,
+        "h": 6.593351359578443,
+        "rotate": 0,
+        "filled": true,
+        "color": "#84181A",
+        "fill": "#84181A"
+      },
+      {
+        "id": "6415c1fe-09b3-4865-be36-ba9ad990dd2d",
+        "kind": "shape",
+        "shape": "heart",
+        "x": -0.5653729829551475,
+        "y": -29.34288780810037,
+        "w": 6.350630910361782,
+        "h": 5.84258043753284,
+        "rotate": 0,
+        "color": "#84181A",
+        "filled": true,
+        "fill": "#84181A"
+      },
+      {
+        "id": "2772a4c9-7e1b-4620-bff5-b342efad0c05",
+        "kind": "sticker",
+        "sticker": "coin",
+        "x": 0,
+        "y": 27.873163398779337,
+        "w": 6.935971868084629,
+        "h": 6.935971868084629,
+        "rotate": 0,
+        "color": "#84181A"
+      }
+    ]
+  },
+  "back": {
+    "fill": "#FBF3F0",
+    "pattern": "fade",
+    "patternTurn": -180,
+    "elements": [
+      {
+        "id": "374b9bdf-0476-4090-94a5-2ef13433fd49",
+        "kind": "sticker",
+        "sticker": "barcode",
+        "x": 0,
+        "y": 48.90820728174598,
+        "w": 29.39605261654352,
+        "h": 5.152614521241421,
+        "rotate": 0,
+        "color": "#84181A"
+      },
+      {
+        "id": "0a05efca-f069-43ff-9c1b-a603f486fa06",
+        "kind": "text",
+        "text": "Lorem ipsum dolor sit \namet, consetetur sadipscing \nelitr.",
+        "x": 3,
+        "y": 32.720447191783606,
+        "size": 2,
+        "rotate": 0,
+        "bold": true,
+        "font": "modern",
+        "color": "#84181A",
+        "align": "left"
+      },
+      {
+        "id": "6a074079-d3b0-4128-9561-fcacda4b64af",
+        "kind": "text",
+        "text": "sed diam nonumy eirmod \r\ntempor invidunt ut labore",
+        "x": 0.9640309439367343,
+        "y": 40.95484729607205,
+        "size": 2,
+        "rotate": 0,
+        "bold": true,
+        "font": "modern",
+        "color": "#84181A",
+        "align": "left"
+      },
+      {
+        "id": "8a58329c-9c14-4b70-8dec-9f0c01806269",
+        "kind": "text",
+        "text": "Lorem ipsum dolor sit amet, \nconsetetur sadipscing elitr, \nsed diam nonumy eirmod \ntempor invidunt ut labore et \ndolore magna aliquyam erat, \nsed diam voluptua. \nAt vero eos et accusam et \njusto duo dolores.",
+        "x": 3.302562843551925,
+        "y": -38.24874698671676,
+        "size": 2,
+        "rotate": 0,
+        "bold": true,
+        "font": "modern",
+        "color": "#84181A",
+        "align": "left"
+      }
+    ]
+  },
+  "left": {
+    "fill": "#FBF3F0",
+    "pattern": "fade",
+    "patternTurn": -180,
+    "elements": [
+      {
+        "id": "cf896e12-934f-49fb-ac0a-303b74376b6e",
+        "kind": "sticker",
+        "sticker": "lip-gloss",
+        "x": -0.2534383899909969,
+        "y": -1.0900259523831224,
+        "w": 82.62258443326664,
+        "h": 98.23514819131793,
+        "rotate": 0,
+        "color": "#84181A"
+      }
+    ]
+  },
+  "lid": {
+    "fill": "#DC5583",
+    "pattern": "none",
+    "elements": [
+      {
+        "id": "78f88ad5-ea9a-4da0-b012-04ad4a19e0ea",
+        "kind": "text",
+        "text": "OPEN HERE ",
+        "x": 0,
+        "y": -12.969697823537597,
+        "size": 2.949555515528152,
+        "rotate": 0,
+        "bold": true,
+        "font": "modern",
+        "color": "#FBF3F0"
+      }
+    ]
+  },
+  "base": {
+    "fill": "#FBF3F0",
+    "pattern": "none",
+    "elements": []
+  }
+}
