@@ -4,7 +4,6 @@
 import { BOOTH_STICKERS } from "./boothStickers";
 import { GINGERBREAD_STICKERS } from "./gingerbreadStickers";
 import { MILK_STICKERS } from "./milkStickers";
-import { STRAWBERRY_STICKERS } from "./strawberryStickers";
 
 export const STICKER_GRID = 32;
 
@@ -235,7 +234,6 @@ export const STICKERS = [
   ...BOOTH_STICKERS,
   ...GINGERBREAD_STICKERS,
   ...MILK_STICKERS,
-  ...STRAWBERRY_STICKERS,
 ] as const;
 
 export type StickerId = (typeof STICKERS)[number]["id"];
