@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { photoBox } from "./elements";
-import { apply, artFrame, foldTransforms, type Vec2, type Vec3 } from "./net";
+import { flapPolygons, isFlap, withFlaps } from "./flaps";
+import { apply, artFrame, classifyEdges, foldTransforms, tabOf, type Vec2, type Vec3 } from "./net";
 import { DEFAULT_PAPER, fitsOn } from "./paper";
 import { netPieces } from "./pieces";
 import { printSheets } from "./sheets";
-import { exampleDesign, getTemplate } from "./templates";
+import { exampleDesign, getTemplate, overlap } from "./templates";
 
 const booth = getTemplate("photo-booth")!;
 const folded = foldTransforms(booth, 1);
@@ -34,6 +35,47 @@ describe("photo booth", () => {
     expect(Math.min(...corners("sign-back").map((p) => -p[2]))).toBeCloseTo(top("lid"), 5);
   });
 
+  it("closes below with a snap-lock: a flap on the foot of each wall, no page of its own", () => {
+    expect(booth.faces.map((f) => f.id)).not.toContain("base");
+    const parts = booth.tabs.filter((t) => t.kind === "snap").map((t) => [t.face, t.part]);
+    // The recess and the tongue on the two long walls, across from each other; a hook on either side.
+    expect(parts.sort()).toEqual([["back", "notch"], ["front", "tongue"], ["left", "side"], ["right", "side"]]);
+    // Folded, all four lie on the floor.
+    const net = withFlaps(booth);
+    const t = foldTransforms(net, 1);
+    const floor = net.faces.filter((f) => isFlap(f.id) && booth.tabs.some((tab) => tab.kind === "snap" && f.id.startsWith(`${tab.face}~${tab.edge}`)));
+    expect(new Set(floor.map((f) => f.id.split("~")[0]))).toEqual(new Set(["front", "back", "left", "right"]));
+    for (const f of floor) for (const p of f.points) expect(Math.abs(apply(t.get(f.id)!, [p[0], p[1], 0])[2]), f.id).toBeLessThan(0.1);
+  });
+
+  it("stands on its foot, 70 × 38 mm and 64 tall under its sign, its walls closed all round and under the roof", () => {
+    for (const id of ["front", "right", "back", "left"]) {
+      expect(Math.min(...corners(id).map((p) => -p[2])), id).toBeCloseTo(0, 5);
+      expect(top(id), id).toBeCloseTo(64, 5);
+    }
+    for (const p of corners("lid")) expect(-p[2]).toBeCloseTo(64, 5);
+    const span = (i: 0 | 1) => {
+      const all = ["front", "right", "back", "left"].flatMap(corners).map((p) => p[i]);
+      return Math.max(...all) - Math.min(...all);
+    };
+    expect([span(0), span(1)].map((v) => Math.round(v * 100) / 100)).toEqual([70, 38]);
+    // Every corner of the roof is one of the front's or the back's top corners.
+    const under = [...corners("front"), ...corners("back")];
+    for (const p of corners("lid")) expect(Math.min(...under.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])))).toBeLessThan(0.01);
+  });
+
+  it("lies flat with no page or flap over another", () => {
+    const faces = new Map(booth.faces.map((f) => [f.id, f]));
+    const shapes: [string, Vec2[]][] = [
+      ...booth.faces.map((f): [string, Vec2[]] => [f.id, f.points]),
+      ...classifyEdges(booth)
+        .filter((e) => e.kind === "tab")
+        .flatMap((e) => flapPolygons(faces.get(e.face)!, tabOf(booth, e), e.a, e.b).map((p): [string, Vec2[]] => [`${e.face}~${e.edge}`, p])),
+    ];
+    const over = shapes.flatMap(([a, p], i) => shapes.slice(i + 1).flatMap(([b, q]) => (overlap(p, q) ? [`${a} over ${b}`] : [])));
+    expect(over).toEqual([]);
+  });
+
   it("curls the photo strip down as it comes out of the slot", () => {
     const slope = (face: string) => Math.abs(folded.get(face)![9]);
     expect(slope("strip-3")).toBeGreaterThan(slope("strip"));
@@ -46,8 +88,7 @@ describe("photo booth", () => {
     const mid = world("front", [(slot.a[0] + slot.b[0]) / 2, (slot.a[1] + slot.b[1]) / 2]);
     const strip = ["strip", "strip-2", "strip-3"].flatMap(corners);
     expect(Math.min(...strip.map((p) => Math.hypot(p[0] - mid[0], p[1] - mid[1], p[2] - mid[2])))).toBeLessThan(15);
-    const base = corners("base");
-    const outward = Math.sign(frontY - base.reduce((sum, p) => sum + p[1], 0) / base.length);
+    const outward = Math.sign(frontY - corners("back")[0][1]);
     expect(Math.max(...strip.map((p) => (p[1] - frontY) * outward))).toBeGreaterThan(15);
   });
 

@@ -78,7 +78,7 @@ describe("a built-in template as a net of the user's own", () => {
     const some = finishFrom(booth);
     const without = keepCustomNet(booth, { ...some, lines: [] })!;
     expect(some.lines.length).toBeGreaterThan(0);
-    expect(finishFrom(setEdgeLength(without, "base", 0, 80) as CustomNet).lines).toEqual([]);
+    expect(finishFrom(setEdgeLength(without, "front", 2, 80) as CustomNet).lines).toEqual([]);
   });
 
   it("loses a glue tab once its edge no longer meets another, as any net does", () => {
@@ -189,6 +189,11 @@ describe("closing a copied machine another way", () => {
     const wide = bounds(t.faces.find((f) => f.id === "back")!.points).w;
     const deep = bounds(t.faces.find((f) => f.id === "left")!.points).w;
     expect([w, h].map(Math.round).sort()).toEqual([wide, deep].map(Math.round).sort());
+  });
+
+  it("knows the photo booth's snap-lock as such, to swap or take off", () => {
+    const net = copyTemplate(getTemplate("photo-booth")!);
+    expect(closureAt(net, { page: "back", edge: 2 })).toBe("snap");
   });
 
   it("knows a tea box's lid with its tuck flap as such, to turn or swap it", () => {
