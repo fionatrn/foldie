@@ -1,5 +1,6 @@
 import { AWNING_STRIPE, labelOn, normalizeDesign, stickerOn, textOn, type Design, type FaceDesign, type FaceElement, type FontId } from "./design";
 import type { LabelId } from "./labels";
+import displayBoxDesign from "./examples/display-box.json";
 import heartBox from "./examples/heart-box.json";
 import { gingerbreadDesign } from "./gingerbread";
 import { PHOTO_BOOTH, photoBoothDesign } from "./photobooth";
@@ -469,23 +470,6 @@ const EXAMPLE_SKETCHES: Record<string, Record<string, Sketch>> = {
     }),
     lid: f(PAPER, "none", undefined, { stickers: [dab("wreath", 0, 0, 0.5, 0, DUSK)] }),
   },
-  "display-box": {
-    // A little night under the arch: dusk blue, a pale moon and butter sparkles.
-    front: f(DUSK, "none", undefined, {
-      words: [{ text: "sweet dreams", y: 0.38, size: 0.1, font: "script", ink: PAPER }],
-      stickers: [
-        dab("moon", 0.3, -0.4, 0.22, -15, PAPER),
-        dab("sparkle", -0.3, -0.38, 0.14, 0, BUTTER),
-        dab("sparkle", -0.08, -0.44, 0.08, 0, BUTTER),
-        dab("sparkle", 0.12, -0.33, 0.08, 0, BUTTER),
-      ],
-    }),
-    lid: f(DUSK, "stars", undefined, { stickers: [dab("moon", 0, 0, 0.5, -15, PAPER)] }),
-    back: f(DUSK, "stars"),
-    left: f(DUSK, "stars", undefined, { stickers: [dab("bow", 0, 0.25, 0.7, 0, PAPER)] }),
-    right: f(DUSK, "stars", undefined, { stickers: [dab("bow", 0, 0.25, 0.7, 0, PAPER)] }),
-    base: f(MIST),
-  },
   "shop-box": {
     // A sweet shop: white walls, a blush striped awning, cherry red lettering.
     front: f(PAPER, "none", undefined, {
@@ -541,7 +525,8 @@ function fromSketch(faces: Face[], sketch: Record<string, Sketch>): Design {
 
 export const EXAMPLE_DESIGNS: Record<string, Design> = {
   ...Object.fromEntries(Object.entries(EXAMPLE_SKETCHES).map(([slug, sketch]) => [slug, fromSketch(getTemplate(slug)?.faces ?? [], sketch)])),
-  // Fiona's own design, made in the design zone and kept as it was drawn.
+  // Fiona's own designs, made in the design zone and kept as they were drawn.
+  "display-box": normalizeDesign(displayBoxDesign, getTemplate("display-box")?.faces ?? []),
   "heart-box": normalizeDesign(heartBox, getTemplate("heart-box")?.faces ?? []),
   "little-house": gingerbreadDesign(...HOUSE),
   [PHOTO_BOOTH.slug]: photoBoothDesign(),
