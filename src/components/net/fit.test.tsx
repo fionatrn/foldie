@@ -41,7 +41,7 @@ function drawn(c: HTMLElement, id: string) {
   return Math.abs(pts.reduce((sum, [x, y], i) => sum + x * pts[(i + 1) % pts.length][1] - pts[(i + 1) % pts.length][0] * y, 0)) / 2;
 }
 
-describe("the mystery box, first seen", () => {
+describe("the blind box, first seen", () => {
   const net = getTemplate("mystery-box")!;
   it.each([
     ["on its card", <FoldedSvg key="a" net={net} design={{}} idPrefix="a" fit />],

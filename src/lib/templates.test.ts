@@ -113,9 +113,13 @@ describe("the display box", () => {
   });
 });
 
-describe("the mystery box", () => {
+describe("the blind box", () => {
   const mystery = () => getTemplate("mystery-box")!;
   const SIDES = ["back-left", "left", "front", "right", "back-right", "back"];
+
+  it("is called Blind box, under the id it first had, so designs saved on it still open", () => {
+    expect(mystery().name).toBe("Blind box");
+  });
 
   it("stands on a hexagon: six walls 30 mm wide and 90 mm tall round it, a lid and a base of six corners", () => {
     expect(mystery()).toBeDefined();
@@ -251,7 +255,7 @@ describe("the example designs", () => {
     expect(heart.front.elements.filter((e) => e.kind === "shape" && e.shape === "heart")).toHaveLength(4);
   });
 
-  it("dress the mystery box as Fiona drew it: a blind box in dotted blush, a secret star in front, the six figures to collect beside it", () => {
+  it("dress the blind box as Fiona drew it: dotted blush, a secret star in front, the six figures to collect beside it", () => {
     const box = EXAMPLE_DESIGNS["mystery-box"];
     const texts = (face: string) => box[face].elements.flatMap((e) => (e.kind === "text" ? [e.text] : []));
     expect(texts("front")).toEqual(["Blind", "Box", "?", "Mini Figure", "Foldie"]);
