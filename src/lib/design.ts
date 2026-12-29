@@ -4,7 +4,7 @@ import { wrap } from "./camera";
 import { notePhotoShape } from "./photoShape";
 import { artFrame, type Face } from "./net";
 import { isLabel, LABELS, type LabelId } from "./labels";
-import { isShape, SHAPES, type ShapeId } from "./shapes";
+import { isShape, LINE_GRAB, shapeOf, type ShapeId } from "./shapes";
 import { acrossPage, isSticker, stickerLine, type StickerId } from "./stickers";
 
 /** A colour to pick; `mine` where the user mixed and saved it, so they can change or delete it. */
@@ -316,8 +316,10 @@ export function shapeOn(face: Face, shape: ShapeId, id = newElementId()): ShapeE
   const { w, h, rot } = artFrame(face);
   const triangle = face.points.length === 3;
   const across = Math.max(6, Math.min(w, h) * (triangle ? 0.28 : 0.34));
-  const aspect = SHAPES.find((s) => s.id === shape)?.aspect ?? 1;
-  return { id, kind: "shape", shape, x: 0, y: triangle && rot === 0 ? h * 0.12 : 0, w: across, h: across * aspect, rotate: 0 };
+  const { aspect, open } = shapeOf(shape);
+  const at = { id, kind: "shape", shape, x: 0, y: triangle && rot === 0 ? h * 0.12 : 0, w: across, rotate: 0 } as const;
+  // A line is as bold as the outline of a square put on beside it, and stays so however long it is pulled.
+  return open ? { ...at, h: LINE_GRAB, line: stickerLine(across, across) } : { ...at, h: across * aspect };
 }
 
 /** How wide a shape's outline is drawn, in mm: as set, else as a sticker's as large; none when it is left off. */

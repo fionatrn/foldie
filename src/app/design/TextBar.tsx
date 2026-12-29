@@ -254,6 +254,10 @@ export function TextBar({
     setOpen(null);
   };
 
+  const isLine = el.kind === "shape" && !!shapeOf(el.shape).open;
+  /** What a shape's stroke is called in the bar. */
+  const stroke = isLine ? "Line" : "Outline";
+
   /** A colour button and its popup of colours; `value` left out is the colour that suits the page. */
   const colour = (
     key: "ink" | "fill",
@@ -366,56 +370,61 @@ export function TextBar({
 
       {el.kind === "shape" ? (
         <>
-          <button
-            type="button"
-            aria-label="Filled"
-            data-tip="Filled"
-            aria-pressed={!!el.filled}
-            // The fill is all there is of a shape without its outline: it stays.
-            disabled={!!el.filled && el.outline === false}
-            onClick={() => onStyle({ filled: el.filled ? undefined : true })}
-            className={`${toggle(!!el.filled)} disabled:pointer-events-none`}
-          >
-            <Icon>
-              {/* A paint bucket, tipped, a drop running off its lip. */}
-              <g data-icon="bucket">
-                {/* Paint in its bottom, solid, as the drop is. */}
-                <path data-icon="paint" d="M5 11.2h10.8l-5.1 5.1a1.6 1.6 0 0 1-2.3 0l-3.7-3.7a1.6 1.6 0 0 1-.3-1.4z" fill="currentColor" stroke="none" />
-                <path d="M10.5 4.5l6 6-5.8 5.8a1.6 1.6 0 0 1-2.3 0l-3.7-3.7a1.6 1.6 0 0 1 0-2.3z" />
-                <path d="M4.8 11.2h11.7" />
-                <path d="M8.5 2.5l2 2" />
-                <path d="M18.3 13.6s1.4 1.6 1.4 2.6a1.4 1.4 0 0 1-2.8 0c0-1 1.4-2.6 1.4-2.6z" fill="currentColor" />
-              </g>
-              {!el.filled && <path data-icon="off" d="M3.5 18.5l15-15" />}
-            </Icon>
-          </button>
-          {el.filled &&
-            colour("fill", "Fill colour", "Fill colours", "fill", (s) => `${s.name} fill`, "Fill that suits the page")}
-          <Divider />
-          <button
-            type="button"
-            aria-label="Outline"
-            data-tip="Outline"
-            aria-pressed={el.outline !== false}
-            // So is the outline of a shape left unfilled.
-            disabled={el.outline !== false && !el.filled}
-            onClick={() => onStyle({ outline: el.outline === false ? undefined : false })}
-            className={`${toggle(el.outline !== false)} disabled:pointer-events-none`}
-          >
-            <Icon>
-              {/* One brush stroke, a wave leaning forward: up high, down, and up again not as high. */}
-              <path data-icon="stroke" d="M4.25 15.82C8.17 3.17 12 3.17 11.53 9.69C11.05 16.2 14.59 14.29 17.75 7.77" />
-              {el.outline === false && <path data-icon="off" d="M3.5 18.5l15-15" />}
-            </Icon>
-          </button>
+          {/* A line has no inside to fill, and is nothing but its stroke. */}
+          {!isLine && (
+            <>
+              <button
+                type="button"
+                aria-label="Filled"
+                data-tip="Filled"
+                aria-pressed={!!el.filled}
+                // The fill is all there is of a shape without its outline: it stays.
+                disabled={!!el.filled && el.outline === false}
+                onClick={() => onStyle({ filled: el.filled ? undefined : true })}
+                className={`${toggle(!!el.filled)} disabled:pointer-events-none`}
+              >
+                <Icon>
+                  {/* A paint bucket, tipped, a drop running off its lip. */}
+                  <g data-icon="bucket">
+                    {/* Paint in its bottom, solid, as the drop is. */}
+                    <path data-icon="paint" d="M5 11.2h10.8l-5.1 5.1a1.6 1.6 0 0 1-2.3 0l-3.7-3.7a1.6 1.6 0 0 1-.3-1.4z" fill="currentColor" stroke="none" />
+                    <path d="M10.5 4.5l6 6-5.8 5.8a1.6 1.6 0 0 1-2.3 0l-3.7-3.7a1.6 1.6 0 0 1 0-2.3z" />
+                    <path d="M4.8 11.2h11.7" />
+                    <path d="M8.5 2.5l2 2" />
+                    <path d="M18.3 13.6s1.4 1.6 1.4 2.6a1.4 1.4 0 0 1-2.8 0c0-1 1.4-2.6 1.4-2.6z" fill="currentColor" />
+                  </g>
+                  {!el.filled && <path data-icon="off" d="M3.5 18.5l15-15" />}
+                </Icon>
+              </button>
+              {el.filled &&
+                colour("fill", "Fill colour", "Fill colours", "fill", (s) => `${s.name} fill`, "Fill that suits the page")}
+              <Divider />
+              <button
+                type="button"
+                aria-label="Outline"
+                data-tip="Outline"
+                aria-pressed={el.outline !== false}
+                // So is the outline of a shape left unfilled.
+                disabled={el.outline !== false && !el.filled}
+                onClick={() => onStyle({ outline: el.outline === false ? undefined : false })}
+                className={`${toggle(el.outline !== false)} disabled:pointer-events-none`}
+              >
+                <Icon>
+                  {/* One brush stroke, a wave leaning forward: up high, down, and up again not as high. */}
+                  <path data-icon="stroke" d="M4.25 15.82C8.17 3.17 12 3.17 11.53 9.69C11.05 16.2 14.59 14.29 17.75 7.77" />
+                  {el.outline === false && <path data-icon="off" d="M3.5 18.5l15-15" />}
+                </Icon>
+              </button>
+            </>
+          )}
           {el.outline !== false && (
             <>
-              {colour("ink", "Outline colour", "Outline colours", "color", (s) => `${s.name} ink`, "Ink that suits the page")}
+              {colour("ink", `${stroke} colour`, `${stroke} colours`, "color", (s) => `${s.name} ink`, "Ink that suits the page")}
               <div className="relative">
                 <button
                   type="button"
-                  aria-label="Outline width"
-                  data-tip="Outline width"
+                  aria-label={`${stroke} width`}
+                  data-tip={`${stroke} width`}
                   aria-haspopup="true"
                   aria-expanded={open === "line"}
                   onClick={() => setOpen(open === "line" ? null : "line")}
@@ -428,7 +437,7 @@ export function TextBar({
                   </Icon>
                 </button>
                 {open === "line" && (
-                  <AmountPopup name="Outline width" unit="mm" step={0.1} value={Math.round(shapeLine(el) * 100) / 100} min={SHAPE_LINE_MIN} max={SHAPE_LINE_MAX} onValue={(line) => onStyle({ line }, "line")} />
+                  <AmountPopup name={`${stroke} width`} unit="mm" step={0.1} value={Math.round(shapeLine(el) * 100) / 100} min={SHAPE_LINE_MIN} max={SHAPE_LINE_MAX} onValue={(line) => onStyle({ line }, "line")} />
                 )}
               </div>
             </>

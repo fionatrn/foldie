@@ -693,7 +693,8 @@ export function Workspace({ net, design, tryOn = (page) => page, selected, onSel
                   key={el.id}
                   at={el}
                   size={elementBox(el)}
-                  what={el.kind === "label" ? "text sticker" : el.kind}
+                  what={el.kind === "label" ? "text sticker" : isLine(el) ? "line" : el.kind}
+                  line={isLine(el)}
                   stretch={el.kind !== "text"}
                   handle={handle}
                   onDrag={(e, mode, grip) => startDrag(e, el, mode, grip)}
@@ -730,8 +731,12 @@ export function Workspace({ net, design, tryOn = (page) => page, selected, onSel
   );
 }
 
+const isLine = (el: FaceElement) => el.kind === "shape" && !!shapeOf(el.shape).open;
+
 /** The sides and corners of a box that can be pulled, besides the handles that show. */
 const SIDES: Grip[] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+/** A two-headed arrow across: wider or narrower. */
+const ACROSS_ARROW = <path d="M-4.5 0H4.5M-2.3 -2.2L-4.5 0L-2.3 2.2M2.3 -2.2L4.5 0L2.3 2.2" />;
 const CORNERS: Grip[] = [[1, 1], [-1, -1], [1, -1], [-1, 1]];
 
 /** The hit area and frame of one element or the photo, in the page's frame. */
@@ -782,6 +787,7 @@ function BoxHandles({
   onDrag,
   turn,
   stretch = false,
+  line = false,
 }: {
   at: { x: number; y: number; rotate: number };
   /** The box, unturned, centred on `at`. */
@@ -794,11 +800,14 @@ function BoxHandles({
   turn: number;
   /** Handles on its right and bottom sides too, to make it wider or taller alone. */
   stretch?: boolean;
+  /** A line: a handle at either end to pull it longer or shorter, and none to size it or make it taller. */
+  line?: boolean;
 }) {
   return (
     <g transform={`translate(${at.x} ${at.y}) rotate(${at.rotate})`}>
       {/* Every side and corner can be pulled, the opposite one staying put; only the cursor shows where. */}
       {stretch &&
+        !line &&
         SIDES.map((grip) => {
           const across = grip[0] !== 0;
           const mode = across ? "width" : "height";
@@ -816,7 +825,7 @@ function BoxHandles({
             />
           );
         })}
-      {CORNERS.map((grip) => (
+      {(line ? [] : CORNERS).map((grip) => (
         <rect
           key={grip.join(" ")}
           data-grip={grip.join(" ")}
@@ -837,16 +846,23 @@ function BoxHandles({
           <path d="M-6.8 0.6L-4.5 -1.8L-2.2 0.6" />
         </g>
       </Handle>
-      <Handle label={`Resize ${what}`} cx={w / 2} cy={h / 2} r={handle} cursor={dragCursor("resize", turn, CORNER)} onDrag={(e) => onDrag(e, "resize", CORNER)}>
-        {/* A two-headed arrow along the corner: size */}
-        <path d="M-3.8 -3.8L3.8 3.8" />
-        <path d="M-3.8 0V-3.8H0M3.8 0V3.8H0" />
-      </Handle>
-      {stretch && (
+      {line &&
+        ([1, -1] as const).map((end) => (
+          <Handle key={end} label={`${end > 0 ? "Right" : "Left"} end of line`} tip="Length" cx={(end * w) / 2} cy={0} r={handle * 0.8} cursor={dragCursor("width", turn, [end, 0])} onDrag={(e) => onDrag(e, "width", [end, 0])}>
+            {ACROSS_ARROW}
+          </Handle>
+        ))}
+      {!line && (
+        <Handle label={`Resize ${what}`} cx={w / 2} cy={h / 2} r={handle} cursor={dragCursor("resize", turn, CORNER)} onDrag={(e) => onDrag(e, "resize", CORNER)}>
+          {/* A two-headed arrow along the corner: size */}
+          <path d="M-3.8 -3.8L3.8 3.8" />
+          <path d="M-3.8 0V-3.8H0M3.8 0V3.8H0" />
+        </Handle>
+      )}
+      {stretch && !line && (
         <>
           <Handle label={`Width of ${what}`} cx={w / 2} cy={0} r={handle * 0.8} cursor={dragCursor("width", turn, [1, 0])} onDrag={(e) => onDrag(e, "width", [1, 0])}>
-            {/* A two-headed arrow across: wider or narrower */}
-            <path d="M-4.5 0H4.5M-2.3 -2.2L-4.5 0L-2.3 2.2M2.3 -2.2L4.5 0L2.3 2.2" />
+            {ACROSS_ARROW}
           </Handle>
           <Handle label={`Height of ${what}`} cx={0} cy={h / 2} r={handle * 0.8} cursor={dragCursor("height", turn, [0, 1])} onDrag={(e) => onDrag(e, "height", [0, 1])}>
             <path d="M0 -4.5V4.5M-2.2 -2.3L0 -4.5L2.2 -2.3M-2.2 2.3L0 4.5L2.2 2.3" />
