@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { deleteHover, panel, text } from "@/components/appStyles";
-import { FONTS, fontOf, hasWords, shapeLine, TEXT_ALIGNS, type ElementStyle, type FaceElement, type Swatch } from "@/lib/design";
+import { FONTS, fontOf, hasWords, labelLine, shapeLine, TEXT_ALIGNS, type ElementStyle, type FaceElement, type Swatch } from "@/lib/design";
 import { maxRadius, SHAPE_LINE_MAX, SHAPE_LINE_MIN, shapeOf } from "@/lib/shapes";
 import { iconStroke } from "@/lib/line";
+import { hasLines, lineOf } from "@/lib/stickers";
 import { ColourRow } from "./ColourRow";
 import { AUTO_INK } from "./SwatchButton";
 
@@ -99,7 +100,7 @@ export const barShell = `${panel} pointer-events-auto flex w-max max-w-full item
 /**
  * What the picked text can be set in, floating over the stage while a text is
  * picked: font, ink, bold, italic, underline, alignment, then copy, paste, duplicate and bin.
- * A picked sticker gets the same bar with its ink, a mirror either way and the rest; a text sticker its font too.
+ * A picked sticker gets the same bar with its ink, its lines' width, a mirror either way and the rest; a text sticker its font too.
  * A picked photo gets the mirrors, copy, paste and bin alone; a page with nothing picked, once something
  * is copied, paste alone. Each of those shows only when it is passed.
  * Pressing it never takes focus, so a text being written stays in its field; only the fields of a
@@ -284,6 +285,30 @@ export function TextBar({
     </div>
   );
 
+  /** The button for how wide lines are drawn, and its popup; `value` is their width now, in mm. */
+  const width = (name: string, value: number) => (
+    <div className="relative">
+      <button
+        type="button"
+        aria-label={name}
+        data-tip={name}
+        aria-haspopup="true"
+        aria-expanded={open === "line"}
+        onClick={() => setOpen(open === "line" ? null : "line")}
+        className={`${toggle(false)} ${open === "line" ? "bg-[#E7EDF3]" : ""}`}
+      >
+        <Icon>
+          <path d="M4.5 6.5h13" strokeWidth={0.8} />
+          <path d="M4.5 11h13" strokeWidth={1.6} />
+          <path d="M4.5 16h13" strokeWidth={2.6} />
+        </Icon>
+      </button>
+      {open === "line" && (
+        <AmountPopup name={name} unit="mm" step={0.1} value={Math.round(value * 100) / 100} min={SHAPE_LINE_MIN} max={SHAPE_LINE_MAX} onValue={(line) => onStyle({ line }, "line")} />
+      )}
+    </div>
+  );
+
   return (
     <div
       ref={root}
@@ -383,26 +408,7 @@ export function TextBar({
           {el.outline !== false && (
             <>
               {colour("ink", "Outline colour", "Outline colours", el.color, (color) => pick({ color }), (s) => `${s.name} ink`, "Ink that suits the page")}
-              <div className="relative">
-                <button
-                  type="button"
-                  aria-label="Outline width"
-                  data-tip="Outline width"
-                  aria-haspopup="true"
-                  aria-expanded={open === "line"}
-                  onClick={() => setOpen(open === "line" ? null : "line")}
-                  className={`${toggle(false)} ${open === "line" ? "bg-[#E7EDF3]" : ""}`}
-                >
-                  <Icon>
-                    <path d="M4.5 6.5h13" strokeWidth={0.8} />
-                    <path d="M4.5 11h13" strokeWidth={1.6} />
-                    <path d="M4.5 16h13" strokeWidth={2.6} />
-                  </Icon>
-                </button>
-                {open === "line" && (
-                  <AmountPopup name="Outline width" unit="mm" step={0.1} value={Math.round(shapeLine(el) * 100) / 100} min={SHAPE_LINE_MIN} max={SHAPE_LINE_MAX} onValue={(line) => onStyle({ line }, "line")} />
-                )}
-              </div>
+              {width("Outline width", shapeLine(el))}
             </>
           )}
           {shapeOf(el.shape).corners && (
@@ -430,7 +436,11 @@ export function TextBar({
           )}
         </>
       ) : (
-        colour("ink", `${what} colour`, `${what} colours`, el.color, (color) => pick({ color }), (s) => `${s.name} ink`, "Ink that suits the page")
+        <>
+          {colour("ink", `${what} colour`, `${what} colours`, el.color, (color) => pick({ color }), (s) => `${s.name} ink`, "Ink that suits the page")}
+          {el.kind === "sticker" && hasLines(el.sticker) && width("Line width", lineOf(el))}
+          {el.kind === "label" && width("Line width", labelLine(el))}
+        </>
       )}
 
       {isText && (

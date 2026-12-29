@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { shapeOn, stickerOn, textOn, type Design, type FaceElement } from "@/lib/design";
 import type { Face } from "@/lib/net";
 import { getTemplate } from "@/lib/templates";
+import { inkLinesOf } from "./FaceArt";
 import { NetSvg } from "./NetSvg";
 
 const cube = getTemplate("cube")!;
@@ -65,6 +66,15 @@ describe("a line's width, not set by hand", () => {
 
   it("gives way to a shape's own width once that is set, small or large", () => {
     expect(drawn([{ ...heart(5), line: 2 }, { ...heart(50), line: 0.3 }])).toEqual([2, 0.3]);
+  });
+
+  it("gives way to a sticker's or text sticker's own width too, flat and on the folded shape", () => {
+    const icing = { ...at, id: "i", kind: "sticker", sticker: "icing", w: 80, h: 6 } as const;
+    const own: FaceElement[] = [{ ...star(5), line: 2 }, { ...tag(50), line: 0.3 }, { ...icing, line: 1.4 }];
+    expect(drawn(own)).toEqual([2, 0.3, 1.4]);
+    // The folded view draws these lines apart from the page's picture.
+    const folded = new Set(own.flatMap((el) => inkLinesOf(el, "#3A3836").map((l) => l.width)));
+    expect([...folded]).toEqual([2, 0.3, 1.4]);
   });
 
   it("stays fine on a band that runs across a whole page", () => {
