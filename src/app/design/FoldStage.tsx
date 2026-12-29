@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { FoldedSvg, wholeShape, type Framing } from "@/components/net/FoldedSvg";
 import { PAGE_ROOM } from "@/lib/camera";
 import type { Design } from "@/lib/design";
-import { REST_YAW, foldTransforms, type NetTemplate, type Vec3 } from "@/lib/net";
+import { REST_PITCH, REST_YAW, foldTransforms, type NetTemplate, type Vec3 } from "@/lib/net";
 import { facePage, pagePose, quatFromYawPitch, quatSlerp, SCREEN_RIGHT, SCREEN_UP, toCamera, turnOnScreen, type Quat } from "@/lib/orbit";
 import { ViewControls } from "./ViewControls";
 import { cssBox, cssPoint, zoomOf } from "@/lib/zoom";
@@ -40,7 +40,7 @@ type View = { turn: Quat; zoom: number; focus: number; pan: Vec2 };
 type Vec2 = [number, number];
 
 /** How the shape of `net` first stands: whole, turned as it is shown everywhere. */
-const startOf = (net: NetTemplate): View => ({ turn: quatFromYawPitch(net.yaw ?? REST_YAW, 24), zoom: 1, focus: 0, pan: [0, 0] });
+const startOf = (net: NetTemplate): View => ({ turn: quatFromYawPitch(net.yaw ?? REST_YAW, net.pitch ?? REST_PITCH), zoom: 1, focus: 0, pan: [0, 0] });
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 4;
 /** Degrees the shape turns per pixel dragged sideways on the turn dial. */

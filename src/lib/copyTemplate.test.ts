@@ -5,7 +5,7 @@ import { closureAt, setClosure } from "./closures";
 import { designsOn } from "./designs";
 import { changeTemplate, finishedTemplate, finishFrom, getSaved, keepCustomNet, loadCustomNet, savedToTemplate } from "./finish";
 import { setEdgeLength } from "./lengths";
-import { apply, artFrame, bounds, foldTransforms, type NetTemplate, type Tab, type Vec2 } from "./net";
+import { apply, artFrame, bounds, foldedSize, foldTransforms, type NetTemplate, type Tab, type Vec2 } from "./net";
 import { inView, movePiece, netPieces, placed } from "./pieces";
 import { shiftPiece } from "./objects";
 import { customToTemplate, getTemplate, TEMPLATES, type CustomNet } from "./templates";
@@ -40,6 +40,10 @@ describe("a built-in template as a net of the user's own", () => {
     expect(copy.slots ?? []).toEqual(t.slots ?? []);
     expect(copy.profiles ?? []).toEqual(t.profiles ?? []);
     expect(netPieces(copy).map((p) => p.faces)).toEqual(netPieces(t).map((p) => p.faces));
+    // Its rounded corners, its size, and the side it is looked at from.
+    expect(copy.faces.map((f) => f.round)).toEqual(t.faces.map((f) => f.round));
+    expect(foldedSize(inView(copy, 1)).map((v) => v.toFixed(1))).toEqual(foldedSize(inView(t, 1)).map((v) => v.toFixed(1)));
+    expect([copy.yaw, copy.pitch, copy.trueSize]).toEqual([t.yaw, t.pitch, t.trueSize]);
     // What is drawn on a page stands the same way up.
     expect(copy.faces.map((f) => artFrame(f).rot)).toEqual(t.faces.map((f) => artFrame(f).rot));
   });
