@@ -28,6 +28,12 @@ const idOf = new Map<string, string>();
 const writing = new Set<Promise<void>>();
 /** Photos the store turned away, for want of room. */
 const failed = new Set<string>();
+/** The photos of the design kept last. */
+let last = new Set<string>();
+/** Photos designs name that the store turned out not to have: not waited for again. */
+const absent = new Set<string>();
+/** Goes up whenever photos are read from the store, so what was drawn without them can be drawn anew. */
+let readings = 0;
 
 const know = (id: string, data: string) => {
   byId.set(id, data);
@@ -47,24 +53,37 @@ export function openPhotos(): Promise<void> {
 }
 
 async function read() {
-  try {
-    const request = indexedDB.open(DB, 1);
-    request.onupgradeneeded = () => request.result.createObjectStore(STORE, { keyPath: "id" });
-    const found = await inTime(asked(request));
-    const kept = await inTime(asked<Kept[]>(found.transaction(STORE).objectStore(STORE).getAll()));
-    for (const p of kept) know(p.id, p.data);
-    db = found;
-    await moveIn();
-    dropUnused(kept);
-  } catch {
+  const reading = readStore().catch(() => {
     /* No large store here (a private window, say). */
-  }
+  });
+  // Given up on where the browser never answers, later when designs name photos: a slow computer may take a while to read them.
+  const patience = namedPhotos().size ? 60_000 : 5000;
+  await Promise.race([reading, new Promise((yes) => setTimeout(yes, patience))]);
   open = true;
-  window.dispatchEvent(new Event(PHOTOS_EVENT));
+  told();
+  // An answer after all: what is drawn from here on has its photos.
+  if (!db) void reading.then(() => db && told());
 }
 
-/** `p`, given up on where the browser never answers: the designs wait for it. */
-const inTime = <T>(p: Promise<T>) => Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error("no answer")), 5000))]);
+async function readStore() {
+  const request = indexedDB.open(DB, 1);
+  request.onupgradeneeded = () => request.result.createObjectStore(STORE, { keyPath: "id" });
+  const found = await asked(request);
+  const kept = await asked<Kept[]>(found.transaction(STORE).objectStore(STORE).getAll());
+  for (const p of kept) know(p.id, p.data);
+  db = found;
+  await moveIn();
+  dropUnused(kept);
+}
+
+function told() {
+  readings++;
+  window.dispatchEvent(new Event(PHOTOS_EVENT));
+}
+export const photoReadings = () => readings;
+
+/** The ids of every photo the kept designs name. */
+const namedPhotos = () => new Set(designKeys().flatMap((key) => [...localStorage.getItem(key)!.matchAll(/"foldie-photo:([\w-]+)"/g)].map((m) => m[1])));
 
 const designKeys = () => Object.keys(localStorage).filter((k) => k.startsWith(DESIGN_PAGES));
 
@@ -86,7 +105,7 @@ async function moveIn() {
 
 /** Takes photos no design names out of the store; ones put in lately stay, as an open tab may bring them back with undo. */
 function dropUnused(kept: Kept[]) {
-  const named = new Set(designKeys().flatMap((key) => [...localStorage.getItem(key)!.matchAll(/"foldie-photo:([\w-]+)"/g)].map((m) => m[1])));
+  const named = namedPhotos();
   const gone = kept.filter((p) => !named.has(p.id) && p.added < Date.now() - UNUSED);
   if (!gone.length) return;
   const store = db!.transaction(STORE, "readwrite").objectStore(STORE);
@@ -105,9 +124,31 @@ export async function findNewPhotos(): Promise<void> {
     const ids = (await asked(store.getAllKeys())) as string[];
     const found = await Promise.all(ids.filter((id) => !byId.has(id)).map((id) => asked<Kept>(store.get(id))));
     for (const p of found) know(p.id, p.data);
+    if (found.length) told();
   } catch {
     /* They show on the next visit. */
   }
+}
+
+/** Photos the kept designs name that aren't known here: another tab put them in. */
+const unread = () => (db ? [...namedPhotos()].filter((id) => !byId.has(id) && !absent.has(id)) : []);
+
+/** Whether every photo the kept designs name can be read, as a store React can watch: watching fetches those another tab has put in. */
+export const photosHere = () => open && !unread().length;
+export function subscribePhotosHere(on: () => void) {
+  const unwatch = subscribePhotos(on);
+  void openPhotos().then(async () => {
+    // A design may name a photo a moment before the other tab has it in the store.
+    for (let tries = 0; tries < 4 && unread().length; tries++) {
+      if (tries) await new Promise((yes) => setTimeout(yes, 250));
+      await findNewPhotos();
+    }
+    const gone = unread();
+    if (!gone.length) return;
+    for (const id of gone) absent.add(id);
+    on();
+  });
+  return unwatch;
 }
 
 /** Whether the photos can be read by now, as a store React can watch: watching opens it. */
@@ -126,7 +167,10 @@ function write(id: string) {
     t.onabort = () => no(t.error);
     t.objectStore(STORE).put({ id, data: byId.get(id)!, added: Date.now() } satisfies Kept);
   })
-    .catch(() => void failed.add(id))
+    .then(
+      () => void failed.delete(id),
+      () => void failed.add(id),
+    )
     .finally(() => writing.delete(done));
   writing.add(done);
 }
@@ -140,12 +184,12 @@ export async function photosKept(): Promise<void> {
 }
 
 /** Whether the store took every photo of the design kept last; one it turned away is tried again as the design is next kept. */
-export const photosFit = () => failed.size === 0;
+export const photosFit = () => ![...last].some((id) => failed.has(id));
 
 /** The text to keep `value` as, its photos put in the store and named instead. */
 export function packPhotos(value: unknown): string {
-  const again = new Set(failed);
-  failed.clear();
+  const named = new Set<string>();
+  last = named;
   return JSON.stringify(value, (_, v) => {
     if (!db || typeof v !== "string" || !v.startsWith("data:image/")) return v;
     let id = idOf.get(v);
@@ -153,7 +197,8 @@ export function packPhotos(value: unknown): string {
       id = newId("p");
       know(id, v);
       write(id);
-    } else if (again.delete(id)) write(id);
+    } else if (failed.has(id) && !named.has(id)) write(id);
+    named.add(id);
     return `foldie-photo:${id}`;
   });
 }
