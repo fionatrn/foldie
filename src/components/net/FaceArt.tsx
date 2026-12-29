@@ -1,5 +1,5 @@
 import { fontOf, inkOn, patternColours, PHOTO_COVER, shapeLine, type FaceDesign, type FaceElement, type LabelElement, type ShapeElement, type StickerElement, type TextElement } from "@/lib/design";
-import { labelText, photoBox, textBox } from "@/lib/elements";
+import { labelText, isUncut, photoBox, textBox } from "@/lib/elements";
 import { labelOf } from "@/lib/labels";
 import { artFrame, type Face, type Vec2 } from "@/lib/net";
 import { markColour, pagePattern, type Mark } from "@/lib/patterns";
@@ -217,7 +217,7 @@ export function FaceArt({
               y={-photo.h / 2}
               width={photo.w}
               height={photo.h}
-              preserveAspectRatio="xMidYMid slice"
+              preserveAspectRatio={isUncut(place) ? "none" : "xMidYMid slice"}
             />
           )}
           {design.elements.map((el) =>
