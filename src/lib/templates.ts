@@ -1,5 +1,6 @@
 import { AWNING_STRIPE, labelOn, normalizeDesign, stickerOn, textOn, type Design, type FaceDesign, type FaceElement, type FontId } from "./design";
 import type { LabelId } from "./labels";
+import cosmeticBoxDesign from "./examples/cosmetic-box.json";
 import heartBox from "./examples/heart-box.json";
 import { gingerbreadDesign } from "./gingerbread";
 import { PHOTO_BOOTH, photoBoothDesign } from "./photobooth";
@@ -420,8 +421,6 @@ const COCOA = "#7A4E2D";
 const CHERRY = "#B23A48";
 
 const EXAMPLE_SKETCHES: Record<string, Record<string, Sketch>> = {
-  // Blank until Fiona's own design for it is in.
-  "cosmetic-box": Object.fromEntries(["front", "right", "back", "left", "lid", "base"].map((id) => [id, f(PAPER)])),
   cube: {
     lid: f(MIST, "stars"),
     front: f(PAPER, "none", "hello\nyou"),
@@ -577,7 +576,8 @@ function fromSketch(faces: Face[], sketch: Record<string, Sketch>): Design {
 
 export const EXAMPLE_DESIGNS: Record<string, Design> = {
   ...Object.fromEntries(Object.entries(EXAMPLE_SKETCHES).map(([slug, sketch]) => [slug, fromSketch(getTemplate(slug)?.faces ?? [], sketch)])),
-  // Fiona's own design, made in the design zone and kept as it was drawn.
+  // Fiona's own designs, made in the design zone and kept as they were drawn.
+  "cosmetic-box": normalizeDesign(cosmeticBoxDesign, getTemplate("cosmetic-box")?.faces ?? []),
   "heart-box": normalizeDesign(heartBox, getTemplate("heart-box")?.faces ?? []),
   "little-house": gingerbreadDesign(...HOUSE),
   [PHOTO_BOOTH.slug]: photoBoothDesign(),
