@@ -2,8 +2,9 @@
 // (mm from the face's middle), the same frame the elements are stored in.
 
 import { artFrame, type Face, type Vec2 } from "./net";
-import { fontOf, newElementId, PHOTO_COVER, PHOTO_ID, type FaceDesign, type FaceElement, type LabelElement, type Mirrored, type PhotoPlace, type TextElement } from "./design";
+import { fontOf, newElementId, PHOTO_COVER, PHOTO_ID, shapeLine, type FaceDesign, type FaceElement, type LabelElement, type Mirrored, type PhotoPlace, type TextElement } from "./design";
 import { labelOf } from "./labels";
+import { shapeOf } from "./shapes";
 import { snapAngle } from "./snap";
 
 /** Smallest font size a resize can reach, in mm: still legible once printed. */
@@ -30,9 +31,10 @@ export function textBox(el: TextElement) {
   return { w: longest * fontOf(el).glyph * weight * el.size, h: lines.length * LINE_HEIGHT * el.size };
 }
 
-/** The box around any element, unturned, centred on (x, y): a text's lines, or a sticker's square. */
+/** The box around any element, unturned, centred on (x, y): a text's lines, or a sticker's square; a line's holds all its width. */
 export function elementBox(el: FaceElement) {
-  return el.kind === "text" ? textBox(el) : { w: el.w, h: el.h };
+  if (el.kind === "text") return textBox(el);
+  return { w: el.w, h: el.kind === "shape" && shapeOf(el.shape).open ? Math.max(el.h, shapeLine(el)) : el.h };
 }
 
 /** How far past its box an element's ink can reach, in mm: half an outline, and glyphs a little wider than guessed. */
@@ -247,7 +249,7 @@ export function resizePhoto(place: PhotoPlace, face: { w: number; h: number }, g
  */
 export function pasteElement<T extends FaceElement>(el: T, face: Face, existing: FaceElement[], id = newElementId()): T {
   const { w, h } = artFrame(face);
-  const step = el.kind === "text" ? el.size * 0.8 : Math.min(el.w, el.h) * 0.3;
+  const step = el.kind === "text" ? el.size * 0.8 : (el.kind === "shape" && shapeOf(el.shape).open ? el.h : Math.min(el.w, el.h) * 0.3);
   const inside = (v: number, half: number) => Math.max(-half, Math.min(half, v));
   let x = inside(el.x, w / 2);
   let y = inside(el.y, h / 2);
