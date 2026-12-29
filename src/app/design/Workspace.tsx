@@ -37,7 +37,7 @@ import {
 } from "@/lib/design";
 import { usePhotoShape } from "./usePhotoShape";
 import { coveringPhoto, elementBox, type Grip, labelText, layersAround, photoBox, resizeElement, resizePhoto, rotateText, stretchElement, stretchPhoto, textBox, uncutPhoto, isUncut } from "@/lib/elements";
-import { pullCrop, slideCrop, wholePicture } from "@/lib/crop";
+import { cropPhoto, placeOfPhoto, pullCrop, slideCrop, wholePicture } from "@/lib/crop";
 import { PhotoArt } from "@/components/net/FaceArt";
 import { LINE } from "@/lib/line";
 import { artFrame, type Face, type NetTemplate, type Vec2 } from "@/lib/net";
@@ -380,6 +380,9 @@ export function Workspace({ net, design, tryOn = (page) => page, selected, onSel
   // One cut to its page's shape from before is cropped from its whole picture.
   const uncut = cropping && photo && face && active === PHOTO_ID ? uncutPhoto(photo, artFrame(face), shape) : null;
   const cropped = uncut && isUncut(uncut) ? uncut : null;
+  /** The photo beside the page's own that is being cropped, if it is one. */
+  const croppedEl = cropping ? elements.find((e) => e.kind === "photo" && e.id === active) : undefined;
+  const inCrop = !!cropped || !!croppedEl;
 
   const local = (e: React.PointerEvent | React.MouseEvent): Vec2 => cssPoint(svg.current!, e);
   /** Pointer position in the selected page's upright frame (mm). */
@@ -388,7 +391,7 @@ export function Workspace({ net, design, tryOn = (page) => page, selected, onSel
   const startDrag = (e: React.PointerEvent, el: FaceElement, mode: DragMode, grip: Grip = CORNER) => {
     e.stopPropagation();
     pressed.current = el.id;
-    onActive(el.id);
+    if (mode !== "crop") onActive(el.id);
     if (e.button !== 0 || editing === el.id) return;
     holdGlide();
     drag.current = { mode, grip, start: toFrame(e), from: el };
@@ -448,7 +451,9 @@ export function Workspace({ net, design, tryOn = (page) => page, selected, onSel
     if (d) {
       const p = toFrame(e);
       const el = d.from;
-      if (d.mode === "resize") setDraft(resizeElement(el, d.grip, d.start, p));
+      if (d.mode === "crop") {
+        if (el.kind === "photo") setDraft(cropPhoto(el, d.grip, d.start, p));
+      } else if (d.mode === "resize") setDraft(resizeElement(el, d.grip, d.start, p));
       else if ((d.mode === "width" || d.mode === "height") && el.kind !== "text") setDraft(stretchElement(el, d.grip, p));
       else if (d.mode === "turn") setDraft(rotateText(el, p, freeHand(e)));
       else setDraft(movedTo(el, d.start, p, freeHand(e)));
@@ -577,7 +582,9 @@ export function Workspace({ net, design, tryOn = (page) => page, selected, onSel
             ? `Text sticker: ${labelOf(el.label).name}${el.text.trim() ? `, ${el.text}` : ""}`
             : el.kind === "shape"
               ? `Shape: ${shapeOf(el.shape).name}`
-              : `Sticker: ${stickerOf(el.sticker).name}`
+              : el.kind === "photo"
+                ? "Photo"
+                : `Sticker: ${stickerOf(el.sticker).name}`
       }
       picked={el.id === active}
       onDrag={(e) => startDrag(e, el, "move")}
@@ -655,8 +662,8 @@ export function Workspace({ net, design, tryOn = (page) => page, selected, onSel
         {frame && (
           <g data-page-frame transform={`matrix(${frame.join(" ")})`}>
             {/* In the order they lie in, so the one on top is there to pick. */}
-            {!cropped && under.map(elementBoxOf)}
-            {photo && face && !cropped && (
+            {!inCrop && under.map(elementBoxOf)}
+            {photo && face && !inCrop && (
               <ElementBox
                 at={photo}
                 size={photoBox(photo, artFrame(face))}
@@ -665,7 +672,7 @@ export function Workspace({ net, design, tryOn = (page) => page, selected, onSel
                 onDrag={(e) => startPhotoDrag(e, photo, "move")}
               />
             )}
-            {!cropped && over.map(elementBoxOf)}
+            {!inCrop && over.map(elementBoxOf)}
             {/* The picked one's handles lie over everything, so nothing put on it takes their press. */}
             {cropped && face && page.image && (
               <CropFrame
@@ -676,6 +683,17 @@ export function Workspace({ net, design, tryOn = (page) => page, selected, onSel
                 handle={handle}
                 turn={frameTurn + cropped.rotate}
                 onDrag={(e, grip) => startPhotoDrag(e, cropped, "crop", grip)}
+              />
+            )}
+            {croppedEl?.kind === "photo" && (
+              <CropFrame
+                src={croppedEl.image}
+                place={placeOfPhoto(croppedEl)}
+                whole={wholePicture(placeOfPhoto(croppedEl), croppedEl)}
+                size={croppedEl}
+                handle={handle}
+                turn={frameTurn + croppedEl.rotate}
+                onDrag={(e, grip) => startDrag(e, croppedEl, "crop", grip)}
               />
             )}
             {photo && face && active === PHOTO_ID && !cropped && (
@@ -690,7 +708,7 @@ export function Workspace({ net, design, tryOn = (page) => page, selected, onSel
               />
             )}
             {elements
-              .filter((el) => el.id === active && el.id !== editing)
+              .filter((el) => el.id === active && el.id !== editing && el !== croppedEl)
               .map((el) => (
                 <BoxHandles
                   key={el.id}
@@ -709,7 +727,7 @@ export function Workspace({ net, design, tryOn = (page) => page, selected, onSel
       </svg>
 
       {/* The text being written: plain HTML at screen size over the page, so the caret is a normal hairline at any zoom. */}
-      {writing && frame && <TextField el={writing} value={editingEl?.kind === "label" ? editingEl.text : undefined} ink={worn.elements.find((e) => e.id === writing.id)?.color ?? pageInk(worn)} frame={frame} onText={(text) => rewrite(writing.id, text, `write:${writing.id}`)} onDown={onFieldDown} onDone={finishEditing} ref={field} />}
+      {writing && frame && <TextField el={writing} value={editingEl?.kind === "label" ? editingEl.text : undefined} ink={worn.elements.filter(hasWords).find((e) => e.id === writing.id)?.color ?? pageInk(worn)} frame={frame} onText={(text) => rewrite(writing.id, text, `write:${writing.id}`)} onDown={onFieldDown} onDone={finishEditing} ref={field} />}
 
       {controls &&
         createPortal(

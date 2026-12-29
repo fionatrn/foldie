@@ -1,14 +1,14 @@
 // A design as a file of its own: taken out of this browser to keep, move or hand over, and opened back in.
 
 import { normalizeDesign, normalizePicks, type PatternPicks } from "./design";
-import { designKey, getDesignInfo, loadPicks, loadPrint, loadTurns, newDesignId, normalizeTurns, storeDesign, storePicks, storePrint, storeTurns, type PageTurns, type PrintSettings } from "./designs";
+import { designKey, getDesignInfo, loadPicks, loadPrint, loadRow, loadTurns, newDesignId, normalizeTurns, storeDesign, storePicks, storePrint, storeTurns, type PageTurns, type PrintSettings } from "./designs";
 import { getSaved, loadSaved, newSavedId, readSavedTemplate, SAVED_EVENT, SAVED_KEY, savedId, savedSlug, storeSaved, type SavedTemplate } from "./finish";
-import { unpackPhotos } from "./photos";
+import { isUnread, unpackPhotos } from "./photos";
 import { EXAMPLE_DESIGNS } from "./templates";
 import { loadNet } from "./useDesign";
 
 /** What a design file holds. `template` is the slug it is drawn on; `own`, that template where it is the user's own. */
-type DesignFileData = { foldie: "design"; version: 1; name?: string; template: string; pages: unknown; print?: PrintSettings; patternColours?: PatternPicks; pageTurns?: PageTurns; own?: SavedTemplate };
+type DesignFileData = { foldie: "design"; version: 1; name?: string; template: string; pages: unknown; print?: PrintSettings; patternColours?: PatternPicks; pageTurns?: PageTurns; photos?: string[]; own?: SavedTemplate };
 
 /** Why a file could not be opened: not a design file, or one on a template this site doesn't know, or no room left. */
 export type OpenFailure = "broken" | "template" | "full";
@@ -21,6 +21,7 @@ export function designFile(id: string): { name: string; text: string } | null {
   const own = savedId(info.template);
   const picks = loadPicks(id);
   const turns = loadTurns(id);
+  const row = loadRow(id).filter((p) => !isUnread(p));
   const data: DesignFileData = {
     foldie: "design",
     version: 1,
@@ -29,6 +30,7 @@ export function designFile(id: string): { name: string; text: string } | null {
     pages: unpackPhotos(raw),
     ...(Object.keys(picks).length && { patternColours: picks }),
     ...(Object.keys(turns).length && { pageTurns: turns }),
+    ...(row.length && { photos: row }),
     ...(loadPrint(id) && { print: loadPrint(id)! }),
     ...(own && getSaved(own) && { own: getSaved(own)! }),
   };
@@ -104,7 +106,8 @@ export function openDesignFile(text: string): { ok: true; id: string } | { ok: f
 
   const id = newDesignId();
   const name = typeof data.name === "string" ? data.name : undefined;
-  if (!storeDesign(id, template, normalizeDesign(data.pages, net.faces), name)) {
+  const row = Array.isArray(data.photos) ? data.photos.filter((p) => typeof p === "string") : undefined;
+  if (!storeDesign(id, template, normalizeDesign(data.pages, net.faces), name, row)) {
     localStorage.removeItem(designKey(id));
     undo();
     return { ok: false, why: "full" };

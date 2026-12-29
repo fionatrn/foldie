@@ -12,6 +12,8 @@ const NAME = /^foldie-photo:([\w-]+)$/;
 
 /** Where designs' pages are kept in local storage, each under this and its id. */
 export const DESIGN_PAGES = "foldie:my-design:";
+/** Where the photos to pick for each design are kept, likewise: also the ones on none of its pages. */
+export const DESIGN_ROW = "foldie:design-photos:";
 /** How long (ms) a photo no design names is still kept: a week. */
 const UNUSED = 7 * 24 * 60 * 60 * 1000;
 
@@ -83,7 +85,7 @@ function told() {
 export const photoReadings = () => readings;
 
 /** The ids of every photo the kept designs name. */
-const namedPhotos = () => new Set(designKeys().flatMap((key) => [...localStorage.getItem(key)!.matchAll(/"foldie-photo:([\w-]+)"/g)].map((m) => m[1])));
+const namedPhotos = () => new Set([...designKeys(), ...Object.keys(localStorage).filter((k) => k.startsWith(DESIGN_ROW))].flatMap((key) => [...localStorage.getItem(key)!.matchAll(/"foldie-photo:([\w-]+)"/g)].map((m) => m[1])));
 
 const designKeys = () => Object.keys(localStorage).filter((k) => k.startsWith(DESIGN_PAGES));
 
@@ -174,6 +176,9 @@ function write(id: string) {
     .finally(() => writing.delete(done));
   writing.add(done);
 }
+
+/** Whether `photo` is only the name of one that couldn't be read: nothing to show. */
+export const isUnread = (photo: string) => NAME.test(photo);
 
 /** Whether photos are still on their way into the store. */
 export const photosWaiting = () => writing.size > 0;

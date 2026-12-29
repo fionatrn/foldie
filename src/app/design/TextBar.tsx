@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { deleteHover, panel, text } from "@/components/appStyles";
-import { FONTS, fontOf, hasWords, labelLine, shapeLine, TEXT_ALIGNS, type ElementStyle, type FaceElement, type Swatch } from "@/lib/design";
+import { FONTS, fontOf, hasWords, labelLine, shapeLine, TEXT_ALIGNS, type ElementStyle, type FaceElement, type PhotoElement, type Swatch } from "@/lib/design";
 import { maxRadius, SHAPE_LINE_MAX, SHAPE_LINE_MIN, shapeOf } from "@/lib/shapes";
 import { iconStroke } from "@/lib/line";
 import { hasLines, lineOf } from "@/lib/stickers";
@@ -104,7 +104,7 @@ export const barShell = `${panel} pointer-events-auto flex w-max max-w-full item
  * What the picked text can be set in, floating over the stage while a text is
  * picked: font, ink, bold, italic, underline, alignment, then copy, paste, duplicate and bin.
  * A picked sticker gets the same bar with its ink, its lines' width, a mirror either way and the rest; a text sticker its font too.
- * A picked photo gets a crop mode, on or off, the mirrors, copy, paste and bin alone; a page with nothing picked, once something
+ * A picked photo gets a crop mode, on or off, the mirrors, copy, paste, duplicate and bin alone; a page with nothing picked, once something
  * is copied, paste alone. Each of those shows only when it is passed.
  * Pressing it never takes focus, so a text being written stays in its field; only the fields of a
  * colour being mixed do.
@@ -127,9 +127,9 @@ export function TextBar({
   cropping = false,
   layer,
 }: {
-  /** The picked text or sticker; none for the photo or the page. */
-  el: FaceElement | null;
-  /** The page's photo is the picked thing. */
+  /** The picked text or sticker; none for a photo or the page. */
+  el: Exclude<FaceElement, PhotoElement> | null;
+  /** A photo is the picked thing. */
   photo?: boolean;
   swatches: Swatch[];
   /** Keeps a newly mixed colour with the saved ones. */

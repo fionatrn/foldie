@@ -2208,7 +2208,6 @@ describe("design page: tool rows", () => {
     const card = () => within(within(tools()).getByRole("group", { name: "Photos" })).getByRole("button", { name: "Photo 1" });
     await user.click(card());
     const bar = () => screen.getByRole("toolbar", { name: "Photo" });
-    expect(within(bar()).queryByRole("button", { name: "Duplicate" })).not.toBeInTheDocument();
     expect(within(bar()).queryByRole("button", { name: "Paste" })).not.toBeInTheDocument();
     await user.click(within(bar()).getByRole("button", { name: "Copy" }));
 
@@ -3004,5 +3003,150 @@ describe("a new design on the cake slice", () => {
     expect(within(surface()).getByRole("button", { name: "Resize photo" })).toBeInTheDocument();
     await user.keyboard("{Delete}");
     expect(pictures()).toBe(0);
+  });
+});
+
+describe("design page: several photos on one page", () => {
+  const src = (name: string) => `data:image/png;base64,${name}`;
+  const png = (name: string) => new File(["x"], name, { type: "image/png" });
+  const cards = () => within(within(tools()).getByRole("group", { name: "Photos" })).getAllByRole("button").slice(1);
+  const card = (name: string) => cards().find((c) => c.querySelector("img")!.getAttribute("src") === src(name))!;
+  const on = (name = "Lid") => [...page(name).querySelectorAll("image")].map((i) => i.getAttribute("href")!.split(",")[1]);
+  const boxes = () => within(surface()).queryAllByRole("button", { name: "Photo" });
+  const bar = () => screen.getByRole("toolbar", { name: "Photo" });
+  const press = (name: string) => fireEvent.click(within(bar()).getByRole("button", { name }));
+  const paste = (name: string) =>
+    fireEvent.paste(document.body, { clipboardData: { files: [png(name)], getData: () => "" } });
+  const pick = (box: Element) => {
+    fireEvent.pointerDown(box, { pointerId: 1, button: 0 });
+    fireEvent.pointerUp(surface(), { pointerId: 1 });
+  };
+  /** Where the frame of a photo is, and its width and height, in mm. */
+  const frame = (box: Element) => {
+    const [x, y] = box.getAttribute("transform")!.match(/-?[\d.]+/g)!.map(Number);
+    const [w, h] = ["width", "height"].map((k) => Number(box.querySelector("rect")!.getAttribute(k)));
+    return { x, y, w, h };
+  };
+  beforeEach(() => ["a", "b", "c"].forEach((n) => notePhotoShape(src(n), 2)));
+  /** The lid (50 mm square) with photos `a` and `b` on it, `b` picked. */
+  const two = async (elements: unknown[] = []) => {
+    const at = kept({ lid: { fill: "#FFFFFF", pattern: "none", image: src("a"), photo: { x: 0, y: 0, scale: 1, rotate: 0, wide: 1, tall: 0.5 }, elements } });
+    const r = renderOnLid(at);
+    paste("b");
+    await waitFor(() => expect(on()).toHaveLength(2));
+    return r;
+  };
+
+  it("keeps the photo there when another is pasted: the new one smaller over it, picked", async () => {
+    await two();
+    expect(on()).toEqual(["a", "b"]);
+    const [a, b] = boxes();
+    expect(frame(a)).toEqual({ x: 0, y: 0, w: 50, h: 25 });
+    expect(b).toHaveAttribute("aria-pressed", "true");
+    expect(frame(b).w).toBeLessThan(40);
+    expect(frame(b).w / frame(b).h).toBeCloseTo(2);
+  });
+
+  it("adds a photo picked from the cards to the ones there, and takes off the one whose card is pressed again", async () => {
+    await two();
+    fireEvent.drop(tools(), { dataTransfer: { types: ["Files"], files: [png("c")] } });
+    await waitFor(() => expect(card("c")).toBeTruthy());
+    fireEvent.click(card("c"));
+    expect(on()).toEqual(["a", "b", "c"]);
+    expect(["a", "b", "c"].map((n) => card(n).getAttribute("aria-pressed"))).toEqual(["true", "true", "true"]);
+    // Not right on top of the one before.
+    expect(frame(boxes()[2]).x).not.toBe(frame(boxes()[1]).x);
+
+    fireEvent.click(card("b"));
+    expect(on()).toEqual(["a", "c"]);
+    fireEvent.click(card("a"));
+    expect(on()).toEqual(["c"]);
+  });
+
+  it("puts a new photo under the words that lie on the photo there", async () => {
+    await two([{ id: "h", kind: "shape", shape: "heart", x: 0, y: 0, w: 20, h: 20, rotate: 0, filled: true }]);
+    const drawn = [...page("Lid").querySelectorAll("image, path[data-shape]")].map((e) => e.tagName);
+    expect(drawn).toEqual(["image", "image", "path"]);
+  });
+
+  it("moves, sizes, stretches, turns, mirrors and layers each photo on its own", async () => {
+    await two();
+    const a = frame(boxes()[0]);
+    const { x, y, w, h } = frame(boxes()[1]);
+    drag(boxes()[1], [x, y], [6, 7]);
+    expect(frame(boxes()[1]).x).toBeCloseTo(6);
+    expect(frame(boxes()[1]).y).toBeCloseTo(7);
+    drag(within(surface()).getByRole("button", { name: "Width of photo" }), [6 + w / 2, 7], [16 + w / 2, 7]);
+    expect(frame(boxes()[1]).w).toBeCloseTo(w + 10);
+    expect(frame(boxes()[1]).h).toBeCloseTo(h);
+    const drawn = () => page("Lid").querySelector(`image[href="${src("b")}"]`)!;
+    expect(drawn().getAttribute("preserveAspectRatio")).toBe("none");
+    press("Mirror horizontally");
+    expect(drawn().getAttribute("transform")).toContain("scale(-1 1)");
+    press("Send backward");
+    expect(on()).toEqual(["b", "a"]);
+    press("Bring forward");
+    expect(on()).toEqual(["a", "b"]);
+    expect(frame(boxes()[0])).toEqual(a);
+  });
+
+  it("crops the picked one alone, and ends that with Escape, the photo still picked", async () => {
+    await two();
+    const { w, h } = frame(boxes()[1]);
+    press("Crop");
+    expect(boxes()).toHaveLength(0);
+    drag(within(surface()).getByRole("button", { name: "Crop right" }), [w / 2, 0], [0, 0]);
+    expect(surface().querySelector("[data-crop] image")).toHaveAttribute("href", src("b"));
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(frame(boxes()[0]).w).toBe(50);
+    expect(frame(boxes()[1]).w).toBeCloseTo(w / 2);
+    expect(frame(boxes()[1]).h).toBeCloseTo(h);
+    expect(boxes()[1]).toHaveAttribute("aria-pressed", "true");
+    press("Crop");
+    drag(within(surface()).getByRole("button", { name: "Crop right" }), [0, 0], [w / 2, 0]);
+    press("Crop");
+    expect(frame(boxes()[1]).w).toBeCloseTo(w);
+  });
+
+  it("copies, duplicates and deletes either of them", async () => {
+    await two();
+    press("Duplicate");
+    expect(on()).toEqual(["a", "b", "b"]);
+    press("Delete");
+    expect(on()).toEqual(["a", "b"]);
+    pick(boxes()[0]);
+    press("Duplicate");
+    expect(on()).toEqual(["a", "b", "a"]);
+    expect(frame(boxes()[2])).toMatchObject({ w: 50, h: 25 });
+    fireEvent.keyDown(window, { key: "Delete" });
+    pick(boxes()[0]);
+    press("Copy");
+    fireEvent.keyDown(window, { key: "Delete" });
+    expect(on()).toEqual(["b"]);
+    press2("Paste");
+    expect(on()).toEqual(["b", "a"]);
+  });
+  const press2 = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+
+  it("goes back to one photo with undo", async () => {
+    await two();
+    fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+    expect(on()).toEqual(["a"]);
+    expect(screen.queryByRole("toolbar", { name: "Photo" })).not.toBeInTheDocument();
+  });
+
+  it("has them all there when the design is opened again", async () => {
+    const { unmount } = await two();
+    unmount();
+    renderOnLid({ id: "kept" });
+    expect(on()).toEqual(["a", "b"]);
+  });
+
+  it("still swaps the grey stand-in of a template for the photo, in its place", async () => {
+    const standIn = "data:image/svg+xml,%3Csvg%3E";
+    renderOnLid(kept({ lid: { fill: "#FFFFFF", pattern: "none", image: standIn, photo: { x: 5, y: 0, scale: 0.8, rotate: 0 }, elements: [] } }));
+    paste("a");
+    await waitFor(() => expect(on()).toEqual(["a"]));
+    expect(frame(boxes()[0])).toEqual({ x: 5, y: 0, w: 40, h: 20 });
   });
 });

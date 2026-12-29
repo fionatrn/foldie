@@ -222,7 +222,23 @@ export type ShapeLook = Pick<ShapeElement, "color" | "filled" | "fill" | "outlin
 /** What the bar over the stage sets on the picked element: a text's look, or a shape's. */
 export type ElementStyle = TextLook & Partial<ShapeLook>;
 
-export type FaceElement = (TextElement | StickerElement | LabelElement | ShapeElement) & Layered;
+/**
+ * One more photo on a page that has one already: `image` stretched to its box, w × h mm, centred on (x, y); with a `crop`,
+ * the box holds that part of the picture alone. A page's first photo is its `image`, with a place of its own (`PhotoPlace`).
+ */
+export type PhotoElement = {
+  id: string;
+  kind: "photo";
+  image: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  rotate: number;
+  crop?: Crop;
+} & Mirrored;
+
+export type FaceElement = (TextElement | StickerElement | LabelElement | ShapeElement | PhotoElement) & Layered;
 
 /** Elements with words in them, to write in: texts and text stickers. */
 export const hasWords = (el: FaceElement): el is TextElement | LabelElement => el.kind === "text" || el.kind === "label";
@@ -347,7 +363,7 @@ export function normalizeDesign(raw: unknown, faces: Face[]): Design {
   for (const [id, value] of Object.entries(raw as Record<string, unknown>)) {
     if (!value || typeof value !== "object") continue;
     const v = value as Partial<FaceDesign> & { text?: unknown };
-    const elements = Array.isArray(v.elements) ? v.elements.filter(isElement) : [];
+    const elements = Array.isArray(v.elements) ? v.elements.filter(isElement).map((e) => (e.kind === "photo" ? cropRead(e) : e)) : [];
     const face = byId.get(id);
     if (typeof v.text === "string" && v.text.trim() && face && !Array.isArray(v.elements))
       elements.push(textOn(face, v.text, `${id}-text`));
@@ -357,7 +373,7 @@ export function normalizeDesign(raw: unknown, faces: Face[]): Design {
       ...readInks(v.inks),
       ...(Number.isFinite(v.patternTurn) ? { patternTurn: v.patternTurn } : {}),
       ...(typeof v.image === "string" ? { image: v.image } : {}),
-      ...(isPlace(v.photo) ? { photo: readPlace(v.photo) } : {}),
+      ...(isPlace(v.photo) ? { photo: cropRead(v.photo) } : {}),
       elements,
     };
   }
@@ -374,8 +390,8 @@ function isPlace(p: unknown): p is PhotoPlace {
   return [q.x, q.y, q.scale, q.rotate, wide, tall].every((n) => typeof n === "number" && Number.isFinite(n)) && q.scale! > 0 && wide > 0 && tall > 0;
 }
 
-/** A stored place, without its crop where that is no part of a picture. */
-function readPlace(place: PhotoPlace): PhotoPlace {
+/** A stored photo or its place, without its crop where that is no part of a picture. */
+function cropRead<T extends { crop?: Crop }>(place: T): T {
   if (place.crop === undefined || isCrop(place.crop)) return place;
   const rest = { ...place };
   delete rest.crop;
@@ -400,6 +416,7 @@ function isElement(e: unknown): e is FaceElement {
   const { line } = e as { line?: unknown };
   if (line !== undefined && !(num(line) && (line as number) > 0)) return false;
   if (t.kind === "label") return boxed && isLabel((e as Partial<LabelElement>).label) && typeof t.text === "string";
+  if (t.kind === "photo") return boxed && typeof (e as Partial<PhotoElement>).image === "string";
   if (t.kind === "shape") {
     const sh = e as Partial<ShapeElement>;
     return boxed && isShape(sh.shape) && (sh.radius === undefined || (num(sh.radius) && sh.radius >= 0));
@@ -510,6 +527,9 @@ const SEE_THROUGH_MAX = 900_000;
 
 /** Whether a photo read by `readImage` lets the page show through: only those are kept in a type that can. */
 export const isSeeThrough = (image: string) => /^data:image\/(webp|png)/.test(image);
+
+/** Whether a photo is a template's grey stand-in, there to be swapped for one of the user's own: a drawing, which no photo read is. */
+export const isStandIn = (image: string) => image.startsWith("data:image/svg+xml");
 
 /** Read an image file and shrink it to what print needs: 1100 px across a playing card is over 300 dpi. What is see-through in it stays so. */
 export async function readImage(file: File, maxSide = 1100): Promise<string> {

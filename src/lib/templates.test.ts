@@ -325,7 +325,7 @@ describe("the example designs", () => {
     for (const page of ["front", "back", "left", "right", "lid", "base"]) {
       expect(display[page], page).toMatchObject({ pattern: "none", fill: "#95ADC6" });
       // A thin cream frame runs round every page but the back; the front's holds its greeting.
-      expect(shapes(page, "square").filter((e) => e.color === "#FBF3F0").length > 0, page).toBe(page !== "back");
+      expect(shapes(page, "square").filter((e) => "color" in e && e.color === "#FBF3F0").length > 0, page).toBe(page !== "back");
     }
     expect(texts("front")).toEqual(["oldie", "LATEST COLLECTION", "F", "A GIFT ONLY FOR YOU!"]);
     expect(texts("back")).toEqual(["Foldie"]);

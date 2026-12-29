@@ -2,7 +2,7 @@
 // box is that frame, so a cropped photo is moved, sized and stretched as any other. Points are in
 // the face's upright art frame (mm from the face's middle), as in `elements`.
 
-import type { Crop, PhotoPlace } from "./design";
+import type { Crop, PhotoElement, PhotoPlace } from "./design";
 import { boxed, type Grip, MIN_STICKER_SIZE, photoBox, turned } from "./elements";
 import type { Vec2 } from "./net";
 
@@ -66,4 +66,15 @@ export function slideCrop(place: PhotoPlace, face: Size, from: Vec2, to: Vec2): 
   const [dx, dy] = gone(place, face, from, to);
   const c = asSeen(place.crop ?? ALL, place);
   return cropped(place, face, { ...c, x: within(c.x + dx, 0, 1 - c.w), y: within(c.y + dy, 0, 1 - c.h) });
+}
+
+/** A photo beside a page's own as that one is placed, on a face as large as its box, to crop it likewise. */
+export const placeOfPhoto = ({ x, y, rotate, flipX, flipY, crop }: PhotoElement): PhotoPlace => ({ x, y, scale: 1, rotate, wide: 1, tall: 1, flipX, flipY, crop });
+
+/** `el` with the frame it is cropped with dragged from `from` to `to` by its `grip`: a side or corner pulled, or (0, 0) the whole of it. */
+export function cropPhoto<T extends PhotoElement>(el: T, grip: Grip, from: Vec2, to: Vec2): T {
+  const place = grip[0] || grip[1] ? pullCrop(placeOfPhoto(el), el, grip, from, to) : slideCrop(placeOfPhoto(el), el, from, to);
+  const next = { ...el, x: place.x, y: place.y, ...photoBox(place, el) };
+  delete next.crop;
+  return place.crop ? { ...next, crop: place.crop } : next;
 }
