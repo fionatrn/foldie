@@ -28,6 +28,8 @@ export type Face = {
   hinge?: { parent: string; a: Vec2; b: Vec2 };
   /** Folded, how many layers out it lies among sides in one plane with it (see `liftLayers`). */
   layer?: number;
+  /** It shows beside the closed shape (a lid left open, a card on the table), and doesn't count for the shape's size. */
+  aside?: true;
   /** On the folded shape only: the page this side is a stretch of (see `PieceInfo.bent`). That page's art shows on it, cut to its outline. */
   page?: Face;
 };
@@ -44,7 +46,7 @@ export type FlapKind = "glue" | "tuck" | "dust" | "lock" | "wall" | "moon" | "sn
 /** A flap on an outer edge of a page: a glue tab unless `kind` says otherwise, `depth` mm deep where not its own size. */
 /** `lock`: a double wall's far edge carries lock nubs. */
 /** `shape`: a tuck or dust flap cut square (an ear, as wide as its edge all the way out) or tapered (both sides slanting in alike). */
-export type Tab = { face: string; edge: number; kind?: FlapKind; depth?: number; mirror?: boolean; lock?: boolean; shape?: FlapShape; part?: SnapPart; /** Of a tapered flap: how far (mm) its sides come in by its tip, at its edge's start and end; left out, both alike. */ taper?: [number, number]; /** Of a half-moon lock: the widest (mm) its half-moon may be. */ across?: number };
+export type Tab = { face: string; edge: number; kind?: FlapKind; depth?: number; mirror?: boolean; lock?: boolean; shape?: FlapShape; part?: SnapPart; /** Of a tapered flap: how far (mm) its sides come in by its tip, at its edge's start and end; left out, both alike. */ taper?: [number, number]; /** Of a half-moon lock: the widest (mm) its half-moon may be. */ across?: number; /** Of a tuck or dust flap that is shown open: how far (degrees) it folds; left out, all the way in. */ fold?: number };
 
 /** Shapes a tuck or dust flap can be cut in besides its own. */
 export type FlapShape = "square" | "taper";
@@ -56,8 +58,9 @@ export type Slot = { face: string; a: Vec2; b: Vec2; /** Cut as a narrow rectang
  * Where a piece of its own is glued once folded: its point `from` (flat net, mm; left out, the middle of its root page) put on
  * point `at` of page `face`, turned `turn`° in that page's plane. `stand`: it stands on the page (a box glued down by its base),
  * else it lies on it (a card glued flat). `tilt`: it leans out of the page that far, about the line across it through `from`.
+ * `lift`: how far (mm) it is off the page's printed side; below 0, behind it. Left out, a hair.
  */
-export type Mount = { face: string; at: Vec2; from?: Vec2; turn?: number; stand?: boolean; tilt?: number };
+export type Mount = { face: string; at: Vec2; from?: Vec2; turn?: number; stand?: boolean; tilt?: number; lift?: number };
 
 /** A piece cut out on its own: named by its root page (the one the rest of it folds around), and where it is glued, if anywhere. */
 export type PieceInfo = {
@@ -79,6 +82,8 @@ export type PieceInfo = {
 
 /** How far (degrees) a folded shape is turned when first shown, so its front and a side are seen. */
 export const REST_YAW = -32;
+/** And how far (degrees) from above it is seen. */
+export const REST_PITCH = 24;
 
 export type NetTemplate = {
   slug: string;
@@ -88,6 +93,10 @@ export type NetTemplate = {
   root: string;
   /** How far (degrees) the folded shape is turned when first shown; left out, `REST_YAW`. */
   yaw?: number;
+  /** How far (degrees) it is seen from above then; left out, `REST_PITCH`. */
+  pitch?: number;
+  /** Made to be a size of its own, as playing cards are: it prints at that at first, not as large as it goes on the paper. */
+  trueSize?: true;
   faces: Face[];
   tabs: Tab[];
   /** Cuts inside pages, drawn dashed: where pages pass through each other once folded. */
@@ -500,7 +509,7 @@ function mountOf(root: Face, on: Mount): Mat {
   // Standing: turned over about that line, its printed side against the page and its walls rising away from it.
   const over: Mat = on.stand ? [1, 0, 0, 0, 0, -1, 0, 0, 0, 0, -1, 0] : IDENTITY;
   const turn: Mat = [Math.cos(r), -Math.sin(r), 0, 0, Math.sin(r), Math.cos(r), 0, 0, 0, 0, 1, 0];
-  return [move(on.at[0], on.at[1], MOUNT_LIFT), turn, over, tilt, move(-fx, -fy, 0)].reduce(mul);
+  return [move(on.at[0], on.at[1], on.lift ?? MOUNT_LIFT), turn, over, tilt, move(-fx, -fy, 0)].reduce(mul);
 }
 
 /** Camera: root face becomes the floor, then yaw around the vertical and tilt to look down. */
@@ -515,11 +524,11 @@ export function camera(yawDeg: number, pitchDeg: number): Mat {
   return [cf, sf, 0, 0, -sp * sf, sp * cf, -cp, 0, cp * sf, -cp * cf, -sp, 0];
 }
 
-/** Outer size of the folded shape in mm (net units are mm), times `scale`: width, depth, height, its pages where `transforms` has them. A bent piece hanging out of it does not count. */
+/** Outer size of the folded shape in mm (net units are mm), times `scale`: width, depth, height, its pages where `transforms` has them. A bent piece hanging out of it, or what shows beside it, does not count. */
 export function foldedSize(net: NetTemplate, scale = 1, transforms = foldTransforms(net, 1)): [number, number, number] {
   const lo = [Infinity, Infinity, Infinity];
   const hi = [-Infinity, -Infinity, -Infinity];
-  for (const f of net.faces.filter((f) => !f.page))
+  for (const f of net.faces.filter((f) => !f.page && !f.aside))
     for (const [x, y] of f.points) {
       const p = apply(transforms.get(f.id)!, [x, y, 0]);
       for (let i = 0; i < 3; i++) {

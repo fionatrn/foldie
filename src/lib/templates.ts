@@ -1,3 +1,4 @@
+import type { EdgeShape } from "./edges";
 import { AWNING_STRIPE, labelOn, normalizeDesign, stickerOn, textOn, type Design, type FaceDesign, type FaceElement, type FontId } from "./design";
 import type { LabelId } from "./labels";
 import cakeBoxDesign from "./examples/cake-box.json";
@@ -9,6 +10,7 @@ import heartBox from "./examples/heart-box.json";
 import blindBoxDesign from "./examples/blind-box.json";
 import shopBoxDesign from "./examples/shop-box.json";
 import { gingerbreadDesign } from "./gingerbread";
+import { CARD_DECK, cardDeckDesign } from "./cardDeck";
 import { PHOTO_BOOTH, photoBoothDesign } from "./photobooth";
 import { ATM, atmDesign } from "./atm";
 import { MILK_CARTON, milkCartonDesign } from "./milk";
@@ -490,6 +492,7 @@ export const TEMPLATES: NetTemplate[] = [
   tuckBox("tea-box", "Classic box", "A tall carton with a tuck flap at each end.", [54, 34, 100]),
   mailerBox(...LOW),
   snaplockBox(...LOW),
+  CARD_DECK,
 ];
 
 /** Taken off the shelf, but still there for designs already made from them. */
@@ -631,6 +634,7 @@ export const EXAMPLE_DESIGNS: Record<string, Design> = {
   [MILK_CARTON.slug]: milkCartonDesign(),
   [ATM.slug]: atmDesign(),
   [TICKET_DISPENSER.slug]: ticketDispenserDesign(),
+  [CARD_DECK.slug]: cardDeckDesign(),
 };
 
 /** Which way round the pages of an example are looked at first, in degrees clockwise: its pictures upright, however they lie on the net. */
@@ -684,6 +688,12 @@ export type CustomNet = {
   parts?: Record<string, Part>;
   /** The line (flat net, mm) a piece without a base stands on once folded, by its root page: as if a base folded there. */
   stands?: Record<string, [Vec2, Vec2]>;
+  /** Edges cut with a profile of their own, not one a closure brings: each between two corners of a page. */
+  profiles?: { page: string; from: string; to: string; profile: EdgeShape["profile"] }[];
+  /** Its pages that show beside the closed shape: see `Face.aside`. */
+  aside?: string[];
+  /** Copied from a built-in template: how that is looked at, and printed at first. */
+  shown?: Pick<NetTemplate, "yaw" | "pitch" | "trueSize">;
   /** The objects in it still worked out from their size: see `Carton`. */
   objects?: Carton[];
 };
@@ -697,15 +707,20 @@ export function customToTemplate(net: CustomNet): NetTemplate {
   const seams = net.flaps?.some((f) => f.meets) && seamEdges(t);
   const own = ownFlaps(net).flatMap(({ meets, ...f }) => (meets && seams && !seams.has(`${f.face}:${f.edge}`) ? [] : [f]));
   const tabs = [...autoTabs(t, new Set(own.map((f) => `${f.face}:${f.edge}`))), ...own.flatMap(({ kind, ...f }) => (kind === "none" ? [] : [{ ...f, ...(kind && { kind }) }]))];
-  return withClosures({ ...t, tabs }, net.closures);
+  const closed = withClosures({ ...t, tabs }, net.closures);
+  const profiles = onEdges(net, net.profiles);
+  return profiles.length ? { ...closed, profiles: [...(closed.profiles ?? []), ...profiles] } : closed;
 }
 
-/** The net's own flaps, each on its page's edge; one whose edge is gone, or has a corner more now, is left out. */
-function ownFlaps(net: CustomNet) {
-  return (net.flaps ?? []).flatMap(({ page, from, to, ...flap }) => {
+/** The net's own flaps, each on its page's edge. */
+const ownFlaps = (net: CustomNet) => onEdges(net, net.flaps);
+
+/** What `list` puts between two corners of a page, on that page's edge; one whose edge is gone, or has a corner more now, is left out. */
+function onEdges<T extends { page: string; from: string; to: string }>(net: CustomNet, list: T[] = []) {
+  return list.flatMap(({ page, from, to, ...rest }) => {
     const corners = net.pages[page]?.corners ?? [];
     const edge = corners.findIndex((k, i) => k === from && corners[(i + 1) % corners.length] === to);
-    return edge < 0 ? [] : [{ face: page, edge, ...flap }];
+    return edge < 0 ? [] : [{ face: page, edge, ...rest }];
   });
 }
 
@@ -723,6 +738,7 @@ function customShape(net: CustomNet): NetTemplate {
       ...(round.some(Boolean) && { round }),
       ...(page.layer && { layer: page.layer }),
       ...(page.upright && { upright: page.upright }),
+      ...(net.aside?.includes(id) && { aside: true as const }),
     };
   });
   const holes = net.holes?.filter((w) => faces.some((f) => f.id === w.face && fitsOn(w, f)));
@@ -732,6 +748,7 @@ function customShape(net: CustomNet): NetTemplate {
     slug: "custom",
     name: net.name || TEMPLATE_DEFAULT,
     blurb: "Your own net.",
+    ...net.shown,
     root: net.pages[net.root] ? net.root : ids[0],
     faces,
     ...((net.poses || net.stands || net.parts) && {

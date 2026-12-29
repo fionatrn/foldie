@@ -7,7 +7,7 @@ import { depthOrder } from "@/lib/depthOrder";
 import { pickAt } from "@/lib/elements";
 import { inView, stood } from "@/lib/pieces";
 import { flattenPath } from "@/lib/flatten";
-import { REST_YAW, apply, artFrame, camera, foldTransforms, mul, type Mat, type NetTemplate, type Vec2, type Vec3 } from "@/lib/net";
+import { REST_PITCH, REST_YAW, apply, artFrame, camera, foldTransforms, mul, type Mat, type NetTemplate, type Vec2, type Vec3 } from "@/lib/net";
 import { LINE } from "@/lib/line";
 import { shapedPages } from "@/lib/edges";
 import { isFlap, liftLayers, withFlaps } from "@/lib/flaps";
@@ -137,7 +137,7 @@ export function FoldedSvg({
   idPrefix,
   progress = 1,
   yaw = flat.yaw ?? REST_YAW,
-  pitch = 24,
+  pitch = flat.pitch ?? REST_PITCH,
   selected,
   onSelect,
   view,
@@ -601,12 +601,12 @@ export function FoldedSvg({
 /**
  * The three outer measures of the folded shape (its box's width, depth and height), each drawn
  * along the box edge that shows most on the outside of the picture, lowest first, so the lines
- * stand clear of the shape. A bent piece hanging out of it is not measured. `out` is the screen direction (unit) to push the line and label off it.
+ * stand clear of the shape. A bent piece hanging out of it, or what shows beside it, is not measured. `out` is the screen direction (unit) to push the line and label off it.
  */
 function measureLines(net: NetTemplate, transforms: Map<string, Mat>, cam: Mat, toScreen: (p: Vec3) => Vec2, scale: number) {
   const lo = [Infinity, Infinity, Infinity];
   const hi = [-Infinity, -Infinity, -Infinity];
-  for (const f of net.faces.filter((f) => !f.page))
+  for (const f of net.faces.filter((f) => !f.page && !f.aside && !isFlap(f.id)))
     for (const [x, y] of f.points) {
       const p = apply(transforms.get(f.id)!, [x, y, 0]);
       for (let i = 0; i < 3; i++) {

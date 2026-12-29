@@ -38,7 +38,7 @@ export function FinishScreen({ id }: { id: string }) {
   const slug = template ?? id;
   /**
    * The paper and how large the shape prints on it (a share of the template's own size), kept
-   * with the design. A design not set up yet prints as large as it goes on A4.
+   * with the design. A design not set up yet prints as large as it goes on A4, or at its true size where that matters.
    */
   const [print, setPrint] = useState<{ paper: Paper; scale: number | null; noCreases?: boolean }>(() => {
     const k = loadPrint(id);
@@ -61,7 +61,7 @@ export function FinishScreen({ id }: { id: string }) {
   /** Past the biggest paper there is, it would only be scaled down again. */
   const ceiling = Math.max(...PAPERS.map((p) => fitScale(net, p)), MIN_SCALE);
   const clamp = (v: number) => Math.min(Math.max(v, MIN_SCALE), ceiling);
-  const shown = clamp(scale ?? largest);
+  const shown = clamp(scale ?? (net.trueSize ? 1 : largest));
   const update = (next: { paper: Paper; scale: number; noCreases?: boolean }) => {
     setPrint(next);
     storePrint(id, { paper: next.paper.id, scale: next.scale, ...(next.noCreases && { noCreases: true }) });

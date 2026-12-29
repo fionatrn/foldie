@@ -49,7 +49,7 @@ export function withFlaps(net: NetTemplate): NetTemplate {
       name: `${face.name} flap`,
       points,
       upright: face.upright,
-      fold: t.kind === "lock" ? LOCK_FOLD : t.kind === "wall" ? WALL_FOLD : FLAP_FOLD,
+      fold: t.kind === "lock" ? LOCK_FOLD : t.kind === "wall" ? WALL_FOLD : (t.fold ?? FLAP_FOLD),
       // Folded back on its page, it lies inside it.
       ...(t.kind === "wall" && { layer: 1 }),
       // It folds about its own base: the whole edge for a tuck or dust flap, a nub's base for a lock tab.

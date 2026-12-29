@@ -69,7 +69,7 @@ describe("the snaplock box", () => {
 
 describe("both low boxes", () => {
   it("are on the shelf, after the ones Fiona put in order", () => {
-    expect(TEMPLATES.slice(-2).map((t) => t.name)).toEqual(["Mailer box", "Snaplock box"]);
+    expect(TEMPLATES.slice(-3, -1).map((t) => t.name)).toEqual(["Mailer box", "Snaplock box"]);
   });
 
   it("come with an example design on every page", () => {

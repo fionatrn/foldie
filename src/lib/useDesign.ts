@@ -5,6 +5,7 @@ import type { Design, PatternPicks } from "./design";
 import { defaultName, getDesignInfo, loadDesignPages, loadPicks, loadTurns, newDesignId, storeDesign, storePicks, storeTurns, type DesignInfo, type PageTurns } from "./designs";
 import { getSaved, savedId, savedToTemplate } from "./finish";
 import type { NetTemplate } from "./net";
+import { photosFit, photosKept, photosWaiting } from "./photos";
 import { EXAMPLE_TURNS, exampleDesign, getTemplate } from "./templates";
 
 /** Steps kept to undo; the oldest go first. */
@@ -34,7 +35,7 @@ function open(at: DesignAt): { info: DesignInfo | null; template: string | null;
 
 /**
  * The net and the design the user is working on. Browser only (wrap in ClientOnly).
- * Every change is kept in localStorage straight away. A new design is kept from its first
+ * Every change is kept in the browser straight away. A new design is kept from its first
  * change on, under an id of its own, and the address moves to it without leaving the page.
  */
 export function useDesign(at: DesignAt) {
@@ -63,7 +64,9 @@ export function useDesign(at: DesignAt) {
     if (!template) return null;
     const keepAs = kept.current ?? newDesignId();
     const ok = storeDesign(keepAs, template, next, called);
-    setStorageOk(ok);
+    // A new photo goes into its store a moment later, and may not fit there.
+    if (ok && photosWaiting()) void photosKept().then(() => setStorageOk(photosFit()));
+    else setStorageOk(ok);
     if (!ok) return null;
     storePicks(keepAs, picked);
     storeTurns(keepAs, turns.now);

@@ -27,11 +27,11 @@ describe("templates page", () => {
     window.location.hash = "";
   });
 
-  it("shows the templates on the first shelf, in the order Fiona gave them, the newest two last", () => {
+  it("shows the templates on the first shelf, in the order Fiona gave them, the newest three last", () => {
     render(<TemplatesPage />);
     expect(screen.getByRole("tab", { name: "Templates" })).toHaveAttribute("aria-selected", "true");
     const choices = within(screen.getByRole("tabpanel")).getAllByRole("button").filter((b) => b.hasAttribute("aria-pressed"));
-    const names = ["Cosmetic box", "Photo booth", "Shop box", "Ticket dispenser", "Blind box", "ATM", "Cake box", "Heart box", "Display box", "Cake slice", "Milk carton", "Gingerbread house", "Classic box", "Mailer box", "Snaplock box"];
+    const names = ["Cosmetic box", "Photo booth", "Shop box", "Ticket dispenser", "Blind box", "ATM", "Cake box", "Heart box", "Display box", "Cake slice", "Milk carton", "Gingerbread house", "Classic box", "Mailer box", "Snaplock box", "Card deck"];
     expect(choices).toHaveLength(names.length);
     names.forEach((name, i) => expect(choices[i]).toHaveAccessibleName(name));
     expect(screen.queryByRole("link", { name: /create your own/i })).toBeNull();

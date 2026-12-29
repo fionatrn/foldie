@@ -491,13 +491,13 @@ export function saveColours(colours: string[]) {
   }
 }
 
-/** How long a see-through picture's data: URL may get, so one of them doesn't fill local storage. */
+/** How long a see-through picture's data: URL may get, so one of them doesn't take up what many photos could. */
 const SEE_THROUGH_MAX = 900_000;
 
 /** Whether a photo read by `readImage` lets the page show through: only those are kept in a type that can. */
 export const isSeeThrough = (image: string) => /^data:image\/(webp|png)/.test(image);
 
-/** Read an image file and shrink it so a handful fit into local storage. What is see-through in it stays so. */
+/** Read an image file and shrink it to what print needs: 1100 px across a playing card is over 300 dpi. What is see-through in it stays so. */
 export async function readImage(file: File, maxSide = 1100): Promise<string> {
   const url = URL.createObjectURL(file);
   try {

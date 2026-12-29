@@ -41,3 +41,12 @@ it("puts the site's own pictures into the SVG file, so they show wherever it is 
   expect(svg).toContain("base64,AQID");
   expect(svg).not.toContain("/examples/");
 });
+
+it("prints a deck of cards at their true size, not as large as they go on the paper", () => {
+  localStorage.setItem(DESIGNS_KEY, JSON.stringify([{ id: "d1", name: "Cards", template: "card-deck", created: 1, updated: 1 }]));
+  localStorage.setItem(designKey("d1"), "{}");
+  render(<FinishScreen id="d1" />);
+  const measures = ["Width", "Depth", "Height"].map((name) => (screen.getByLabelText(`${name} in cm`) as HTMLInputElement).value);
+  expect([...measures].sort()).toEqual(["1.8", "6.5", "9.1"]);
+  expect(screen.getByRole("button", { name: "Original" })).toHaveAttribute("aria-pressed", "true");
+});

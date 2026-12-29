@@ -3,6 +3,7 @@
 import { normalizeDesign, normalizePicks, type PatternPicks } from "./design";
 import { designKey, getDesignInfo, loadPicks, loadPrint, loadTurns, newDesignId, normalizeTurns, storeDesign, storePicks, storePrint, storeTurns, type PageTurns, type PrintSettings } from "./designs";
 import { getSaved, loadSaved, newSavedId, readSavedTemplate, SAVED_EVENT, SAVED_KEY, savedId, savedSlug, storeSaved, type SavedTemplate } from "./finish";
+import { unpackPhotos } from "./photos";
 import { EXAMPLE_DESIGNS } from "./templates";
 import { loadNet } from "./useDesign";
 
@@ -25,7 +26,7 @@ export function designFile(id: string): { name: string; text: string } | null {
     version: 1,
     name: info.name,
     template: info.template,
-    pages: JSON.parse(raw),
+    pages: unpackPhotos(raw),
     ...(Object.keys(picks).length && { patternColours: picks }),
     ...(Object.keys(turns).length && { pageTurns: turns }),
     ...(loadPrint(id) && { print: loadPrint(id)! }),
