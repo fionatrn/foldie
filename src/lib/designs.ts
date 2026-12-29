@@ -1,18 +1,19 @@
 import { normalizeDesign, normalizePicks, type Design, type PatternPicks } from "./design";
 import { getSaved } from "./finish";
 import type { Face } from "./net";
+import { DESIGN_PAGES, findNewPhotos, packPhotos, photosOpen, subscribePhotos, unpackPhotos } from "./photos";
 import { getTemplate, NAME_MAX, newId } from "./templates";
 
 // ---------------------------------------------------------------------------
 // Designs, kept in this browser apart from the templates they are drawn on.
-// The list holds only names and dates; each design's pages, photos and all, sit under a
-// key of their own, so a full storage turns away one design, never the whole list.
+// The list holds only names and dates; each design's pages sit under a key of their own, so a
+// full storage turns away one design, never the whole list. Their photos are kept apart (lib/photos).
 
 /** A design as the list knows it: what it is called, the template it is on, when it was made and last changed. */
 export type DesignInfo = { id: string; name: string; template: string; created: number; updated: number };
 
 export const DESIGNS_KEY = "foldie:my-designs";
-export const designKey = (id: string) => `foldie:my-design:${id}`;
+export const designKey = (id: string) => `${DESIGN_PAGES}${id}`;
 export const DESIGNS_EVENT = "foldie:designs";
 /** How a design was last set up to print: kept apart from its pages, so it never costs a design its place. */
 export const printKey = (id: string) => `foldie:print:${id}`;
@@ -106,7 +107,7 @@ export function getDesignInfo(id: string): DesignInfo | null {
 export function loadDesignPages(id: string, faces: Face[]): Design | null {
   try {
     const raw = localStorage.getItem(designKey(id));
-    return raw ? normalizeDesign(JSON.parse(raw), faces) : null;
+    return raw ? normalizeDesign(unpackPhotos(raw), faces) : null;
   } catch {
     return null;
   }
@@ -137,7 +138,7 @@ function fitName(base: string, end: string): string {
  */
 export function storeDesign(id: string, template: string, design: Design, name?: string): boolean {
   try {
-    localStorage.setItem(designKey(id), JSON.stringify(design));
+    localStorage.setItem(designKey(id), packPhotos(design));
   } catch {
     return false;
   }
@@ -237,9 +238,11 @@ export function deleteDesignsOn(template: string) {
 }
 
 // The list as a store React can watch: the same array for as long as storage holds the same text.
+// Empty until their photos can be read too.
 let cache: { raw: string | null; list: DesignInfo[] } = { raw: null, list: [] };
 const EMPTY: DesignInfo[] = [];
 export function designsSnapshot(): DesignInfo[] {
+  if (!photosOpen()) return EMPTY;
   moveOldDesigns();
   let raw: string | null = null;
   try {
@@ -252,10 +255,14 @@ export function designsSnapshot(): DesignInfo[] {
 }
 export const designsServerSnapshot = () => EMPTY;
 export function subscribeDesigns(on: () => void) {
-  window.addEventListener("storage", on);
+  // Another tab's change may name photos put in there.
+  const elsewhere = () => void findNewPhotos().then(on);
+  window.addEventListener("storage", elsewhere);
   window.addEventListener(DESIGNS_EVENT, on);
+  const unwatch = subscribePhotos(on);
   return () => {
-    window.removeEventListener("storage", on);
+    unwatch();
+    window.removeEventListener("storage", elsewhere);
     window.removeEventListener(DESIGNS_EVENT, on);
   };
 }
