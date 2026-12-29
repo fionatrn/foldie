@@ -1,0 +1,246 @@
+{
+  "base": {
+    "fill": "#7FF9FF",
+    "pattern": "none",
+    "elements": []
+  },
+  "front": {
+    "fill": "#F3F0E5",
+    "pattern": "zebra",
+    "inks": [
+      "#3A3836"
+    ],
+    "elements": [
+      {
+        "id": "6d900def-1bed-4d39-8cac-d7f7105f6166",
+        "kind": "shape",
+        "shape": "square",
+        "x": 0.9208637553153203,
+        "y": 17.031700798209002,
+        "w": 84.1669066257614,
+        "h": 6.345425761784057,
+        "rotate": 0,
+        "filled": true,
+        "outline": false,
+        "fill": "#7FF9FF"
+      },
+      {
+        "id": "3bfb2504-a673-4fd9-a43f-0a880990f749",
+        "kind": "shape",
+        "shape": "square",
+        "x": 0,
+        "y": -17.07042844010049,
+        "w": 84.1669066257614,
+        "h": 6.345425761784057,
+        "rotate": 0,
+        "filled": true,
+        "outline": false,
+        "fill": "#7FF9FF"
+      },
+      {
+        "id": "dbf0ab7b-76dd-4bf2-9457-7c54b8552006",
+        "kind": "shape",
+        "shape": "star",
+        "x": -27.720786192107475,
+        "y": -11.435968540383797,
+        "w": 12.098071922418965,
+        "h": 11.493168326298013,
+        "rotate": 17,
+        "filled": true,
+        "fill": "#7FF9FF"
+      },
+      {
+        "id": "112829f9-62c2-459e-8f84-0749d9188349",
+        "kind": "shape",
+        "shape": "star",
+        "x": -12.073082358576972,
+        "y": -5.270635158680122,
+        "w": 16.69167848669785,
+        "h": 15.857094562362951,
+        "rotate": -11,
+        "filled": true,
+        "fill": "#7FF9FF"
+      }
+    ]
+  },
+  "back": {
+    "fill": "#F3F0E5",
+    "pattern": "zebra",
+    "inks": [
+      "#3A3836"
+    ],
+    "elements": [
+      {
+        "id": "12af1fc7-e25e-4b48-bbbe-f63f97902956",
+        "kind": "shape",
+        "shape": "square",
+        "x": 0.9208637553153203,
+        "y": 17.031700798209002,
+        "w": 84.1669066257614,
+        "h": 6.345425761784057,
+        "rotate": 0,
+        "filled": true,
+        "outline": false,
+        "fill": "#7FF9FF"
+      },
+      {
+        "id": "367ffbb8-2e1f-4348-8be8-9106b73b4355",
+        "kind": "shape",
+        "shape": "square",
+        "x": 0,
+        "y": -17.07042844010049,
+        "w": 84.1669066257614,
+        "h": 6.345425761784057,
+        "rotate": 0,
+        "filled": true,
+        "outline": false,
+        "fill": "#7FF9FF"
+      }
+    ]
+  },
+  "lid": {
+    "fill": "#7FF9FF",
+    "pattern": "none",
+    "elements": [
+      {
+        "id": "20b38dbb-882a-443d-8de7-a868d995f869",
+        "kind": "text",
+        "text": "Made with Love",
+        "x": -1.0587238743027925,
+        "y": 31.32581757037329,
+        "size": 12.035594310602102,
+        "rotate": 0,
+        "font": "elegant"
+      },
+      {
+        "id": "9bc3ae7e-3c6b-4e75-be7b-732aed5ba9dc",
+        "kind": "shape",
+        "shape": "star",
+        "x": -29.746689657872388,
+        "y": -29.248243672443174,
+        "w": 12.098071922418965,
+        "h": 11.493168326298013,
+        "rotate": 17,
+        "filled": true
+      },
+      {
+        "id": "cd615143-0cf7-40b0-9438-83dddf54ac69",
+        "kind": "shape",
+        "shape": "star",
+        "x": -19.189335322933417,
+        "y": -29.53287885127954,
+        "w": 7.113407958189347,
+        "h": 6.757737560279879,
+        "rotate": 8,
+        "filled": true
+      }
+    ]
+  },
+  "left": {
+    "fill": "#F3F0E5",
+    "pattern": "zebra",
+    "inks": [
+      "#3A3836"
+    ],
+    "patternTurn": -180,
+    "elements": [
+      {
+        "id": "d859ca21-6a77-4141-aafa-def6e4102983",
+        "kind": "shape",
+        "shape": "square",
+        "x": 0.9208637553153203,
+        "y": 17.031700798209002,
+        "w": 84.1669066257614,
+        "h": 6.345425761784057,
+        "rotate": 0,
+        "filled": true,
+        "outline": false,
+        "fill": "#7FF9FF"
+      },
+      {
+        "id": "025cbd06-f1cd-4a87-92dd-30e2c0324e99",
+        "kind": "shape",
+        "shape": "square",
+        "x": 0,
+        "y": -17.07042844010049,
+        "w": 84.1669066257614,
+        "h": 6.345425761784057,
+        "rotate": 0,
+        "filled": true,
+        "outline": false,
+        "fill": "#7FF9FF"
+      },
+      {
+        "id": "a9da2040-11d8-43e4-b891-09b68c7f253f",
+        "kind": "shape",
+        "shape": "star",
+        "x": -17.96661588136799,
+        "y": 6.976845970643723,
+        "w": 16.69167848669785,
+        "h": 15.857094562362951,
+        "rotate": -11,
+        "filled": true,
+        "fill": "#7FF9FF"
+      },
+      {
+        "id": "aa25f037-c88a-4655-8459-af343c4c0789",
+        "kind": "shape",
+        "shape": "star",
+        "x": -13.93564967994002,
+        "y": -3.775538106959523,
+        "w": 7.678442087047481,
+        "h": 7.294519982695104,
+        "rotate": 68,
+        "filled": true,
+        "fill": "#7FF9FF"
+      },
+      {
+        "id": "ae35262e-4780-414a-ad5d-e6a921d7bbc2",
+        "kind": "shape",
+        "shape": "star",
+        "x": -33.01930590029744,
+        "y": -2.567763514130145,
+        "w": 8.964786039053704,
+        "h": 8.516546737101017,
+        "rotate": 20,
+        "filled": true,
+        "fill": "#7FF9FF"
+      }
+    ]
+  },
+  "right": {
+    "fill": "#F3F0E5",
+    "pattern": "zebra",
+    "inks": [
+      "#3A3836"
+    ],
+    "elements": [
+      {
+        "id": "7efaf4e9-2c0b-48e8-9ba4-f222b95548fb",
+        "kind": "shape",
+        "shape": "square",
+        "x": 0.9208637553153203,
+        "y": 17.031700798209002,
+        "w": 84.1669066257614,
+        "h": 6.345425761784057,
+        "rotate": 0,
+        "filled": true,
+        "outline": false,
+        "fill": "#7FF9FF"
+      },
+      {
+        "id": "a5410fa2-9eba-4db7-8180-1f85a0f57b30",
+        "kind": "shape",
+        "shape": "square",
+        "x": 0,
+        "y": -17.07042844010049,
+        "w": 84.1669066257614,
+        "h": 6.345425761784057,
+        "rotate": 0,
+        "filled": true,
+        "outline": false,
+        "fill": "#7FF9FF"
+      }
+    ]
+  }
+}

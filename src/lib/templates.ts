@@ -1,7 +1,11 @@
 import { AWNING_STRIPE, labelOn, normalizeDesign, stickerOn, textOn, type Design, type FaceDesign, type FaceElement, type FontId } from "./design";
 import type { LabelId } from "./labels";
+import cakeBoxDesign from "./examples/cake-box.json";
 import cosmeticBoxDesign from "./examples/cosmetic-box.json";
+import displayBoxDesign from "./examples/display-box.json";
 import heartBox from "./examples/heart-box.json";
+import mysteryBoxDesign from "./examples/mystery-box.json";
+import shopBoxDesign from "./examples/shop-box.json";
 import { gingerbreadDesign } from "./gingerbread";
 import { PHOTO_BOOTH, photoBoothDesign } from "./photobooth";
 import { ATM, atmDesign } from "./atm";
@@ -121,6 +125,52 @@ function cosmeticBox(w: number, d: number, h: number): NetTemplate {
       { face: "front", edge: 3 },
     ],
     profiles: [{ face: "back", edge: 0, profile: "thumb" }],
+  };
+}
+
+/**
+ * A mystery box, as blind box figures come in: six walls `s` mm wide and `h` tall round a hexagon, closed by a glue tab. The
+ * lid and the base both hang on the front and tuck in behind the back, resting on flaps on the four walls between.
+ */
+function mysteryBox(s: number, h: number): NetTemplate {
+  /** The hexagon's depth, from the front to the back. */
+  const deep = s * Math.sqrt(3);
+  const walls = [
+    ["back-left", "Back left"],
+    ["left", "Left"],
+    ["front", "Front"],
+    ["right", "Right"],
+    ["back-right", "Back right"],
+    ["back", "Back"],
+  ];
+  const x = walls.findIndex(([id]) => id === "front") * s;
+  /** Its far side from y down, over or under the front. */
+  const hexagon = (y: number): Vec2[] => [[x, y], [x + s, y], [x + 1.5 * s, y + deep / 2], [x + s, y + deep], [x, y + deep], [x - s / 2, y + deep / 2]];
+  // Slanting in at more than the hexagon's corners do, so they clear each other folded, and the lid and base flat.
+  const depth = s * 0.45;
+  const dust: Pick<Tab, "kind" | "shape" | "depth" | "taper"> = { kind: "dust", shape: "taper", depth, taper: [depth * 0.7, depth * 0.7] };
+  return {
+    slug: "mystery-box",
+    name: "Mystery box",
+    blurb: "A six-sided box for a little surprise.",
+    root: "base",
+    // Its front well before the left wall, turned just so far that the right one is not yet seen as a sliver.
+    yaw: -22,
+    faces: [
+      // Each a sixth of the way round from the one before.
+      ...walls.map(([id, name], i): Face => ({ id, name, points: rect(i * s, 0, s, h), fold: id === "front" ? 90 : 60 })),
+      { id: "lid", name: "Lid", points: hexagon(-deep) },
+      { id: "base", name: "Base", points: hexagon(h), upright: 180 },
+    ],
+    tabs: [
+      { face: "lid", edge: 0, kind: "tuck", depth: 12 },
+      { face: "base", edge: 3, kind: "tuck", depth: 12 },
+      ...["back-left", "left", "right", "back-right"].flatMap((face): Tab[] => [
+        { face, edge: 0, ...dust },
+        { face, edge: 2, ...dust },
+      ]),
+      { face: "back", edge: 1 },
+    ],
   };
 }
 
@@ -363,6 +413,7 @@ const HOUSE = [56, 48, 40, 26] as const;
 /** The templates on the shelf: the cube first, then the newest first. */
 export const TEMPLATES: NetTemplate[] = [
   box("cube", "Cube", "Six equal squares. The classic photo cube.", 50, 50, 50),
+  mysteryBox(30, 90),
   cosmeticBox(40, 40, 115),
   MILK_CARTON,
   ATM,
@@ -474,25 +525,6 @@ const EXAMPLE_SKETCHES: Record<string, Record<string, Sketch>> = {
     right: f(SAGE, "leaves", undefined, { stickers: [dab("blossom", 0, 0, 0.6, 20)] }),
     base: f(SAGE, "leaves"),
   },
-  "cake-box": {
-    lid: f(PAPER, "none", undefined, {
-      words: [{ text: "fresh from the oven", y: -0.4, size: 0.07, font: "serif", ink: CHERRY }],
-      stickers: [
-        dab("cherries", -0.42, 0.42, 0.1, -10, CHERRY),
-        dab("cherries", 0.42, 0.42, 0.1, 10, CHERRY),
-        dab("sparkle", -0.42, -0.42, 0.08, 0, CHERRY),
-        dab("sparkle", 0.42, -0.42, 0.08, 0, CHERRY),
-      ],
-    }),
-    base: f(BLUSH, "checks", undefined, { stickers: [dab("cake", 0, 0, 0.5)] }),
-    front: f(PAPER, "none", undefined, {
-      labels: [{ label: "banner", text: "cake shop", at: [0, -0.12], size: 0.55, ink: CHERRY, font: "serif" }],
-      stickers: [dab("cake", -0.36, 0.22, 0.4, 0, CHERRY), dab("cherries", 0.36, 0.22, 0.38, 0, CHERRY)],
-    }),
-    back: f(BLUSH, "hearts"),
-    left: f(BLUSH, "stripes", undefined, { stickers: [dab("cherries", 0, 0, 0.55, -8)] }),
-    right: f(BLUSH, "stripes", undefined, { stickers: [dab("cake", 0, 0, 0.55)] }),
-  },
   "cake-slice": {
     // After the slice of cake: sponge and cream down the sides, a striped back with a framed note, a leafy heart on top.
     base: f(MIST),
@@ -504,45 +536,6 @@ const EXAMPLE_SKETCHES: Record<string, Record<string, Sketch>> = {
     }),
     lid: f(PAPER, "none", undefined, { stickers: [dab("wreath", 0, 0, 0.5, 0, DUSK)] }),
   },
-  "display-box": {
-    // A little night under the arch: dusk blue, a pale moon and butter sparkles.
-    front: f(DUSK, "none", undefined, {
-      words: [{ text: "sweet dreams", y: 0.38, size: 0.1, font: "script", ink: PAPER }],
-      stickers: [
-        dab("moon", 0.3, -0.4, 0.22, -15, PAPER),
-        dab("sparkle", -0.3, -0.38, 0.14, 0, BUTTER),
-        dab("sparkle", -0.08, -0.44, 0.08, 0, BUTTER),
-        dab("sparkle", 0.12, -0.33, 0.08, 0, BUTTER),
-      ],
-    }),
-    lid: f(DUSK, "stars", undefined, { stickers: [dab("moon", 0, 0, 0.5, -15, PAPER)] }),
-    back: f(DUSK, "stars"),
-    left: f(DUSK, "stars", undefined, { stickers: [dab("bow", 0, 0.25, 0.7, 0, PAPER)] }),
-    right: f(DUSK, "stars", undefined, { stickers: [dab("bow", 0, 0.25, 0.7, 0, PAPER)] }),
-    base: f(MIST),
-  },
-  "shop-box": {
-    // A sweet shop: white walls, a blush striped awning, cherry red lettering.
-    front: f(PAPER, "none", undefined, {
-      words: [{ text: "sweet shop", y: 0.41, size: 0.11, font: "serif", ink: CHERRY }],
-      stickers: [dab("sparkle", -0.4, 0.41, 0.1, 0, CHERRY), dab("sparkle", 0.4, 0.41, 0.1, 0, CHERRY)],
-    }),
-    awning: f(BLUSH, "awning"),
-    "awning-left": f(BLUSH),
-    "awning-right": f(BLUSH),
-    lid: f(BLUSH, "dots"),
-    back: f(PAPER, "none", undefined, {
-      labels: [{ label: "banner", text: "thank you", at: [0, -0.1], size: 0.8, ink: CHERRY, font: "serif" }],
-      stickers: [dab("heart", -0.25, 0.2, 0.16, -12, CHERRY), dab("heart", 0.25, 0.2, 0.16, 12, CHERRY)],
-    }),
-    left: f(PAPER, "none", undefined, {
-      labels: [{ label: "ticket", text: "fresh daily", at: [0, -0.2], size: 0.85, ink: CHERRY, font: "typewriter" }],
-      stickers: [dab("cherries", 0, 0.25, 0.5, 0, CHERRY)],
-    }),
-    right: f(PAPER, "none", undefined, { stickers: [dab("cake", 0, -0.15, 0.6, 0, CHERRY), dab("cherries", 0, 0.28, 0.4, 10, CHERRY)] }),
-    base: f(PAPER),
-  },
-
 };
 
 /** Turn a face-by-face sketch into a design, placing each text, sticker and label on its face. */
@@ -577,8 +570,12 @@ function fromSketch(faces: Face[], sketch: Record<string, Sketch>): Design {
 export const EXAMPLE_DESIGNS: Record<string, Design> = {
   ...Object.fromEntries(Object.entries(EXAMPLE_SKETCHES).map(([slug, sketch]) => [slug, fromSketch(getTemplate(slug)?.faces ?? [], sketch)])),
   // Fiona's own designs, made in the design zone and kept as they were drawn.
+  "cake-box": normalizeDesign(cakeBoxDesign, getTemplate("cake-box")?.faces ?? []),
   "cosmetic-box": normalizeDesign(cosmeticBoxDesign, getTemplate("cosmetic-box")?.faces ?? []),
+  "display-box": normalizeDesign(displayBoxDesign, getTemplate("display-box")?.faces ?? []),
   "heart-box": normalizeDesign(heartBox, getTemplate("heart-box")?.faces ?? []),
+  "mystery-box": normalizeDesign(mysteryBoxDesign, getTemplate("mystery-box")?.faces ?? []),
+  "shop-box": normalizeDesign(shopBoxDesign, getTemplate("shop-box")?.faces ?? []),
   "little-house": gingerbreadDesign(...HOUSE),
   [PHOTO_BOOTH.slug]: photoBoothDesign(),
   [MILK_CARTON.slug]: milkCartonDesign(),
