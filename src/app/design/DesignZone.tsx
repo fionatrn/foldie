@@ -25,10 +25,10 @@ import {
   patternColours,
   OFFERED_PATTERNS,
   type OfferedPattern,
-  PHOTO_COVER,
   PHOTO_ID,
   readImage,
   labelOn,
+  laidTo,
   saveColours,
   shapeOn,
   stickerOn,
@@ -41,10 +41,11 @@ import {
   type ElementStyle,
   type TextLook,
 } from "@/lib/design";
-import { mirrored, pasteElement, restack } from "@/lib/elements";
+import { coveringPhoto, mirrored, newPhotoPlace, pasteElement, photoOnto, restack } from "@/lib/elements";
+import { photoShape, readPhotoShape } from "@/lib/photoShape";
 import { editSaved, savedId } from "@/lib/finish";
 import { roomAround, sameRoom, type Room } from "@/lib/room";
-import type { Face } from "@/lib/net";
+import { artFrame, type Face } from "@/lib/net";
 import { nudgeOf } from "@/lib/nudge";
 import { iconStroke } from "@/lib/line";
 import { LABELS, type LabelId } from "@/lib/labels";
@@ -166,12 +167,12 @@ type ToolId = (typeof TOOLS)[number]["id"];
 /** The tool whose card works on each kind of element. */
 const TOOL_OF: Record<FaceElement["kind"], ToolId> = { text: "text", sticker: "stickers", label: "labels", shape: "shapes" };
 
-/** What was copied: a text or sticker kept whole (font, size, turn, colour), or a page's photo with its place. */
-type Clip = { kind: "element"; el: FaceElement } | { kind: "photo"; image: string; photo?: PhotoPlace };
+/** What was copied: a text or sticker kept whole (font, size, turn, colour), or a page's photo with its place and the size of that page. */
+type Clip = { kind: "element"; el: FaceElement } | { kind: "photo"; image: string; photo?: PhotoPlace; from: { w: number; h: number } };
 
 /** What is picked on `onPage`, as it would be copied. */
-function clipOf(onPage: FaceDesign, active: string | null): Clip | null {
-  if (active === PHOTO_ID) return onPage.image ? { kind: "photo", image: onPage.image, photo: onPage.photo } : null;
+function clipOf(onPage: FaceDesign, face: Face | null | undefined, active: string | null): Clip | null {
+  if (active === PHOTO_ID) return face && onPage.image ? { kind: "photo", image: onPage.image, photo: onPage.photo, from: artFrame(face) } : null;
   const el = onPage.elements.find((e) => e.id === active);
   return el ? { kind: "element", el } : null;
 }
@@ -184,9 +185,18 @@ function without(onPage: FaceDesign, active: string): FaceDesign {
   return active === PHOTO_ID ? { ...onPage, image: undefined, photo: undefined } : { ...onPage, elements: onPage.elements.filter((e) => e.id !== active) };
 }
 
+/** Where the photo on `onPage` is. */
+const placeOf = (onPage: FaceDesign, face: Face) => onPage.photo ?? coveringPhoto(artFrame(face), photoShape(onPage.image));
+
+/** `onPage` with the photo `image` on it, all of it to see: the right way up on a page last `turn`ed so, or where the one before was moved to. */
+function withPhoto(onPage: FaceDesign, face: Face, image: string, turn: number): FaceDesign {
+  const before = onPage.image && onPage.photo ? { place: onPage.photo, shape: photoShape(onPage.image) } : undefined;
+  return { ...onPage, image, photo: newPhotoPlace(artFrame(face), turn, photoShape(image), before) };
+}
+
 /** `onPage` with `clip` pasted on, and the id of what was pasted, to pick. A photo takes the place of the page's own. */
 function withPasted(onPage: FaceDesign, face: Face, clip: Clip): [FaceDesign, string] {
-  if (clip.kind === "photo") return [{ ...onPage, image: clip.image, photo: clip.photo }, PHOTO_ID];
+  if (clip.kind === "photo") return [{ ...onPage, image: clip.image, photo: clip.photo && photoOnto(clip.photo, clip.from, artFrame(face), photoShape(clip.image)) }, PHOTO_ID];
   const el = pasteElement(clip.el, face, onPage.elements);
   return [{ ...onPage, elements: [...onPage.elements, el] }, el.id];
 }
@@ -217,7 +227,7 @@ function Pages() {
 
 export function DesignZone({ at }: { at: DesignAt }) {
   const router = useRouter();
-  const { id, template, net, design, picks, setDesign, undo, redo, save, name, setName, settleName, storageOk } = useDesign(at);
+  const { id, template, net, design, picks, turnOf, keepTurn, setDesign, undo, redo, save, name, setName, settleName, storageOk } = useDesign(at);
   /** Just saved: the save button shows a tick for a moment. */
   const [saved, setSaved] = useState(false);
   const savedTimer = useRef<number | null>(null);
@@ -366,6 +376,11 @@ export function DesignZone({ at }: { at: DesignAt }) {
     foldGlide.current = requestAnimationFrame(step);
   };
 
+  // The shapes of the photos on the pages, for their frames and for putting them on another page.
+  useEffect(() => {
+    for (const p of Object.values(design)) if (p.image) readPhotoShape(p.image);
+  }, [design]);
+
   // Ctrl/⌘ + C, X and V copy, cut and paste the picked text, sticker or photo, onto this page or another one.
   // Text copied from elsewhere pastes as a new text. While typing, the keys do what they always do.
   useEffect(() => {
@@ -373,7 +388,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
     const pageId = selected;
     const face = net.faces.find((f) => f.id === pageId);
     const onPage = (pageId && design[pageId]) || BLANK_FACE;
-    const picked = clipOf(onPage, active);
+    const picked = clipOf(onPage, face, active);
     const onCopy = (e: ClipboardEvent) => {
       if (!picked || !pageId || !active || isTyping() || window.getSelection()?.toString()) return;
       e.preventDefault();
@@ -387,7 +402,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
       if (!face || isTyping()) return;
       const text = (e.clipboardData?.getData("text/plain") ?? "").trim();
       const mine = clip && (!text || text === clipText(clip).trim()) ? clip : null;
-      const from: Clip | null = mine ?? (text ? { kind: "element", el: { ...textOn(face, text.slice(0, 200)), ...look } } : null);
+      const from: Clip | null = mine ?? (text ? { kind: "element", el: { ...laidTo(textOn(face, text.slice(0, 200)), turnOf(face.id)), ...look } } : null);
       if (!from) return;
       e.preventDefault();
       const [next, id] = withPasted(onPage, face, from);
@@ -402,7 +417,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
       document.removeEventListener("cut", onCopy);
       document.removeEventListener("paste", onPaste);
     };
-  }, [net, design, selected, active, look, clip, setDesign]);
+  }, [net, design, selected, active, look, clip, turnOf, setDesign]);
 
   // Ctrl/⌘ + Z undoes the last change, and again the one before; Ctrl/⌘ + Shift + Z or Ctrl + Y brings it back.
   // While a field is being written in, the keys undo the writing there instead.
@@ -471,7 +486,8 @@ export function DesignZone({ at }: { at: DesignAt }) {
   const nudges = useRef(0);
   useEffect(() => {
     const onPage = selected ? design[selected] : undefined;
-    if (!selected || !active || !onPage || confirming) return;
+    const face = net?.faces.find((f) => f.id === selected);
+    if (!face || !selected || !active || !onPage || confirming) return;
     const onKey = (e: KeyboardEvent) => {
       let by = nudgeOf(e);
       if (!by || isTyping() || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -483,13 +499,13 @@ export function DesignZone({ at }: { at: DesignAt }) {
       if (!e.repeat) nudges.current++;
       const next =
         active === PHOTO_ID
-          ? { ...onPage, photo: move(onPage.photo ?? PHOTO_COVER) }
+          ? { ...onPage, photo: move(placeOf(onPage, face)) }
           : { ...onPage, elements: onPage.elements.map((x) => (x.id === active ? move(x) : x)) };
       setDesign({ ...design, [selected]: next }, `nudge:${nudges.current}`);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [design, selected, active, confirming, flat, setDesign]);
+  }, [net, design, selected, active, confirming, flat, setDesign]);
 
   if (!net) {
     return (
@@ -530,11 +546,19 @@ export function DesignZone({ at }: { at: DesignAt }) {
     const fill = part === 0 ? hex : current.fill;
     setDesign({ ...design, [selected]: { ...current, fill, inks } }, undefined, pattern === "none" ? picks : { ...picks, [pattern]: { fill, inks } });
   };
-  /** A pattern brings its page colour too. */
+  /**
+   * A pattern brings its page colour too, and runs the right way up as the page is turned now. The one already on the page,
+   * picked again, keeps its colours and is only laid anew to that.
+   */
   const pickPattern = (pattern: PatternId) => {
-    if (pattern === current.pattern) return;
+    const turn = selected && pattern !== "none" ? turnOf(selected) : 0;
+    const patternTurn = turn ? -turn : undefined;
+    if (pattern === current.pattern) {
+      if (patternTurn !== current.patternTurn) update({ patternTurn });
+      return;
+    }
     setPart(0);
-    update(freshPattern(pattern, current.fill, picks));
+    update({ ...freshPattern(pattern, current.fill, picks), patternTurn });
   };
   const pickPage = (id: string | null) => {
     setSelected(id);
@@ -569,7 +593,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
   /** New text sits in the middle of the page, picked, with the net laid flat and the page close up. */
   const addText = () => {
     if (!face) return;
-    const el = { ...textOn(face, "your text"), ...look };
+    const el = { ...laidTo(textOn(face, "your text"), turnOf(face.id)), ...look };
     update({ elements: [...current.elements, el] });
     setActive(el.id);
     foldTo(0);
@@ -585,7 +609,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
   /** A sticker put on the page sits in its middle, picked, with the net laid flat and the page close up. */
   const addSticker = (sticker: StickerId) => {
     if (!face) return;
-    const el = stickerOn(face, sticker);
+    const el = stickerOn(face, sticker, undefined, turnOf(face.id));
     update({ elements: [...current.elements, el] });
     setActive(el.id);
     foldTo(0);
@@ -594,7 +618,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
   /** A shape put on the page sits in its middle, picked, with the net laid flat and the page close up. */
   const addShape = (shape: ShapeId) => {
     if (!face) return;
-    const el = shapeOn(face, shape);
+    const el = laidTo(shapeOn(face, shape), turnOf(face.id));
     update({ elements: [...current.elements, el] });
     setActive(el.id);
     foldTo(0);
@@ -603,7 +627,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
   /** A text sticker put on the page sits in its middle, picked, ready to be written in, with the page close up. */
   const addLabel = (label: LabelId) => {
     if (!face) return;
-    const el = { ...labelOn(face, label), ...(look.font && { font: look.font }) };
+    const el = { ...laidTo(labelOn(face, label), turnOf(face.id)), ...(look.font && { font: look.font }) };
     update({ elements: [...current.elements, el] });
     setActive(el.id);
     foldTo(0);
@@ -641,11 +665,11 @@ export function DesignZone({ at }: { at: DesignAt }) {
   /** The picked sticker or photo as a mirror shows it. */
   const mirrorPicked = (along: "x" | "y") => {
     if (activeEl?.kind === "sticker") update({ elements: current.elements.map((e) => (e === activeEl ? mirrored(activeEl, along) : e)) });
-    else if (photoPicked) update({ photo: mirrored(current.photo ?? PHOTO_COVER, along) });
+    else if (photoPicked && face) update({ photo: mirrored(placeOf(current, face), along) });
   };
   /** Keeps the picked text, sticker or photo to paste, here or on another page, and puts a text's words on the system clipboard too. */
   const copyPicked = () => {
-    const c = clipOf(current, active);
+    const c = clipOf(current, face, active);
     if (!c) return;
     setClip(c);
     navigator.clipboard?.writeText(clipText(c)).catch(() => {});
@@ -676,7 +700,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
   };
   const applyToAll = () => {
     const next = { ...design };
-    for (const f of net.faces) next[f.id] = { ...(next[f.id] ?? BLANK_FACE), fill: current.fill, pattern: current.pattern, inks: current.inks };
+    for (const f of net.faces) next[f.id] = { ...(next[f.id] ?? BLANK_FACE), fill: current.fill, pattern: current.pattern, inks: current.inks, patternTurn: current.patternTurn };
     setDesign(next);
     flash("Background copied to every page");
   };
@@ -699,7 +723,9 @@ export function DesignZone({ at }: { at: DesignAt }) {
   };
   /** `image` on page `faceId`, picked, with the net laid flat and the page close up. */
   const putPhoto = (faceId: string, image: string) => {
-    setDesign({ ...design, [faceId]: { ...(design[faceId] ?? BLANK_FACE), image } });
+    const at = net.faces.find((f) => f.id === faceId);
+    if (!at) return;
+    setDesign({ ...design, [faceId]: withPhoto(design[faceId] ?? BLANK_FACE, at, image, turnOf(faceId)) });
     setSelected(faceId);
     setNoticeClosed(false);
     setActive(PHOTO_ID);
@@ -790,6 +816,8 @@ export function DesignZone({ at }: { at: DesignAt }) {
               design={design}
               selected={selected}
               onSelect={clickPage}
+              turnOf={turnOf}
+              onTurn={keepTurn}
               onChange={(next, group) => selected && setDesign({ ...design, [selected]: next }, group)}
               active={active}
               onActive={pickElement}
@@ -803,6 +831,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
               progress={progress}
               selected={selected}
               onSelect={clickPage}
+              turnOf={turnOf}
               onPickElement={pickOnShape}
               controls={flat ? null : controls}
               overview={overview}
@@ -1020,7 +1049,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                               }}
                               onDragEnd={() => (draggedPhoto.current = null)}
                               onClick={() => {
-                                update(on ? { image: undefined, photo: undefined } : { image: src });
+                                if (face) update(on ? { image: undefined, photo: undefined } : withPhoto(current, face, src, turnOf(face.id)));
                                 if (on) setActive(null);
                                 else showPhoto();
                               }}
@@ -1028,7 +1057,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                                 on ? "border-dusk" : "border-transparent"
                               }`}
                             >
-                              {/* eslint-disable-next-line @next/next/no-img-element -- a local data: URL */}
+                              {/* eslint-disable-next-line @next/next/no-img-element -- a data: URL or a small file of the site */}
                               <img alt="" src={src} className="size-full object-cover" />
                             </button>
                           );

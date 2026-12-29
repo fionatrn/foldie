@@ -9,12 +9,13 @@ import { FoldedSvg } from "@/components/net/FoldedSvg";
 import { FoldViewer } from "@/components/net/FoldViewer";
 import { NetSvg } from "@/components/net/NetSvg";
 import { appGrid, appPage, foldViewer, nextPill, scrollBody, scrollPanel, text, title } from "@/components/appStyles";
+import { CardAction, CardActions, TileActions } from "@/components/CardActions";
 import { DrawnArrow } from "@/components/DrawnArrow";
 import { Fact, SheetColumn, TILE_BG, TileName } from "@/components/Shelf";
 import { SiteHeader } from "@/components/SiteNav";
 import { Steps } from "@/components/Steps";
 import { TurnHint } from "@/components/TurnHint";
-import { ICON_LINE, smallLine } from "@/lib/line";
+import { smallLine } from "@/lib/line";
 import { netBounds, type NetTemplate } from "@/lib/net";
 import type { Design } from "@/lib/design";
 import { deleteDesignsOn, designsOn, getDesignInfo, designsServerSnapshot, designsSnapshot, loadDesignPages, subscribeDesigns } from "@/lib/designs";
@@ -70,7 +71,7 @@ export function TemplatePicker() {
     if (!id) return;
     deleteDesignsOn(t.slug);
     deleteSaved(id);
-    setSlug(null);
+    if (t.slug === slug) setSlug(null);
     setDeleting(null);
     if (window.location.hash) window.history.replaceState(null, "", "/templates");
   };
@@ -82,6 +83,24 @@ export function TemplatePicker() {
     shown.current = justSaved;
     document.querySelector(`[data-slug="${CSS.escape(justSaved)}"]`)?.scrollIntoView({ block: "nearest" });
   }, [justSaved]);
+
+  /** Into the editor (the user's own template, or a copy of one of ours), as a file, and away with one of the user's own. */
+  const actionsOf = (t: NetTemplate) => {
+    const own = savedId(t.slug);
+    return (
+      <>
+        <CardAction
+          icon="edit"
+          label={own ? `Edit ${t.name}` : `Change template: ${t.name}`}
+          tip={own ? "Edit" : "Change template"}
+          href="/templates/new"
+          onClick={() => (own ? editSaved(t.slug) : changeTemplate(t.slug))}
+        />
+        <CardAction icon="download" label={`Download ${t.name}`} tip="Download as a file" onClick={() => saveFile(templateFile(t.slug))} />
+        {own && <CardAction icon="delete" label={`Delete ${t.name}`} tip="Delete" onClick={() => setDeleting(t)} />}
+      </>
+    );
+  };
 
   const tile = (t: NetTemplate) => {
     const on = t.slug === selected.slug;
@@ -123,32 +142,7 @@ export function TemplatePicker() {
             />
           </span>
         </button>
-        {/* As the round buttons on a net being finished: into the editor, back with the user's own template or with a copy of one of ours. */}
-        <Link
-          href="/templates/new"
-          aria-label={id ? `Edit ${t.name}` : `Change template: ${t.name}`}
-          data-tip={id ? "Edit" : "Change template"}
-          onClick={() => (id ? editSaved(t.slug) : changeTemplate(t.slug))}
-          className={`absolute right-2 top-2 grid size-[42px] place-items-center rounded-full bg-dusk transition-[background-color,opacity] duration-150 hover:bg-ink focus-visible:opacity-100 group-hover/tile:opacity-100 ${on ? "opacity-100" : "opacity-0"}`}
-        >
-          <svg width={27} height={27} viewBox="0 0 22 22" aria-hidden fill="none" stroke="#F8F4EF" strokeWidth={ICON_LINE} strokeLinecap="round" strokeLinejoin="round">
-            <path d="M14.5 4.5l3 3L8 17l-4 1 1-4z M12.5 6.5l3 3" vectorEffect="non-scaling-stroke" />
-          </svg>
-        </Link>
-        {id && (
-          <button
-            type="button"
-            aria-label={`Delete ${t.name}`}
-            data-tip="Delete"
-            aria-haspopup="dialog"
-            onClick={() => setDeleting(t)}
-            className={`absolute right-2 top-[58px] grid size-[42px] cursor-pointer place-items-center rounded-full bg-[#FFFCFA] text-ink transition-[background-color,color,opacity] duration-150 hover:bg-blush focus-visible:opacity-100 group-hover/tile:opacity-100 ${on ? "opacity-100" : "opacity-0"}`}
-          >
-            <svg width={24} height={24} viewBox="0 0 22 22" aria-hidden fill="none" stroke="currentColor" strokeWidth={ICON_LINE} strokeLinecap="round" strokeLinejoin="round">
-              <path d="M4 6.5h14 M9 6.5V4.5h4v2 M6 6.5l1 11.5h8l1-11.5 M9.5 10v5 M12.5 10v5" vectorEffect="non-scaling-stroke" />
-            </svg>
-          </button>
-        )}
+        <TileActions>{actionsOf(t)}</TileActions>
         <TileName label="Template name" name={t.name} onPick={() => setSlug(t.slug)} onRename={id ? (to) => renameSaved(id, to) : undefined} />
       </li>
     );
@@ -250,17 +244,7 @@ export function TemplatePicker() {
             <div className={`px-5 pb-6 pt-4 ${text} max-sm:px-0 max-sm:pt-0 lg:pt-1 ${scrollBody} sm:max-lg:grid sm:max-lg:grid-flow-row-dense sm:max-lg:grid-cols-2 sm:max-lg:content-start sm:max-lg:gap-x-8 sm:max-lg:[&>*]:col-start-2`}>
               <div className="flex items-start justify-between gap-3">
                 <h2 className={`${title} min-w-0 break-words`}>{selected.name}</h2>
-                <button
-                  type="button"
-                  aria-label={`Download ${selected.name}`}
-                  data-tip="Download as a file"
-                  onClick={() => saveFile(templateFile(selected.slug))}
-                  className="-mr-1 mt-0.5 grid size-[42px] shrink-0 cursor-pointer place-items-center rounded-full text-ink transition-colors duration-150 hover:bg-[#E7EDF3] hover:text-dusk"
-                >
-                  <svg width={24} height={24} viewBox="0 0 22 22" aria-hidden fill="none" stroke="currentColor" strokeWidth={ICON_LINE} strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M11 3.5V14 M7.5 10.5L11 14l3.5-3.5 M4 15.5V18a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5" vectorEffect="non-scaling-stroke" />
-                  </svg>
-                </button>
+                <CardActions>{actionsOf(selected)}</CardActions>
               </div>
               <div
                 className="relative sm:max-lg:col-start-1! sm:max-lg:row-span-5 sm:max-lg:row-start-1"

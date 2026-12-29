@@ -8,6 +8,7 @@ import { DesignZone } from "./DesignZone";
 
 const router = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/design/new/cube" }));
+import { notePhotoShape } from "@/lib/photoShape";
 // Images are read as they are named, with no canvas to shrink them in.
 vi.mock("@/lib/design", async (original) => ({
   ...(await original<typeof import("@/lib/design")>()),
@@ -399,6 +400,131 @@ describe("design page: picking and zooming", () => {
   });
 });
 
+describe("design page: the way round a page was last turned", () => {
+  const dial = () => screen.getByRole("button", { name: "Turn" });
+  let away = 0;
+  /** Lets the picked page go, by the paper around the net: each time in another place, or two of them are a double-click. */
+  const letGo = () => {
+    const at = { clientX: 60 + 50 * (away++ % 8), clientY: 60, pointerId: 1, button: 0 };
+    fireEvent.pointerDown(surface(), at);
+    fireEvent.pointerUp(surface(), at);
+    fireEvent.click(surface(), at);
+  };
+  const pattern = (name: string) => fireEvent.click(within(within(tools()).getByRole("group", { name: "Patterns" })).getByRole("button", { name }));
+  /** Which way the awning's stripes run on a page as it reads, not as it is turned on screen. */
+  const stripes = (id: string) => {
+    const n = surface().querySelector(`[data-face="${id}"] [data-pattern]`)!.getAttribute("d")!.match(/-?\d*\.?\d+/g)!.map(Number);
+    const across = (k: number) => { const v = n.filter((_, i) => i % 2 === k); return Math.max(...v) - Math.min(...v); };
+    return across(0) < across(1) ? "down" : "across";
+  };
+
+  it("is how it shows when it is picked again, each page its own", () => {
+    renderOnLid();
+    flatten();
+    fireEvent.click(dial());
+    expect(turn()).toBe(90);
+    letGo();
+    expect(turn()).toBe(0);
+    fireEvent.click(page("Front"));
+    expect(turn()).toBe(0);
+    letGo();
+    fireEvent.click(page("Lid"));
+    expect(turn()).toBe(90);
+  });
+
+  it("counts from the page's own right way up, and is forgotten once it is turned back", () => {
+    render(<DesignZone at={NEW_CUBE} />);
+    flatten();
+    fireEvent.click(page("Back"));
+    expect(Math.abs(turn())).toBe(180);
+    fireEvent.click(dial());
+    expect(turn()).toBe(-90);
+    letGo();
+    fireEvent.click(page("Back"));
+    expect(turn()).toBe(-90);
+    for (let i = 0; i < 3; i++) fireEvent.click(dial());
+    letGo();
+    fireEvent.click(page("Back"));
+    expect(Math.abs(turn())).toBe(180);
+  });
+
+  it("is not changed by turning the net with no page picked", () => {
+    render(<DesignZone at={NEW_CUBE} />);
+    flatten();
+    fireEvent.click(dial());
+    fireEvent.click(page("Front"));
+    expect(turn()).toBe(0);
+  });
+
+  it("holds for the page on the folded shape too", () => {
+    renderOnLid();
+    const before = shapeSide("lid").closest("[data-side]")!.outerHTML;
+    flatten();
+    fireEvent.click(dial());
+    letGo();
+    fireEvent.change(foldSlider(), { target: { value: "1" } });
+    fireEvent.click(shapeSide("lid"));
+    expect(shapeSide("lid").closest("[data-side]")!.outerHTML).not.toBe(before);
+  });
+
+  it("is kept with the design, and turning alone keeps no new design", () => {
+    const first = renderOnLid();
+    flatten();
+    fireEvent.click(dial());
+    expect(loadDesigns()).toEqual([]);
+    pattern("Zebra");
+    first.unmount();
+    renderOnLid({ id: loadDesigns()[0].id });
+    flatten();
+    expect(turn()).toBe(90);
+  });
+
+  it("is the way a pattern is laid as it is picked, until it is picked again", () => {
+    renderOnLid();
+    flatten();
+    pattern("Awning");
+    expect(stripes("lid")).toBe("down");
+    fireEvent.click(dial());
+    // Turning the page takes its pattern along.
+    expect(stripes("lid")).toBe("down");
+    pattern("Awning");
+    expect(stripes("lid")).toBe("across");
+    fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+    expect(stripes("lid")).toBe("down");
+  });
+
+  it("is how new texts, stickers, shapes and text stickers go on it, and words pasted from elsewhere", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    flatten();
+    fireEvent.click(dial());
+    await addText(user);
+    await openTool(user, "Stickers");
+    await user.click(within(within(tools()).getByRole("group", { name: "Stickers" })).getAllByRole("button")[0]);
+    await openTool(user, "Shapes");
+    await user.click(within(within(tools()).getByRole("group", { name: "Shapes" })).getAllByRole("button")[0]);
+    await openTool(user, "Text stickers");
+    await user.click(within(within(tools()).getByRole("group", { name: "Text stickers" })).getAllByRole("button")[0]);
+    fireEvent.paste(document, { clipboardData: { getData: () => "from elsewhere" } });
+
+    const { id } = loadDesigns()[0];
+    const on = JSON.parse(localStorage.getItem(`foldie:my-design:${id}`)!).lid.elements.slice(-5);
+    expect(on.map((e: { kind: string; rotate: number }) => [e.kind, e.rotate])).toEqual([["text", -90], ["sticker", -90], ["shape", -90], ["label", -90], ["text", -90]]);
+  });
+
+  it("leaves a pattern its colours when it is laid anew, and goes to every page with it", () => {
+    renderOnLid();
+    flatten();
+    pattern("Awning");
+    fireEvent.click(within(within(tools()).getByRole("group", { name: "Colours" })).getByRole("button", { name: "Mist" }));
+    fireEvent.click(dial());
+    pattern("Awning");
+    expect(surface().querySelector('[data-face="lid"] [data-ground]')).toHaveAttribute("fill", "#CFD9E4");
+    fireEvent.click(within(tools()).getByRole("button", { name: "Use on every page" }));
+    expect(stripes("front")).toBe("across");
+  });
+});
+
 describe("design page: text on a page", () => {
   it("adds a text box in the middle of the page and zooms in to it", async () => {
     const user = userEvent.setup();
@@ -641,10 +767,10 @@ describe("design page: stickers", () => {
     await addSticker(user, "Star");
     const sticker = () => within(surface()).getByRole("button", { name: "Sticker: Star" });
     const rect = () => sticker().querySelector("rect")!;
-    const grip = (g: string) => sticker().querySelector(`[data-grip="${g}"]`)!;
+    const grip = (g: string) => surface().querySelector(`[data-grip="${g}"]`)!;
     const side = Number(rect().getAttribute("width"));
     // Still the turn, resize, width and height handles alone.
-    expect(within(sticker()).getAllByRole("button")).toHaveLength(4);
+    expect(within(surface()).getAllByRole("button", { name: /of sticker$|^(Turn|Resize) sticker$/ })).toHaveLength(4);
     expect((grip("-1 -1") as SVGElement).style.cursor).toMatch(/nwse-resize$/);
     expect((grip("1 -1") as SVGElement).style.cursor).toMatch(/nesw-resize$/);
     expect((grip("-1 0") as SVGElement).style.cursor).toMatch(/ew-resize$/);
@@ -1729,6 +1855,66 @@ describe("design page: tool rows", () => {
     expect(screen.queryByRole("toolbar", { name: "Photo" })).not.toBeInTheDocument();
   });
 
+  it("puts a photo on a page whole, and shows one that covers its page whole once made smaller", async () => {
+    const user = userEvent.setup();
+    const image = "data:image/png;base64,WIDE";
+    notePhotoShape(image, 2);
+    // The cube's pages are 50 mm square: from before, the picture covers the lid, its left and right cut off.
+    renderOnLid(kept({ lid: { fill: "#FFFFFF", pattern: "none", image, elements: [] } }));
+    const box = () => within(surface()).getByRole("button", { name: "Photo" });
+    const size = () => ["width", "height"].map((k) => Number(box().querySelector("rect")!.getAttribute(k)));
+    expect(size()).toEqual([100, 50]);
+    fireEvent.pointerDown(box(), { pointerId: 1, button: 0 });
+    fireEvent.pointerUp(surface(), { pointerId: 1 });
+    await user.keyboard("{ArrowLeft}");
+    expect(size()).toEqual([100, 50]);
+
+    await openTool(user, "Photo");
+    const card = () => within(tools()).getByRole("button", { name: "Photo 1" });
+    await pickAnother(user, "Base");
+    await user.click(card());
+    expect(size()).toEqual([50, 25]);
+  });
+
+  it("has the picked photo's handles over what lies on the photo, the photo itself under it", () => {
+    const heart = { id: "h", kind: "sticker", sticker: "heart", x: 0, y: 10, w: 20, h: 20, rotate: 0 };
+    renderOnLid(kept({ lid: { fill: "#FFFFFF", pattern: "none", image: "data:image/png;base64,AAAA", photo: { x: 0, y: 0, scale: 0.5, rotate: 0 }, elements: [heart] } }));
+    const on = (name: string) => within(surface()).getByRole("button", { name });
+    fireEvent.pointerDown(on("Photo"), { pointerId: 1, button: 0 });
+    fireEvent.pointerUp(surface(), { pointerId: 1 });
+    const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(before(on("Photo"), on("Sticker: Heart"))).toBe(true);
+    for (const handle of ["Height of photo", "Width of photo", "Resize photo", "Turn photo"]) expect(before(on("Sticker: Heart"), on(handle))).toBe(true);
+  });
+
+  it("makes the picked photo wider or taller alone from its sides, undone in one step", async () => {
+    const user = userEvent.setup();
+    renderOnLid(kept({ lid: { fill: "#FFFFFF", pattern: "none", image: "data:image/png;base64,AAAA", photo: { x: 0, y: 0, scale: 0.5, rotate: 0 }, elements: [] } }));
+    fireEvent.pointerDown(within(surface()).getByRole("button", { name: "Photo" }), { pointerId: 1, button: 0 });
+    fireEvent.pointerUp(surface(), { pointerId: 1 });
+    const size = () => {
+      const image = surface().querySelector("[data-face] image")!;
+      return [Number(image.getAttribute("width")), Number(image.getAttribute("height"))];
+    };
+    const [w, h] = size();
+    // From before photos had their own shape: cut to the page's.
+    const fit = () => surface().querySelector("[data-face] image")!.getAttribute("preserveAspectRatio");
+    expect(fit()).toBe("xMidYMid slice");
+
+    drag(within(surface()).getByRole("button", { name: "Width of photo" }), [w / 2, 0], [w, 0]);
+    expect(size()[0]).toBeGreaterThan(w);
+    expect(size()[1]).toBe(h);
+    // The whole picture is stretched with its box, not cut to it.
+    expect(fit()).toBe("none");
+    const wide = size()[0];
+    drag(within(surface()).getByRole("button", { name: "Height of photo" }), [0, h / 2], [0, h]);
+    expect(size()[0]).toBe(wide);
+    expect(size()[1]).toBeGreaterThan(h);
+
+    await user.keyboard("{Control>}z{/Control}");
+    expect(size()).toEqual([wide, h]);
+  });
+
   it("mirrors the picked photo from the bar, and back to how it came", async () => {
     const user = userEvent.setup();
     renderOnLid(kept({ lid: { fill: "#FFFFFF", pattern: "none", image: "data:image/png;base64,AAAA", photo: { x: 4, y: 2, scale: 0.5, rotate: 20 }, elements: [] } }));
@@ -2119,11 +2305,47 @@ describe("design page: dropping photos", () => {
     expect(page("Lid").querySelector("image")).not.toBeInTheDocument();
   });
 
+  it("puts a photo on a turned page the right way up as it is turned, from its card and dropped on it", async () => {
+    renderOnLid();
+    flatten();
+    fireEvent.click(screen.getByRole("button", { name: "Turn" }));
+    fireEvent.drop(tools(), files("a"));
+    fireEvent.click(await screen.findByRole("button", { name: "Photo 1" }));
+    const turned = () => page("Lid").querySelector("image")?.getAttribute("transform");
+    expect(turned()).toContain("rotate(-90)");
+    fireEvent.click(photoCards()[0]);
+    expect(turned()).toBeUndefined();
+    fireEvent.drop(page("Lid"), files("b"));
+    await waitFor(() => expect(turned()).toContain("rotate(-90)"));
+  });
+
   it("leaves the pages be when a photo is dropped on the paper around them", async () => {
     renderOnLid();
     fireEvent.drop(surface(), files("a"));
     await openTool(userEvent.setup(), "Photo");
     await screen.findByRole("button", { name: "Photo 1" });
     expect(document.querySelector('[data-face] image')).not.toBeInTheDocument();
+  });
+});
+
+describe("a new design on the cake slice", () => {
+  it("comes up in pictures to work on: a page picked is turned as its picture is meant to be seen, the picture there to pick and to delete", async () => {
+    const user = userEvent.setup();
+    render(<DesignZone at={{ template: "cake-slice" }} />);
+    fireEvent.click(page("Lid"));
+    await waitFor(() => expect(turn()).toBe(90));
+    await openTool(user, "Photo");
+    // The two sides share one of the four.
+    expect(within(within(tools()).getByRole("group", { name: "Photos" })).getAllByRole("button", { name: /^Photo/ })).toHaveLength(4);
+
+    const pictures = () => surface().querySelectorAll('image[href="/examples/cake-slice/lid.jpg"]').length;
+    const before = pictures();
+    expect(before).toBeGreaterThan(0);
+    fireEvent.pointerDown(within(surface()).getByRole("button", { name: "Photo" }), { pointerId: 1, button: 0 });
+    fireEvent.pointerUp(surface(), { pointerId: 1 });
+    expect(screen.getByRole("toolbar", { name: "Photo" })).toBeInTheDocument();
+    expect(within(surface()).getByRole("button", { name: "Resize photo" })).toBeInTheDocument();
+    await user.keyboard("{Delete}");
+    expect(pictures()).toBe(0);
   });
 });
