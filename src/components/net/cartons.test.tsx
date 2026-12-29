@@ -18,7 +18,7 @@ const STYLES: [CartonStyle, Size, Record<string, number>, { holes?: number; slit
   ["tuck-notch", [50, 30, 80], { glue: 1, tuck: 2, dust: 4 }, {}],
   ["snap", [60, 40, 80], { glue: 1, tuck: 1, dust: 2, snap: 4 }, {}],
   ["gable", [90, 60, 30], { glue: 1, snap: 4 }, { holes: 2, slits: 2 }],
-  ["mailer", [90, 70, 25], { wall: 2, tuck: 1, dust: 6 }, { slots: 4 }],
+  ["mailer", [90, 70, 25], { wall: 2, tuck: 1, dust: 4 }, { slots: 4 }],
   ["bakery", [80, 80, 35], { glue: 6 }, { moons: 1 }],
 ];
 

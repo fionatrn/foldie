@@ -16,7 +16,8 @@ const sizeOf = (slug: string) => range([...folded(slug)].filter(([id]) => !isFla
 /** The template's flaps by page: "glue" where it is a plain tab. */
 const flaps = (slug: string) => getTemplate(slug)!.tabs.map((t) => `${t.face} ${t.part ?? t.kind ?? "glue"}`).sort();
 
-const inside = (slug: string) => {
+/** Every flap in the box the pages make, but for `through` mm under its base. */
+const inside = (slug: string, through = 0) => {
   const pages = folded(slug);
   const box = range([...pages].filter(([id]) => !isFlap(id)).flatMap(([, p]) => p));
   for (const [id, pts] of pages)
@@ -24,7 +25,7 @@ const inside = (slug: string) => {
       for (const p of pts)
         for (const i of [0, 1, 2]) {
           expect(p[i], id).toBeGreaterThan(box[i][0] - 0.5);
-          expect(p[i], id).toBeLessThan(box[i][1] + 0.5);
+          expect(p[i], id).toBeLessThan(box[i][1] + 0.5 + (i === 2 ? through : 0));
         }
 };
 
@@ -40,11 +41,33 @@ describe("the mailer box", () => {
 
   it("hangs its walls on the base, and closes with a tuck flap from the back over a thumb notch in the front", () => {
     expect(getTemplate("mailer-box")!.root).toBe("base");
-    expect(flaps("mailer-box")).toEqual(["back glue", "back glue", "front glue", "front glue", "left dust", "lid tuck", "right dust"]);
+    expect(flaps("mailer-box")).toEqual(["back dust", "back dust", "front dust", "front dust", "left wall", "lid tuck", "right wall"]);
     expect(getTemplate("mailer-box")!.profiles).toEqual([{ face: "front", edge: 0, profile: "thumb" }]);
   });
 
-  it("folds shut, every flap inside", () => inside("mailer-box"));
+  it("has double side walls whose tabs go through slots in the base, so nothing is glued", () => {
+    const { tabs, locks } = getTemplate("mailer-box")!;
+    expect(tabs.filter((t) => t.kind === "wall").map((t) => [t.face, t.lock])).toEqual([["left", true], ["right", true]]);
+    expect(locks!.map((l) => l.face)).toEqual(["base", "base", "base", "base"]);
+  });
+
+  it("has the flaps of the box Fiona drew", () => {
+    // From her file "My Mailer box": each flap's depth and slant as she set it.
+    const drawn = [
+      { face: "lid", edge: 2, kind: "tuck", depth: 19 },
+      { face: "left", edge: 3, kind: "wall", lock: true },
+      { face: "right", edge: 1, kind: "wall", lock: true },
+      { face: "back", edge: 1, kind: "dust" },
+      { face: "front", edge: 3, kind: "dust" },
+      { face: "back", edge: 3, kind: "dust", mirror: true },
+      { face: "front", edge: 1, kind: "dust", mirror: true },
+    ];
+    const { tabs } = getTemplate("mailer-box")!;
+    expect(tabs).toHaveLength(drawn.length);
+    expect(tabs).toEqual(expect.arrayContaining(drawn));
+  });
+
+  it("folds shut, every flap inside but the tabs, which go through the base", () => inside("mailer-box", 3.5));
   it("lies flat on an A4 sheet", () => expect(fitsA4("mailer-box")).toBe(true));
 });
 

@@ -14,6 +14,7 @@ import { TICKET_DISPENSER, ticketDispenserDesign } from "./tickets";
 import { apply, artFrame, autoTabs, classifyEdges, foldTransforms, seamEdges, type Face, type FlapKind, type Mat, type Mount, type NetTemplate, type PieceInfo, type Tab, type Vec2, type Vec3 } from "./net";
 import { withClosures, type Closure } from "./boxes";
 import type { Carton } from "./cartons";
+import { withLocks } from "./flaps";
 import { clampRadius, fullRadius } from "./corners";
 import type { StickerId } from "./stickers";
 import { inside as within, type InnerLine } from "./lines";
@@ -412,8 +413,9 @@ function prism(len: number, a: number): NetTemplate {
 const LOW = [75, 60, 20] as const;
 
 /**
- * A mailer box, its walls hung on the base and glued at the corners: the lid folds over from the back and tucks in behind the
- * front, over dust flaps on the side walls, a thumb notch in the front to pull it out by.
+ * A mailer box, its walls hung on the base, held without glue: the side walls fold over double, their tabs going through slots
+ * in the base, and hold the ears of the front and back between them. The lid folds over from the back and tucks in behind the
+ * front, a thumb notch there to pull it out by.
  */
 function mailerBox(w: number, d: number, h: number): NetTemplate {
   const net: NetTemplate = {
@@ -427,16 +429,19 @@ function mailerBox(w: number, d: number, h: number): NetTemplate {
       { id: "back", name: "Back", points: rect(0, d, w, h), upright: 180 },
       { id: "left", name: "Left", points: rect(-h, 0, h, d), upright: -90 },
       { id: "right", name: "Right", points: rect(w, 0, h, d), upright: 90 },
-      { id: "lid", name: "Lid", points: rect(0, d + h, w, d) },
+      { id: "lid", name: "Lid", points: rect(0, d + h, w, d), layer: 1 },
     ],
     tabs: [
-      { face: "front", edge: 1 },
-      { face: "front", edge: 3 },
-      { face: "back", edge: 1 },
-      { face: "back", edge: 3 },
+      { face: "left", edge: 3, kind: "wall", lock: true },
+      { face: "right", edge: 1, kind: "wall", lock: true },
+      // Slanting off towards the base, full depth at the rim.
+      { face: "front", edge: 1, kind: "dust", mirror: true },
+      { face: "front", edge: 3, kind: "dust" },
+      { face: "back", edge: 1, kind: "dust" },
+      { face: "back", edge: 3, kind: "dust", mirror: true },
     ],
   };
-  return withClosures(net, [{ kind: "tuck-notch", page: "back", edge: 2 }]);
+  return withLocks(withClosures(net, [{ kind: "tuck-notch", page: "back", edge: 2 }]));
 }
 
 /**

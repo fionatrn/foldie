@@ -9,7 +9,7 @@ import { depthOrder } from "@/lib/depthOrder";
 import { shapedPages } from "@/lib/edges";
 import { snapLengths } from "@/lib/lengths";
 import { freeHand, snapAngle } from "@/lib/snap";
-import { isFlap, liftLayers, withFlaps } from "@/lib/flaps";
+import { flapId, isFlap, liftLayers, withStandingWalls } from "@/lib/flaps";
 import { LINE } from "@/lib/line";
 import {
   apply,
@@ -359,7 +359,7 @@ export function NetStage(props: Props) {
   // The closures' flaps as sides of their own, folded with the pages, which stay where they are without them.
   // A double wall's nubs go down through the base, out of sight.
   const nubless = { ...net, tabs: net.tabs.map((t) => (t.lock ? { ...t, lock: undefined } : t)) };
-  const flapped = withFlaps(nubless);
+  const flapped = withStandingWalls(nubless);
   const flaps = flapped.faces.filter((f) => isFlap(f.id));
   if (flaps.length) {
     const all = liftLayers(flapped, placed(flapped), 1);
@@ -510,8 +510,8 @@ export function NetStage(props: Props) {
       /** The holes cut in it, as a handle has. */
       const holes = (net.windows ?? []).filter((h) => h.face === face.id).map((h) => windowOutline(h).map((q): Vec2 => [project(m, q)[0], project(m, q)[1]]));
       const [on, at] = face.id.split("~");
-      // A double wall is a part of its wall, not of what closes the end over it.
-      const double = flap && net.tabs.some((t) => t.kind === "wall" && t.face === on && t.edge === Number(at));
+      // A double wall and the rim between the two are a part of the wall, not of what closes the end over it.
+      const double = flap && net.tabs.some((t) => t.kind === "wall" && t.face === on && face.id.endsWith(flapId(on, t.edge)));
       const end = (!double && ends.find((e) => e.covers.includes(on) || (flap && e.edges.includes(`${on}:${at}`)))) || null;
       return { face, m, outline, pts, world, depth, front, light, label, end, holes, kind: flap ? ("flap" as const) : ("page" as const) };
     });
