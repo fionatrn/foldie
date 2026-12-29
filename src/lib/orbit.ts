@@ -113,15 +113,16 @@ const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 /**
  * Where a page sits once folded as far as `transform` (its fold transform)
- * says: its middle, the way its printed side faces, and which way is up on it.
+ * says: its middle, the way its printed side faces, and which way is up on it,
+ * or is to be up for it to show turned `turn` degrees clockwise.
  */
-export function pagePose(face: Face, transform: Mat) {
+export function pagePose(face: Face, transform: Mat, turn = 0) {
   const { cx, cy, rot, w, h } = artFrame(face);
   const at = face.points.length === 3 ? centroid(face.points) : ([cx, cy] as const);
   const centre = apply(transform, [at[0], at[1], 0]);
   // The printed side is +z in the net; "up" on the page is art-frame -y turned by the page's upright turn.
   const normal = unit([transform[2], transform[6], transform[10]]);
-  const t = rot * DEG;
+  const t = (rot - turn) * DEG;
   const upNet: Vec3 = [Math.sin(t), -Math.cos(t), 0];
   const up = unit([
     transform[0] * upNet[0] + transform[1] * upNet[1],

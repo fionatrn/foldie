@@ -7,7 +7,7 @@ import { depthOrder } from "@/lib/depthOrder";
 import { pickAt } from "@/lib/elements";
 import { inView } from "@/lib/pieces";
 import { flattenPath } from "@/lib/flatten";
-import { apply, artFrame, camera, foldTransforms, mul, type Mat, type NetTemplate, type Vec2, type Vec3 } from "@/lib/net";
+import { REST_PITCH, REST_YAW, apply, artFrame, camera, foldTransforms, mul, type Mat, type NetTemplate, type Vec2, type Vec3 } from "@/lib/net";
 import { LINE } from "@/lib/line";
 import { shapedPages } from "@/lib/edges";
 import { isFlap, liftLayers, withFlaps } from "@/lib/flaps";
@@ -80,10 +80,16 @@ const NEAREST = EYE_DISTANCE / (EYE_DISTANCE - 1);
 const mul3 = (a: Mat3, b: Mat3): Mat3 =>
   [0, 1, 2].flatMap((r) => [0, 1, 2].map((c) => a[r * 3] * b[c] + a[r * 3 + 1] * b[3 + c] + a[r * 3 + 2] * b[6 + c])) as Mat3;
 
+/**
+ * `v` rounded far below what shows. Node and browsers may differ in the last digit of a sine: left as it is, a shape drawn on
+ * the server would not match the one in the browser (a hydration error).
+ */
+const steady = (v: number) => Math.round(v * 1e10) / 1e10;
+
 /** Where a 3×3 map takes a point. */
 const through = (h: Mat3, [x, y]: Vec2): Vec2 => {
   const w = h[6] * x + h[7] * y + h[8];
-  return [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w];
+  return [steady((h[0] * x + h[1] * y + h[2]) / w), steady((h[3] * x + h[4] * y + h[5]) / w)];
 };
 
 /** A point turned by `deg` (as SVG's rotate) and moved by (x, y). */
@@ -102,7 +108,8 @@ const invert3 = (h: Mat3): Mat3 => {
 };
 
 /** A 3×3 map of the flat page as a CSS matrix3d (column by column), the page staying at depth 0. */
-const matrix3d = (h: Mat3) => `matrix3d(${[h[0], h[3], 0, h[6], h[1], h[4], 0, h[7], 0, 0, 1, 0, h[2], h[5], 0, h[8]].join(",")})`;
+const matrix3d = (h: Mat3) =>
+  `matrix3d(${[h[0], h[3], 0, h[6], h[1], h[4], 0, h[7], 0, 0, 1, 0, h[2], h[5], 0, h[8]].map(steady).join(",")})`;
 
 /** The size of an element's content box, kept up to date. */
 function useSize() {
@@ -136,8 +143,8 @@ export function FoldedSvg({
   design,
   idPrefix,
   progress = 1,
-  yaw = -32,
-  pitch = 24,
+  yaw = flat.yaw ?? REST_YAW,
+  pitch = flat.pitch ?? REST_PITCH,
   selected,
   onSelect,
   view,
@@ -158,7 +165,7 @@ export function FoldedSvg({
   const ownerOf = (id: string) => (isFlap(id) ? id.slice(0, id.indexOf("~")) : id);
   const designOf = (id: string) => {
     const own = design[ownerOf(id)] ?? BLANK_FACE;
-    return isFlap(id) ? { ...BLANK_FACE, fill: own.fill, pattern: own.pattern, inks: own.inks } : own;
+    return isFlap(id) ? { ...BLANK_FACE, fill: own.fill, pattern: own.pattern, inks: own.inks, patternTurn: own.patternTurn } : own;
   };
   const transforms = liftLayers(net, liftLocked(net, foldTransforms(net, progress), progress), progress);
   const cam = view ?? camera(yaw, pitch);
@@ -170,7 +177,7 @@ export function FoldedSvg({
   const eyeAt = perspective(apply(cam, mid), folded * EYE_DISTANCE);
   const toScreen = (p: Vec3): Vec2 => {
     const q = eyeAt.project(p);
-    return [q[0], -q[1]];
+    return [steady(q[0]), steady(-q[1])];
   };
   const centre = apply(cam, frame?.centre ?? mid);
   const shaped = shapedPages(net);
@@ -292,7 +299,7 @@ export function FoldedSvg({
     const map = mul3(flipY, eyeAt.homography(plane));
     const { cx, cy, rot } = artFrame(face);
     const { grow } = project(face, m, "", 0, 0, 0);
-    return mergedPattern(design.pattern, face).map((mark) => ({
+    return mergedPattern(design.pattern, face, design.patternTurn).map((mark) => ({
       mark,
       // Its marks are small or straight, so moving their points alone sets them right.
       d: moveMark(mark, (p) => through(map, place(p, cx, cy, rot))),
@@ -501,7 +508,7 @@ export function FoldedSvg({
                       className={onSelect ? "pointer-events-auto cursor-pointer" : undefined}
                     >
                       {!front && <polygon points={poly} fill={backs?.[face.id] ?? "#F3F1EE"} />}
-                      <polygon points={poly} fill="#3A3836" fillOpacity={(1 - light) * (front ? 0.26 : 0.16)} />
+                      <polygon points={poly} fill="#3A3836" fillOpacity={steady((1 - light) * (front ? 0.26 : 0.16))} />
                       {/* The page being worked on stays clear; the rest fades back. */}
                       <polygon
                         points={poly}
@@ -601,12 +608,12 @@ export function FoldedSvg({
 /**
  * The three outer measures of the folded shape (its box's width, depth and height), each drawn
  * along the box edge that shows most on the outside of the picture, lowest first, so the lines
- * stand clear of the shape. A bent piece hanging out of it is not measured. `out` is the screen direction (unit) to push the line and label off it.
+ * stand clear of the shape. A bent piece hanging out of it, or what shows beside it, is not measured. `out` is the screen direction (unit) to push the line and label off it.
  */
 function measureLines(net: NetTemplate, transforms: Map<string, Mat>, cam: Mat, toScreen: (p: Vec3) => Vec2, scale: number) {
   const lo = [Infinity, Infinity, Infinity];
   const hi = [-Infinity, -Infinity, -Infinity];
-  for (const f of net.faces.filter((f) => !f.page))
+  for (const f of net.faces.filter((f) => !f.page && !f.aside && !isFlap(f.id)))
     for (const [x, y] of f.points) {
       const p = apply(transforms.get(f.id)!, [x, y, 0]);
       for (let i = 0; i < 3; i++) {

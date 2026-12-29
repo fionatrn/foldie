@@ -30,6 +30,9 @@ export function copyTemplate(t: NetTemplate): CustomNet {
   const pages: Record<string, Page> = Object.fromEntries(
     t.faces.map((f) => [f.id, { corners: f.points.map(corner), fold: f.fold ?? 90, name: f.name, ...(f.upright && { upright: f.upright }), ...(f.layer && { layer: f.layer }) }]),
   );
+  const rounds = Object.fromEntries(t.faces.flatMap((f) => (f.round ?? []).flatMap((r, i) => (r ? [[pages[f.id].corners[i], r]] : []))));
+  const aside = t.faces.filter((f) => f.aside).map((f) => f.id);
+  const shown = { ...(t.yaw !== undefined && { yaw: t.yaw }), ...(t.pitch !== undefined && { pitch: t.pitch }), ...(t.trueSize && { trueSize: t.trueSize }) };
   const parts = partsOf(t);
   const stands = Object.fromEntries((t.pieces ?? []).flatMap((p) => (p.stands ? [[p.root, p.stands]] : [])));
   const net: CustomNet = {
@@ -37,12 +40,15 @@ export function copyTemplate(t: NetTemplate): CustomNet {
     root: t.root,
     points,
     pages,
+    ...(Object.keys(rounds).length && { rounds }),
+    ...(aside.length && { aside }),
+    ...(Object.keys(shown).length && { shown }),
     ...(t.windows?.length && { holes: t.windows }),
     ...(t.lines?.length && { lines: t.lines }),
     ...(Object.keys(stands).length && { stands }),
     ...(Object.keys(parts).length && { parts }),
   };
-  return structuredClone(besideShape(withFlapsOf(withClosuresOf(net, t), t)));
+  return structuredClone(besideShape(withFlapsOf(withProfilesOf(withClosuresOf(net, t), t), t)));
 }
 
 /** What a net's pieces are called and where they are glued, as a custom net keeps it. */
@@ -62,10 +68,22 @@ function withClosuresOf(net: CustomNet, t: NetTemplate): CustomNet {
   const closures = ends.flatMap((end) => {
     const on = new Set(end.edges.map(where));
     const there = as(t.tabs.filter((tab) => tab.face === end.cover || on.has(where(tab))));
-    const fits = (["snap", "tuck"] as const).flatMap((kind) => end.edges.map((e): Closure => ({ kind, page: e.face, edge: e.edge })));
+    // The notch goes across from the wall the page hangs on: a tuck flap has one only where the template does.
+    const notched = end.edges.some((e) => t.profiles?.some((p) => p.profile === "thumb" && where(p) === where(e)));
+    const fits = (["snap", notched ? "tuck-notch" : "tuck"] as const).flatMap((kind) => end.edges.map((e): Closure => ({ kind, page: e.face, edge: e.edge })));
     return fits.find((c) => as(flapsOf(t, c) ?? []) === there && there) ?? [];
   });
   return closures.length ? { ...net, closures } : net;
+}
+
+/** `net` with the edges `t` cuts with a profile, but for those its closures bring. */
+function withProfilesOf(net: CustomNet, t: NetTemplate): CustomNet {
+  const there = new Set((customToTemplate(net).profiles ?? []).map(where));
+  const profiles = (t.profiles ?? []).filter((p) => !there.has(where(p))).map(({ face, edge, profile }) => {
+    const { corners } = net.pages[face];
+    return { page: face, from: corners[edge], to: corners[(edge + 1) % corners.length], profile };
+  });
+  return profiles.length ? { ...net, profiles } : net;
 }
 
 /** `net` with the flaps `t` has. Its glue tabs go on following the folded shape. */

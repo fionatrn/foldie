@@ -1,7 +1,16 @@
+import type { EdgeShape } from "./edges";
 import { AWNING_STRIPE, labelOn, normalizeDesign, stickerOn, textOn, type Design, type FaceDesign, type FaceElement, type FontId } from "./design";
 import type { LabelId } from "./labels";
+import cakeBoxDesign from "./examples/cake-box.json";
+import cakeSliceDesign from "./examples/cake-slice.json";
+import classicBoxDesign from "./examples/classic-box.json";
+import cosmeticBoxDesign from "./examples/cosmetic-box.json";
+import displayBoxDesign from "./examples/display-box.json";
 import heartBox from "./examples/heart-box.json";
+import blindBoxDesign from "./examples/blind-box.json";
+import shopBoxDesign from "./examples/shop-box.json";
 import { gingerbreadDesign } from "./gingerbread";
+import { CARD_DECK, cardDeckDesign } from "./cardDeck";
 import { PHOTO_BOOTH, photoBoothDesign } from "./photobooth";
 import { ATM, atmDesign } from "./atm";
 import { MILK_CARTON, milkCartonDesign } from "./milk";
@@ -50,7 +59,7 @@ function box(slug: string, name: string, blurb: string, w: number, d: number, h:
 }
 
 /**
- * A tuck end box, as tea comes in: four walls in a row closed by a glue tab, the lid on the back's top and the base on the
+ * A tuck end box: four walls in a row closed by a glue tab, the lid on the back's top and the base on the
  * front's foot (so they open opposite ways), each with a tuck flap, dust flaps on the side walls under them. `cut` is what
  * window, if any, is cut out of the front, as a share of the front's width, upright.
  */
@@ -87,6 +96,86 @@ function tuckBox(
       { face: "right", edge: 1 },
     ],
     ...(window.length && { windows: window }),
+  };
+}
+
+/**
+ * A cosmetic box, after a net of Fiona's own: a slim tuck end box whose lid and base both hang on the front, where its glue
+ * tab is too, with a thumb notch at the top of the back, behind the lid's tuck flap, to open it by.
+ */
+function cosmeticBox(w: number, d: number, h: number): NetTemplate {
+  // Half the box's width each, so the two at an end lie side by side under its lid.
+  const dust = { kind: "dust", depth: w / 2 - 0.5 } as const;
+  return {
+    slug: "cosmetic-box",
+    name: "Cosmetic box",
+    blurb: "A slim carton with a thumb notch to open it by.",
+    root: "base",
+    faces: [
+      { id: "front", name: "Front", points: rect(0, 0, w, h) },
+      { id: "right", name: "Right", points: rect(w, 0, d, h) },
+      { id: "back", name: "Back", points: rect(w + d, 0, w, h) },
+      { id: "left", name: "Left", points: rect(2 * w + d, 0, d, h) },
+      { id: "lid", name: "Lid", points: rect(0, -d, w, d) },
+      { id: "base", name: "Base", points: rect(0, h, w, d), upright: 180 },
+    ],
+    tabs: [
+      { face: "lid", edge: 0, kind: "tuck" },
+      { face: "base", edge: 2, kind: "tuck" },
+      { face: "right", edge: 0, ...dust },
+      { face: "right", edge: 2, ...dust, mirror: true },
+      { face: "left", edge: 0, ...dust, mirror: true },
+      { face: "left", edge: 2, ...dust },
+      { face: "front", edge: 3 },
+    ],
+    profiles: [{ face: "back", edge: 0, profile: "thumb" }],
+  };
+}
+
+/**
+ * A blind box, as little surprise figures come in: six walls `s` mm wide and `h` tall round a hexagon, closed by a glue tab. The
+ * lid and the base both hang on the front and tuck in behind the back, resting on flaps on the four walls between.
+ */
+function blindBox(s: number, h: number): NetTemplate {
+  /** The hexagon's depth, from the front to the back. */
+  const deep = s * Math.sqrt(3);
+  const walls = [
+    ["back-left", "Back left"],
+    ["left", "Left"],
+    ["front", "Front"],
+    ["right", "Right"],
+    ["back-right", "Back right"],
+    ["back", "Back"],
+  ];
+  const x = walls.findIndex(([id]) => id === "front") * s;
+  /** Its far side from y down, over or under the front. */
+  const hexagon = (y: number): Vec2[] => [[x, y], [x + s, y], [x + 1.5 * s, y + deep / 2], [x + s, y + deep], [x, y + deep], [x - s / 2, y + deep / 2]];
+  // Slanting in at more than the hexagon's corners do, so they clear each other folded, and the lid and base flat.
+  const depth = s * 0.45;
+  const dust: Pick<Tab, "kind" | "shape" | "depth" | "taper"> = { kind: "dust", shape: "taper", depth, taper: [depth * 0.7, depth * 0.7] };
+  return {
+    // Its first name: designs saved on it go by this.
+    slug: "mystery-box",
+    name: "Blind box",
+    blurb: "A six-sided box for a little surprise.",
+    root: "base",
+    // Its front nearly facing you, a wall seen on either side of it.
+    yaw: -10,
+    faces: [
+      // Each a sixth of the way round from the one before.
+      ...walls.map(([id, name], i): Face => ({ id, name, points: rect(i * s, 0, s, h), fold: id === "front" ? 90 : 60 })),
+      { id: "lid", name: "Lid", points: hexagon(-deep) },
+      { id: "base", name: "Base", points: hexagon(h), upright: 180 },
+    ],
+    tabs: [
+      { face: "lid", edge: 0, kind: "tuck", depth: 12 },
+      { face: "base", edge: 3, kind: "tuck", depth: 12 },
+      ...["back-left", "left", "right", "back-right"].flatMap((face): Tab[] => [
+        { face, edge: 0, ...dust },
+        { face, edge: 2, ...dust },
+      ]),
+      { face: "back", edge: 1 },
+    ],
   };
 }
 
@@ -323,27 +412,92 @@ function prism(len: number, a: number): NetTemplate {
   };
 }
 
+/** How big the mailer and the snaplock box are, in mm: half the wide box Fiona built in the template editor, so both lie flat on A4. */
+const LOW = [75, 60, 20] as const;
+
+/**
+ * A mailer box, its walls hung on the base and glued at the corners: the lid folds over from the back and tucks in behind the
+ * front, over dust flaps on the side walls, a thumb notch in the front to pull it out by.
+ */
+function mailerBox(w: number, d: number, h: number): NetTemplate {
+  const net: NetTemplate = {
+    slug: "mailer-box",
+    name: "Mailer box",
+    blurb: "A low box with a thumb notch to open it by.",
+    root: "base",
+    faces: [
+      { id: "base", name: "Base", points: rect(0, 0, w, d) },
+      { id: "front", name: "Front", points: rect(0, -h, w, h) },
+      { id: "back", name: "Back", points: rect(0, d, w, h), upright: 180 },
+      { id: "left", name: "Left", points: rect(-h, 0, h, d), upright: -90 },
+      { id: "right", name: "Right", points: rect(w, 0, h, d), upright: 90 },
+      { id: "lid", name: "Lid", points: rect(0, d + h, w, d) },
+    ],
+    tabs: [
+      { face: "front", edge: 1 },
+      { face: "front", edge: 3 },
+      { face: "back", edge: 1 },
+      { face: "back", edge: 3 },
+    ],
+  };
+  return withClosures(net, [{ kind: "tuck-notch", page: "back", edge: 2 }]);
+}
+
+/**
+ * A snaplock box: four walls in a row closed by a glue tab, a snap-lock below that holds without glue, and a lid from the
+ * back with a tuck flap.
+ */
+function snaplockBox(w: number, d: number, h: number): NetTemplate {
+  const net: NetTemplate = {
+    slug: "snaplock-box",
+    name: "Snaplock box",
+    blurb: "A low box whose bottom snaps shut without glue.",
+    root: "front",
+    faces: [
+      { id: "left", name: "Left", points: rect(0, 0, d, h) },
+      { id: "front", name: "Front", points: rect(d, 0, w, h) },
+      { id: "right", name: "Right", points: rect(d + w, 0, d, h) },
+      { id: "back", name: "Back", points: rect(2 * d + w, 0, w, h) },
+      { id: "lid", name: "Lid", points: rect(2 * d + w, -d, w, d), upright: 180 },
+    ],
+    // A little narrower than usual, so the row of walls fits along an A4 sheet.
+    tabs: [{ face: "left", edge: 3, depth: 6 }],
+    // It has no page to stand on: its front stands up from its foot.
+    pieces: [{ root: "front", stands: [[d, h], [d + w, h]] }],
+  };
+  return withClosures(net, [
+    { kind: "snap", page: "front", edge: 2 },
+    { kind: "tuck", page: "back", edge: 0 },
+  ]);
+}
+
 /** The little house: its width, depth, the height of its walls and of its gables over them. */
 const HOUSE = [56, 48, 40, 26] as const;
 
-/** The templates on the shelf: the cube first, then the newest first. */
+/** The templates on the shelf, in the order Fiona gave them; the first is the one picked when the page opens. */
 export const TEMPLATES: NetTemplate[] = [
-  box("cube", "Cube", "Six equal squares. The classic photo cube.", 50, 50, 50),
-  MILK_CARTON,
-  ATM,
-  TICKET_DISPENSER,
+  cosmeticBox(40, 40, 115),
   PHOTO_BOOTH,
   shopBox(7 * AWNING_STRIPE, 34, 80),
-  tuckBox("display-box", "Display box", "A tall carton with an arched window.", [54, 34, 100], { shape: "arch", size: 0.6, y: 0.5 }),
-  cakeSlice(95, 40, 40),
+  TICKET_DISPENSER,
+  blindBox(30, 90),
+  ATM,
   cakeBox(80, 40),
   tuckBox("heart-box", "Heart box", "A tall carton with a heart window.", [54, 34, 100], { shape: "heart", size: 0.62, y: 0.46 }),
-  tuckBox("tea-box", "Tea box", "A tall carton with a tuck flap at each end.", [54, 34, 100]),
+  tuckBox("display-box", "Display box", "A tall carton with an arched window.", [54, 34, 100], { shape: "arch", size: 0.6, y: 0.5 }),
+  cakeSlice(95, 40, 40),
+  MILK_CARTON,
   house(...HOUSE),
+  // Once called the tea box: designs people keep go by the old id.
+  tuckBox("tea-box", "Classic box", "A tall carton with a tuck flap at each end.", [54, 34, 100]),
+  mailerBox(...LOW),
+  snaplockBox(...LOW),
+  CARD_DECK,
 ];
 
 /** Taken off the shelf, but still there for designs already made from them. */
 const RETIRED: NetTemplate[] = [
+  box("cube", "Cube", "Six equal squares. The classic photo cube.", 50, 50, 50),
   box("gift-box", "Gift box", "A flat rectangular box for small presents.", 70, 45, 30),
   pyramid(60, 58),
   prism(96, 42),
@@ -376,14 +530,9 @@ const MIST = "#CFD9E4";
 const DUSK = "#6A83A3";
 const BLUSH = "#F4B6C4";
 const BUTTER = "#EFD58A";
-/** The tea box's second colour, a soft sage beside the blush, as on a matcha carton; and the deep green its leaves are drawn in. */
+/** A soft sage, for the snaplock box; and the deep green its leaves are drawn in. */
 const SAGE = "#BFD1B5";
 const MOSS = "#55704C";
-/** The cake slice's sponge and cream, and the chocolate its layers are drawn in. */
-const CREAM = "#F6E7D2";
-const COCOA = "#7A4E2D";
-/** Deep cherry, for the shop box's awning and its words. */
-const CHERRY = "#B23A48";
 
 const EXAMPLE_SKETCHES: Record<string, Record<string, Sketch>> = {
   cube: {
@@ -416,98 +565,26 @@ const EXAMPLE_SKETCHES: Record<string, Record<string, Sketch>> = {
     "end-left": f(DUSK),
     "end-right": f(DUSK),
   },
-  "tea-box": {
-    lid: f(SAGE, "none", undefined, {
-      stickers: [dab("blossom", 0, 0, 0.55), dab("sprig", -0.32, 0.05, 0.45, -70, MOSS), dab("sprig", 0.32, 0.05, 0.45, 70, MOSS)],
-    }),
-    front: f(BLUSH, "none", undefined, {
-      labels: [{ label: "scallop", text: "rose tea", at: [0, -0.12], size: 0.8, font: "serif" }],
-      words: [{ text: "loose leaf", y: 0.43, size: 0.09, font: "typewriter" }],
-      stickers: [
-        dab("blossom", 0.28, -0.4, 0.3, 15),
-        dab("blossom", -0.3, -0.34, 0.2, -10),
-        dab("teacup", 0, 0.22, 0.5),
-        dab("sprig", -0.33, 0.16, 0.3, -25, MOSS),
-      ],
-    }),
-    back: f(BLUSH, "leaves", undefined, {
-      labels: [{ label: "ticket", text: "steep 3 min", at: [0, -0.2], size: 0.8, font: "typewriter" }],
-      words: [{ text: "brew warm,\nsip slowly", y: 0.16, size: 0.1 }],
-      stickers: [dab("sprig", 0, 0.38, 0.34, 0, MOSS)],
-    }),
-    left: f(SAGE, "none", undefined, { stickers: [dab("fern", 0, -0.14, 0.9, 0, MOSS), dab("berries", 0, 0.3, 0.55, 0, MOSS)] }),
-    right: f(SAGE, "leaves", undefined, { stickers: [dab("blossom", 0, 0, 0.6, 20)] }),
-    base: f(SAGE, "leaves"),
-  },
-  "cake-box": {
-    lid: f(PAPER, "none", undefined, {
-      words: [{ text: "fresh from the oven", y: -0.4, size: 0.07, font: "serif", ink: CHERRY }],
-      stickers: [
-        dab("cherries", -0.42, 0.42, 0.1, -10, CHERRY),
-        dab("cherries", 0.42, 0.42, 0.1, 10, CHERRY),
-        dab("sparkle", -0.42, -0.42, 0.08, 0, CHERRY),
-        dab("sparkle", 0.42, -0.42, 0.08, 0, CHERRY),
-      ],
-    }),
-    base: f(BLUSH, "checks", undefined, { stickers: [dab("cake", 0, 0, 0.5)] }),
-    front: f(PAPER, "none", undefined, {
-      labels: [{ label: "banner", text: "cake shop", at: [0, -0.12], size: 0.55, ink: CHERRY, font: "serif" }],
-      stickers: [dab("cake", -0.36, 0.22, 0.4, 0, CHERRY), dab("cherries", 0.36, 0.22, 0.38, 0, CHERRY)],
-    }),
-    back: f(BLUSH, "hearts"),
-    left: f(BLUSH, "stripes", undefined, { stickers: [dab("cherries", 0, 0, 0.55, -8)] }),
-    right: f(BLUSH, "stripes", undefined, { stickers: [dab("cake", 0, 0, 0.55)] }),
-  },
-  "cake-slice": {
-    // After the slice of cake: sponge and cream down the sides, a striped back with a framed note, a leafy heart on top.
-    base: f(MIST),
-    right: f(CREAM, "none", undefined, { stickers: [dab("layers", 0, 0.06, [0.96, 0.84], 0, COCOA)] }),
-    left: f(CREAM, "none", undefined, { stickers: [dab("layers", 0, 0.06, [0.96, 0.84], 0, COCOA)] }),
-    back: f(MIST, "stripes", undefined, {
-      words: [{ text: "for you", size: 0.17, font: "script", ink: DUSK }],
-      stickers: [dab("frame", 0, 0, [0.62, 0.84], 0, DUSK)],
-    }),
-    lid: f(PAPER, "none", undefined, { stickers: [dab("wreath", 0, 0, 0.5, 0, DUSK)] }),
-  },
-  "display-box": {
-    // A little night under the arch: dusk blue, a pale moon and butter sparkles.
-    front: f(DUSK, "none", undefined, {
-      words: [{ text: "sweet dreams", y: 0.38, size: 0.1, font: "script", ink: PAPER }],
-      stickers: [
-        dab("moon", 0.3, -0.4, 0.22, -15, PAPER),
-        dab("sparkle", -0.3, -0.38, 0.14, 0, BUTTER),
-        dab("sparkle", -0.08, -0.44, 0.08, 0, BUTTER),
-        dab("sparkle", 0.12, -0.33, 0.08, 0, BUTTER),
-      ],
-    }),
-    lid: f(DUSK, "stars", undefined, { stickers: [dab("moon", 0, 0, 0.5, -15, PAPER)] }),
-    back: f(DUSK, "stars"),
-    left: f(DUSK, "stars", undefined, { stickers: [dab("bow", 0, 0.25, 0.7, 0, PAPER)] }),
-    right: f(DUSK, "stars", undefined, { stickers: [dab("bow", 0, 0.25, 0.7, 0, PAPER)] }),
-    base: f(MIST),
-  },
-  "shop-box": {
-    // A sweet shop: white walls, a blush striped awning, cherry red lettering.
-    front: f(PAPER, "none", undefined, {
-      words: [{ text: "sweet shop", y: 0.41, size: 0.11, font: "serif", ink: CHERRY }],
-      stickers: [dab("sparkle", -0.4, 0.41, 0.1, 0, CHERRY), dab("sparkle", 0.4, 0.41, 0.1, 0, CHERRY)],
-    }),
-    awning: f(BLUSH, "awning"),
-    "awning-left": f(BLUSH),
-    "awning-right": f(BLUSH),
-    lid: f(BLUSH, "dots"),
-    back: f(PAPER, "none", undefined, {
-      labels: [{ label: "banner", text: "thank you", at: [0, -0.1], size: 0.8, ink: CHERRY, font: "serif" }],
-      stickers: [dab("heart", -0.25, 0.2, 0.16, -12, CHERRY), dab("heart", 0.25, 0.2, 0.16, 12, CHERRY)],
-    }),
-    left: f(PAPER, "none", undefined, {
-      labels: [{ label: "ticket", text: "fresh daily", at: [0, -0.2], size: 0.85, ink: CHERRY, font: "typewriter" }],
-      stickers: [dab("cherries", 0, 0.25, 0.5, 0, CHERRY)],
-    }),
-    right: f(PAPER, "none", undefined, { stickers: [dab("cake", 0, -0.15, 0.6, 0, CHERRY), dab("cherries", 0, 0.28, 0.4, 10, CHERRY)] }),
+  "mailer-box": {
+    // A parcel for a friend: dusk blue and paper white, a bow on the lid, hearts round the sides.
+    lid: f(MIST, "ribbon-cross", undefined, { stickers: [dab("bow", 0, 0, 0.55, 0, PAPER)] }),
+    front: f(MIST, "none", undefined, { stickers: [dab("heart", -0.38, 0, 0.45, -10, DUSK), dab("heart", 0.38, 0, 0.45, 10, DUSK)] }),
+    back: f(MIST, "none", undefined, { words: [{ text: "happy mail", size: 0.42, font: "script", ink: DUSK }] }),
+    left: f(MIST, "hearts"),
+    right: f(MIST, "hearts"),
     base: f(PAPER),
   },
-
+  "snaplock-box": {
+    // Treats from the garden: sage and paper white, a wreath on the lid.
+    lid: f(SAGE, "none", undefined, { stickers: [dab("wreath", 0, 0, 0.75, 0, MOSS), dab("cherries", 0, 0, 0.28, 0, MOSS)] }),
+    front: f(PAPER, "none", undefined, {
+      words: [{ text: "little treats", size: 0.4, font: "script", ink: MOSS }],
+      stickers: [dab("sprig", -0.42, 0, 0.6, -20, MOSS), dab("sprig", 0.42, 0, 0.6, 20, MOSS)],
+    }),
+    back: f(PAPER, "leaves"),
+    left: f(SAGE, "leaves"),
+    right: f(SAGE, "leaves"),
+  },
 };
 
 /** Turn a face-by-face sketch into a design, placing each text, sticker and label on its face. */
@@ -541,13 +618,28 @@ function fromSketch(faces: Face[], sketch: Record<string, Sketch>): Design {
 
 export const EXAMPLE_DESIGNS: Record<string, Design> = {
   ...Object.fromEntries(Object.entries(EXAMPLE_SKETCHES).map(([slug, sketch]) => [slug, fromSketch(getTemplate(slug)?.faces ?? [], sketch)])),
-  // Fiona's own design, made in the design zone and kept as it was drawn.
+  // Fiona's own designs, made in the design zone and kept as they were drawn.
+  "cake-box": normalizeDesign(cakeBoxDesign, getTemplate("cake-box")?.faces ?? []),
+  // Photos, as the user could have put on: files of the site's own, so a design begun from it takes hardly any room in the
+  // browser. Designs people keep point to them, so they have to stay where they are.
+  "cake-slice": normalizeDesign(cakeSliceDesign, getTemplate("cake-slice")?.faces ?? []),
+  "tea-box": normalizeDesign(classicBoxDesign, getTemplate("tea-box")?.faces ?? []),
+  "cosmetic-box": normalizeDesign(cosmeticBoxDesign, getTemplate("cosmetic-box")?.faces ?? []),
+  "display-box": normalizeDesign(displayBoxDesign, getTemplate("display-box")?.faces ?? []),
   "heart-box": normalizeDesign(heartBox, getTemplate("heart-box")?.faces ?? []),
+  "mystery-box": normalizeDesign(blindBoxDesign, getTemplate("mystery-box")?.faces ?? []),
+  "shop-box": normalizeDesign(shopBoxDesign, getTemplate("shop-box")?.faces ?? []),
   "little-house": gingerbreadDesign(...HOUSE),
   [PHOTO_BOOTH.slug]: photoBoothDesign(),
   [MILK_CARTON.slug]: milkCartonDesign(),
   [ATM.slug]: atmDesign(),
   [TICKET_DISPENSER.slug]: ticketDispenserDesign(),
+  [CARD_DECK.slug]: cardDeckDesign(),
+};
+
+/** Which way round the pages of an example are looked at first, in degrees clockwise: its pictures upright, however they lie on the net. */
+export const EXAMPLE_TURNS: Record<string, Record<string, number>> = {
+  "cake-slice": { back: 20, lid: 90, base: 90 },
 };
 
 export function exampleDesign(slug: string): Design {
@@ -596,6 +688,12 @@ export type CustomNet = {
   parts?: Record<string, Part>;
   /** The line (flat net, mm) a piece without a base stands on once folded, by its root page: as if a base folded there. */
   stands?: Record<string, [Vec2, Vec2]>;
+  /** Edges cut with a profile of their own, not one a closure brings: each between two corners of a page. */
+  profiles?: { page: string; from: string; to: string; profile: EdgeShape["profile"] }[];
+  /** Its pages that show beside the closed shape: see `Face.aside`. */
+  aside?: string[];
+  /** Copied from a built-in template: how that is looked at, and printed at first. */
+  shown?: Pick<NetTemplate, "yaw" | "pitch" | "trueSize">;
   /** The objects in it still worked out from their size: see `Carton`. */
   objects?: Carton[];
 };
@@ -609,15 +707,20 @@ export function customToTemplate(net: CustomNet): NetTemplate {
   const seams = net.flaps?.some((f) => f.meets) && seamEdges(t);
   const own = ownFlaps(net).flatMap(({ meets, ...f }) => (meets && seams && !seams.has(`${f.face}:${f.edge}`) ? [] : [f]));
   const tabs = [...autoTabs(t, new Set(own.map((f) => `${f.face}:${f.edge}`))), ...own.flatMap(({ kind, ...f }) => (kind === "none" ? [] : [{ ...f, ...(kind && { kind }) }]))];
-  return withClosures({ ...t, tabs }, net.closures);
+  const closed = withClosures({ ...t, tabs }, net.closures);
+  const profiles = onEdges(net, net.profiles);
+  return profiles.length ? { ...closed, profiles: [...(closed.profiles ?? []), ...profiles] } : closed;
 }
 
-/** The net's own flaps, each on its page's edge; one whose edge is gone, or has a corner more now, is left out. */
-function ownFlaps(net: CustomNet) {
-  return (net.flaps ?? []).flatMap(({ page, from, to, ...flap }) => {
+/** The net's own flaps, each on its page's edge. */
+const ownFlaps = (net: CustomNet) => onEdges(net, net.flaps);
+
+/** What `list` puts between two corners of a page, on that page's edge; one whose edge is gone, or has a corner more now, is left out. */
+function onEdges<T extends { page: string; from: string; to: string }>(net: CustomNet, list: T[] = []) {
+  return list.flatMap(({ page, from, to, ...rest }) => {
     const corners = net.pages[page]?.corners ?? [];
     const edge = corners.findIndex((k, i) => k === from && corners[(i + 1) % corners.length] === to);
-    return edge < 0 ? [] : [{ face: page, edge, ...flap }];
+    return edge < 0 ? [] : [{ face: page, edge, ...rest }];
   });
 }
 
@@ -635,6 +738,7 @@ function customShape(net: CustomNet): NetTemplate {
       ...(round.some(Boolean) && { round }),
       ...(page.layer && { layer: page.layer }),
       ...(page.upright && { upright: page.upright }),
+      ...(net.aside?.includes(id) && { aside: true as const }),
     };
   });
   const holes = net.holes?.filter((w) => faces.some((f) => f.id === w.face && fitsOn(w, f)));
@@ -644,6 +748,7 @@ function customShape(net: CustomNet): NetTemplate {
     slug: "custom",
     name: net.name || TEMPLATE_DEFAULT,
     blurb: "Your own net.",
+    ...net.shown,
     root: net.pages[net.root] ? net.root : ids[0],
     faces,
     ...((net.poses || net.stands || net.parts) && {

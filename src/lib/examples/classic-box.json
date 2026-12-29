@@ -1,0 +1,48 @@
+{
+  "front": {
+    "fill": "#EACFAE",
+    "pattern": "leopard",
+    "elements": [
+      {"id": "c9c40885-1f7d-4c7c-9e23-f0e22b53064f", "kind": "shape", "shape": "square", "x": -9.586772253690699, "y": -19.393942743621842, "w": 66.77685682767026, "h": 97.0037024860932, "rotate": 90, "filled": true, "color": "#631140", "fill": "#631140"},
+      {"id": "299de5fe-4948-494a-9745-88ab3723d042", "kind": "text", "text": "F", "x": -22.863630810202423, "y": -19.118353537009384, "size": 36.91069045104589, "rotate": 0, "font": "ballet", "color": "#9F5880", "bold": false},
+      {"id": "8b0df4b6-bed1-4271-9cdf-e6fb252e4e8f", "kind": "text", "text": "oldie", "x": 7.806080147779131, "y": -11.598088909921458, "size": 16.391818408541045, "rotate": 0, "font": "elegant", "color": "#9F5880", "bold": false},
+      {"id": "a6d9655c-3221-4504-a146-fdd20a8d8e50", "kind": "shape", "shape": "square", "x": 1.8512402375539985, "y": 51.228645483488606, "w": 14.082642232419413, "h": 97.0037024860932, "rotate": 90, "filled": true, "color": "#631140", "fill": "#631140"},
+      {"id": "618831eb-3e49-4848-92db-ff4fa6fe1ad8", "kind": "text", "text": "better than ever.", "x": 6.834320646370838, "y": 5.502027530091979, "size": 4.435887775666255, "rotate": 0, "color": "#9F5880", "font": "serif"}
+    ]
+  },
+  "back": {
+    "fill": "#EACFAE",
+    "pattern": "leopard",
+    "elements": [
+      {"id": "fd2bc8dc-c693-4c13-9248-b0ac9b7a4f99", "kind": "shape", "shape": "square", "x": -9.586772253690699, "y": -19.393942743621842, "w": 66.77685682767026, "h": 97.0037024860932, "rotate": 90, "filled": true, "color": "#631140", "fill": "#631140"},
+      {"id": "e0d26b93-ed4f-4fb5-92ad-4b6a6103f5b1", "kind": "shape", "shape": "square", "x": 1.8512402375539985, "y": 50, "w": 14.082642232419413, "h": 97.0037024860932, "rotate": 90, "filled": true, "color": "#631140", "fill": "#631140"}
+    ]
+  },
+  "left": {
+    "fill": "#EACFAE",
+    "pattern": "leopard",
+    "elements": [
+      {"id": "72ef2d84-fb69-41b4-ba1c-78a5bbebdf09", "kind": "shape", "shape": "square", "x": -9.586772253690699, "y": -19.393942743621842, "w": 66.77685682767026, "h": 97.0037024860932, "rotate": 90, "filled": true, "color": "#631140", "fill": "#631140"},
+      {"id": "75a12784-a51e-4640-aab0-7fa54e363c76", "kind": "text", "text": "F", "x": 20.16065070068737, "y": -19.680217030413473, "size": 36.446392703256045, "rotate": -15, "font": "ballet", "color": "#9F5880", "bold": false},
+      {"id": "fcb47548-cfae-473b-a3e7-15251cbba28d", "kind": "shape", "shape": "square", "x": 1.8512402375539985, "y": 50, "w": 14.082642232419413, "h": 97.0037024860932, "rotate": 90, "filled": true, "color": "#631140", "fill": "#631140"}
+    ]
+  },
+  "right": {
+    "fill": "#EACFAE",
+    "pattern": "leopard",
+    "elements": [
+      {"id": "c1cff81a-2e47-439e-befc-d232e6b89592", "kind": "shape", "shape": "square", "x": -9.586772253690699, "y": -19.393942743621842, "w": 66.77685682767026, "h": 97.0037024860932, "rotate": 90, "filled": true, "color": "#631140", "fill": "#631140"},
+      {"id": "67c7218d-0ad8-4cce-9dd3-aef7533514ec", "kind": "shape", "shape": "square", "x": 1.8512402375539985, "y": 50, "w": 14.082642232419413, "h": 97.0037024860932, "rotate": 90, "filled": true, "color": "#631140", "fill": "#631140"}
+    ]
+  },
+  "lid": {
+    "fill": "#631140",
+    "pattern": "none",
+    "elements": []
+  },
+  "base": {
+    "fill": "#631140",
+    "pattern": "none",
+    "elements": []
+  }
+}

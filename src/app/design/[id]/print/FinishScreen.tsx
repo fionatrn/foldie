@@ -15,6 +15,7 @@ import { loadPrint, storePrint } from "@/lib/designs";
 import { foldedSize } from "@/lib/net";
 import { cm, DEFAULT_PAPER, fitScale, PAPERS, paperOf, smallestPaper, type Paper } from "@/lib/paper";
 import { inView } from "@/lib/pieces";
+import { svgFile } from "@/lib/svgFile";
 import { useDesign } from "@/lib/useDesign";
 
 const HOW = [
@@ -37,7 +38,7 @@ export function FinishScreen({ id }: { id: string }) {
   const slug = template ?? id;
   /**
    * The paper and how large the shape prints on it (a share of the template's own size), kept
-   * with the design. A design not set up yet prints as large as it goes on A4.
+   * with the design. A design not set up yet prints as large as it goes on A4, or at its true size where that matters.
    */
   const [print, setPrint] = useState<{ paper: Paper; scale: number | null; noCreases?: boolean }>(() => {
     const k = loadPrint(id);
@@ -60,7 +61,7 @@ export function FinishScreen({ id }: { id: string }) {
   /** Past the biggest paper there is, it would only be scaled down again. */
   const ceiling = Math.max(...PAPERS.map((p) => fitScale(net, p)), MIN_SCALE);
   const clamp = (v: number) => Math.min(Math.max(v, MIN_SCALE), ceiling);
-  const shown = clamp(scale ?? largest);
+  const shown = clamp(scale ?? (net.trueSize ? 1 : largest));
   const update = (next: { paper: Paper; scale: number; noCreases?: boolean }) => {
     setPrint(next);
     storePrint(id, { paper: next.paper.id, scale: next.scale, ...(next.noCreases && { noCreases: true }) });
@@ -89,11 +90,12 @@ export function FinishScreen({ id }: { id: string }) {
   };
 
   /** The sheet as an SVG file; a net printed on several sheets, a file for each. */
-  const downloadSvg = () => {
+  const downloadSvg = async () => {
     const pages = [...document.querySelectorAll("#print-sheet svg[data-sheet]")];
     const svgs = pages.length ? pages : [document.querySelector("#print-sheet svg")].filter((x) => x !== null);
-    svgs.forEach((svg, i) => {
-      const blob = new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" });
+    const files = await Promise.all(svgs.map(svgFile));
+    files.forEach((file, i) => {
+      const blob = new Blob([file], { type: "image/svg+xml" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = svgs.length > 1 ? `foldie-${slug}-${i + 1}.svg` : `foldie-${slug}.svg`;

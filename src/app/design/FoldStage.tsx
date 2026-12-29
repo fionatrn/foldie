@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { FoldedSvg, wholeShape, type Framing } from "@/components/net/FoldedSvg";
 import { PAGE_ROOM } from "@/lib/camera";
 import type { Design } from "@/lib/design";
-import { foldTransforms, type NetTemplate, type Vec3 } from "@/lib/net";
+import { REST_PITCH, REST_YAW, foldTransforms, type NetTemplate, type Vec3 } from "@/lib/net";
 import { facePage, pagePose, quatFromYawPitch, quatSlerp, SCREEN_RIGHT, SCREEN_UP, toCamera, turnOnScreen, type Quat } from "@/lib/orbit";
 import { ViewControls } from "./ViewControls";
 import { cssBox, cssPoint, zoomOf } from "@/lib/zoom";
@@ -16,6 +16,8 @@ type Props = {
   /** 0 flat, 1 folded. */
   progress: number;
   selected: string | null;
+  /** Degrees a page was last turned, clockwise from its own right way up: how it shows when it is picked. */
+  turnOf: (faceId: string) => number;
   /** A side clicked, or null for a click beside the shape. */
   onSelect: (faceId: string | null) => void;
   /** A text or sticker on a side clicked: the side is picked first. */
@@ -37,7 +39,8 @@ type Props = {
 type View = { turn: Quat; zoom: number; focus: number; pan: Vec2 };
 type Vec2 = [number, number];
 
-const START: View = { turn: quatFromYawPitch(-32, 24), zoom: 1, focus: 0, pan: [0, 0] };
+/** How the shape of `net` first stands: whole, turned as it is shown everywhere. */
+const startOf = (net: NetTemplate): View => ({ turn: quatFromYawPitch(net.yaw ?? REST_YAW, net.pitch ?? REST_PITCH), zoom: 1, focus: 0, pan: [0, 0] });
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 4;
 /** Degrees the shape turns per pixel dragged sideways on the turn dial. */
@@ -64,8 +67,8 @@ const reducedMotion = () =>
  * it a quarter or freely. Picking a side turns it to face you, the right way
  * up, and zooms in on it, however far the shape is folded.
  */
-export function FoldStage({ net, design, progress, selected, onSelect, onPickElement, onTurned, controls, overview = 0, className = "" }: Props) {
-  const [view, setViewState] = useState(START);
+export function FoldStage({ net, design, progress, selected, turnOf, onSelect, onPickElement, onTurned, controls, overview = 0, className = "" }: Props) {
+  const [view, setViewState] = useState(() => startOf(net));
   const viewRef = useRef(view);
   const setView = useCallback((next: View) => {
     viewRef.current = next;
@@ -126,7 +129,7 @@ export function FoldStage({ net, design, progress, selected, onSelect, onPickEle
     [setView],
   );
 
-  // Picking a side, here or on the flat net: turn it to face the viewer, upright, and close in on it,
+  // Picking a side, here or on the flat net: turn it to face the viewer, the way round it was last turned, and close in on it,
   // folded as far as the shape is now. The page picked when the shape first shows is left be.
   const progressRef = useRef(progress);
   useEffect(() => {
@@ -136,11 +139,11 @@ export function FoldStage({ net, design, progress, selected, onSelect, onPickEle
     (id: string) => {
       const face = net.faces.find((f) => f.id === id);
       if (!face) return;
-      const { normal, up } = pagePose(face, foldTransforms(net, progressRef.current).get(id)!);
+      const { normal, up } = pagePose(face, foldTransforms(net, progressRef.current).get(id)!, turnOf(id));
       setFocusId(id);
       glideTo({ turn: facePage(normal, up), zoom: 1, focus: 1, pan: [0, 0] }, 520);
     },
-    [net, glideTo],
+    [net, turnOf, glideTo],
   );
   const shown = useRef(selected);
   useEffect(() => {
@@ -153,8 +156,8 @@ export function FoldStage({ net, design, progress, selected, onSelect, onPickEle
   useEffect(() => {
     if (overview === asked.current) return;
     asked.current = overview;
-    glideTo(START, 520);
-  }, [overview, glideTo]);
+    glideTo(startOf(net), 520);
+  }, [overview, net, glideTo]);
 
   const box = useRef<HTMLDivElement>(null);
   /** A pointer's place, px from the middle of the stage. */
@@ -190,7 +193,7 @@ export function FoldStage({ net, design, progress, selected, onSelect, onPickEle
   const drag = useRef<{ x: number; y: number; turn: Quat; pan: Vec2; move: boolean; moved: boolean } | null>(null);
   /** Two fingers: they zoom and move it together. */
   const pinch = useRef<{ dist: number; mid: Vec2 } | null>(null);
-  const dialFrom = useRef<Quat>(START.turn);
+  const dialFrom = useRef<Quat>(view.turn);
   const [grabbing, setGrabbing] = useState(false);
   /** The click going on landed on a side of the shape. */
   const sidePicked = useRef(false);
@@ -320,7 +323,7 @@ export function FoldStage({ net, design, progress, selected, onSelect, onPickEle
             percent={view.zoom * 100}
             canZoomOut={view.zoom > MIN_ZOOM * 1.001}
             onZoom={(f) => zoomBy(f)}
-            onFit={() => glideTo(START)}
+            onFit={() => glideTo(startOf(net))}
             fitLabel="Whole shape"
             onQuarter={() => glideTo({ ...viewRef.current, turn: turnOnScreen(viewRef.current.turn, SCREEN_UP, -90) })}
             onDialStart={() => (dialFrom.current = viewRef.current.turn)}

@@ -35,7 +35,8 @@ import {
   type PhotoPlace,
   type TextElement,
 } from "@/lib/design";
-import { elementBox, type Grip, labelText, photoBox, resizeElement, resizePhoto, rotateText, stretchElement, textBox } from "@/lib/elements";
+import { usePhotoShape } from "./usePhotoShape";
+import { coveringPhoto, elementBox, type Grip, labelText, photoBox, resizeElement, resizePhoto, rotateText, stretchElement, stretchPhoto, textBox, uncutPhoto } from "@/lib/elements";
 import { LINE } from "@/lib/line";
 import { artFrame, type Face, type NetTemplate, type Vec2 } from "@/lib/net";
 import { labelOf } from "@/lib/labels";
@@ -47,7 +48,7 @@ import { ViewControls } from "./ViewControls";
 import { cssPoint } from "@/lib/zoom";
 
 export type WorkspaceHandle = {
-  /** Glide to one page, upright, filling the view. */
+  /** Glide to one page, the way round it was last turned, filling the view. */
   zoomToPage: (faceId: string) => void;
   /** How far the picked page is turned on screen, to the nearest quarter: 0 upright, 1 a quarter clockwise, up to 3. */
   pageQuarter: () => number;
@@ -59,6 +60,10 @@ type Props = {
   /** The page being worked on; null when nothing is picked. */
   selected: string | null;
   onSelect: (faceId: string | null) => void;
+  /** Degrees a page was last turned, clockwise from its own right way up: how it shows when it is picked. */
+  turnOf: (faceId: string) => number;
+  /** The picked page was turned by hand, to `deg` from its own right way up. */
+  onTurn: (faceId: string, deg: number) => void;
   /**
    * The selected page's design changed (an element added, moved, sized, turned, rewritten or removed).
    * Changes with the same `group` one after another are one step to undo: a text written letter by letter.
@@ -138,7 +143,7 @@ const easeOut = (t: number) => 1 - (1 - t) ** 3;
  * Every page but the selected one is faded back; clicking the paper around
  * the net picks nothing.
  */
-export function Workspace({ net, design, selected, onSelect, onChange, active, onActive, room, controls, className = "", ref }: Props) {
+export function Workspace({ net, design, selected, onSelect, turnOf, onTurn, onChange, active, onActive, room, controls, className = "", ref }: Props) {
   const face = net.faces.find((f) => f.id === selected) ?? null;
   const page = (selected && design[selected]) || BLANK_FACE;
 
@@ -156,7 +161,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
   }, [room]);
   // In handlers and effects the room comes from the ref; while drawing, from the prop.
   const netFit = useCallback((size: [number, number]) => inRoom((vw, vh) => fitNet(net, vw, vh), size, roomRef.current), [net]);
-  const pageFit = useCallback((f: Face, size: [number, number]) => inRoom((vw, vh) => fitPage(f, vw, vh), size, roomRef.current), []);
+  const pageFit = useCallback((f: Face, size: [number, number]) => inRoom((vw, vh) => fitPage(f, vw, vh, turnOf(f.id)), size, roomRef.current), [turnOf]);
 
 
   const setCam = useCallback((next: Camera) => {
@@ -252,6 +257,13 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
     // eslint-disable-next-line react-hooks/exhaustive-deps -- zoomLimits reads refs only
     [net, setCam],
   );
+  /** The view turned by hand to `deg`: with a page picked, that is its right way up from now on. */
+  const keepTurn = useCallback(
+    (deg: number) => {
+      if (face) onTurn(face.id, Math.round(wrap(deg + (face.upright ?? 0)) * 1000) / 1000);
+    },
+    [face, onTurn],
+  );
   /** Turn the view to `deg` about screen point `at` (the middle by default). */
   const turnTo = useCallback(
     (deg: number, at?: Vec2) => {
@@ -260,11 +272,12 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
       const [vw, vh] = sizeRef.current;
       const c = camRef.current;
       setCam(zoomAbout(c, c.s, deg, at ?? [vw / 2, vh / 2], vw, vh));
+      keepTurn(deg);
     },
-    [setCam],
+    [setCam, keepTurn],
   );
 
-  // A new page picked: glide to it, centred, the right way up and filling the view, however far out you were.
+  // A new page picked: glide to it, centred, the way round it was last turned and filling the view, however far out you were.
   // The page let go: glide back out to the whole net, so the next page is there to pick.
   const shownFace = useRef(face);
   useEffect(() => {
@@ -347,7 +360,8 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
   const [photoDraft, setPhotoDraft] = useState<PhotoPlace | null>(null);
   // The pointer is held by the surface while an element is dragged, so the surface shows that drag's cursor.
   const [dragging, setDragging] = useState<string | null>(null);
-  const photo = page.image ? (photoDraft ?? page.photo ?? PHOTO_COVER) : null;
+  const shape = usePhotoShape(page.image);
+  const photo = page.image ? (photoDraft ?? page.photo ?? (face ? coveringPhoto(artFrame(face), shape) : PHOTO_COVER)) : null;
 
   const local = (e: React.PointerEvent | React.MouseEvent): Vec2 => cssPoint(svg.current!, e);
   /** Pointer position in the selected page's upright frame (mm). */
@@ -401,8 +415,10 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
     const d = drag.current;
     if (d && "photo" in d) {
       const p = toFrame(e);
-      const at = d.from;
+      // Sized or stretched, one cut to its page's shape from before gets the rest of its picture back.
+      const at = d.mode === "move" || d.mode === "turn" || !face ? d.from : uncutPhoto(d.from, artFrame(face), shape);
       if (d.mode === "resize" && face) setPhotoDraft(resizePhoto(at, artFrame(face), d.grip, d.start, p));
+      else if ((d.mode === "width" || d.mode === "height") && face) setPhotoDraft(stretchPhoto(at, artFrame(face), d.grip, p));
       else if (d.mode === "turn") setPhotoDraft(rotateText(at, p, freeHand(e)));
       else setPhotoDraft(movedTo(at, d.start, p, freeHand(e)));
       return;
@@ -567,12 +583,8 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
                 at={photo}
                 size={photoBox(photo, artFrame(face))}
                 label="Photo"
-                what="photo"
                 picked={active === PHOTO_ID}
-                handle={handle}
-                onDrag={(e, mode, grip) => startPhotoDrag(e, photo, mode, grip)}
-                editing={false}
-                turn={frameTurn + photo.rotate}
+                onDrag={(e) => startPhotoDrag(e, photo, "move")}
               />
             )}
             {elements.map((el) => (
@@ -589,15 +601,36 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
                         ? `Shape: ${shapeOf(el.shape).name}`
                         : `Sticker: ${stickerOf(el.sticker).name}`
                 }
-                what={el.kind === "label" ? "text sticker" : el.kind}
-                stretch={el.kind !== "text"}
                 picked={el.id === active}
-                handle={handle}
-                onDrag={(e, mode, grip) => startDrag(e, el, mode, grip)}
-                editing={el.id === editing}
-                turn={frameTurn + el.rotate}
+                onDrag={(e) => startDrag(e, el, "move")}
               />
             ))}
+            {/* The picked one's handles lie over everything, so nothing put on it takes their press. */}
+            {photo && face && active === PHOTO_ID && (
+              <BoxHandles
+                at={photo}
+                size={photoBox(photo, artFrame(face))}
+                what="photo"
+                stretch
+                handle={handle}
+                onDrag={(e, mode, grip) => startPhotoDrag(e, photo, mode, grip)}
+                turn={frameTurn + photo.rotate}
+              />
+            )}
+            {elements
+              .filter((el) => el.id === active && el.id !== editing)
+              .map((el) => (
+                <BoxHandles
+                  key={el.id}
+                  at={el}
+                  size={elementBox(el)}
+                  what={el.kind === "label" ? "text sticker" : el.kind}
+                  stretch={el.kind !== "text"}
+                  handle={handle}
+                  onDrag={(e, mode, grip) => startDrag(e, el, mode, grip)}
+                  turn={frameTurn + el.rotate}
+                />
+              ))}
           </g>
         )}
       </svg>
@@ -615,7 +648,9 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
             fitLabel="Whole net"
             onQuarter={() => {
               const c = camRef.current;
-              glideTo(zoomAbout(c, c.s, nextQuarter(c.r), [w / 2, h / 2], w, h));
+              const to = nextQuarter(c.r);
+              keepTurn(to);
+              glideTo(zoomAbout(c, c.s, to, [w / 2, h / 2], w, h));
             }}
             onDialStart={() => (dialFrom.current = camRef.current.r)}
             onDial={(dx, free) => turnTo(snapTurn(dialFrom.current + dx * DIAL, free))}
@@ -635,28 +670,15 @@ function ElementBox({
   at,
   size: { w, h },
   label,
-  what,
   picked,
-  handle,
   onDrag,
-  editing,
-  turn,
-  stretch = false,
 }: {
   at: { x: number; y: number; rotate: number };
   /** The box, unturned, centred on `at`. */
   size: { w: number; h: number };
   label: string;
-  /** Names the handles: "Turn text", "Resize photo". */
-  what: string;
   picked: boolean;
-  handle: number;
-  onDrag: (e: React.PointerEvent, mode: DragMode, grip?: Grip) => void;
-  editing: boolean;
-  /** How far the box is turned on screen, in degrees: its sizing cursors turn with it. */
-  turn: number;
-  /** Handles on its right and bottom sides too, to make it wider or taller alone. */
-  stretch?: boolean;
+  onDrag: (e: React.PointerEvent) => void;
 }) {
   return (
     <g
@@ -665,7 +687,7 @@ function ElementBox({
       aria-pressed={picked}
       transform={`translate(${at.x} ${at.y}) rotate(${at.rotate})`}
       className="cursor-move outline-none"
-      onPointerDown={(e) => onDrag(e, "move")}
+      onPointerDown={onDrag}
     >
       <rect
         x={-w / 2}
@@ -678,64 +700,88 @@ function ElementBox({
         strokeWidth={LINE}
         vectorEffect="non-scaling-stroke"
       />
-      {picked && !editing && (
-        <>
-          {/* Every side and corner can be pulled, the opposite one staying put; only the cursor shows where. */}
-          {stretch &&
-            SIDES.map((grip) => {
-              const across = grip[0] !== 0;
-              const mode = across ? "width" : "height";
-              return (
-                <rect
-                  key={grip.join(" ")}
-                  data-grip={grip.join(" ")}
-                  x={across ? (grip[0] * w) / 2 - handle / 2 : -w / 2}
-                  y={across ? -h / 2 : (grip[1] * h) / 2 - handle / 2}
-                  width={across ? handle : w}
-                  height={across ? h : handle}
-                  fill="transparent"
-                  style={{ cursor: dragCursor(mode, turn, grip) }}
-                  onPointerDown={(e) => onDrag(e, mode, grip)}
-                />
-              );
-            })}
-          {CORNERS.map((grip) => (
+    </g>
+  );
+}
+
+/** What the picked element or photo is sized, stretched and turned by, in the page's frame. */
+function BoxHandles({
+  at,
+  size: { w, h },
+  what,
+  handle,
+  onDrag,
+  turn,
+  stretch = false,
+}: {
+  at: { x: number; y: number; rotate: number };
+  /** The box, unturned, centred on `at`. */
+  size: { w: number; h: number };
+  /** Names the handles: "Turn text", "Resize photo". */
+  what: string;
+  handle: number;
+  onDrag: (e: React.PointerEvent, mode: DragMode, grip?: Grip) => void;
+  /** How far the box is turned on screen, in degrees: its sizing cursors turn with it. */
+  turn: number;
+  /** Handles on its right and bottom sides too, to make it wider or taller alone. */
+  stretch?: boolean;
+}) {
+  return (
+    <g transform={`translate(${at.x} ${at.y}) rotate(${at.rotate})`}>
+      {/* Every side and corner can be pulled, the opposite one staying put; only the cursor shows where. */}
+      {stretch &&
+        SIDES.map((grip) => {
+          const across = grip[0] !== 0;
+          const mode = across ? "width" : "height";
+          return (
             <rect
               key={grip.join(" ")}
               data-grip={grip.join(" ")}
-              x={(grip[0] * w) / 2 - handle / 2}
-              y={(grip[1] * h) / 2 - handle / 2}
-              width={handle}
-              height={handle}
+              x={across ? (grip[0] * w) / 2 - handle / 2 : -w / 2}
+              y={across ? -h / 2 : (grip[1] * h) / 2 - handle / 2}
+              width={across ? handle : w}
+              height={across ? h : handle}
               fill="transparent"
-              style={{ cursor: dragCursor("resize", turn, grip) }}
-              onPointerDown={(e) => onDrag(e, "resize", grip)}
+              style={{ cursor: dragCursor(mode, turn, grip) }}
+              onPointerDown={(e) => onDrag(e, mode, grip)}
             />
-          ))}
-          <line y1={-h / 2} y2={-h / 2 - handle * 2} stroke="#6A83A3" strokeWidth={LINE} vectorEffect="non-scaling-stroke" />
-          <Handle label={`Turn ${what}`} tip={`Turn ${what} · Ctrl for no snap`} cx={0} cy={-h / 2 - handle * 3} r={handle} cursor={dragCursor("turn", turn)} onDrag={(e) => onDrag(e, "turn")}>
-            {/* A circling arrow, its head at the lower right: turn */}
-            <g transform="rotate(-135)">
-              <path d="M0 -4.5A4.5 4.5 0 1 1 -4.5 0" />
-              <path d="M-6.8 0.6L-4.5 -1.8L-2.2 0.6" />
-            </g>
+          );
+        })}
+      {CORNERS.map((grip) => (
+        <rect
+          key={grip.join(" ")}
+          data-grip={grip.join(" ")}
+          x={(grip[0] * w) / 2 - handle / 2}
+          y={(grip[1] * h) / 2 - handle / 2}
+          width={handle}
+          height={handle}
+          fill="transparent"
+          style={{ cursor: dragCursor("resize", turn, grip) }}
+          onPointerDown={(e) => onDrag(e, "resize", grip)}
+        />
+      ))}
+      <line y1={-h / 2} y2={-h / 2 - handle * 2} stroke="#6A83A3" strokeWidth={LINE} vectorEffect="non-scaling-stroke" />
+      <Handle label={`Turn ${what}`} tip={`Turn ${what} · Ctrl for no snap`} cx={0} cy={-h / 2 - handle * 3} r={handle} cursor={dragCursor("turn", turn)} onDrag={(e) => onDrag(e, "turn")}>
+        {/* A circling arrow, its head at the lower right: turn */}
+        <g transform="rotate(-135)">
+          <path d="M0 -4.5A4.5 4.5 0 1 1 -4.5 0" />
+          <path d="M-6.8 0.6L-4.5 -1.8L-2.2 0.6" />
+        </g>
+      </Handle>
+      <Handle label={`Resize ${what}`} cx={w / 2} cy={h / 2} r={handle} cursor={dragCursor("resize", turn, CORNER)} onDrag={(e) => onDrag(e, "resize", CORNER)}>
+        {/* A two-headed arrow along the corner: size */}
+        <path d="M-3.8 -3.8L3.8 3.8" />
+        <path d="M-3.8 0V-3.8H0M3.8 0V3.8H0" />
+      </Handle>
+      {stretch && (
+        <>
+          <Handle label={`Width of ${what}`} cx={w / 2} cy={0} r={handle * 0.8} cursor={dragCursor("width", turn, [1, 0])} onDrag={(e) => onDrag(e, "width", [1, 0])}>
+            {/* A two-headed arrow across: wider or narrower */}
+            <path d="M-4.5 0H4.5M-2.3 -2.2L-4.5 0L-2.3 2.2M2.3 -2.2L4.5 0L2.3 2.2" />
           </Handle>
-          <Handle label={`Resize ${what}`} cx={w / 2} cy={h / 2} r={handle} cursor={dragCursor("resize", turn, CORNER)} onDrag={(e) => onDrag(e, "resize", CORNER)}>
-            {/* A two-headed arrow along the corner: size */}
-            <path d="M-3.8 -3.8L3.8 3.8" />
-            <path d="M-3.8 0V-3.8H0M3.8 0V3.8H0" />
+          <Handle label={`Height of ${what}`} cx={0} cy={h / 2} r={handle * 0.8} cursor={dragCursor("height", turn, [0, 1])} onDrag={(e) => onDrag(e, "height", [0, 1])}>
+            <path d="M0 -4.5V4.5M-2.2 -2.3L0 -4.5L2.2 -2.3M-2.2 2.3L0 4.5L2.2 2.3" />
           </Handle>
-          {stretch && (
-            <>
-              <Handle label={`Width of ${what}`} cx={w / 2} cy={0} r={handle * 0.8} cursor={dragCursor("width", turn, [1, 0])} onDrag={(e) => onDrag(e, "width", [1, 0])}>
-                {/* A two-headed arrow across: wider or narrower */}
-                <path d="M-4.5 0H4.5M-2.3 -2.2L-4.5 0L-2.3 2.2M2.3 -2.2L4.5 0L2.3 2.2" />
-              </Handle>
-              <Handle label={`Height of ${what}`} cx={0} cy={h / 2} r={handle * 0.8} cursor={dragCursor("height", turn, [0, 1])} onDrag={(e) => onDrag(e, "height", [0, 1])}>
-                <path d="M0 -4.5V4.5M-2.2 -2.3L0 -4.5L2.2 -2.3M-2.2 2.3L0 4.5L2.2 2.3" />
-              </Handle>
-            </>
-          )}
         </>
       )}
     </g>
