@@ -1,0 +1,71 @@
+{
+  "back": {
+    "fill": "#95ADC6",
+    "pattern": "none",
+    "elements": [
+      {"id": "back-0", "kind": "text", "text": "Foldie", "x": 11.85, "y": 2.5, "size": 41.63, "rotate": -90, "font": "elegant", "color": "#FBF3F0"}
+    ]
+  },
+  "left": {
+    "fill": "#95ADC6",
+    "pattern": "none",
+    "elements": [
+      {"id": "left-0", "kind": "shape", "shape": "square", "x": 0, "y": -0.22, "w": 26.45, "h": 92.34, "rotate": 0, "color": "#FBF3F0", "line": 0.4},
+      {"id": "left-1", "kind": "shape", "shape": "square", "x": -0.1, "y": 40.85, "w": 21.18, "h": 5.8, "rotate": 0, "color": "#FBF3F0", "line": 0.4, "filled": true, "fill": "#FBF3F0"},
+      {"id": "left-2", "kind": "sticker", "sticker": "barcode", "x": -0.14, "y": 40.79, "w": 19.79, "h": 4.48, "rotate": 0},
+      {"id": "left-3", "kind": "shape", "shape": "star", "x": 9.76, "y": 8.25, "w": 28.12, "h": 26.71, "rotate": -28, "filled": true, "fill": "#FBF3F0", "outline": false},
+      {"id": "left-4", "kind": "shape", "shape": "star", "x": 9.79, "y": -9.25, "w": 9.31, "h": 8.84, "rotate": 13, "filled": true, "fill": "#FBF3F0", "outline": false},
+      {"id": "left-5", "kind": "shape", "shape": "star", "x": -2.59, "y": -13.59, "w": 10.93, "h": 10.39, "rotate": -8, "filled": true, "fill": "#FBF3F0", "outline": false},
+      {"id": "left-6", "kind": "shape", "shape": "star", "x": -2.44, "y": -22.76, "w": 3.16, "h": 3, "rotate": 13, "filled": true, "fill": "#FBF3F0", "outline": false},
+      {"id": "left-7", "kind": "shape", "shape": "star", "x": -7.78, "y": -32.53, "w": 8.7, "h": 8.26, "rotate": -23, "fill": "#FBF3F0", "color": "#FBF3F0", "line": 0.4},
+      {"id": "left-8", "kind": "shape", "shape": "star", "x": -8.37, "y": -21.56, "w": 4.8, "h": 4.56, "rotate": -8, "fill": "#FBF3F0", "color": "#FBF3F0", "line": 0.4},
+      {"id": "left-9", "kind": "shape", "shape": "star", "x": -3.67, "y": -4.86, "w": 4.8, "h": 4.56, "rotate": -40, "fill": "#FBF3F0", "color": "#FBF3F0", "line": 0.4}
+    ]
+  },
+  "front": {
+    "fill": "#95ADC6",
+    "pattern": "none",
+    "elements": [
+      {"id": "front-0", "kind": "text", "text": "oldie", "x": 1.85, "y": -38.52, "size": 17.9, "rotate": 0, "font": "elegant", "color": "#FBF3F0"},
+      {"id": "front-1", "kind": "text", "text": "LATEST COLLECTION", "x": 5.76, "y": -28.11, "size": 3.75, "rotate": 0, "font": "serif", "color": "#FBF3F0"},
+      {"id": "front-2", "kind": "text", "text": "F", "x": -20.29, "y": -36.28, "size": 29.52, "rotate": 0, "font": "elegant", "color": "#FBF3F0"},
+      {"id": "front-3", "kind": "shape", "shape": "square", "x": 0.07, "y": 36.98, "w": 46.8, "h": 17.88, "rotate": 0, "color": "#FBF3F0", "line": 0.4},
+      {"id": "front-4", "kind": "sticker", "sticker": "sparkle", "x": 19.78, "y": -10.42, "w": 9.87, "h": 9.87, "rotate": 0, "color": "#FBF3F0"},
+      {"id": "front-5", "kind": "sticker", "sticker": "sparkle", "x": -21.14, "y": 15.77, "w": 6.2, "h": 6.2, "rotate": 0, "color": "#FBF3F0", "flipX": true},
+      {"id": "front-6", "kind": "text", "text": "A GIFT ONLY FOR YOU!", "x": 0, "y": 36.35, "size": 3.75, "rotate": 0, "font": "serif", "color": "#FBF3F0"}
+    ]
+  },
+  "right": {
+    "fill": "#95ADC6",
+    "pattern": "none",
+    "elements": [
+      {"id": "right-0", "kind": "shape", "shape": "square", "x": 0, "y": -0.22, "w": 26.45, "h": 92.34, "rotate": 0, "color": "#FBF3F0", "line": 0.4, "filled": true, "fill": "#FBF3F0"},
+      {"id": "right-1", "kind": "shape", "shape": "circle", "x": 0, "y": -29.21, "w": 11.56, "h": 11.56, "rotate": 0, "color": "#95ADC6", "line": 0.4},
+      {"id": "right-2", "kind": "text", "text": "NATURAL", "x": 0.5, "y": -19.86, "size": 3.29, "rotate": 0, "font": "serif", "color": "#95ADC6", "bold": false},
+      {"id": "right-3", "kind": "shape", "shape": "circle", "x": 0, "y": -3.44, "w": 11.56, "h": 11.56, "rotate": 0, "color": "#95ADC6", "line": 0.4},
+      {"id": "right-4", "kind": "shape", "shape": "circle", "x": 0, "y": 20.7, "w": 11.56, "h": 11.56, "rotate": 0, "color": "#95ADC6", "line": 0.4},
+      {"id": "right-5", "kind": "text", "text": "PURE", "x": 0, "y": 6.09, "size": 3.29, "rotate": 0, "font": "serif", "color": "#95ADC6", "bold": false},
+      {"id": "right-6", "kind": "text", "text": "ORGANIC", "x": 0, "y": 30.29, "size": 3.29, "rotate": 0, "font": "serif", "color": "#95ADC6", "bold": false},
+      {"id": "right-7", "kind": "sticker", "sticker": "blossom", "x": 0, "y": -29.11, "w": 6.92, "h": 6.92, "rotate": 0, "color": "#95ADC6"},
+      {"id": "right-8", "kind": "sticker", "sticker": "flower", "x": 0, "y": -3.38, "w": 10.46, "h": 10.46, "rotate": 0, "color": "#95ADC6"},
+      {"id": "right-9", "kind": "sticker", "sticker": "leaf", "x": 0, "y": 20.31, "w": 6.98, "h": 6.98, "rotate": 0, "color": "#95ADC6"}
+    ]
+  },
+  "lid": {
+    "fill": "#95ADC6",
+    "pattern": "none",
+    "elements": [
+      {"id": "lid-0", "kind": "shape", "shape": "square", "x": -0.03, "y": 0.17, "w": 45.18, "h": 25.48, "rotate": 0, "color": "#FBF3F0", "line": 0.4, "fill": "#FBF3F0"},
+      {"id": "lid-1", "kind": "sticker", "sticker": "moon", "x": 0, "y": 0, "w": 11.56, "h": 11.56, "rotate": 180, "color": "#FBF3F0"},
+      {"id": "lid-2", "kind": "sticker", "sticker": "sparkle", "x": -5.58, "y": 4.99, "w": 6.83, "h": 6.83, "rotate": 180, "color": "#FBF3F0"},
+      {"id": "lid-3", "kind": "sticker", "sticker": "sparkle", "x": 7.49, "y": -4.05, "w": 6.83, "h": 6.83, "rotate": 180, "color": "#FBF3F0", "flipX": true, "flipY": true}
+    ]
+  },
+  "base": {
+    "fill": "#95ADC6",
+    "pattern": "none",
+    "elements": [
+      {"id": "base-0", "kind": "shape", "shape": "square", "x": -0.03, "y": 0.17, "w": 45.18, "h": 25.48, "rotate": 0, "color": "#FBF3F0", "line": 0.4}
+    ]
+  }
+}
