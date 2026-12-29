@@ -425,6 +425,34 @@ describe("flaps on the finish screen", () => {
     expect(screen.getByRole("toolbar", { name: "Edge" })).toBeInTheDocument();
   });
 
+  it("picks a tab clicked and shows its bar, the tab still there", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<FinishTemplate />);
+    const tab = () => container.querySelector(`[data-flap="c2_1:0"]`)!;
+    await user.hover(tab());
+    // Nothing that deletes lies under the pointer.
+    expect(container.querySelector(`[data-tip="Delete flap"]`)).toBeNull();
+    await user.click(tab());
+    expect(tab()).toHaveAttribute("data-kind", "glue");
+    expect(screen.getByRole("button", { name: "Page 1, edge 1" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(flapBar()).getByRole("button", { name: "Flap: Glue tab" })).toBeInTheDocument();
+  });
+
+  it("takes the tab picked away with the Delete key, back with one undo", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<FinishTemplate />);
+    const tab = () => container.querySelector(`[data-flap="c2_1:0"]`);
+    await user.click(tab()!);
+    await user.keyboard("{Delete}");
+    expect(tab()).toBeNull();
+    expect(screen.getByRole("toolbar", { name: "Edge" })).toBeInTheDocument();
+    // Pressed again, there is no tab to take away, and none comes back.
+    await user.keyboard("{Delete}");
+    expect(tab()).toBeNull();
+    await user.keyboard("{Control>}z{/Control}");
+    expect(tab()).not.toBeNull();
+  });
+
   it("mirrors a dust flap, so it slants the other way", async () => {
     const { user } = await withFlap("Dust flap");
     await user.click(within(flapBar()).getByRole("button", { name: "Mirror flap" }));
