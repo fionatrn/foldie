@@ -2,6 +2,7 @@
 // with soft corners and round ends, on a 32 grid. Stroked in one ink; nothing is filled.
 
 import { BOOTH_STICKERS } from "./boothStickers";
+import { COSMETIC_STICKERS } from "./cosmeticStickers";
 import { GINGERBREAD_STICKERS } from "./gingerbreadStickers";
 import { MILK_STICKERS } from "./milkStickers";
 
@@ -234,6 +235,7 @@ export const STICKERS = [
   ...BOOTH_STICKERS,
   ...GINGERBREAD_STICKERS,
   ...MILK_STICKERS,
+  ...COSMETIC_STICKERS,
 ] as const;
 
 export type StickerId = (typeof STICKERS)[number]["id"];
