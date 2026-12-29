@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { StartOverDialog } from "@/app/design/StartOverDialog";
-import { deleteHover, appGrid, appPage, foldViewer, nextPill, outlinePill, scrollBody, scrollPanel, text, title } from "@/components/appStyles";
+import { appGrid, appPage, foldViewer, nextPill, outlinePill, scrollBody, scrollPanel, text, title } from "@/components/appStyles";
+import { CardAction, CardActions, TileActions } from "@/components/CardActions";
 import { DrawnArrow } from "@/components/DrawnArrow";
 import { OpenFileTile } from "@/components/OpenFileTile";
 import { FoldedSvg } from "@/components/net/FoldedSvg";
@@ -27,17 +28,13 @@ import {
 } from "@/lib/designs";
 import { designFile, saveFile } from "@/lib/designFile";
 import { savedServerSnapshot, savedSnapshot, subscribeSaved } from "@/lib/finish";
-import { ICON_LINE, smallLine } from "@/lib/line";
+import { smallLine } from "@/lib/line";
 import { netBounds } from "@/lib/net";
 import { loadNet } from "@/lib/useDesign";
 
 /* eslint-disable @next/next/no-img-element -- static SVG icon */
 
 const day = new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric" });
-
-/** A round icon button on the card, as on the tiles of the user's own templates. */
-const round =
-  "grid size-[42px] cursor-pointer place-items-center rounded-full text-ink transition-colors duration-150 hover:bg-[#E7EDF3] hover:text-dusk";
 
 /** Designs: every design kept in this browser, the one picked described and folded on the right. */
 export function DesignShelf() {
@@ -60,12 +57,28 @@ export function DesignShelf() {
   }, [designs, saved]);
   const selected = shelf.find((s) => s.info.id === picked) ?? shelf[0] ?? null;
 
+  const actionsOf = (d: DesignInfo) => (
+    <>
+      <CardAction icon="download" label={`Download ${d.name}`} tip="Download as a file" onClick={() => saveFile(designFile(d.id))} />
+      <CardAction
+        icon="copy"
+        label={`Copy ${d.name}`}
+        tip="Copy"
+        onClick={() => {
+          const copy = duplicateDesign(d.id);
+          if (copy) setPicked(copy);
+        }}
+      />
+      <CardAction icon="delete" label={`Delete ${d.name}`} tip="Delete" onClick={() => setDeleting(d)} />
+    </>
+  );
+
   const tile = ({ info, net, pages }: (typeof shelf)[number]) => {
     const on = info.id === selected?.info.id;
     const b = netBounds(net);
     const line = smallLine(Math.max(b.w, b.h));
     return (
-      <li key={info.id} className="relative">
+      <li key={info.id} className="group/tile relative">
         <button
           type="button"
           aria-pressed={on}
@@ -99,6 +112,7 @@ export function DesignShelf() {
             />
           </span>
         </button>
+        <TileActions>{actionsOf(info)}</TileActions>
         <TileName label="Design name" name={info.name} onPick={() => setPicked(info.id)} onRename={(to) => renameDesign(info.id, to)} />
       </li>
     );
@@ -168,45 +182,7 @@ export function DesignShelf() {
               <div className={`px-5 pb-6 pt-4 ${text} max-sm:px-0 max-sm:pt-0 lg:pt-1 ${scrollBody} sm:max-lg:grid sm:max-lg:grid-flow-row-dense sm:max-lg:grid-cols-2 sm:max-lg:content-start sm:max-lg:gap-x-8 sm:max-lg:[&>*]:col-start-2`}>
                 <div className="flex items-start justify-between gap-3">
                   <h2 className={`${title} min-w-0 break-words`}>{selected.info.name}</h2>
-                  <div className="-mr-1 mt-0.5 flex shrink-0 items-center">
-                    <button
-                      type="button"
-                      aria-label={`Download ${selected.info.name}`}
-                      data-tip="Download as a file"
-                      onClick={() => saveFile(designFile(selected.info.id))}
-                      className={round}
-                    >
-                      <svg width={24} height={24} viewBox="0 0 22 22" aria-hidden fill="none" stroke="currentColor" strokeWidth={ICON_LINE} strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M11 3.5V14 M7.5 10.5L11 14l3.5-3.5 M4 15.5V18a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5" vectorEffect="non-scaling-stroke" />
-                      </svg>
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Copy ${selected.info.name}`}
-                      data-tip="Copy"
-                      onClick={() => {
-                        const copy = duplicateDesign(selected.info.id);
-                        if (copy) setPicked(copy);
-                      }}
-                      className={round}
-                    >
-                      <svg width={24} height={24} viewBox="0 0 22 22" aria-hidden fill="none" stroke="currentColor" strokeWidth={ICON_LINE} strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M8 8h10v10H8z M14 8V4H4v10h4" vectorEffect="non-scaling-stroke" />
-                      </svg>
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Delete ${selected.info.name}`}
-                      data-tip="Delete"
-                      aria-haspopup="dialog"
-                      onClick={() => setDeleting(selected.info)}
-                      className={`${round} ${deleteHover}`}
-                    >
-                      <svg width={24} height={24} viewBox="0 0 22 22" aria-hidden fill="none" stroke="currentColor" strokeWidth={ICON_LINE} strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M4 6.5h14 M9 6.5V4.5h4v2 M6 6.5l1 11.5h8l1-11.5 M9.5 10v5 M12.5 10v5" vectorEffect="non-scaling-stroke" />
-                      </svg>
-                    </button>
-                  </div>
+                  <CardActions>{actionsOf(selected.info)}</CardActions>
                 </div>
                 <div
                   className="relative sm:max-lg:col-start-1! sm:max-lg:row-span-3 sm:max-lg:row-start-1"
@@ -243,7 +219,7 @@ export function DesignShelf() {
           onKeep={() => setDeleting(null)}
           onStartOver={() => {
             deleteDesign(deleting.id);
-            setPicked(null);
+            if (deleting.id === picked) setPicked(null);
             setDeleting(null);
           }}
         />
