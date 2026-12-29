@@ -26,10 +26,13 @@ const ACROSS_LINE_MAX = 0.7;
  * set by hand. It goes by the thing's own size, as a text's strokes do. In full proportion, small
  * things would look faint beside the rest; at one width, their drawing would clog. So below
  * `FULL_SIDE` it goes by the cube root: half as large, a line a fifth finer.
+ * Rounded, as Node and browsers differ in the last digit of a cube root: left as it is, a page drawn
+ * on the server would not match the one in the browser (a hydration error).
  */
 export const stickerLine = (w: number, h: number) => {
   const side = Math.min(w, h);
-  return STICKER_LINE * (side < FULL_SIDE ? FULL_SIDE * Math.cbrt(side / FULL_SIDE) : side);
+  const width = STICKER_LINE * (side < FULL_SIDE ? FULL_SIDE * Math.cbrt(side / FULL_SIDE) : side);
+  return Math.round(width * 1000) / 1000;
 };
 
 /**
