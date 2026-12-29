@@ -7,6 +7,9 @@
 export const SHAPE_LINE_MIN = 0.1;
 export const SHAPE_LINE_MAX = 5;
 
+/** How tall the box around a line is at least, in mm: enough to take hold of it. */
+export const LINE_GRAB = 4;
+
 /** The largest corner radius worth offering for a w × h shape, in mm: half its shorter side. */
 export const maxRadius = (w: number, h: number) => Math.max(0.5, Math.round(Math.min(w, h) * 5) / 10);
 
@@ -20,6 +23,8 @@ type Shape = {
   path: (w: number, h: number, radius?: number) => string;
   /** Has corners to round. */
   corners?: true;
+  /** A line, not an outline: nothing inside to fill, pulled at its two ends alone. */
+  open?: true;
 };
 
 const n = (v: number) => Math.round(v * 1000) / 1000;
@@ -149,6 +154,13 @@ export const SHAPES = [
       for (let i = 0; i < curves.length; i += 3) parts.push("C", ...curves[i], ...curves[i + 1], ...curves[i + 2]);
       return d([...parts, "Z"]);
     },
+  },
+  {
+    id: "line",
+    name: "Line",
+    aspect: 0,
+    open: true,
+    path: (w) => d(["M", -w / 2, 0, "L", w / 2, 0]),
   },
 ] as const satisfies readonly Shape[];
 

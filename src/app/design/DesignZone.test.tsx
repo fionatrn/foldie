@@ -781,7 +781,7 @@ describe("design page: shapes", () => {
     await openTool(user, "Shapes");
     expect(heading()).toHaveTextContent("Shapes");
     const names = within(within(tools()).getByRole("group", { name: "Shapes" })).getAllByRole("button").map((b) => b.textContent);
-    expect(names).toEqual(["Square", "Circle", "Triangle", "Diamond", "Hexagon", "Star", "Heart"]);
+    expect(names).toEqual(["Square", "Circle", "Triangle", "Diamond", "Hexagon", "Star", "Heart", "Line"]);
   });
 
   it("puts a shape in the middle of the page, picked, outlined as finely as a sticker, with the page close up", async () => {
@@ -918,6 +918,45 @@ describe("design page: shapes", () => {
     const drawn = surface().querySelector("[data-face] path[data-shape]")!;
     expect(drawn.getAttribute("fill")).not.toBe("none");
     expect(drawn).toHaveAttribute("stroke-width", "1.2");
+  });
+
+  it("puts a line on the page to pull longer or shorter at either end, the other end staying put", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addShape(user, "Line");
+    const drawn = () => surface().querySelector("[data-face] path[data-shape='line']")!;
+    const box = () => shape("Line").querySelector("rect")!;
+    const handle = (name: string) => within(surface()).getByRole("button", { name });
+    const length = Number(box().getAttribute("width"));
+    const width = drawn().getAttribute("stroke-width");
+
+    drag(handle("Right end of line"), [length / 2, 0], [length / 2 + 10, 0]);
+    expect(Number(box().getAttribute("width"))).toBeCloseTo(length + 10);
+    expect(shape("Line")).toHaveAttribute("transform", "translate(5 0) rotate(0)");
+    drag(handle("Left end of line"), [-length / 2, 0], [-length / 2 - 6, 0]);
+    expect(Number(box().getAttribute("width"))).toBeCloseTo(length + 16);
+    expect(shape("Line")).toHaveAttribute("transform", "translate(2 0) rotate(0)");
+    // Longer, not bolder.
+    expect(drawn()).toHaveAttribute("stroke-width", width);
+
+    expect(handle("Turn line")).toBeInTheDocument();
+    expect(within(surface()).queryByRole("button", { name: /^(Resize|Height|Width)/ })).not.toBeInTheDocument();
+  });
+
+  it("offers a line no filling: only its colour and its width", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addShape(user, "Line");
+    const drawn = () => surface().querySelector("[data-face] path[data-shape='line']")!;
+    const button = (name: string) => within(shapeBar()).queryByRole("button", { name });
+    for (const name of ["Filled", "Fill colour", "Outline", "Corners"]) expect(button(name)).not.toBeInTheDocument();
+    await user.click(button("Line colour")!);
+    await user.click(within(within(shapeBar()).getByRole("group", { name: "Line colours" })).getByRole("button", { name: "Dusk ink" }));
+    expect(drawn()).toHaveAttribute("stroke", "#6A83A3");
+    await user.click(button("Line width")!);
+    fireEvent.change(within(shapeBar()).getByRole("slider", { name: "Line width" }), { target: { value: "2" } });
+    expect(drawn()).toHaveAttribute("stroke-width", "2");
+    expect(drawn()).toHaveAttribute("fill", "none");
   });
 
   it("drops a stored shape it doesn't know, keeping the rest of the page", () => {

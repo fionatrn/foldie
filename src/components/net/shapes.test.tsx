@@ -77,6 +77,24 @@ describe("a shape on the folded shape", () => {
   });
 });
 
+describe("a line", () => {
+  const line: ShapeElement = { id: "l", kind: "shape", shape: "line", x: 0, y: 0, w: 30, h: 4, rotate: 0, line: 1 };
+
+  it("prints as one straight stroke, as long as it was pulled", () => {
+    const { container } = render(<NetSvg net={cube} design={on(line)} idPrefix="t" print />);
+    const drawn = container.querySelector('[data-shape="line"]')!;
+    expect(drawn).toHaveAttribute("d", "M -15 0 L 15 0");
+    expect(drawn).toHaveAttribute("stroke-width", "1");
+  });
+
+  it("shows on the folded shape too", () => {
+    const { container } = render(<FoldedSvg net={cube} design={on(line)} idPrefix="f" />);
+    const drawn = container.querySelector('[data-side="front"] [data-shape="line"]')!;
+    expect(drawn.getAttribute("d")).not.toMatch(/NaN|Z/);
+    expect(Number(drawn.getAttribute("stroke-width"))).toBeGreaterThan(0);
+  });
+});
+
 describe("a shape while the shape folds", () => {
   /** How big a side's picture is drawn before it is laid onto the screen, px across, on a stage 600 px square. */
   const drawnAt = (progress: number) => {
