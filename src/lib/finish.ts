@@ -249,12 +249,25 @@ export function loadCustomNet(): CustomNet | null {
     return null;
   }
 }
-/** The net to open the template editor with: with the flaps it was finished with, where its shape is still the one that was. */
+
+/**
+ * The net to open the template editor with: with the flaps it was finished with, where its shape is still the one that was.
+ * They are kept on the net from here on, the saved one too: taken off in the editor, they stay off.
+ */
 export function loadNetToEdit(): CustomNet | null {
   const net = loadCustomNet();
   const saved = net?.id ? getSaved(net.id) : null;
-  return net && saved && shapeOf(saved.net) === shapeOf(net) ? withOwnFlaps(net, saved.tabs) : net;
+  if (!net || !saved || shapeOf(saved.net) !== shapeOf(net)) return net;
+  const own = withOwnFlaps(net, saved.tabs);
+  if (own === net || !storeSaved({ ...saved, net: withOwnFlaps(saved.net, saved.tabs) })) return own;
+  try {
+    localStorage.setItem(CUSTOM_NET_KEY, JSON.stringify(own));
+  } catch {
+    /* the editor keeps it with the next change */
+  }
+  return own;
 }
+
 export const newSavedId = () => newId("t");
 
 /** The net's shape alone and how its ends are closed, its name left out: a saved template keeps its tabs and cuts while this stays the same. */
@@ -268,8 +281,7 @@ export function finishFrom(net: CustomNet): Required<Finishing> {
   const saved = net.id ? getSaved(net.id) : null;
   const t = customToTemplate(net);
   const faces = new Map(t.faces.map((f) => [f.id, f]));
-  // Opened in the editor, it has the flaps it was finished with as its own.
-  const same = !!saved && [saved.net, withOwnFlaps(saved.net, saved.tabs)].some((n) => shapeOf(n) === shapeOf(net));
+  const same = !!saved && shapeOf(saved.net) === shapeOf(net);
   /** Those its shape comes with that have changed with it since it was saved are made afresh; any other is as it was saved, changed or taken away. */
   const startFrom = <T extends { id: string }>(kept: T[] = [], was: T[] = [], now: T[] = []): T[] => {
     if (!saved) return now;
@@ -345,6 +357,8 @@ export function editSaved(slug: string) {
   if (!saved) return;
   try {
     localStorage.setItem(CUSTOM_NET_KEY, JSON.stringify({ ...saved.net, id: saved.id }));
+    // Its flaps go onto the net now, not while the editor draws for the first time with the shelf still there.
+    loadNetToEdit();
   } catch {
     /* storage full: the editor opens on what it had */
   }

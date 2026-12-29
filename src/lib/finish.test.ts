@@ -214,6 +214,14 @@ describe("flaps picked at Finish template, back in the editor", () => {
     expect(tabs.filter((t) => t.kind === "wall").map((t) => t.face).sort()).toEqual(["left", "right"]);
   });
 
+  it("stay away once they are taken off in the editor, also when it is opened again before it is finished", () => {
+    made();
+    const bare: CustomNet = { ...loadNetToEdit()!, flaps: undefined };
+    localStorage.setItem(CUSTOM_NET_KEY, JSON.stringify(bare));
+    expect(finishFrom(bare).tabs.some((t) => t.kind === "wall")).toBe(false);
+    expect(customToTemplate(loadNetToEdit()!).tabs.some((t) => t.kind === "wall")).toBe(false);
+  });
+
   it("leave a net alone whose flaps were left as offered", () => {
     const net = keepCustomNet(cubeCustomNet())!;
     expect(loadNetToEdit()).toEqual(net);

@@ -71,13 +71,6 @@ function withClosuresOf(net: CustomNet, t: NetTemplate): CustomNet {
   return closures.length ? { ...net, closures } : net;
 }
 
-/** `net` with `tabs` as its flaps, in place of those it would get by itself; as it is where they are the same. */
-export function withOwnFlaps(net: CustomNet, tabs: Tab[]): CustomNet {
-  const t = customToTemplate(net);
-  const as = (list: Tab[]) => list.map((tab) => JSON.stringify(Object.entries({ ...tab, kind: tab.kind ?? "glue" }).filter(([, v]) => v !== undefined).sort())).sort().join();
-  return as(t.tabs) === as(tabs) ? net : withFlapsOf(net, { ...t, tabs });
-}
-
 /** `net` with the flaps `t` has. Its glue tabs go on following the folded shape. */
 function withFlapsOf(net: CustomNet, t: NetTemplate): CustomNet {
   const flap = ({ face, edge, ...rest }: Tab, kind = rest.kind): PageFlap => {
@@ -92,6 +85,13 @@ function withFlapsOf(net: CustomNet, t: NetTemplate): CustomNet {
   const extra = customToTemplate({ ...net, flaps: own }).tabs.filter((tab) => !wants.has(where(tab)));
   const flaps = [...own, ...extra.map((tab) => ({ ...flap(tab), kind: "none" as const }))];
   return flaps.length ? { ...net, flaps } : net;
+}
+
+/** `net` with `tabs` as its flaps, in place of those it would get by itself; as it is where they are the same. */
+export function withOwnFlaps(net: CustomNet, tabs: Tab[]): CustomNet {
+  const t = customToTemplate(net);
+  const as = (list: Tab[]) => list.map((tab) => JSON.stringify(Object.entries({ ...tab, kind: tab.kind ?? "glue" }).filter(([, v]) => v !== undefined).sort())).sort().join();
+  return as(t.tabs) === as(tabs) ? net : withFlapsOf(net, { ...t, tabs });
 }
 
 /** `net` with its loose strips lying close beside the folded shape on the table, wherever they are on the flat net. */
