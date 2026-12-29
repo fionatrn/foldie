@@ -457,20 +457,43 @@ export function saveColours(colours: string[]) {
   }
 }
 
-/** Read an image file and shrink it so a handful fit into local storage. */
+/** How long a see-through picture's data: URL may get, so one of them doesn't fill local storage. */
+const SEE_THROUGH_MAX = 900_000;
+
+/** Whether a photo read by `readImage` lets the page show through: only those are kept in a type that can. */
+export const isSeeThrough = (image: string) => /^data:image\/(webp|png)/.test(image);
+
+/** Read an image file and shrink it so a handful fit into local storage. What is see-through in it stays so. */
 export async function readImage(file: File, maxSide = 1100): Promise<string> {
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
     img.src = url;
     await img.decode();
-    const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
     const canvas = document.createElement("canvas");
-    canvas.width = Math.round(img.naturalWidth * scale);
-    canvas.height = Math.round(img.naturalHeight * scale);
-    canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/jpeg", 0.85);
+    const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+    const draw = (side: number) => {
+      const scale = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight));
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    };
+    draw(maxSide);
+    // A JPEG is the smallest, but paints everything see-through black.
+    if (!hasSeeThrough(ctx.getImageData(0, 0, canvas.width, canvas.height).data)) return canvas.toDataURL("image/jpeg", 0.85);
+    // Safari can't write WebP and gives a PNG instead, which may be many times as large.
+    let read = canvas.toDataURL("image/webp", 0.85);
+    for (let side = Math.max(canvas.width, canvas.height) * 0.8; read.length > SEE_THROUGH_MAX && side > 200; side *= 0.8) {
+      draw(side);
+      read = canvas.toDataURL("image/webp", 0.85);
+    }
+    return read;
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+function hasSeeThrough(rgba: Uint8ClampedArray) {
+  for (let i = 3; i < rgba.length; i += 4) if (rgba[i] < 250) return true;
+  return false;
 }
