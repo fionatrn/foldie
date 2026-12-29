@@ -130,6 +130,47 @@ describe("photos in designs", () => {
     expect((await visit()).loadDesignPages("a", cube.faces)!.front.image).toBe(photo(1));
   });
 
+  it("that didn't fit are tried again even after another design was kept", async () => {
+    const first = await visit();
+    const put = vi.spyOn(IDBObjectStore.prototype, "put").mockImplementation(() => { throw new DOMException("full", "QuotaExceededError"); });
+    first.storeDesign("a", "cube", page(1));
+    await first.photosKept();
+    put.mockRestore();
+    first.storeDesign("b", "cube", page(2));
+    await first.photosKept();
+    expect(first.photosFit()).toBe(true);
+    first.storeDesign("a", "cube", page(1));
+    await first.photosKept();
+    expect((await visit()).loadDesignPages("a", cube.faces)!.front.image).toBe(photo(1));
+  });
+
+  it("are waited for on a computer that takes its time to read them", async () => {
+    const first = await visit();
+    first.storeDesign("a", "cube", page(1));
+    await first.photosKept();
+
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout"] });
+    const getAll = IDBObjectStore.prototype.getAll;
+    const slow = vi.spyOn(IDBObjectStore.prototype, "getAll").mockImplementation(function (this: IDBObjectStore) {
+      const request = getAll.call(this);
+      return {
+        get result() { return request.result; },
+        set onsuccess(done: () => void) { request.onsuccess = () => void setTimeout(done, 8000); },
+      } as unknown as IDBRequest<unknown[]>;
+    });
+    vi.resetModules();
+    const photos = await import("./photos");
+    const designs = await import("./designs");
+    const opened = photos.openPhotos();
+    for (let s = 0; s < 10; s++) {
+      await new Promise((yes) => setImmediate(yes));
+      await vi.advanceTimersByTimeAsync(1000);
+    }
+    await opened;
+    slow.mockRestore();
+    expect(designs.loadDesignPages("a", cube.faces)!.front.image).toBe(photo(1));
+  });
+
   it("are waited for before the designs show", async () => {
     vi.resetModules();
     const first = await visit();

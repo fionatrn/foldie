@@ -1,7 +1,7 @@
 import { normalizeDesign, normalizePicks, type Design, type PatternPicks } from "./design";
 import { getSaved } from "./finish";
 import type { Face } from "./net";
-import { DESIGN_PAGES, findNewPhotos, packPhotos, photosOpen, subscribePhotos, unpackPhotos } from "./photos";
+import { DESIGN_PAGES, findNewPhotos, packPhotos, photoReadings, photosOpen, subscribePhotosHere, unpackPhotos } from "./photos";
 import { getTemplate, NAME_MAX, newId } from "./templates";
 
 // ---------------------------------------------------------------------------
@@ -237,9 +237,9 @@ export function deleteDesignsOn(template: string) {
   writeList(list.filter((d) => d.template !== template));
 }
 
-// The list as a store React can watch: the same array for as long as storage holds the same text.
+// The list as a store React can watch: the same array for as long as storage holds the same text and no photos were read since.
 // Empty until their photos can be read too.
-let cache: { raw: string | null; list: DesignInfo[] } = { raw: null, list: [] };
+let cache: { raw: string | null; readings: number; list: DesignInfo[] } = { raw: null, readings: 0, list: [] };
 const EMPTY: DesignInfo[] = [];
 export function designsSnapshot(): DesignInfo[] {
   if (!photosOpen()) return EMPTY;
@@ -250,7 +250,8 @@ export function designsSnapshot(): DesignInfo[] {
   } catch {
     return EMPTY;
   }
-  if (raw !== cache.raw) cache = { raw, list: readList(raw).sort((a, b) => b.updated - a.updated) };
+  const readings = photoReadings();
+  if (raw !== cache.raw || readings !== cache.readings) cache = { raw, readings, list: readList(raw).sort((a, b) => b.updated - a.updated) };
   return cache.list;
 }
 export const designsServerSnapshot = () => EMPTY;
@@ -259,7 +260,8 @@ export function subscribeDesigns(on: () => void) {
   const elsewhere = () => void findNewPhotos().then(on);
   window.addEventListener("storage", elsewhere);
   window.addEventListener(DESIGNS_EVENT, on);
-  const unwatch = subscribePhotos(on);
+  // One changed there before this list was watched, too.
+  const unwatch = subscribePhotosHere(on);
   return () => {
     unwatch();
     window.removeEventListener("storage", elsewhere);
