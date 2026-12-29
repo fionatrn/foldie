@@ -29,6 +29,7 @@ import {
   PHOTO_ID,
   readImage,
   labelOn,
+  laidTo,
   saveColours,
   shapeOn,
   stickerOn,
@@ -227,7 +228,7 @@ function Pages() {
 
 export function DesignZone({ at }: { at: DesignAt }) {
   const router = useRouter();
-  const { id, template, net, design, picks, setDesign, undo, redo, save, name, setName, settleName, storageOk } = useDesign(at);
+  const { id, template, net, design, picks, turnOf, keepTurn, setDesign, undo, redo, save, name, setName, settleName, storageOk } = useDesign(at);
   /** Just saved: the save button shows a tick for a moment. */
   const [saved, setSaved] = useState(false);
   const savedTimer = useRef<number | null>(null);
@@ -399,7 +400,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
       if (!face || isTyping()) return;
       const text = (e.clipboardData?.getData("text/plain") ?? "").trim();
       const mine = clip && (!text || text === clipText(clip).trim()) ? clip : null;
-      const from: Clip | null = mine ?? (text ? { kind: "element", el: { ...textOn(face, text.slice(0, 200)), ...look } } : null);
+      const from: Clip | null = mine ?? (text ? { kind: "element", el: { ...laidTo(textOn(face, text.slice(0, 200)), turnOf(face.id)), ...look } } : null);
       if (!from) return;
       e.preventDefault();
       const [next, id] = withPasted(onPage, face, from);
@@ -414,7 +415,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
       document.removeEventListener("cut", onCopy);
       document.removeEventListener("paste", onPaste);
     };
-  }, [net, design, selected, active, look, clip, setDesign]);
+  }, [net, design, selected, active, look, clip, turnOf, setDesign]);
 
   // Ctrl/⌘ + Z undoes the last change, and again the one before; Ctrl/⌘ + Shift + Z or Ctrl + Y brings it back.
   // While a field is being written in, the keys undo the writing there instead.
@@ -552,11 +553,19 @@ export function DesignZone({ at }: { at: DesignAt }) {
   };
   const shownPage = tryOn(current);
   const shownInUse = patternColours(shownPage);
-  /** A pattern brings its page colour too. */
+  /**
+   * A pattern brings its page colour too, and runs the right way up as the page is turned now. The one already on the page,
+   * picked again, keeps its colours and is only laid anew to that.
+   */
   const pickPattern = (pattern: PatternId) => {
-    if (pattern === current.pattern) return;
+    const turn = selected && pattern !== "none" ? turnOf(selected) : 0;
+    const patternTurn = turn ? -turn : undefined;
+    if (pattern === current.pattern) {
+      if (patternTurn !== current.patternTurn) update({ patternTurn });
+      return;
+    }
     setPart(0);
-    update(freshPattern(pattern, current.fill, picks));
+    update({ ...freshPattern(pattern, current.fill, picks), patternTurn });
   };
   const pickPage = (id: string | null) => {
     setSelected(id);
@@ -598,7 +607,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
   /** New text sits in the middle of the page, picked, with the net laid flat and the page close up. */
   const addText = () => {
     if (!face) return;
-    const el = { ...textOn(face, "your text"), ...look };
+    const el = { ...laidTo(textOn(face, "your text"), turnOf(face.id)), ...look };
     update({ elements: [...current.elements, el] });
     setActive(el.id);
     foldTo(0);
@@ -614,7 +623,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
   /** A sticker put on the page sits in its middle, picked, with the net laid flat and the page close up. */
   const addSticker = (sticker: StickerId) => {
     if (!face) return;
-    const el = stickerOn(face, sticker);
+    const el = stickerOn(face, sticker, undefined, turnOf(face.id));
     update({ elements: [...current.elements, el] });
     setActive(el.id);
     foldTo(0);
@@ -623,7 +632,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
   /** A shape put on the page sits in its middle, picked, with the net laid flat and the page close up. */
   const addShape = (shape: ShapeId) => {
     if (!face) return;
-    const el = shapeOn(face, shape);
+    const el = laidTo(shapeOn(face, shape), turnOf(face.id));
     update({ elements: [...current.elements, el] });
     setActive(el.id);
     foldTo(0);
@@ -632,7 +641,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
   /** A text sticker put on the page sits in its middle, picked, ready to be written in, with the page close up. */
   const addLabel = (label: LabelId) => {
     if (!face) return;
-    const el = { ...labelOn(face, label), ...(look.font && { font: look.font }) };
+    const el = { ...laidTo(labelOn(face, label), turnOf(face.id)), ...(look.font && { font: look.font }) };
     update({ elements: [...current.elements, el] });
     setActive(el.id);
     foldTo(0);
@@ -696,7 +705,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
   };
   const applyToAll = () => {
     const next = { ...design };
-    for (const f of net.faces) next[f.id] = { ...(next[f.id] ?? BLANK_FACE), fill: current.fill, pattern: current.pattern, inks: current.inks };
+    for (const f of net.faces) next[f.id] = { ...(next[f.id] ?? BLANK_FACE), fill: current.fill, pattern: current.pattern, inks: current.inks, patternTurn: current.patternTurn };
     setDesign(next);
     flash("Background copied to every page");
   };
@@ -811,6 +820,8 @@ export function DesignZone({ at }: { at: DesignAt }) {
               tryOn={tryOn}
               selected={selected}
               onSelect={clickPage}
+              turnOf={turnOf}
+              onTurn={keepTurn}
               onChange={(next, group) => selected && setDesign({ ...design, [selected]: next }, group)}
               active={active}
               onActive={pickElement}
@@ -824,6 +835,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
               progress={progress}
               selected={selected}
               onSelect={clickPage}
+              turnOf={turnOf}
               onPickElement={pickOnShape}
               controls={flat ? null : controls}
               overview={overview}

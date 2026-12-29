@@ -47,7 +47,7 @@ import { ViewControls } from "./ViewControls";
 import { cssPoint } from "@/lib/zoom";
 
 export type WorkspaceHandle = {
-  /** Glide to one page, upright, filling the view. */
+  /** Glide to one page, the way round it was last turned, filling the view. */
   zoomToPage: (faceId: string) => void;
   /** How far the picked page is turned on screen, to the nearest quarter: 0 upright, 1 a quarter clockwise, up to 3. */
   pageQuarter: () => number;
@@ -61,6 +61,10 @@ type Props = {
   /** The page being worked on; null when nothing is picked. */
   selected: string | null;
   onSelect: (faceId: string | null) => void;
+  /** Degrees a page was last turned, clockwise from its own right way up: how it shows when it is picked. */
+  turnOf: (faceId: string) => number;
+  /** The picked page was turned by hand, to `deg` from its own right way up. */
+  onTurn: (faceId: string, deg: number) => void;
   /**
    * The selected page's design changed (an element added, moved, sized, turned, rewritten or removed).
    * Changes with the same `group` one after another are one step to undo: a text written letter by letter.
@@ -140,7 +144,7 @@ const easeOut = (t: number) => 1 - (1 - t) ** 3;
  * Every page but the selected one is faded back; clicking the paper around
  * the net picks nothing.
  */
-export function Workspace({ net, design, tryOn = (page) => page, selected, onSelect, onChange, active, onActive, room, controls, className = "", ref }: Props) {
+export function Workspace({ net, design, tryOn = (page) => page, selected, onSelect, turnOf, onTurn, onChange, active, onActive, room, controls, className = "", ref }: Props) {
   const face = net.faces.find((f) => f.id === selected) ?? null;
   const page = (selected && design[selected]) || BLANK_FACE;
 
@@ -158,7 +162,7 @@ export function Workspace({ net, design, tryOn = (page) => page, selected, onSel
   }, [room]);
   // In handlers and effects the room comes from the ref; while drawing, from the prop.
   const netFit = useCallback((size: [number, number]) => inRoom((vw, vh) => fitNet(net, vw, vh), size, roomRef.current), [net]);
-  const pageFit = useCallback((f: Face, size: [number, number]) => inRoom((vw, vh) => fitPage(f, vw, vh), size, roomRef.current), []);
+  const pageFit = useCallback((f: Face, size: [number, number]) => inRoom((vw, vh) => fitPage(f, vw, vh, turnOf(f.id)), size, roomRef.current), [turnOf]);
 
 
   const setCam = useCallback((next: Camera) => {
@@ -254,6 +258,13 @@ export function Workspace({ net, design, tryOn = (page) => page, selected, onSel
     // eslint-disable-next-line react-hooks/exhaustive-deps -- zoomLimits reads refs only
     [net, setCam],
   );
+  /** The view turned by hand to `deg`: with a page picked, that is its right way up from now on. */
+  const keepTurn = useCallback(
+    (deg: number) => {
+      if (face) onTurn(face.id, Math.round(wrap(deg + (face.upright ?? 0)) * 1000) / 1000);
+    },
+    [face, onTurn],
+  );
   /** Turn the view to `deg` about screen point `at` (the middle by default). */
   const turnTo = useCallback(
     (deg: number, at?: Vec2) => {
@@ -262,11 +273,12 @@ export function Workspace({ net, design, tryOn = (page) => page, selected, onSel
       const [vw, vh] = sizeRef.current;
       const c = camRef.current;
       setCam(zoomAbout(c, c.s, deg, at ?? [vw / 2, vh / 2], vw, vh));
+      keepTurn(deg);
     },
-    [setCam],
+    [setCam, keepTurn],
   );
 
-  // A new page picked: glide to it, centred, the right way up and filling the view, however far out you were.
+  // A new page picked: glide to it, centred, the way round it was last turned and filling the view, however far out you were.
   // The page let go: glide back out to the whole net, so the next page is there to pick.
   const shownFace = useRef(face);
   useEffect(() => {
@@ -619,7 +631,9 @@ export function Workspace({ net, design, tryOn = (page) => page, selected, onSel
             fitLabel="Whole net"
             onQuarter={() => {
               const c = camRef.current;
-              glideTo(zoomAbout(c, c.s, nextQuarter(c.r), [w / 2, h / 2], w, h));
+              const to = nextQuarter(c.r);
+              keepTurn(to);
+              glideTo(zoomAbout(c, c.s, to, [w / 2, h / 2], w, h));
             }}
             onDialStart={() => (dialFrom.current = camRef.current.r)}
             onDial={(dx, free) => turnTo(snapTurn(dialFrom.current + dx * DIAL, free))}
