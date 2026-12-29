@@ -41,7 +41,7 @@ import {
   type ElementStyle,
   type TextLook,
 } from "@/lib/design";
-import { coveringPhoto, labelText, layerIds, mirrored, newPhotoPlace, pasteElement, photoOnto, restackPage, withoutPhoto } from "@/lib/elements";
+import { coveringPhoto, labelText, layerIds, mirrored, newPhotoPlace, nextPhoto, photoElement, photoOnto, photosOn, restackPage, takesFirstPhoto, uncutPhoto, withCopy, withoutImage, withoutPhoto } from "@/lib/elements";
 import { photoShape, readPhotoShape } from "@/lib/photoShape";
 import { editSaved, savedId } from "@/lib/finish";
 import { roomAround, sameRoom, type Room } from "@/lib/room";
@@ -167,7 +167,7 @@ const TOOLS = [
 ] as const;
 type ToolId = (typeof TOOLS)[number]["id"];
 /** The tool whose card works on each kind of element. */
-const TOOL_OF: Record<FaceElement["kind"], ToolId> = { text: "text", sticker: "stickers", label: "labels", shape: "shapes" };
+const TOOL_OF: Record<FaceElement["kind"], ToolId> = { text: "text", sticker: "stickers", label: "labels", shape: "shapes", photo: "photo" };
 
 /** What was copied: a text or sticker kept whole (font, size, turn, colour), or a page's photo with its place and the size of that page. */
 type Clip = { kind: "element"; el: FaceElement } | { kind: "photo"; image: string; photo?: PhotoPlace; from: { w: number; h: number } };
@@ -201,22 +201,30 @@ function without(onPage: FaceDesign, active: string): FaceDesign {
 /** Where the photo on `onPage` is. */
 const placeOf = (onPage: FaceDesign, face: Face) => onPage.photo ?? coveringPhoto(artFrame(face), photoShape(onPage.image));
 
-/** `onPage` with the photo `image` on it, all of it to see: the right way up on a page last `turn`ed so, or where the one before was moved to. */
-function withPhoto(onPage: FaceDesign, face: Face, image: string, turn: number): FaceDesign {
+/**
+ * `onPage` with the photo `image` on it, all of it to see and the right way up on a page last `turn`ed so, and its id, to pick:
+ * beside the photos there, or where a template's stand-in was.
+ */
+function withPhoto(onPage: FaceDesign, face: Face, image: string, turn: number): [FaceDesign, string] {
+  if (!takesFirstPhoto(onPage)) return withCopy(onPage, face, nextPhoto(image, artFrame(face), turn, photoShape(image)));
   const before = onPage.image && onPage.photo ? { place: onPage.photo, shape: photoShape(onPage.image) } : undefined;
-  return { ...onPage, image, photo: newPhotoPlace(artFrame(face), turn, photoShape(image), before) };
+  return [{ ...onPage, image, photo: newPhotoPlace(artFrame(face), turn, photoShape(image), before) }, PHOTO_ID];
 }
 
-/** `onPage` with `clip` pasted on, and the id of what was pasted, to pick. A photo takes the place of the page's own. */
+/** `onPage` with `clip` pasted on, and the id of what was pasted, to pick. */
 function withPasted(onPage: FaceDesign, face: Face, clip: Clip): [FaceDesign, string] {
-  if (clip.kind === "photo") return [{ ...onPage, image: clip.image, photo: clip.photo && photoOnto(clip.photo, clip.from, artFrame(face), photoShape(clip.image)) }, PHOTO_ID];
-  const el = pasteElement(clip.el, face, onPage.elements);
-  return [{ ...onPage, elements: [...onPage.elements, el] }, el.id];
+  if (clip.kind === "element") return withCopy(onPage, face, clip.el);
+  const size = artFrame(face);
+  const shape = photoShape(clip.image);
+  const photo = clip.photo && photoOnto(clip.photo, clip.from, size, shape);
+  if (takesFirstPhoto(onPage)) return [{ ...onPage, image: clip.image, photo }, PHOTO_ID];
+  return withCopy(onPage, face, photoElement(clip.image, photo ? uncutPhoto(photo, size, shape) : coveringPhoto(size, shape), size));
 }
 
 /** `el` in a new look, as far as its kind takes one. */
 function styled(el: FaceElement, patch: ElementStyle): FaceElement {
   const only = <K extends keyof ElementStyle>(...keys: K[]) => Object.fromEntries(keys.filter((k) => k in patch).map((k) => [k, patch[k]]));
+  if (el.kind === "photo") return el;
   if (el.kind === "text") return { ...el, ...patch };
   if (el.kind === "label") return { ...el, ...only("color", "font") };
   if (el.kind === "shape") return { ...el, ...only("color", "filled", "fill", "outline", "line", "radius") };
@@ -249,7 +257,7 @@ function Pages() {
 
 export function DesignZone({ at }: { at: DesignAt }) {
   const router = useRouter();
-  const { id, template, net, design, picks, turnOf, keepTurn, setDesign, undo, redo, save, name, setName, settleName, storageOk } = useDesign(at);
+  const { id, template, net, design, photos, addPhotos, picks, turnOf, keepTurn, setDesign, undo, redo, save, name, setName, settleName, storageOk } = useDesign(at);
   /** Just saved: the save button shows a tick for a moment. */
   const [saved, setSaved] = useState(false);
   const savedTimer = useRef<number | null>(null);
@@ -313,12 +321,10 @@ export function DesignZone({ at }: { at: DesignAt }) {
   const fileInput = useRef<HTMLInputElement>(null);
   /** Colours the user mixed, kept in this browser. */
   const [colours, setColours] = useState<string[]>(() => loadColours());
-  /** Photos added this visit, newest first; ones already on pages join them below. */
-  const [uploads, setUploads] = useState<string[]>([]);
   /** The design as it is now, for photos that come in after a while: what changed meanwhile stays. */
-  const now = useRef({ design, setDesign });
+  const now = useRef({ design, setDesign, addPhotos });
   useLayoutEffect(() => {
-    now.current = { design, setDesign };
+    now.current = { design, setDesign, addPhotos };
   });
   /** A photo card being dragged from the tool card, to drop on a page. */
   const draggedPhoto = useRef<string | null>(null);
@@ -416,7 +422,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
 
   // The shapes of the photos on the pages, for their frames and for putting them on another page.
   useEffect(() => {
-    for (const p of Object.values(design)) if (p.image) readPhotoShape(p.image);
+    for (const p of Object.values(design)) photosOn(p).forEach(readPhotoShape);
   }, [design]);
 
   // Ctrl/⌘ + C, X and V copy, cut and paste the picked text, sticker or photo, onto this page or another one.
@@ -516,8 +522,10 @@ export function DesignZone({ at }: { at: DesignAt }) {
         return;
       }
       if (isTyping() || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === "Escape") setActive(null);
-      else if (e.key === "Delete" || e.key === "Backspace") {
+      if (e.key === "Escape") {
+        if (cropping) setCropping(false);
+        else setActive(null);
+      } else if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
         setDesign({ ...design, [pageId]: { ...onPage, elements: onPage.elements.filter((x) => x !== picked) } });
         setActive(null);
@@ -567,9 +575,9 @@ export function DesignZone({ at }: { at: DesignAt }) {
 
   const face = net.faces.find((f) => f.id === selected) ?? null;
   const current: FaceDesign = (selected && design[selected]) || BLANK_FACE;
-  /** The picked text or sticker, if any. */
+  /** The picked text, sticker or photo beside the page's own, if any. */
   const activeEl = current.elements.find((e) => e.id === active) ?? null;
-  const photoPicked = active === PHOTO_ID && !!current.image;
+  const photoPicked = activeEl?.kind === "photo" || (active === PHOTO_ID && !!current.image);
 
   /** Shows `msg` for a moment. */
   const flash = (msg: string) => {
@@ -662,9 +670,9 @@ export function DesignZone({ at }: { at: DesignAt }) {
     workspace.current?.zoomToPage(face.id);
   };
   /** A photo put on the page sits picked, with the net laid flat and the page close up, ready to move, size and turn. */
-  const showPhoto = () => {
+  const showPhoto = (id: string) => {
     if (!face) return;
-    setActive(PHOTO_ID);
+    setActive(id);
     foldTo(0);
     workspace.current?.zoomToPage(face.id);
   };
@@ -705,26 +713,27 @@ export function DesignZone({ at }: { at: DesignAt }) {
     if (activeEl.kind === "text") setLook((l) => ({ ...l, ...(patch as TextLook) }));
     update({ elements: current.elements.map((e) => (e.id === activeEl.id ? styled(e, patch) : e)) }, group && `${group}:${activeEl.id}`);
   };
-  /** A copy of the picked text or sticker beside it, picked in its place. */
+  /** A copy of the picked text, sticker or photo beside it, picked in its place. */
   const duplicateElement = () => {
-    if (!activeEl || !face) return;
-    const el = pasteElement(activeEl, face, current.elements);
-    update({ elements: [...current.elements, el] });
-    setActive(el.id);
+    const c = clipOf(current, face, active);
+    if (!c || !face) return;
+    const [next, id] = withPasted(current, face, c);
+    update(next);
+    setActive(id);
   };
   /** Where the picked thing is among the page's things, bottom up. */
   const stack = layerIds(current);
   const layerAt = active ? stack.indexOf(active) : -1;
   const moveLayer = (by: 1 | -1) => face && active && update(restackPage(current, artFrame(face), active, by));
-  /** The picked sticker or photo as a mirror shows it. */
   /** Puts the frame to crop the photo on it, with the net laid flat and the page close up, or takes it off. */
   const cropPicked = () => {
     if (cropping) return setCropping(false);
-    showPhoto();
+    if (active) showPhoto(active);
     setCropping(true);
   };
+  /** The picked sticker or photo as a mirror shows it. */
   const mirrorPicked = (along: "x" | "y") => {
-    if (activeEl?.kind === "sticker") update({ elements: current.elements.map((e) => (e === activeEl ? mirrored(activeEl, along) : e)) });
+    if (activeEl?.kind === "sticker" || activeEl?.kind === "photo") update({ elements: current.elements.map((e) => (e === activeEl ? mirrored(activeEl, along) : e)) });
     else if (photoPicked && face) update({ photo: mirrored(placeOf(current, face), along) });
   };
   /** Keeps the picked text, sticker or photo to paste, here or on another page, and puts a text's words on the system clipboard too. */
@@ -781,7 +790,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
       }
       const failed = images.length - read.length;
       if (failed) flash(failed > 1 ? `${failed} images couldn't be read` : images.length > 1 ? "1 image couldn't be read" : "That image couldn't be read");
-      setUploads((u) => [...read, ...u.filter((x) => !read.includes(x))]);
+      now.current.addPhotos(read);
       return read;
     } finally {
       setBusy(false);
@@ -792,10 +801,11 @@ export function DesignZone({ at }: { at: DesignAt }) {
     const { design, setDesign } = now.current;
     const at = net.faces.find((f) => f.id === faceId);
     if (!at) return;
-    setDesign({ ...design, [faceId]: withPhoto(design[faceId] ?? BLANK_FACE, at, image, turnOf(faceId)) });
+    const [next, id] = withPhoto(design[faceId] ?? BLANK_FACE, at, image, turnOf(faceId));
+    setDesign({ ...design, [faceId]: next });
     setSelected(faceId);
     setNoticeClosed(false);
-    setActive(PHOTO_ID);
+    setActive(id);
     setTool("photo");
     foldTo(0);
     workspace.current?.zoomToPage(faceId);
@@ -844,7 +854,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
     ...colours.filter((c) => !PALETTE.some((p) => p.hex === c)).map((c) => ({ ...swatchFor(c), mine: true })),
     ...PALETTE,
   ];
-  const photos = [...new Set([...uploads, ...net.faces.map((f) => design[f.id]?.image).filter((x): x is string => !!x)])];
+  const onCurrent = photosOn(current);
 
   const useEverywhere = (
     <button type="button" onClick={applyToAll} className={outlinePill}>
@@ -929,7 +939,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
           >
             {(activeEl || photoPicked || (face && clip)) && (
               <TextBar
-                el={activeEl}
+                el={activeEl?.kind === "photo" ? null : activeEl}
                 photo={photoPicked}
                 swatches={swatches}
                 onMix={saveColour}
@@ -939,7 +949,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                 tried={tried && "style" in tried ? tried.style : undefined}
                 onCopy={activeEl || photoPicked ? copyPicked : undefined}
                 onPaste={clip ? pasteClip : undefined}
-                onDuplicate={activeEl ? duplicateElement : undefined}
+                onDuplicate={activeEl || photoPicked ? duplicateElement : undefined}
                 onDelete={activeEl || photoPicked ? deletePicked : undefined}
                 onCrop={photoPicked ? cropPicked : undefined}
                 cropping={cropping}
@@ -1122,7 +1132,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                           {busy ? "Loading…" : "Add photo"}
                         </button>
                         {photos.map((src, i) => {
-                          const on = current.image === src;
+                          const on = onCurrent.includes(src);
                           return (
                             <button
                               key={src}
@@ -1137,9 +1147,14 @@ export function DesignZone({ at }: { at: DesignAt }) {
                               }}
                               onDragEnd={() => (draggedPhoto.current = null)}
                               onClick={() => {
-                                if (face) update(on ? withoutPhoto(current) : withPhoto(current, face, src, turnOf(face.id)));
-                                if (on) setActive(null);
-                                else showPhoto();
+                                if (!face) return;
+                                if (on) {
+                                  update(withoutImage(current, src));
+                                  return setActive(null);
+                                }
+                                const [next, id] = withPhoto(current, face, src, turnOf(face.id));
+                                update(next);
+                                showPhoto(id);
                               }}
                               className={`aspect-square w-full overflow-hidden rounded-[12px] border-[length:var(--line)] transition-[scale,border-color] hover:scale-110 ${
                                 on ? "border-dusk" : "border-transparent"

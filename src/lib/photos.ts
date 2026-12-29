@@ -12,6 +12,8 @@ const NAME = /^foldie-photo:([\w-]+)$/;
 
 /** Where designs' pages are kept in local storage, each under this and its id. */
 export const DESIGN_PAGES = "foldie:my-design:";
+/** Where the photos to pick for each design are kept, likewise: also the ones on none of its pages. */
+export const DESIGN_ROW = "foldie:design-photos:";
 /** How long (ms) a photo no design names is still kept: a week. */
 const UNUSED = 7 * 24 * 60 * 60 * 1000;
 
@@ -86,7 +88,7 @@ async function moveIn() {
 
 /** Takes photos no design names out of the store; ones put in lately stay, as an open tab may bring them back with undo. */
 function dropUnused(kept: Kept[]) {
-  const named = new Set(designKeys().flatMap((key) => [...localStorage.getItem(key)!.matchAll(/"foldie-photo:([\w-]+)"/g)].map((m) => m[1])));
+  const named = new Set([...designKeys(), ...Object.keys(localStorage).filter((k) => k.startsWith(DESIGN_ROW))].flatMap((key) => [...localStorage.getItem(key)!.matchAll(/"foldie-photo:([\w-]+)"/g)].map((m) => m[1])));
   const gone = kept.filter((p) => !named.has(p.id) && p.added < Date.now() - UNUSED);
   if (!gone.length) return;
   const store = db!.transaction(STORE, "readwrite").objectStore(STORE);

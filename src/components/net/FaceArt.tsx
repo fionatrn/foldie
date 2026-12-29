@@ -165,10 +165,10 @@ export type InkLine = { d: string; color: string; width: number; x: number; y: n
 /**
  * The lines of one sticker or label on a page inked `ink`, for drawing apart from the rest of its
  * art (`FaceArt` with `lines={false}`), in its place among the page's elements. Each sits in the
- * face's upright frame (`artFrame`). A text or shape has none: it is drawn with the page's art.
+ * face's upright frame (`artFrame`). A text, shape or photo has none: it is drawn with the page's art.
  */
 export function inkLinesOf(el: FaceElement, ink: string): InkLine[] {
-  if (el.kind === "text" || el.kind === "shape") return [];
+  if (el.kind === "text" || el.kind === "shape" || el.kind === "photo") return [];
   const paths = el.kind === "sticker" ? pathsOf(el).map((d) => stretchPath(d, el.w, el.h)) : [labelOf(el.label).path(el.w, el.h)];
   const width = el.kind === "sticker" ? lineOf(el) : stickerLine(el.w, el.h);
   const name = el.kind === "sticker" ? el.sticker : el.label;
@@ -218,6 +218,8 @@ export function FaceArt({
   const art = (el: FaceElement) =>
     el.kind === "sticker" ? (
       <StickerArt key={el.id} el={el} color={ink} solidOnly={!lines} />
+    ) : el.kind === "photo" ? (
+      <PhotoArt key={el.id} src={el.image} at={{ ...el, wide: 1 }} size={el} />
     ) : el.kind === "shape" ? (
       <ShapeArt key={el.id} el={el} color={ink} />
     ) : el.kind === "label" ? (

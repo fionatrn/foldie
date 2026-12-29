@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import type { Design, PatternPicks } from "./design";
-import { defaultName, getDesignInfo, loadDesignPages, loadPicks, loadTurns, newDesignId, storeDesign, storePicks, storeTurns, type DesignInfo, type PageTurns } from "./designs";
+import { isStandIn, type Design, type PatternPicks } from "./design";
+import { defaultName, getDesignInfo, loadDesignPages, loadPicks, loadRow, loadTurns, newDesignId, storeDesign, storePicks, storeTurns, type DesignInfo, type PageTurns } from "./designs";
+import { photosOn } from "./elements";
 import { getSaved, savedId, savedToTemplate } from "./finish";
 import type { NetTemplate } from "./net";
 import { photosFit, photosKept, photosWaiting } from "./photos";
@@ -20,6 +21,9 @@ export function loadNet(slug: string): NetTemplate | null {
   }
   return getTemplate(slug) ?? null;
 }
+
+/** `row` and then the photos on the pages of `design` that are not in it. */
+const rowWith = (row: string[], net: NetTemplate | null, design: Design) => [...new Set([...row, ...(net?.faces ?? []).flatMap((f) => (design[f.id] ? photosOn(design[f.id]) : []))])];
 
 /** A design and its picks, as one step to undo. */
 type Step = { design: Design; picks: PatternPicks };
@@ -50,6 +54,12 @@ export function useDesign(at: DesignAt) {
   const [picks, setPicks] = useState<PatternPicks>(() => (info ? loadPicks(info.id) : {}));
   /** Which way round each page was last turned: how it is looked at, so no step to undo and nothing to draw anew. */
   const [turns] = useState<{ now: PageTurns }>(() => ({ now: info ? loadTurns(info.id) : (EXAMPLE_TURNS[template ?? ""] ?? {}) }));
+  /**
+   * The photos to pick, newest first, on a page or on none: those put in and those that were on a page. Not a step to undo.
+   * The ref is ahead of the next render: a photo put in and then on a page at once is kept with both.
+   */
+  const [row, setRow] = useState<string[]>(() => rowWith(info ? loadRow(info.id) : [], net, design));
+  const rowNow = useRef(row);
   /** The name as written, blank while the field is cleared; kept as soon as it holds something. */
   const [name, setNameState] = useState(() => info?.name ?? (template ? defaultName(template) : ""));
   const [storageOk, setStorageOk] = useState(true);
@@ -63,7 +73,7 @@ export function useDesign(at: DesignAt) {
   const store = (next: Design, called = name, picked = picks): string | null => {
     if (!template) return null;
     const keepAs = kept.current ?? newDesignId();
-    const ok = storeDesign(keepAs, template, next, called);
+    const ok = storeDesign(keepAs, template, next, called, rowNow.current);
     // A new photo goes into its store a moment later, and may not fit there.
     if (ok && photosWaiting()) void photosKept().then(() => setStorageOk(photosFit()));
     else setStorageOk(ok);
@@ -77,7 +87,12 @@ export function useDesign(at: DesignAt) {
     }
     return keepAs;
   };
+  const keepInRow = (photos: string[]) => {
+    rowNow.current = photos;
+    setRow(photos);
+  };
   const keep = (next: Step) => {
+    keepInRow(rowWith(rowNow.current, net, next.design));
     setDesignState(next.design);
     setPicks(next.picks);
     store(next.design, name, next.picks);
@@ -91,6 +106,12 @@ export function useDesign(at: DesignAt) {
     run.current = group ?? null;
     future.current = [];
     keep({ design: next, picks: picked });
+  };
+  /** Puts `photos` first among those to pick, and keeps them with the design, a new one too. */
+  const addPhotos = (photos: string[]) => {
+    if (!photos.length) return;
+    keepInRow([...photos, ...rowNow.current.filter((p) => !photos.includes(p))]);
+    store(design);
   };
   /** Goes one step back; hands back the design it went to, or null with nothing to undo. */
   const undo = () => {
@@ -136,5 +157,9 @@ export function useDesign(at: DesignAt) {
     setName(defaultName(template));
   };
 
-  return { id, template, net, design, picks, turnOf, keepTurn, setDesign, undo, redo, save, name, setName, settleName, storageOk };
+  // A template's stand-in is there to pick only while it is on a page.
+  const onPages = new Set(rowWith([], net, design));
+  const photos = row.filter((p) => !isStandIn(p) || onPages.has(p));
+
+  return { id, template, net, design, photos, addPhotos, picks, turnOf, keepTurn, setDesign, undo, redo, save, name, setName, settleName, storageOk };
 }

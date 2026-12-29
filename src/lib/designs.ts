@@ -1,7 +1,7 @@
 import { normalizeDesign, normalizePicks, type Design, type PatternPicks } from "./design";
 import { getSaved } from "./finish";
 import type { Face } from "./net";
-import { DESIGN_PAGES, findNewPhotos, packPhotos, photosOpen, subscribePhotos, unpackPhotos } from "./photos";
+import { DESIGN_PAGES, DESIGN_ROW, findNewPhotos, packPhotos, photosOpen, subscribePhotos, unpackPhotos } from "./photos";
 import { getTemplate, NAME_MAX, newId } from "./templates";
 
 // ---------------------------------------------------------------------------
@@ -21,6 +21,8 @@ export const printKey = (id: string) => `foldie:print:${id}`;
 export const picksKey = (id: string) => `foldie:pattern-colours:${id}`;
 /** Which way round each page of a design was last turned, kept apart from its pages likewise. */
 export const turnsKey = (id: string) => `foldie:page-turns:${id}`;
+/** The photos to pick for a design, kept apart from its pages likewise. */
+export const rowKey = (id: string) => `${DESIGN_ROW}${id}`;
 /** Where a design was kept before designs had places of their own: one per template. */
 const OLD_PREFIX = "foldie:design:";
 
@@ -136,11 +138,14 @@ function fitName(base: string, end: string): string {
 
 /**
  * Keeps `design` as design `id` on `template`, made new if there is none by that id,
- * called `name` where one is given. False where storage is full.
+ * called `name` where one is given, with the photos to pick in `row`, where given. False where storage is full.
  */
-export function storeDesign(id: string, template: string, design: Design, name?: string): boolean {
+export function storeDesign(id: string, template: string, design: Design, name?: string, row?: string[]): boolean {
   try {
-    localStorage.setItem(designKey(id), packPhotos(design));
+    // Packed together: a photo the store turned away is tried again wherever it is.
+    const packed = JSON.parse(packPhotos({ design, row }));
+    localStorage.setItem(designKey(id), JSON.stringify(packed.design));
+    if (row) keepRow(id, packed.row);
   } catch {
     return false;
   }
@@ -150,6 +155,28 @@ export function storeDesign(id: string, template: string, design: Design, name?:
   const called = name?.trim().slice(0, NAME_MAX) || at?.name || defaultName(template);
   const info: DesignInfo = at ? { ...at, name: called, updated: now } : { id, name: called, template, created: now, updated: now };
   return writeList([info, ...list.filter((d) => d.id !== id)]);
+}
+
+/** Keeps the photos to pick, by name. Whole ones, where there is no large store, would take the room of the designs. */
+function keepRow(id: string, packed: string[]) {
+  const names = packed.filter((p) => !p.startsWith("data:"));
+  try {
+    if (names.length) localStorage.setItem(rowKey(id), JSON.stringify(names));
+    else localStorage.removeItem(rowKey(id));
+  } catch {
+    /* storage full: kept for this visit only */
+  }
+}
+
+/** The photos to pick for design `id`, also the ones on none of its pages, in order. */
+export function loadRow(id: string): string[] {
+  try {
+    const row = unpackPhotos(localStorage.getItem(rowKey(id)) ?? "[]");
+    // One the store doesn't have shows nothing to pick.
+    return Array.isArray(row) ? row.filter((p): p is string => typeof p === "string" && !p.startsWith("foldie-photo:")) : [];
+  } catch {
+    return [];
+  }
 }
 
 /** Renames design `id`. False where nothing changed. */
@@ -177,6 +204,12 @@ export function duplicateDesign(id: string): string | null {
   if (print) storePrint(copy, print);
   storePicks(copy, loadPicks(id));
   storeTurns(copy, loadTurns(id));
+  try {
+    const row = localStorage.getItem(rowKey(id));
+    if (row) localStorage.setItem(rowKey(copy), row);
+  } catch {
+    /* storage full: the copy has the photos on its pages to pick */
+  }
   const now = Date.now();
   const name = fitName(at.name, " copy");
   return writeList([{ id: copy, name, template: at.template, created: now, updated: now }, ...list]) ? copy : null;
@@ -247,7 +280,7 @@ export function storeTurns(id: string, turns: PageTurns) {
 
 /** Takes away all that is kept of design `id`, apart from its place in the list. */
 function forget(id: string) {
-  for (const key of [designKey, printKey, picksKey, turnsKey]) localStorage.removeItem(key(id));
+  for (const key of [designKey, printKey, picksKey, turnsKey, rowKey]) localStorage.removeItem(key(id));
 }
 
 export function deleteDesign(id: string) {

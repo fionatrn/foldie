@@ -142,4 +142,30 @@ describe("photos in designs", () => {
     await told;
     expect(designs.designsSnapshot().map((d) => d.id)).toEqual(["a"]);
   });
+
+  it("on no page are kept with their design, its copy and its file, past the week", async () => {
+    const first = await visit();
+    first.storeDesign("a", "cube", page(1), undefined, [photo(1), photo(2)]);
+    const copy = first.duplicateDesign("a")!;
+    const { text } = first.designFile("a")!;
+    await first.photosKept();
+    expect(JSON.stringify(localStorage).length).toBeLessThan(2000);
+    vi.setSystemTime(Date.now() + 8 * DAY);
+    await visit();
+    const next = await visit();
+    expect(next.loadRow("a")).toEqual([photo(1), photo(2)]);
+    expect(next.loadRow(copy)).toEqual([photo(1), photo(2)]);
+    const opened = next.openDesignFile(text);
+    expect(opened.ok && next.loadRow(opened.id)).toEqual([photo(1), photo(2)]);
+    next.deleteDesign("a");
+    expect(next.loadRow("a")).toEqual([]);
+  });
+
+  it("on no page take no room from the designs where the browser has no large store", async () => {
+    globalThis.indexedDB = { open: () => { throw new DOMException("no", "SecurityError"); } } as unknown as IDBFactory;
+    const first = await visit();
+    first.storeDesign("a", "cube", page(1), undefined, [photo(1), photo(2)]);
+    expect(JSON.stringify(localStorage)).not.toContain(photo(2));
+    expect(first.loadDesignPages("a", cube.faces)!.front.image).toBe(photo(1));
+  });
 });

@@ -3,7 +3,7 @@
 
 import { artFrame, type Face, type Vec2 } from "./net";
 import { wrap } from "./camera";
-import { fontOf, newElementId, PHOTO_COVER, PHOTO_ID, shapeLine, type FaceDesign, type FaceElement, type LabelElement, type Mirrored, type PhotoPlace, type TextElement } from "./design";
+import { fontOf, newElementId, PHOTO_COVER, PHOTO_ID, shapeLine, type FaceDesign, type FaceElement, isStandIn, type LabelElement, type Mirrored, type PhotoElement, type PhotoPlace, type TextElement } from "./design";
 import { labelOf } from "./labels";
 import { shapeOf } from "./shapes";
 import { snapAngle } from "./snap";
@@ -119,6 +119,47 @@ export function restackPage(page: FaceDesign, size: { w: number; h: number }, id
 
 /** `page` with its photo taken off, and its elements no longer under one: the next photo lies at the bottom again. */
 export const withoutPhoto = (page: FaceDesign): FaceDesign => ({ ...page, image: undefined, photo: undefined, elements: page.elements.map(lifted) });
+
+/** The photos on a page, bottom up, one that is there twice only once. */
+export function photosOn(page: Pick<FaceDesign, "elements" | "image">): string[] {
+  const { under, over } = layersAround(page);
+  const images = (els: FaceElement[]) => els.flatMap((e) => (e.kind === "photo" ? [e.image] : []));
+  return [...new Set([...images(under), ...(page.image ? [page.image] : []), ...images(over)])];
+}
+
+/** `page` with the photo `image` taken off, wherever it is on it. */
+export function withoutImage(page: FaceDesign, image: string): FaceDesign {
+  const rest = { ...page, elements: page.elements.filter((e) => e.kind !== "photo" || e.image !== image) };
+  return page.image === image ? withoutPhoto(rest) : rest;
+}
+
+/** Whether a photo put on `page` is its first, or takes the place of a template's stand-in. */
+export const takesFirstPhoto = (page: FaceDesign) => (page.image ? isStandIn(page.image) : photosOn(page).length === 0);
+
+/** The photo `image`, placed as a page's own is on a face, as an element beside it. */
+export function photoElement(image: string, place: PhotoPlace, face: { w: number; h: number }): PhotoElement {
+  const { x, y, rotate, flipX, flipY, crop } = place;
+  return { id: newElementId(), kind: "photo", image, x, y, ...photoBox(place, face), rotate, ...(flipX && { flipX }), ...(flipY && { flipY }), ...(crop && { crop }) };
+}
+
+/** How large one more photo is put on a page, next to its first: that one shows around it. */
+const NEXT_PHOTO = 0.6;
+
+/** One more photo for a page shown turned `turn` degrees clockwise: whole, the right way up, smaller than a first one. */
+export function nextPhoto(image: string, face: { w: number; h: number }, turn: number, shape: number | undefined): PhotoElement {
+  const el = photoElement(image, newPhotoPlace(face, turn, shape) ?? PHOTO_COVER, face);
+  return { ...el, w: el.w * NEXT_PHOTO, h: el.h * NEXT_PHOTO };
+}
+
+/** `page` with a copy of `el` on it, and that copy's id: nudged off one on the same spot; a photo right over the topmost photo, anything else on top. */
+export function withCopy(page: FaceDesign, face: Face, el: FaceElement): [FaceDesign, string] {
+  const first = page.image ? [page.photo ?? PHOTO_COVER] : [];
+  const copy = pasteElement(el, face, el.kind === "photo" ? [...page.elements, ...first] : page.elements);
+  if (el.kind !== "photo") return [{ ...page, elements: [...page.elements, copy] }, copy.id];
+  const { under, over } = layersAround(page);
+  const at = over.findLastIndex((e) => e.kind === "photo") + 1;
+  return [{ ...page, elements: [...under, ...over.slice(0, at), copy, ...over.slice(at)] }, copy.id];
+}
 
 /** The element drawn on top at `at`, if any: the last one whose turned box holds the point. Empty text is not there to hit. */
 export function elementAt(elements: FaceElement[], at: Vec2): FaceElement | null {
@@ -409,7 +450,7 @@ export function stretchPhoto(place: PhotoPlace, face: { w: number; h: number }, 
  * id, and nudged down and right past any element sitting on the same spot, so a
  * paste never hides under what it was copied from, nor under the photo. Kept inside the face.
  */
-export function pasteElement<T extends FaceElement>(el: T, face: Face, existing: FaceElement[], id = newElementId()): T {
+export function pasteElement<T extends FaceElement>(el: T, face: Face, existing: { x: number; y: number }[], id = newElementId()): T {
   const { w, h } = artFrame(face);
   const step = el.kind === "text" ? el.size * 0.8 : (el.kind === "shape" && shapeOf(el.shape).open ? el.h : Math.min(el.w, el.h) * 0.3);
   const inside = (v: number, half: number) => Math.max(-half, Math.min(half, v));

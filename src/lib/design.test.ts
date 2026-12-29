@@ -53,6 +53,15 @@ describe("normalizeDesign", () => {
     expect(opened({ ...place, tall: "2" })).toBeUndefined();
   });
 
+  it("keeps several photos on a page, and drops one with no picture or size", () => {
+    const more = { id: "p", kind: "photo", image: "data:y", x: 1, y: 2, w: 20, h: 10, rotate: 15, crop: { x: 0, y: 0, w: 0.5, h: 1 } };
+    const elements = [more, { ...more, id: "q", image: undefined }, { ...more, id: "r", w: 0 }, { ...more, id: "s", crop: { x: 2 } }];
+    const opened = normalizeDesign({ front: { fill: "#FFFFFF", pattern: "none", image: "data:x", elements } }, [square]).front;
+    const whole: Record<string, unknown> = { ...more, id: "s" };
+    delete whole.crop;
+    expect(opened.elements).toEqual([more, whole]);
+  });
+
   it("keeps the photo and drops empty text", () => {
     const design = normalizeDesign({ front: { fill: "#FFFFFF", pattern: "none", image: "data:x", text: "  " } }, [square]);
     expect(design.front).toEqual({ fill: "#FFFFFF", pattern: "none", image: "data:x", elements: [] });
