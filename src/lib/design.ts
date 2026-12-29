@@ -157,6 +157,8 @@ export type StickerElement = {
   rotate: number;
   /** Fixed ink colour; left out, it picks one that reads on the face. */
   color?: string;
+  /** Width of its lines in mm; left out, it goes by the sticker's size. */
+  line?: number;
 } & Mirrored;
 
 /**
@@ -176,6 +178,8 @@ export type LabelElement = {
   rotate: number;
   /** Ink for the outline and the words; left out, one that reads on the face. */
   color?: string;
+  /** Width of the outline in mm; left out, it goes by the label's size, as a sticker's line does. */
+  line?: number;
   /** One of `FONTS`; left out, the hand-drawn default. */
   font?: FontId;
 };
@@ -304,6 +308,9 @@ export function shapeOn(face: Face, shape: ShapeId, id = newElementId()): ShapeE
   return { id, kind: "shape", shape, x: 0, y: triangle && rot === 0 ? h * 0.12 : 0, w: across, h: across * aspect, rotate: 0 };
 }
 
+/** How wide a text sticker's outline is drawn, in mm: as set, else as a sticker's as large. */
+export const labelLine = (el: Pick<LabelElement, "w" | "h" | "line">) => el.line ?? stickerLine(el.w, el.h);
+
 /** How wide a shape's outline is drawn, in mm: as set, else as a sticker's as large; none when it is left off. */
 export const shapeLine = (el: Pick<ShapeElement, "w" | "h" | "outline" | "line">) => (el.outline === false ? 0 : (el.line ?? stickerLine(el.w, el.h)));
 
@@ -351,10 +358,12 @@ function isElement(e: unknown): e is FaceElement {
   if (typeof t.id !== "string" || !num(t.x, t.y, t.rotate)) return false;
   if (t.kind === "text") return typeof t.text === "string" && num(t.size);
   const boxed = num(t.w, t.h) && t.w! > 0 && t.h! > 0;
+  const { line } = e as { line?: unknown };
+  if (line !== undefined && !(num(line) && (line as number) > 0)) return false;
   if (t.kind === "label") return boxed && isLabel((e as Partial<LabelElement>).label) && typeof t.text === "string";
   if (t.kind === "shape") {
     const sh = e as Partial<ShapeElement>;
-    return boxed && isShape(sh.shape) && (sh.line === undefined || (num(sh.line) && sh.line > 0)) && (sh.radius === undefined || (num(sh.radius) && sh.radius >= 0));
+    return boxed && isShape(sh.shape) && (sh.radius === undefined || (num(sh.radius) && sh.radius >= 0));
   }
   return t.kind === "sticker" && isSticker(t.sticker) && boxed;
 }

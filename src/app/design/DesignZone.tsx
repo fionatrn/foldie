@@ -611,7 +611,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
   };
   /**
    * Sets the picked text in a new look (font, ink, weight, alignment), and new text after it.
-   * A picked sticker takes the ink alone, a text sticker the ink and the font, a shape its fill, outline, their
+   * A picked sticker takes the ink and the line's width, a text sticker the font too, a shape its fill, outline, their
    * colours and the outline's width; none of them changes the look of new text.
    */
   const styleElement = (patch: ElementStyle, group?: string) => {
@@ -622,10 +622,10 @@ export function DesignZone({ at }: { at: DesignAt }) {
       activeEl.kind === "text"
         ? { ...activeEl, ...patch }
         : activeEl.kind === "label"
-          ? { ...activeEl, ...only("color", "font") }
+          ? { ...activeEl, ...only("color", "line", "font") }
           : activeEl.kind === "shape"
             ? { ...activeEl, ...only("color", "filled", "fill", "outline", "line", "radius") }
-            : { ...activeEl, ...only("color") };
+            : { ...activeEl, ...only("color", "line") };
     update({ elements: current.elements.map((e) => (e.id === activeEl.id ? next : e)) }, group && `${group}:${activeEl.id}`);
   };
   /** A copy of the picked text or sticker beside it, picked in its place. */
