@@ -1,6 +1,7 @@
 import { AWNING_STRIPE, labelOn, normalizeDesign, stickerOn, textOn, type Design, type FaceDesign, type FaceElement, type FontId } from "./design";
 import type { LabelId } from "./labels";
 import cakeBoxDesign from "./examples/cake-box.json";
+import cakeSliceDesign from "./examples/cake-slice.json";
 import cosmeticBoxDesign from "./examples/cosmetic-box.json";
 import displayBoxDesign from "./examples/display-box.json";
 import heartBox from "./examples/heart-box.json";
@@ -466,9 +467,6 @@ const BUTTER = "#EFD58A";
 /** The tea box's second colour, a soft sage beside the blush, as on a matcha carton; and the deep green its leaves are drawn in. */
 const SAGE = "#BFD1B5";
 const MOSS = "#55704C";
-/** The cake slice's sponge and cream, and the chocolate its layers are drawn in. */
-const CREAM = "#F6E7D2";
-const COCOA = "#7A4E2D";
 
 const EXAMPLE_SKETCHES: Record<string, Record<string, Sketch>> = {
   cube: {
@@ -524,17 +522,6 @@ const EXAMPLE_SKETCHES: Record<string, Record<string, Sketch>> = {
     right: f(SAGE, "leaves", undefined, { stickers: [dab("blossom", 0, 0, 0.6, 20)] }),
     base: f(SAGE, "leaves"),
   },
-  "cake-slice": {
-    // After the slice of cake: sponge and cream down the sides, a striped back with a framed note, a leafy heart on top.
-    base: f(MIST),
-    right: f(CREAM, "none", undefined, { stickers: [dab("layers", 0, 0.06, [0.96, 0.84], 0, COCOA)] }),
-    left: f(CREAM, "none", undefined, { stickers: [dab("layers", 0, 0.06, [0.96, 0.84], 0, COCOA)] }),
-    back: f(MIST, "stripes", undefined, {
-      words: [{ text: "for you", size: 0.17, font: "script", ink: DUSK }],
-      stickers: [dab("frame", 0, 0, [0.62, 0.84], 0, DUSK)],
-    }),
-    lid: f(PAPER, "none", undefined, { stickers: [dab("wreath", 0, 0, 0.5, 0, DUSK)] }),
-  },
 };
 
 /** Turn a face-by-face sketch into a design, placing each text, sticker and label on its face. */
@@ -570,6 +557,9 @@ export const EXAMPLE_DESIGNS: Record<string, Design> = {
   ...Object.fromEntries(Object.entries(EXAMPLE_SKETCHES).map(([slug, sketch]) => [slug, fromSketch(getTemplate(slug)?.faces ?? [], sketch)])),
   // Fiona's own designs, made in the design zone and kept as they were drawn.
   "cake-box": normalizeDesign(cakeBoxDesign, getTemplate("cake-box")?.faces ?? []),
+  // Photos, as the user could have put on: files of the site's own, so a design begun from it takes hardly any room in the
+  // browser. Designs people keep point to them, so they have to stay where they are.
+  "cake-slice": normalizeDesign(cakeSliceDesign, getTemplate("cake-slice")?.faces ?? []),
   "cosmetic-box": normalizeDesign(cosmeticBoxDesign, getTemplate("cosmetic-box")?.faces ?? []),
   "display-box": normalizeDesign(displayBoxDesign, getTemplate("display-box")?.faces ?? []),
   "heart-box": normalizeDesign(heartBox, getTemplate("heart-box")?.faces ?? []),
@@ -580,6 +570,11 @@ export const EXAMPLE_DESIGNS: Record<string, Design> = {
   [MILK_CARTON.slug]: milkCartonDesign(),
   [ATM.slug]: atmDesign(),
   [TICKET_DISPENSER.slug]: ticketDispenserDesign(),
+};
+
+/** Which way round the pages of an example are looked at first, in degrees clockwise: its pictures upright, however they lie on the net. */
+export const EXAMPLE_TURNS: Record<string, Record<string, number>> = {
+  "cake-slice": { back: 20, lid: 90, base: 90 },
 };
 
 export function exampleDesign(slug: string): Design {

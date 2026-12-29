@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { flapId, flapPolygons, isFlap, withFlaps } from "./flaps";
 import { elementBox } from "./elements";
@@ -262,7 +263,6 @@ describe("the example designs", () => {
         f.elements.flatMap((e) => (e.kind === "sticker" ? [e.sticker] : [])),
       );
     expect(stickers("tea-box")).toEqual(expect.arrayContaining(["teacup", "blossom", "sprig", "fern"]));
-    expect(stickers("cake-slice")).toEqual(expect.arrayContaining(["layers", "frame", "wreath"]));
   });
 
   it("dress the heart box as Fiona drew it: red and blush, Sweethearts on its front, back and lid, a tag on the back", () => {
@@ -373,14 +373,19 @@ describe("the example designs", () => {
     expect(icing.y - box.h / 2).toBeCloseTo(-h / 2);
   });
 
-  it("stretch the cake layers along the slice's side walls", () => {
-    for (const side of ["left", "right"]) {
-      const [layers] = EXAMPLE_DESIGNS["cake-slice"][side].elements.filter(
-        (e) => e.kind === "sticker" && e.sticker === "layers",
-      );
-      const face = getTemplate("cake-slice")!.faces.find((f) => f.id === side)!;
-      expect(elementBox(layers).w).toBeGreaterThan(artFrame(face).w * 0.9);
+  it("dress the cake slice as Fiona made it: a strawberry cake in photos, one to a page, that the user can pick, size and take off", () => {
+    const slice = EXAMPLE_DESIGNS["cake-slice"];
+    for (const [id, page] of Object.entries(slice)) {
+      // A picture of the site's own, there to be loaded, and placed by hand on its page.
+      expect(page.image, id).toMatch(/^\/examples\/cake-slice\/\w+\.jpg$/);
+      expect(existsSync(`public${page.image}`), id).toBe(true);
+      expect(page.photo, id).toBeDefined();
+      expect(page.elements, id).toEqual([]);
     }
+    // Both cut sides show the same picture, the right one mirrored, so the crust is at the back on either.
+    expect(slice.left.image).toBe(slice.right.image);
+    expect([!!slice.left.photo!.flipX, !!slice.right.photo!.flipX]).toEqual([false, true]);
+    expect(new Set([slice.left, slice.back, slice.lid, slice.base].map((p) => p.image)).size).toBe(4);
   });
 
   it("keep every sticker and text within its page", () => {

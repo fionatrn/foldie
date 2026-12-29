@@ -25,7 +25,6 @@ import {
   patternColours,
   OFFERED_PATTERNS,
   type OfferedPattern,
-  PHOTO_COVER,
   PHOTO_ID,
   readImage,
   labelOn,
@@ -1058,7 +1057,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                                 on ? "border-dusk" : "border-transparent"
                               }`}
                             >
-                              {/* eslint-disable-next-line @next/next/no-img-element -- a local data: URL */}
+                              {/* eslint-disable-next-line @next/next/no-img-element -- a data: URL or a small file of the site */}
                               <img alt="" src={src} className="size-full object-cover" />
                             </button>
                           );

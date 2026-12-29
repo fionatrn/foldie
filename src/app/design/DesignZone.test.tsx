@@ -2322,3 +2322,25 @@ describe("design page: dropping photos", () => {
     expect(document.querySelector('[data-face] image')).not.toBeInTheDocument();
   });
 });
+
+describe("a new design on the cake slice", () => {
+  it("comes up in pictures to work on: a page picked is turned as its picture is meant to be seen, the picture there to pick and to delete", async () => {
+    const user = userEvent.setup();
+    render(<DesignZone at={{ template: "cake-slice" }} />);
+    fireEvent.click(page("Lid"));
+    await waitFor(() => expect(turn()).toBe(90));
+    await openTool(user, "Photo");
+    // The two sides share one of the four.
+    expect(within(within(tools()).getByRole("group", { name: "Photos" })).getAllByRole("button", { name: /^Photo/ })).toHaveLength(4);
+
+    const pictures = () => surface().querySelectorAll('image[href="/examples/cake-slice/lid.jpg"]').length;
+    const before = pictures();
+    expect(before).toBeGreaterThan(0);
+    fireEvent.pointerDown(within(surface()).getByRole("button", { name: "Photo" }), { pointerId: 1, button: 0 });
+    fireEvent.pointerUp(surface(), { pointerId: 1 });
+    expect(screen.getByRole("toolbar", { name: "Photo" })).toBeInTheDocument();
+    expect(within(surface()).getByRole("button", { name: "Resize photo" })).toBeInTheDocument();
+    await user.keyboard("{Delete}");
+    expect(pictures()).toBe(0);
+  });
+});
