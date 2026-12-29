@@ -91,6 +91,50 @@ function tuckBox(
 }
 
 /**
+ * A mystery box, as blind box figures come in: six walls `s` mm wide and `h` tall round a hexagon, closed by a glue tab. The
+ * lid and the base both hang on the front and tuck in behind the back, resting on flaps on the four walls between.
+ */
+function mysteryBox(s: number, h: number): NetTemplate {
+  /** The hexagon's depth, from the front to the back. */
+  const deep = s * Math.sqrt(3);
+  const walls = [
+    ["back-left", "Back left"],
+    ["left", "Left"],
+    ["front", "Front"],
+    ["right", "Right"],
+    ["back-right", "Back right"],
+    ["back", "Back"],
+  ];
+  const x = walls.findIndex(([id]) => id === "front") * s;
+  /** Its far side from y down, over or under the front. */
+  const hexagon = (y: number): Vec2[] => [[x, y], [x + s, y], [x + 1.5 * s, y + deep / 2], [x + s, y + deep], [x, y + deep], [x - s / 2, y + deep / 2]];
+  // Slanting in at more than the hexagon's corners do, so they clear each other folded, and the lid and base flat.
+  const depth = s * 0.45;
+  const dust: Pick<Tab, "kind" | "shape" | "depth" | "taper"> = { kind: "dust", shape: "taper", depth, taper: [depth * 0.7, depth * 0.7] };
+  return {
+    slug: "mystery-box",
+    name: "Mystery box",
+    blurb: "A six-sided box for a little surprise.",
+    root: "base",
+    faces: [
+      // Each a sixth of the way round from the one before.
+      ...walls.map(([id, name], i): Face => ({ id, name, points: rect(i * s, 0, s, h), fold: id === "front" ? 90 : 60 })),
+      { id: "lid", name: "Lid", points: hexagon(-deep) },
+      { id: "base", name: "Base", points: hexagon(h), upright: 180 },
+    ],
+    tabs: [
+      { face: "lid", edge: 0, kind: "tuck", depth: 12 },
+      { face: "base", edge: 3, kind: "tuck", depth: 12 },
+      ...["back-left", "left", "right", "back-right"].flatMap((face): Tab[] => [
+        { face, edge: 0, ...dust },
+        { face, edge: 2, ...dust },
+      ]),
+      { face: "back", edge: 1 },
+    ],
+  };
+}
+
+/**
  * A cake box: a square tray whose side walls have ears that tuck behind the front and back, and a lid with a window in it
  * hanging off the back wall, dust flaps at its sides and a tuck flap that goes in behind the front.
  */
@@ -329,6 +373,7 @@ const HOUSE = [56, 48, 40, 26] as const;
 /** The templates on the shelf: the cube first, then the newest first. */
 export const TEMPLATES: NetTemplate[] = [
   box("cube", "Cube", "Six equal squares. The classic photo cube.", 50, 50, 50),
+  mysteryBox(30, 90),
   MILK_CARTON,
   ATM,
   TICKET_DISPENSER,
@@ -386,6 +431,8 @@ const COCOA = "#7A4E2D";
 const CHERRY = "#B23A48";
 
 const EXAMPLE_SKETCHES: Record<string, Record<string, Sketch>> = {
+  // Blank until Fiona's own design for it is in.
+  "mystery-box": Object.fromEntries(["back-left", "left", "front", "right", "back-right", "back", "lid", "base"].map((id) => [id, f(PAPER)])),
   cube: {
     lid: f(MIST, "stars"),
     front: f(PAPER, "none", "hello\nyou"),
