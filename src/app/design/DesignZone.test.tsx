@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Design } from "@/lib/design";
 import type { DesignAt } from "@/lib/useDesign";
 import { loadDesigns, storeDesign } from "@/lib/designs";
@@ -2546,5 +2546,82 @@ describe("design page: dropping photos", () => {
     await openTool(userEvent.setup(), "Photo");
     await screen.findByRole("button", { name: "Photo 1" });
     expect(document.querySelector('[data-face] image')).not.toBeInTheDocument();
+  });
+});
+
+describe("design page: pasting pictures copied elsewhere", () => {
+  const LINK = "https://i.example.com/cat.jpg";
+  /** Ctrl + V with what the browser puts on the clipboard: a picture as a file, and what is written beside it. */
+  const paste = (names: string[], data: Record<string, string> = {}) =>
+    fireEvent.paste(document.activeElement ?? document.body, {
+      clipboardData: { files: names.map((n) => new File(["x"], n, { type: "image/png" })), getData: (t: string) => data[t] ?? "" },
+    });
+  const imageOn = (name: string) => page(name).querySelector("image")?.getAttribute("href") ?? null;
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("puts a copied picture on the page, picked, as a photo added", async () => {
+    renderOnLid();
+    paste(["cat"], { "text/html": `<img src="${LINK}">` });
+    expect(await screen.findByRole("toolbar", { name: "Photo" })).toBeInTheDocument();
+    expect(imageOn("Lid")).toBe("data:image/png;base64,cat");
+    expect(within(tools()).getByRole("button", { name: "Photo 1" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("takes the picture, not the text copied here before it", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await addText(user);
+    await user.click(within(screen.getByRole("toolbar", { name: "Text" })).getByRole("button", { name: "Copy" }));
+    paste(["cat"]);
+    await waitFor(() => expect(imageOn("Lid")).toBe("data:image/png;base64,cat"));
+    expect(within(surface()).getAllByRole("button", { name: /^Text:/ })).toHaveLength(1);
+  });
+
+  it("takes the picture where its address is copied with it", async () => {
+    renderOnLid();
+    paste(["cat"], { "text/plain": LINK });
+    await waitFor(() => expect(imageOn("Lid")).toBe("data:image/png;base64,cat"));
+    expect(within(surface()).queryByRole("button", { name: /^Text:/ })).not.toBeInTheDocument();
+  });
+
+  it("takes the words where a program copies them with a picture of them", () => {
+    renderOnLid();
+    paste(["cells"], { "text/plain": "happy birthday" });
+    expect(within(surface()).getByRole("button", { name: "Text: happy birthday" })).toBeInTheDocument();
+    expect(imageOn("Lid")).toBeNull();
+  });
+
+  it("puts the picture on the page while a field that can't hold it has the keys", async () => {
+    renderOnLid();
+    screen.getByRole("textbox", { name: "Name" }).focus();
+    paste(["cat"]);
+    await waitFor(() => expect(imageOn("Lid")).toBe("data:image/png;base64,cat"));
+  });
+
+  it("keeps the picture among the photos to pick while no page is picked", async () => {
+    render(<DesignZone at={NEW_CUBE} />);
+    paste(["cat"]);
+    expect(await screen.findByRole("button", { name: "Photo 1" })).toHaveAttribute("aria-pressed", "false");
+    expect(document.querySelector("[data-face] image")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["its address", { "text/plain": LINK }],
+    ["the part of a site it is on", { "text/html": `<a href="/pin/1"><img src="${LINK}"></a>` }],
+  ])("fetches a picture copied as %s", async (_, data) => {
+    const fetched = vi.fn(async () => new Response("x", { headers: { "content-type": "image/jpeg" } }));
+    vi.stubGlobal("fetch", fetched);
+    renderOnLid();
+    paste([], data);
+    await waitFor(() => expect(imageOn("Lid")).toBe("data:image/png;base64,cat.jpg"));
+    expect(fetched).toHaveBeenCalledWith(LINK, expect.anything());
+  });
+
+  it("says so where the site doesn't hand the picture over", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))));
+    renderOnLid();
+    paste([], { "text/plain": LINK });
+    expect(await screen.findByText("That image couldn't be read")).toBeInTheDocument();
+    expect(within(surface()).queryByRole("button", { name: /^Text:/ })).not.toBeInTheDocument();
   });
 });
