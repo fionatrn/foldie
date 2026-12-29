@@ -4,7 +4,7 @@
 import { apply, foldTransforms, foldTree, type Mat, type NetTemplate, type Slot, type Tab, type Vec2, type Vec3 } from "./net";
 import { CUSTOM_NET_KEY } from "./design";
 import { cubeCustomNet, customToTemplate, NAME_MAX, newId, getTemplate, readCustomNet, withParts, type CustomNet } from "./templates";
-import { copyTemplate } from "./copyTemplate";
+import { copyTemplate, withOwnFlaps } from "./copyTemplate";
 import { fitsOn, type Window } from "./windows";
 import { inside, isLineKind, keepOn, type InnerLine } from "./lines";
 import type { EdgeShape } from "./edges";
@@ -249,6 +249,12 @@ export function loadCustomNet(): CustomNet | null {
     return null;
   }
 }
+/** The net to open the template editor with: with the flaps it was finished with, where its shape is still the one that was. */
+export function loadNetToEdit(): CustomNet | null {
+  const net = loadCustomNet();
+  const saved = net?.id ? getSaved(net.id) : null;
+  return net && saved && shapeOf(saved.net) === shapeOf(net) ? withOwnFlaps(net, saved.tabs) : net;
+}
 export const newSavedId = () => newId("t");
 
 /** The net's shape alone and how its ends are closed, its name left out: a saved template keeps its tabs and cuts while this stays the same. */
@@ -262,7 +268,8 @@ export function finishFrom(net: CustomNet): Required<Finishing> {
   const saved = net.id ? getSaved(net.id) : null;
   const t = customToTemplate(net);
   const faces = new Map(t.faces.map((f) => [f.id, f]));
-  const same = !!saved && shapeOf(saved.net) === shapeOf(net);
+  // Opened in the editor, it has the flaps it was finished with as its own.
+  const same = !!saved && [saved.net, withOwnFlaps(saved.net, saved.tabs)].some((n) => shapeOf(n) === shapeOf(net));
   /** Those its shape comes with that have changed with it since it was saved are made afresh; any other is as it was saved, changed or taken away. */
   const startFrom = <T extends { id: string }>(kept: T[] = [], was: T[] = [], now: T[] = []): T[] => {
     if (!saved) return now;

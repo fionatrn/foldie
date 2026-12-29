@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { CUSTOM_NET_KEY } from "./design";
-import { finishedTemplate, finishFrom, getSaved, innerCuts, keepCustomNet, loadCustomNet, loadSaved, savedToTemplate, slotsOf } from "./finish";
+import { copyTemplate } from "./copyTemplate";
+import { editSaved, finishedTemplate, finishFrom, getSaved, innerCuts, keepCustomNet, loadCustomNet, loadNetToEdit, loadSaved, savedSlug, savedToTemplate, slotsOf } from "./finish";
 import { autoTabs } from "./net";
-import type { NetTemplate, Vec2 } from "./net";
-import { cubeCustomNet, customToTemplate, removePages, type CustomNet } from "./templates";
+import { setEdgeLength } from "./lengths";
+import type { NetTemplate, Tab, Vec2 } from "./net";
+import { cubeCustomNet, customToTemplate, getTemplate, removePages, type CustomNet } from "./templates";
 import type { InnerLine } from "./lines";
 import type { Window } from "./windows";
 
@@ -175,5 +177,45 @@ describe("lock tabs in a finished template", () => {
 
   it("have none where there is no lock tab", () => {
     expect(finishedTemplate(tray, { tabs: [], sides: {} }).locks).toEqual([]);
+  });
+});
+
+describe("flaps picked at Finish template, back in the editor", () => {
+  beforeEach(() => localStorage.clear());
+  /** A tray with a lid, its side walls made double and its front and back given dust flaps at Finish, as Fiona's own box is. */
+  const made = () => {
+    const mailer = getTemplate("mailer-box")!;
+    const net: CustomNet = { ...copyTemplate(mailer), flaps: undefined };
+    expect(customToTemplate(net).tabs.some((t) => t.kind === "wall")).toBe(false);
+    return keepCustomNet(net, { ...finishFrom(net), tabs: mailer.tabs, sides: { kept: null } })!;
+  };
+  const kinds = (tabs: Tab[]) => tabs.map((t) => `${t.face}:${t.edge} ${t.kind ?? "glue"}`).sort();
+
+  it("show there: the net opens with the double walls and dust flaps it was finished with", () => {
+    const kept = made();
+    editSaved(savedSlug(kept.id!));
+    expect(kinds(customToTemplate(loadNetToEdit()!).tabs)).toEqual(kinds(getTemplate("mailer-box")!.tabs));
+  });
+
+  it("stay as they are when it is finished again unchanged, with everything else picked there", () => {
+    const kept = made();
+    const again = finishFrom(loadNetToEdit()!);
+    expect(again.tabs).toEqual(getSaved(kept.id!)!.tabs);
+    expect(again.sides).toEqual({ kept: null });
+    const twice = keepCustomNet(loadNetToEdit()!)!;
+    expect(finishFrom(twice).tabs).toEqual(again.tabs);
+    expect(finishFrom(loadNetToEdit()!).sides).toEqual({ kept: null });
+  });
+
+  it("stay on when the net is changed in the editor", () => {
+    made();
+    const longer = setEdgeLength(loadNetToEdit()!, "lid", 1, 50) as CustomNet;
+    const { tabs } = finishFrom(longer);
+    expect(tabs.filter((t) => t.kind === "wall").map((t) => t.face).sort()).toEqual(["left", "right"]);
+  });
+
+  it("leave a net alone whose flaps were left as offered", () => {
+    const net = keepCustomNet(cubeCustomNet())!;
+    expect(loadNetToEdit()).toEqual(net);
   });
 });
