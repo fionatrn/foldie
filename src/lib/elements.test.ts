@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PHOTO_ID, type LabelElement, type PhotoPlace, type ShapeElement, type StickerElement, type TextElement } from "./design";
-import { coverPhoto, photoBox, elementAt, elementBox, labelText, pickAt, pasteElement, restack, wrapWords, resizeElement, resizePhoto, rotateText, stretchElement, textBox } from "./elements";
+import { coverPhoto, elementAt, elementBox, labelText, pickAt, pasteElement, photoBox, restack, wrapWords, resizeElement, resizePhoto, rotateText, stretchElement, stretchPhoto, textBox } from "./elements";
 import type { Face } from "./net";
 
 const hello: TextElement = { id: "a", kind: "text", text: "hello", x: 10, y: 5, size: 8, rotate: 0 };
@@ -254,6 +254,41 @@ describe("resizePhoto", () => {
     const place: PhotoPlace = { x: 0, y: 0, scale: 1, rotate: 0 };
     // A 40 × 20 face: the photo's top-left corner pulled out to twice as far from its bottom-right one.
     expect(resizePhoto(place, { w: 40, h: 20 }, [-1, -1], [-20, -10], [-60, -30])).toMatchObject({ scale: 2, x: -20, y: -10 });
+  });
+
+  it("keeps a stretched photo's proportions, down to its smallest", () => {
+    // Twice as wide as the 40 × 20 face, half as tall: 80 × 10.
+    const place: PhotoPlace = { x: 0, y: 0, scale: 1, rotate: 0, wide: 2, tall: 0.5 };
+    expect(photoBox(resizePhoto(place, { w: 40, h: 20 }, [1, 1], [40, 5], [0, 0]), { w: 40, h: 20 })).toEqual({ w: 40, h: 5 });
+    const smallest = photoBox(resizePhoto(place, { w: 40, h: 20 }, [1, 1], [40, 5], [-40, -5]), { w: 40, h: 20 });
+    expect(smallest.w).toBeCloseTo(16);
+    expect(smallest.h).toBeCloseTo(2);
+  });
+});
+
+describe("stretchPhoto", () => {
+  const face = { w: 40, h: 20 };
+  const cover: PhotoPlace = { x: 0, y: 0, scale: 1, rotate: 0 };
+
+  it("makes a photo wider or taller alone, the opposite side staying put", () => {
+    const wide = stretchPhoto(cover, face, [1, 0], [40, 7]);
+    expect(photoBox(wide, face)).toEqual({ w: 60, h: 20 });
+    expect(wide).toMatchObject({ x: 10, y: 0 });
+    const tall = stretchPhoto(wide, face, [0, -1], [3, -30]);
+    expect(photoBox(tall, face)).toEqual({ w: 60, h: 40 });
+    expect(tall).toMatchObject({ x: 10, y: -10 });
+  });
+
+  it("stretches one laid sideways along its own box, and a new photo in its place keeps the stretch", () => {
+    const laid = coverPhoto(face, 90)!;
+    expect(photoBox(laid, face)).toEqual({ w: 20, h: 40 });
+    const wide: PhotoPlace = { ...laid, wide: 2 };
+    expect(photoBox(wide, face)).toEqual({ w: 40, h: 40 });
+    expect(coverPhoto(face, 0, wide)).toBe(wide);
+  });
+
+  it("stops at the smallest a sticker can be", () => {
+    expect(photoBox(stretchPhoto(cover, face, [1, 0], [-90, 0]), face).w).toBeCloseTo(3);
   });
 });
 

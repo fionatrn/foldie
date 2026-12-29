@@ -229,10 +229,10 @@ export function stretchElement<T extends { x: number; y: number; rotate: number;
 /** Smallest a photo can be made, as a share of its face. */
 export const MIN_PHOTO_SCALE = 0.1;
 
-/** The box a page's photo fills, unturned, centred on (x, y): the face's own box, scaled. */
+/** The box a page's photo fills, unturned, centred on (x, y): the face's own box, scaled and stretched. */
 export function photoBox(place: PhotoPlace, face: { w: number; h: number }) {
   const [w, h] = place.sideways ? [face.h, face.w] : [face.w, face.h];
-  return { w: w * place.scale, h: h * place.scale };
+  return { w: w * place.scale * (place.wide ?? 1), h: h * place.scale * (place.tall ?? 1) };
 }
 
 /**
@@ -250,13 +250,22 @@ export function coverPhoto(face: { w: number; h: number }, turn: number, before?
   return { ...PHOTO_COVER, scale: c + (s * long) / short, rotate: wrap(-turn), ...(sideways && { sideways }) };
 }
 const sameCover = (a: PhotoPlace, b: PhotoPlace) =>
-  a.x === b.x && a.y === b.y && !a.flipX && !a.flipY && !!a.sideways === !!b.sideways && Math.abs(a.scale - b.scale) < 1e-9;
+  a.x === b.x && a.y === b.y && !a.flipX && !a.flipY && !!a.sideways === !!b.sideways && (a.wide ?? 1) === (b.wide ?? 1) && (a.tall ?? 1) === (b.tall ?? 1) && Math.abs(a.scale - b.scale) < 1e-9;
 
 /** Drag the photo's `grip` corner from `from` to `to`: it scales about the opposite corner, as a sticker does. */
 export function resizePhoto(place: PhotoPlace, face: { w: number; h: number }, grip: Grip, from: Vec2, to: Vec2): PhotoPlace {
   const { k, middle } = cornerScale(place, photoBox(place, face), grip, from, to);
-  const scale = Math.max(MIN_PHOTO_SCALE, place.scale * k);
-  return { ...place, scale, ...middle(scale / place.scale) };
+  // Its shorter share stops at the smallest; pulled in further than that already, it only grows.
+  const least = place.scale * Math.min(1, place.wide ?? 1, place.tall ?? 1);
+  const fit = Math.max(k, Math.min(1, MIN_PHOTO_SCALE / least));
+  return { ...place, scale: place.scale * fit, ...middle(fit) };
+}
+
+/** Drag the photo's `grip` side to `pointer`: it gets wider or taller alone, as a sticker does. */
+export function stretchPhoto(place: PhotoPlace, face: { w: number; h: number }, grip: Grip, pointer: Vec2): PhotoPlace {
+  const box = photoBox(place, face);
+  const { x, y, w, h } = stretchElement({ ...box, x: place.x, y: place.y, rotate: place.rotate }, grip, pointer);
+  return { ...place, x, y, ...(grip[0] ? { wide: ((place.wide ?? 1) * w) / box.w } : { tall: ((place.tall ?? 1) * h) / box.h }) };
 }
 
 /**

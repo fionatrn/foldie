@@ -2136,6 +2136,29 @@ describe("design page: tool rows", () => {
     expect(screen.queryByRole("toolbar", { name: "Photo" })).not.toBeInTheDocument();
   });
 
+  it("makes the picked photo wider or taller alone from its sides, undone in one step", async () => {
+    const user = userEvent.setup();
+    renderOnLid(kept({ lid: { fill: "#FFFFFF", pattern: "none", image: "data:image/png;base64,AAAA", photo: { x: 0, y: 0, scale: 0.5, rotate: 0 }, elements: [] } }));
+    fireEvent.pointerDown(within(surface()).getByRole("button", { name: "Photo" }), { pointerId: 1, button: 0 });
+    fireEvent.pointerUp(surface(), { pointerId: 1 });
+    const size = () => {
+      const image = surface().querySelector("[data-face] image")!;
+      return [Number(image.getAttribute("width")), Number(image.getAttribute("height"))];
+    };
+    const [w, h] = size();
+
+    drag(within(surface()).getByRole("button", { name: "Width of photo" }), [w / 2, 0], [w, 0]);
+    expect(size()[0]).toBeGreaterThan(w);
+    expect(size()[1]).toBe(h);
+    const wide = size()[0];
+    drag(within(surface()).getByRole("button", { name: "Height of photo" }), [0, h / 2], [0, h]);
+    expect(size()[0]).toBe(wide);
+    expect(size()[1]).toBeGreaterThan(h);
+
+    await user.keyboard("{Control>}z{/Control}");
+    expect(size()).toEqual([wide, h]);
+  });
+
   it("mirrors the picked photo from the bar, and back to how it came", async () => {
     const user = userEvent.setup();
     renderOnLid(kept({ lid: { fill: "#FFFFFF", pattern: "none", image: "data:image/png;base64,AAAA", photo: { x: 4, y: 2, scale: 0.5, rotate: 20 }, elements: [] } }));
