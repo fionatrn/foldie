@@ -244,8 +244,9 @@ export function resizePhoto(place: PhotoPlace, face: { w: number; h: number }, g
 
 /** Drag the photo's `grip` side to `pointer`: it gets wider or taller alone, as a sticker does. */
 export function stretchPhoto(place: PhotoPlace, face: { w: number; h: number }, grip: Grip, pointer: Vec2): PhotoPlace {
-  const { x, y, w, h } = stretchElement({ ...photoBox(place, face), x: place.x, y: place.y, rotate: place.rotate }, grip, pointer);
-  return { ...place, x, y, ...(grip[0] ? { wide: w / (face.w * place.scale) } : { tall: h / (face.h * place.scale) }) };
+  const box = photoBox(place, face);
+  const { x, y, w, h } = stretchElement({ ...box, x: place.x, y: place.y, rotate: place.rotate }, grip, pointer);
+  return { ...place, x, y, ...(grip[0] ? { wide: ((place.wide ?? 1) * w) / box.w } : { tall: ((place.tall ?? 1) * h) / box.h }) };
 }
 
 /**
