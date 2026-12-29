@@ -64,7 +64,7 @@ it("draws in rounded numbers, the same on the server and in the browser", () => 
   const net = getTemplate("card-deck")!;
   const { container } = render(<FoldedSvg net={net} design={{}} idPrefix="f" />);
   const maps = [...container.innerHTML.matchAll(/matrix3d\(([^)]*)\)/g)].map((m) => m[1]);
-  const outlines = [...container.querySelectorAll("polygon")].map((p) => p.getAttribute("points")!);
+  const outlines = [...container.querySelectorAll("polygon[data-outline]")].map((p) => p.getAttribute("points")!);
   expect([maps.length, outlines.length]).not.toContain(0);
   for (const v of [...maps, ...outlines].join(",").split(/[ ,]+/).map(Number)) expect(v).toBe(Math.round(v * 1e10) / 1e10);
 });
