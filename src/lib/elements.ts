@@ -229,10 +229,10 @@ export function stretchElement<T extends { x: number; y: number; rotate: number;
 /** Smallest a photo can be made, as a share of its face. */
 export const MIN_PHOTO_SCALE = 0.1;
 
-/** The box a page's photo fills, unturned, centred on (x, y): the face's own box, scaled. */
+/** The box a page's photo fills, unturned, centred on (x, y): the face's own box, scaled and stretched. */
 export function photoBox(place: PhotoPlace, face: { w: number; h: number }) {
   const [w, h] = place.sideways ? [face.h, face.w] : [face.w, face.h];
-  return { w: w * place.scale, h: h * place.scale };
+  return { w: w * place.scale * (place.wide ?? 1), h: h * place.scale * (place.tall ?? 1) };
 }
 
 /**
@@ -249,14 +249,92 @@ export function coverPhoto(face: { w: number; h: number }, turn: number, before?
   const [long, short] = [Math.max(face.w, face.h), Math.min(face.w, face.h)];
   return { ...PHOTO_COVER, scale: c + (s * long) / short, rotate: wrap(-turn), ...(sideways && { sideways }) };
 }
+const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 const sameCover = (a: PhotoPlace, b: PhotoPlace) =>
-  a.x === b.x && a.y === b.y && !a.flipX && !a.flipY && !!a.sideways === !!b.sideways && Math.abs(a.scale - b.scale) < 1e-9;
+  a.x === b.x && a.y === b.y && !a.flipX && !a.flipY && !!a.sideways === !!b.sideways && near(a.wide ?? 1, b.wide ?? 1) && near(a.tall ?? 1, b.tall ?? 1) && near(a.scale, b.scale);
+
+/** `place` with its box made `w` × `h` mm about the same middle. */
+function boxed(place: PhotoPlace, face: { w: number; h: number }, { w, h }: { w: number; h: number }): PhotoPlace {
+  const plain = { ...place };
+  delete plain.wide;
+  delete plain.tall;
+  const full = photoBox(plain, face);
+  return { ...plain, wide: w / full.w, tall: h / full.h };
+}
+
+/** A picture of `shape` (its width over its height) put where `place` is, all of it to see: as large as fits in the face's box, scaled. */
+export function wholePhoto(place: PhotoPlace, face: { w: number; h: number }, shape: number): PhotoPlace {
+  const { w, h } = photoBox({ ...place, wide: 1, tall: 1 }, face);
+  return boxed(place, face, { w: Math.min(w, h * shape), h: Math.min(h, w / shape) });
+}
+
+/**
+ * Where a photo with no place of its own is: covering the face, what is cut off there reaching past
+ * it, so that making it smaller brings that in. Until its `shape` is known, the face's own box.
+ */
+export function coveringPhoto(face: { w: number; h: number }, shape: number | undefined): PhotoPlace {
+  return uncutPhoto(PHOTO_COVER, face, shape);
+}
+
+/**
+ * A place from before photos had their own shape, cut to its page's, with what was cut off back: the
+ * same middle, the picture as large as it was. Any other, or one whose `shape` is not known yet, as it is.
+ */
+export function uncutPhoto(place: PhotoPlace, face: { w: number; h: number }, shape: number | undefined): PhotoPlace {
+  if (!shape || isUncut(place)) return place;
+  const { w, h } = photoBox(place, face);
+  return boxed(place, face, { w: Math.max(w, h * shape), h: Math.max(h, w / shape) });
+}
+
+/** Whether a photo at `place` fills its box whole, stretched to it, rather than cut to it. */
+export const isUncut = (place: PhotoPlace) => place.wide !== undefined || place.tall !== undefined;
+
+/** A photo's place on the face `from` as it is on the face `to`: the same size in mm, all of the picture, once its `shape` is known. */
+export function photoOnto(place: PhotoPlace, from: { w: number; h: number }, to: { w: number; h: number }, shape?: number): PhotoPlace {
+  if (from.w === to.w && from.h === to.h) return place;
+  const whole = uncutPhoto(place, from, shape);
+  return isUncut(whole) ? boxed(whole, to, photoBox(whole, from)) : place;
+}
+
+/** A picture of `shape` in the middle of a face shown turned `turn` degrees clockwise: the right way up, as large as fits whole on it. */
+function uprightPhoto(face: { w: number; h: number }, turn: number, shape: number): PhotoPlace {
+  const quarters = Math.round(turn / 90);
+  const sideways = quarters % 2 !== 0;
+  const past = ((turn - quarters * 90) * Math.PI) / 180;
+  const [c, s] = [Math.cos(past), Math.abs(Math.sin(past))];
+  const [across, down] = sideways ? [face.h, face.w] : [face.w, face.h];
+  const w = Math.min(across / (c + s / shape), down / (s + c / shape));
+  return boxed({ ...PHOTO_COVER, rotate: turn ? wrap(-turn) : 0, ...(sideways && { sideways }) }, face, { w, h: w / shape });
+}
+
+/**
+ * Where a photo put on a face goes, for a page shown turned `turn` degrees clockwise: whole and the right way up, or fitted
+ * in where the one `before` it was moved to by hand. Until its `shape` is known, it covers the face.
+ */
+export function newPhotoPlace(face: { w: number; h: number }, turn: number, shape: number | undefined, before?: { place: PhotoPlace; shape?: number }): PhotoPlace | undefined {
+  if (!shape) return coverPhoto(face, turn, before?.place);
+  if (before) {
+    const back = -before.place.rotate;
+    const asPut = sameCover(before.place, coverPhoto(face, back) ?? PHOTO_COVER) || (before.shape && sameCover(before.place, uprightPhoto(face, back, before.shape)));
+    if (!asPut) return wholePhoto(before.place, face, shape);
+  }
+  return uprightPhoto(face, turn, shape);
+}
 
 /** Drag the photo's `grip` corner from `from` to `to`: it scales about the opposite corner, as a sticker does. */
 export function resizePhoto(place: PhotoPlace, face: { w: number; h: number }, grip: Grip, from: Vec2, to: Vec2): PhotoPlace {
   const { k, middle } = cornerScale(place, photoBox(place, face), grip, from, to);
-  const scale = Math.max(MIN_PHOTO_SCALE, place.scale * k);
-  return { ...place, scale, ...middle(scale / place.scale) };
+  // Its shorter share stops at the smallest; pulled in further than that already, it only grows.
+  const least = place.scale * Math.min(1, place.wide ?? 1, place.tall ?? 1);
+  const fit = Math.max(k, Math.min(1, MIN_PHOTO_SCALE / least));
+  return { ...place, scale: place.scale * fit, ...middle(fit) };
+}
+
+/** Drag the photo's `grip` side to `pointer`: it gets wider or taller alone, as a sticker does. */
+export function stretchPhoto(place: PhotoPlace, face: { w: number; h: number }, grip: Grip, pointer: Vec2): PhotoPlace {
+  const box = photoBox(place, face);
+  const { x, y, w, h } = stretchElement({ ...box, x: place.x, y: place.y, rotate: place.rotate }, grip, pointer);
+  return { ...place, x, y, ...(grip[0] ? { wide: ((place.wide ?? 1) * w) / box.w } : { tall: ((place.tall ?? 1) * h) / box.h }) };
 }
 
 /**

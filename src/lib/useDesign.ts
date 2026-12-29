@@ -6,7 +6,7 @@ import { defaultName, getDesignInfo, loadDesignPages, loadPicks, loadTurns, newD
 import { getSaved, savedId, savedToTemplate } from "./finish";
 import type { NetTemplate } from "./net";
 import { photosFit, photosKept, photosWaiting } from "./photos";
-import { exampleDesign, getTemplate } from "./templates";
+import { EXAMPLE_TURNS, exampleDesign, getTemplate } from "./templates";
 
 /** Steps kept to undo; the oldest go first. */
 const MAX_UNDO = 100;
@@ -49,7 +49,7 @@ export function useDesign(at: DesignAt) {
   /** The colours last picked for each pattern, for the next page it is put on. */
   const [picks, setPicks] = useState<PatternPicks>(() => (info ? loadPicks(info.id) : {}));
   /** Which way round each page was last turned: how it is looked at, so no step to undo and nothing to draw anew. */
-  const [turns] = useState<{ now: PageTurns }>(() => ({ now: info ? loadTurns(info.id) : {} }));
+  const [turns] = useState<{ now: PageTurns }>(() => ({ now: info ? loadTurns(info.id) : (EXAMPLE_TURNS[template ?? ""] ?? {}) }));
   /** The name as written, blank while the field is cleared; kept as soon as it holds something. */
   const [name, setNameState] = useState(() => info?.name ?? (template ? defaultName(template) : ""));
   const [storageOk, setStorageOk] = useState(true);

@@ -1,6 +1,7 @@
 // What the user paints onto each face of a net.
 
 import { wrap } from "./camera";
+import { notePhotoShape } from "./photoShape";
 import { artFrame, type Face } from "./net";
 import { isLabel, LABELS, type LabelId } from "./labels";
 import { isShape, SHAPES, type ShapeId } from "./shapes";
@@ -223,9 +224,12 @@ export const hasWords = (el: FaceElement): el is TextElement | LabelElement => e
  * Where a page's photo sits, in the face's upright frame: its middle (mm from
  * the face's middle), its size as a share of the face's own box, and its turn
  * in degrees, clockwise; `sideways`, that box has its width and height swapped.
+ * Pulled wider or taller alone, `wide` and `tall` say how many times; the picture
+ * is stretched with its box. With neither, from before photos had their own shape,
+ * it is cut to the box instead.
  * Left out, the photo covers the face.
  */
-export type PhotoPlace = { x: number; y: number; scale: number; rotate: number; sideways?: true } & Mirrored;
+export type PhotoPlace = { x: number; y: number; scale: number; rotate: number; sideways?: true; wide?: number; tall?: number } & Mirrored;
 
 export const PHOTO_COVER: PhotoPlace = { x: 0, y: 0, scale: 1, rotate: 0 };
 
@@ -350,7 +354,8 @@ const renamedFill = (hex: string) => (hex.toUpperCase() === "#F2C4CE" ? "#F4B6C4
 function isPlace(p: unknown): p is PhotoPlace {
   if (!p || typeof p !== "object") return false;
   const q = p as Partial<PhotoPlace>;
-  return [q.x, q.y, q.scale, q.rotate].every((n) => typeof n === "number" && Number.isFinite(n)) && q.scale! > 0;
+  const { wide = 1, tall = 1 } = q;
+  return [q.x, q.y, q.scale, q.rotate, wide, tall].every((n) => typeof n === "number" && Number.isFinite(n)) && q.scale! > 0 && wide > 0 && tall > 0;
 }
 
 function isElement(e: unknown): e is FaceElement {
@@ -478,7 +483,9 @@ export async function readImage(file: File, maxSide = 1100): Promise<string> {
     canvas.width = Math.round(img.naturalWidth * scale);
     canvas.height = Math.round(img.naturalHeight * scale);
     canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/jpeg", 0.85);
+    const read = canvas.toDataURL("image/jpeg", 0.85);
+    notePhotoShape(read, canvas.width / canvas.height);
+    return read;
   } finally {
     URL.revokeObjectURL(url);
   }

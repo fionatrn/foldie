@@ -45,6 +45,14 @@ describe("normalizeDesign", () => {
     });
   });
 
+  it("keeps how far a photo was stretched, and lets go of a stretch that makes no sense", () => {
+    const opened = (photo: object) => normalizeDesign({ front: { fill: "#FFFFFF", pattern: "none", image: "data:x", photo, elements: [] } }, [square]).front.photo;
+    const place = { x: 1, y: 2, scale: 0.5, rotate: 0 };
+    expect(opened({ ...place, wide: 2, tall: 0.5 })).toEqual({ ...place, wide: 2, tall: 0.5 });
+    expect(opened({ ...place, wide: 0 })).toBeUndefined();
+    expect(opened({ ...place, tall: "2" })).toBeUndefined();
+  });
+
   it("keeps the photo and drops empty text", () => {
     const design = normalizeDesign({ front: { fill: "#FFFFFF", pattern: "none", image: "data:x", text: "  " } }, [square]);
     expect(design.front).toEqual({ fill: "#FFFFFF", pattern: "none", image: "data:x", elements: [] });

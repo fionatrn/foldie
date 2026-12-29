@@ -1,6 +1,8 @@
 import { AWNING_STRIPE, labelOn, normalizeDesign, stickerOn, textOn, type Design, type FaceDesign, type FaceElement, type FontId } from "./design";
 import type { LabelId } from "./labels";
 import cakeBoxDesign from "./examples/cake-box.json";
+import cakeSliceDesign from "./examples/cake-slice.json";
+import classicBoxDesign from "./examples/classic-box.json";
 import cosmeticBoxDesign from "./examples/cosmetic-box.json";
 import displayBoxDesign from "./examples/display-box.json";
 import heartBox from "./examples/heart-box.json";
@@ -55,7 +57,7 @@ function box(slug: string, name: string, blurb: string, w: number, d: number, h:
 }
 
 /**
- * A tuck end box, as tea comes in: four walls in a row closed by a glue tab, the lid on the back's top and the base on the
+ * A tuck end box: four walls in a row closed by a glue tab, the lid on the back's top and the base on the
  * front's foot (so they open opposite ways), each with a tuck flap, dust flaps on the side walls under them. `cut` is what
  * window, if any, is cut out of the front, as a share of the front's width, upright.
  */
@@ -484,7 +486,8 @@ export const TEMPLATES: NetTemplate[] = [
   cakeSlice(95, 40, 40),
   MILK_CARTON,
   house(...HOUSE),
-  tuckBox("tea-box", "Tea box", "A tall carton with a tuck flap at each end.", [54, 34, 100]),
+  // Once called the tea box: designs people keep go by the old id.
+  tuckBox("tea-box", "Classic box", "A tall carton with a tuck flap at each end.", [54, 34, 100]),
   mailerBox(...LOW),
   snaplockBox(...LOW),
 ];
@@ -524,12 +527,9 @@ const MIST = "#CFD9E4";
 const DUSK = "#6A83A3";
 const BLUSH = "#F4B6C4";
 const BUTTER = "#EFD58A";
-/** The tea box's second colour, a soft sage beside the blush, as on a matcha carton; and the deep green its leaves are drawn in. */
+/** A soft sage, for the snaplock box; and the deep green its leaves are drawn in. */
 const SAGE = "#BFD1B5";
 const MOSS = "#55704C";
-/** The cake slice's sponge and cream, and the chocolate its layers are drawn in. */
-const CREAM = "#F6E7D2";
-const COCOA = "#7A4E2D";
 
 const EXAMPLE_SKETCHES: Record<string, Record<string, Sketch>> = {
   cube: {
@@ -561,40 +561,6 @@ const EXAMPLE_SKETCHES: Record<string, Record<string, Sketch>> = {
     back: f(BLUSH, "stars"),
     "end-left": f(DUSK),
     "end-right": f(DUSK),
-  },
-  "tea-box": {
-    lid: f(SAGE, "none", undefined, {
-      stickers: [dab("blossom", 0, 0, 0.55), dab("sprig", -0.32, 0.05, 0.45, -70, MOSS), dab("sprig", 0.32, 0.05, 0.45, 70, MOSS)],
-    }),
-    front: f(BLUSH, "none", undefined, {
-      labels: [{ label: "scallop", text: "rose tea", at: [0, -0.12], size: 0.8, font: "serif" }],
-      words: [{ text: "loose leaf", y: 0.43, size: 0.09, font: "typewriter" }],
-      stickers: [
-        dab("blossom", 0.28, -0.4, 0.3, 15),
-        dab("blossom", -0.3, -0.34, 0.2, -10),
-        dab("teacup", 0, 0.22, 0.5),
-        dab("sprig", -0.33, 0.16, 0.3, -25, MOSS),
-      ],
-    }),
-    back: f(BLUSH, "leaves", undefined, {
-      labels: [{ label: "ticket", text: "steep 3 min", at: [0, -0.2], size: 0.8, font: "typewriter" }],
-      words: [{ text: "brew warm,\nsip slowly", y: 0.16, size: 0.1 }],
-      stickers: [dab("sprig", 0, 0.38, 0.34, 0, MOSS)],
-    }),
-    left: f(SAGE, "none", undefined, { stickers: [dab("fern", 0, -0.14, 0.9, 0, MOSS), dab("berries", 0, 0.3, 0.55, 0, MOSS)] }),
-    right: f(SAGE, "leaves", undefined, { stickers: [dab("blossom", 0, 0, 0.6, 20)] }),
-    base: f(SAGE, "leaves"),
-  },
-  "cake-slice": {
-    // After the slice of cake: sponge and cream down the sides, a striped back with a framed note, a leafy heart on top.
-    base: f(MIST),
-    right: f(CREAM, "none", undefined, { stickers: [dab("layers", 0, 0.06, [0.96, 0.84], 0, COCOA)] }),
-    left: f(CREAM, "none", undefined, { stickers: [dab("layers", 0, 0.06, [0.96, 0.84], 0, COCOA)] }),
-    back: f(MIST, "stripes", undefined, {
-      words: [{ text: "for you", size: 0.17, font: "script", ink: DUSK }],
-      stickers: [dab("frame", 0, 0, [0.62, 0.84], 0, DUSK)],
-    }),
-    lid: f(PAPER, "none", undefined, { stickers: [dab("wreath", 0, 0, 0.5, 0, DUSK)] }),
   },
   "mailer-box": {
     // A parcel for a friend: dusk blue and paper white, a bow on the lid, hearts round the sides.
@@ -651,6 +617,10 @@ export const EXAMPLE_DESIGNS: Record<string, Design> = {
   ...Object.fromEntries(Object.entries(EXAMPLE_SKETCHES).map(([slug, sketch]) => [slug, fromSketch(getTemplate(slug)?.faces ?? [], sketch)])),
   // Fiona's own designs, made in the design zone and kept as they were drawn.
   "cake-box": normalizeDesign(cakeBoxDesign, getTemplate("cake-box")?.faces ?? []),
+  // Photos, as the user could have put on: files of the site's own, so a design begun from it takes hardly any room in the
+  // browser. Designs people keep point to them, so they have to stay where they are.
+  "cake-slice": normalizeDesign(cakeSliceDesign, getTemplate("cake-slice")?.faces ?? []),
+  "tea-box": normalizeDesign(classicBoxDesign, getTemplate("tea-box")?.faces ?? []),
   "cosmetic-box": normalizeDesign(cosmeticBoxDesign, getTemplate("cosmetic-box")?.faces ?? []),
   "display-box": normalizeDesign(displayBoxDesign, getTemplate("display-box")?.faces ?? []),
   "heart-box": normalizeDesign(heartBox, getTemplate("heart-box")?.faces ?? []),
@@ -661,6 +631,11 @@ export const EXAMPLE_DESIGNS: Record<string, Design> = {
   [MILK_CARTON.slug]: milkCartonDesign(),
   [ATM.slug]: atmDesign(),
   [TICKET_DISPENSER.slug]: ticketDispenserDesign(),
+};
+
+/** Which way round the pages of an example are looked at first, in degrees clockwise: its pictures upright, however they lie on the net. */
+export const EXAMPLE_TURNS: Record<string, Record<string, number>> = {
+  "cake-slice": { back: 20, lid: 90, base: 90 },
 };
 
 export function exampleDesign(slug: string): Design {
