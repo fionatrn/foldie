@@ -6,8 +6,8 @@ import { fontOf, newElementId, PHOTO_COVER, PHOTO_ID, type FaceDesign, type Face
 import { labelOf } from "./labels";
 import { snapAngle } from "./snap";
 
-/** Smallest font size a resize can reach, in mm: still legible once printed. */
-export const MIN_TEXT_SIZE = 2;
+/** Smallest font size a resize can reach, in mm: 4 pt, the small print on a pack, still legible once printed. */
+export const MIN_TEXT_SIZE = 1.4;
 /** Smallest a sticker can be made, in mm across: still worth cutting out round. */
 export const MIN_STICKER_SIZE = 3;
 

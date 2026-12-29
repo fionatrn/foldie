@@ -16,9 +16,9 @@ describe("resizeElement", () => {
     expect(big.y - textBox(big).h / 2).toBeCloseTo(5 - h / 2);
   });
 
-  it("never shrinks the text below 2 mm, even when the corner is dragged onto the opposite one", () => {
+  it("shrinks the text to 1.4 mm (4 pt, small print) and no further, even when the corner is dragged onto the opposite one", () => {
     const { w, h } = textBox(hello);
-    expect(resizeElement(hello, [-1, -1], [10 - w / 2, 5 - h / 2], [10 + w / 2, 5 + h / 2]).size).toBe(2);
+    expect(resizeElement(hello, [-1, -1], [10 - w / 2, 5 - h / 2], [10 + w / 2, 5 + h / 2]).size).toBe(1.4);
   });
 });
 
