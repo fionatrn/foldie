@@ -192,11 +192,15 @@ export function boxOf(net: NetTemplate, page: string): Box | null {
   return { ...best, walls: [...new Set([best, ...alike].flatMap((b) => b.walls))], ends: [best, ...alike].flatMap((b) => b.ends) };
 }
 
-/** What an end of a box can be closed with; a tuck flap with a notch has one in the wall its tongue goes in behind, to pull it out by. */
-export type ClosureKind = "snap" | "tuck" | "tuck-notch";
+/**
+ * What an end of a box can be closed with; a tuck flap with a notch has one in the wall its tongue goes in behind, to pull
+ * it out by. A mailer's lid is a page like a tuck flap's, but has its ears on it, not on the walls. A
+ * gable is all pages: see `gablePages`.
+ */
+export type ClosureKind = "snap" | "tuck" | "tuck-notch" | "mailer" | "gable";
 /**
  * How an end is closed, kept with the net: the wall's edge it hangs from. A snap-lock's flap with the recess goes there; a
- * tuck flap's page hangs there. The flaps themselves are always worked out from the walls (see `closureTabs`).
+ * tuck flap's or a lid's page hangs there. The flaps themselves are always worked out from the walls (see `closureTabs`).
  */
 export type Closure = { kind: ClosureKind; page: string; edge: number };
 
@@ -210,10 +214,32 @@ export function endWith(net: NetTemplate, page: string, edge: number): BoxEnd | 
   return null;
 }
 
+/** The flaps on a mailer's lid `wide` × `deep` mm over walls `high` mm, by how many edges on from its fold: a tongue in behind the wall across, and ears down either side. */
+export const mailerFlaps = (wide: number, deep: number, high: number): (Omit<Tab, "face" | "edge" | "kind"> & { kind: "tuck" | "dust"; on: number })[] => [
+  { on: 2, kind: "tuck", depth: Math.min(high - 1, 20) },
+  ...[1, 3].map((on) => ({ on, kind: "dust" as const, shape: "taper" as const, depth: Math.min(high - 1, deep * 0.35, wide / 2 - 1, 24) })),
+];
+
 const length = (e: EndEdge) => Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]);
+
+/**
+ * The pages of a gable hung from edge `edge` of wall `page`: its two roofs, from that wall and the one across, each with its
+ * handle, and the flaps over the walls between; null where any is missing.
+ */
+export function gablePages(net: NetTemplate, page: string, edge: number): { roofs: string[]; handles: string[]; sides: string[] } | null {
+  const end = endWith(net, page, edge);
+  if (!end) return null;
+  const over = new Map(classifyEdges({ faces: net.faces, tabs: [] }).flatMap((e) => (e.kind === "fold" && e.other ? [[`${e.face}:${e.edge}`, e.other], [`${e.other.face}:${e.other.edge}`, e]] as const : [])));
+  const [first, left, across, right] = end.edges.map((e) => over.get(`${e.face}:${e.edge}`));
+  const handleOn = (roof?: { face: string; edge: number }) => roof && over.get(`${roof.face}:${(roof.edge + 2) % 4}`);
+  const handles = [first, across].map(handleOn);
+  if (!first || !across || !left || !right || !handles[0] || !handles[1]) return null;
+  return { roofs: [first.face, across.face], handles: handles.map((h) => h!.face), sides: [left.face, right.face] };
+}
 
 /** The flaps of closure `c`, worked out from the walls; null where it does not fit them. */
 export function flapsOf(net: NetTemplate, c: Closure): Tab[] | null {
+  if (c.kind === "gable") return gablePages(net, c.page, c.edge) && [];
   const end = endWith(net, c.page, c.edge);
   if (!end) return null;
   const [first, left, across, right] = end.edges;
@@ -232,6 +258,10 @@ export function flapsOf(net: NetTemplate, c: Closure): Tab[] | null {
     const wall = net.faces.find((f) => f.id === across.face)!.points;
     const [foot, up] = [1, 2].map((k) => wall[(across.edge + k) % wall.length]);
     const high = Math.hypot(up[0] - foot[0], up[1] - foot[1]);
+    if (c.kind === "mailer") {
+      const tabs = mailerFlaps(length(first), length(left), high).map(({ on, ...flap }): Tab => ({ ...flap, face: page.id, edge: (own.edge + on) % 4 }));
+      return clearOf(net, tabs) ? tabs : null;
+    }
     const fit = (tab: Tab, len: number, room: number): Tab => (flapDepth(tab, len) > room ? { ...tab, depth: room } : tab);
     return [
       fit({ face: page.id, edge: (own.edge + 2) % 4, kind: "tuck" }, length(across), high - 1),
@@ -245,14 +275,16 @@ export function flapsOf(net: NetTemplate, c: Closure): Tab[] | null {
     ...[left, right].map((e): Tab => ({ face: e.face, edge: e.edge, kind: "snap", part: "side", across: long, ...(starts(e, first) && { mirror: true }) })),
     { face: across.face, edge: across.edge, kind: "snap", part: "tongue", across: short },
   ];
-  // Room for them on the flat net.
-  const faces = new Map(net.faces.map((f) => [f.id, f]));
-  const clear = tabs.every((tab) => {
-    const e = end.edges.find((x) => x.face === tab.face)!;
-    const flap = flapPolygon(faces.get(tab.face)!, tab, e.a, e.b);
-    return net.faces.every((f) => f.id === tab.face || !overlap(flap, f.points, NEAR));
+  return clearOf(net, tabs) ? tabs : null;
+}
+
+/** Whether there is room for `tabs` on the flat net: none lies over another page. */
+function clearOf(net: NetTemplate, tabs: Tab[]) {
+  return tabs.every((tab) => {
+    const face = net.faces.find((f) => f.id === tab.face)!;
+    const flap = flapPolygon(face, tab, face.points[tab.edge], face.points[(tab.edge + 1) % face.points.length]);
+    return net.faces.every((f) => f === face || !overlap(flap, f.points, NEAR));
   });
-  return clear ? tabs : null;
 }
 
 /** `net` with its closures' flaps and notches, and no glue tabs where they close it: a closure that does not fit the walls adds none. */
@@ -266,7 +298,8 @@ export function withClosures(net: NetTemplate, closures: Closure[] = []): NetTem
     const free = new Set(end.edges.map((e) => `${e.face}:${e.edge}`));
     // Across from the wall its page hangs on.
     if (c.kind === "tuck-notch") notches.push({ face: end.edges[2].face, edge: end.edges[2].edge, profile: "thumb" });
-    tabs = [...tabs.filter((t) => t.face !== end.cover && !free.has(`${t.face}:${t.edge}`)), ...made];
+    // Double walls stay under a mailer's lid.
+    tabs = [...tabs.filter((t) => t.face !== end.cover && (!free.has(`${t.face}:${t.edge}`) || (c.kind === "mailer" && t.kind === "wall"))), ...made];
   }
   return tabs === net.tabs ? net : { ...net, tabs, ...(notches.length && { profiles: [...(net.profiles ?? []), ...notches] }) };
 }

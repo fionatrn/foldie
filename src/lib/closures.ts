@@ -1,8 +1,9 @@
-// Closing the ends of a custom net's boxes: a snap-lock, or a page with a tuck flap. What closed the end before gives way,
+// Closing the ends of a custom net's boxes: a snap-lock, or a page with a tuck flap or a mailer's ears, or a gable. What closed the end before gives way,
 // and the walls stay where they are.
 
 import { boxesOf, endWith, flapsOf, type BoxEnd, type Closure, type ClosureKind } from "./boxes";
 import { apply, classifyEdges, type NetTemplate, type Vec2 } from "./net";
+import { hangGable } from "./gable";
 import { keepFolds, netPieces, posed } from "./pieces";
 import { SNAP_SMALLEST } from "./snapLock";
 import { customToTemplate, fillHole, newId, overlap, removePages, type CustomNet } from "./templates";
@@ -36,8 +37,11 @@ export function settleClosures(net: CustomNet): CustomNet {
   return closures.length === net.closures.length ? net : { ...net, closures };
 }
 
-/** The net without what closes `end`, its pages and flaps, every other page staying where it is; or why that can't be. */
-function cleared(net: CustomNet, end: BoxEnd): CustomNet | string {
+/**
+ * The net without what closes `end`, its pages and flaps, every other page staying where it is; or why that can't be. With
+ * `whole`, what hangs on those pages goes with them, as the rims on a lid do.
+ */
+function cleared(net: CustomNet, end: BoxEnd, whole = false): CustomNet | string {
   const walls = new Set(end.edges.map((e) => e.face));
   const edges = new Set(end.edges.map((e) => `${e.face}:${e.edge}`));
   const t = customToTemplate(net);
@@ -46,6 +50,17 @@ function cleared(net: CustomNet, end: BoxEnd): CustomNet | string {
     if (e.kind !== "fold" || !e.other) continue;
     if (edges.has(`${e.face}:${e.edge}`)) gone.add(e.other.face);
     if (edges.has(`${e.other.face}:${e.other.edge}`)) gone.add(e.face);
+  }
+  if (whole) {
+    const folds = classifyEdges(t).flatMap((e) => (e.kind === "fold" && e.other ? [[e.face, e.other.face], [e.other.face, e.face]] : []));
+    /** All that hangs together with page `id` but for the walls and what goes anyway. */
+    const beyond = (id: string) => {
+      const found = [id];
+      for (const at of found) for (const [a, b] of folds) if (a === at && !gone.has(b) && !found.includes(b)) found.push(b);
+      return found;
+    };
+    const next = folds.filter(([a, b]) => gone.has(a) && !gone.has(b) && !walls.has(b)).map(([, b]) => beyond(b));
+    for (const ids of next) if (!ids.some((id) => walls.has(id))) ids.forEach((id) => gone.add(id));
   }
   const open = { ...net, closures: net.closures?.filter((c) => !on(end)(c)) };
   if (!gone.size) return open;
@@ -123,29 +138,42 @@ function hang(net: CustomNet, parts: string[][], main: string, seams: (readonly 
 /**
  * The net with the end that edge is on closed by `kind`, or by nothing; or why it can't be. The closure hangs from the wall
  * asked for where it can: a snap-lock's recess goes on a long wall, and a tuck flap keeps the page already closing the end
- * from one wall unless `move` asks for another. A second tuck flap hangs across from the first.
+ * from one wall unless `move` asks for another. A second tuck flap hangs across from the first. A mailer's lid goes on likewise.
  */
 export function setClosure(net: CustomNet, at: EndRef, kind: ClosureKind | null, move = false): CustomNet | string {
   const end = endAt(net, at);
   if (!end) return "It needs four walls round it";
   const others = net.closures?.filter((c) => !on(end)(c)) ?? [];
-  if (!kind) return closureOn(net, at)?.kind === "snap" ? { ...net, closures: others } : cleared(net, end);
+  const now = closureOn(net, at)?.kind;
+  const whole = now === "gable";
+  if (!kind) return now === "snap" ? { ...net, closures: others } : cleared(net, end, whole);
   const made = (n: CustomNet, page: string, edge: number): CustomNet | null => {
     const c: Closure = { kind, page, edge };
     const next = { ...n, closures: [...others, c] };
     return flapsOf(customToTemplate({ ...n, closures: [] }), c) && settleClosures(next).closures?.length === next.closures.length ? next : null;
   };
-  if (kind !== "snap" && !move) {
+  const long = (i: number) => Math.hypot(end.edges[i].b[0] - end.edges[i].a[0], end.edges[i].b[1] - end.edges[i].a[1]);
+  if (kind !== "snap" && kind !== "gable" && !move) {
     const kept = end.cover && end.edges.map((e) => made(net, e.face, e.edge)).find(Boolean);
     if (kept) return kept;
   }
-  const open = cleared(net, end);
+  const open = cleared(net, end, whole || kind === "mailer" || kind === "gable");
   if (typeof open === "string") return open;
   if (kind === "snap") {
-    const long = (i: number) => Math.hypot(end.edges[i].b[0] - end.edges[i].a[0], end.edges[i].b[1] - end.edges[i].a[1]);
     if (Math.min(long(0), long(1)) < SNAP_SMALLEST) return "That end is too small for a snap-lock";
     const { face, edge } = end.edges[long(0) >= long(1) - 0.05 ? 0 : 1];
     return made(open, face, edge) ?? NO_ROOM;
+  }
+  if (kind === "gable") {
+    // Its handle runs along the long walls, or on a square either way.
+    const from = long(0) >= long(1) - 0.05 ? 0 : 1;
+    for (const i of !move && Math.abs(long(0) - long(1)) < 0.05 ? [from, 1 - from] : [from]) {
+      const edges = [0, 1, 2, 3].map((k) => end.edges[(i + k) % 4]) as BoxEnd["edges"];
+      const hung = hangGable(open, { ...end, edges });
+      const next = hung && made(hung, edges[0].face, edges[0].edge);
+      if (next) return next;
+    }
+    return NO_ROOM;
   }
   // The wall asked for first, or the one across from where the other end's tuck flap hangs, then the next ones round, wherever
   // its page has room on the flat net.
@@ -164,11 +192,20 @@ export function turnClosure(net: CustomNet, at: EndRef): CustomNet | string {
   const now = closureOn(net, at);
   if (!now) return net;
   const end = endAt(net, now)!;
-  for (const e of end.edges.slice(1)) {
+  // Turned half round, a gable is the same.
+  for (const e of now.kind === "gable" ? end.edges.slice(1, 2) : end.edges.slice(1)) {
     const next = setClosure(net, { page: e.face, edge: e.edge }, now.kind, true);
     if (typeof next !== "string" && !next.closures!.some((c) => c.page === now.page && c.edge === now.edge)) return next;
   }
   return NO_ROOM;
+}
+
+/** Whether the closure on the end that edge is on can be turned: a gable's handle only runs along the long walls. */
+export function turnsClosure(net: CustomNet, at: EndRef): boolean {
+  const c = closureOn(net, at);
+  if (c?.kind !== "gable") return !!c;
+  const [a, b] = endAt(net, c)!.edges.map((e) => Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]));
+  return Math.abs(a - b) < 0.05;
 }
 
 /** Which way `end` faces as the net stands in the editor, up being -z: to the side for a box that lies. */

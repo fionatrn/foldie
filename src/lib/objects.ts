@@ -1,10 +1,8 @@
 // Objects in a custom net: cartons still worked out from their size and ends (see `Carton`). Each is a piece of its own; a
 // change lays all of it out again, its pages keeping their ids, and puts it back where it stood.
 
-import { boxesOf, type Box, type BoxEnd, type EndEdge } from "./boxes";
 import { cartonPage, FRONT, LARGEST, layCarton, newCarton, smallest, wallPage, type BottomKind, type Carton, type CartonStyle, type TopKind } from "./cartons";
-import { closureOn, type EndRef } from "./closures";
-import { apply, classifyEdges, foldTree, IDENTITY, mul, netBounds, translation, type Mat, type NetTemplate, type Vec2, type Vec3 } from "./net";
+import { apply, IDENTITY, mul, netBounds, translation, type Mat, type NetTemplate, type Vec2, type Vec3 } from "./net";
 import { netPieces, pieceNet, posed, type Piece } from "./pieces";
 import { customToTemplate, newId, removePages, type CustomNet, type Part } from "./templates";
 
@@ -185,82 +183,6 @@ function laidIn(rest: CustomNet, next: Carton, was: ReturnType<typeof standing>,
   });
   const all = joined(rest, part, pose);
   return { ...all, root: rest.pages[rest.root] ? rest.root : part.root };
-}
-
-/**
- * The net with the box that edge `at` is on the end of made an object, on that end a lid no
- * closure is worked out for: a gable with a handle or a mailer's; or why it can't be.
- * Its size and what closes its other end are read off it, and its walls stay where they stand.
- */
-export function lidOn(net: CustomNet, at: EndRef, kind: "gable" | "mailer"): { net: CustomNet; id: string } | string {
-  const t = customToTemplate(net);
-  const is = (e: EndEdge) => e.face === at.page && e.edge === at.edge;
-  const box = boxesOf(t).find((b) => b.ends.some((e) => e.edges.some(is)));
-  if (!box) return "It needs four walls round it";
-  if (box.ends.length < 2) return "Its walls would have to be rectangles";
-  const [top, below] = box.ends[0].edges.some(is) ? box.ends : [box.ends[1], box.ends[0]];
-  const pages = boxPages(t, box, top, below);
-  if (!pages) return "Another page hangs on this box";
-
-  const world = posed(t);
-  const point = (face: string, p: Vec2) => apply(world.get(face)!, [p[0], p[1], 0]);
-  const middle = (e: EndEdge): Vec3 => {
-    const [a, b] = [point(e.face, e.a), point(e.face, e.b)];
-    return a.map((v, i) => (v + b[i]) / 2) as Vec3;
-  };
-  const minus = (a: Vec3, b: Vec3) => a.map((v, i) => v - b[i]) as Vec3;
-  const unit = (v: Vec3) => v.map((x) => x / Math.hypot(...v)) as Vec3;
-  /** The walls' edges round an end, wall by wall in the ring's order, and the ways out from the box through each wall. */
-  const round = (end: BoxEnd) => box.walls.map((id) => end.edges.find((e) => e.face === id)!);
-  const [rim, foot] = [round(top), round(below)];
-  const across = (i: number) => minus(middle(foot[i]), middle(foot[(i + 2) % 4]));
-  // The front is the wall that faces the way an object just added does.
-  const front = [0, 1, 2, 3].reduce((x, y) => (unit(across(y))[1] > unit(across(x))[1] + 1e-6 ? y : x));
-  const up = unit(minus(middle(rim[front]), middle(foot[front])));
-  const out = unit(across(front));
-  // To the right as seen from outside; the flat net's y runs down, so out goes before up.
-  const right: Vec3 = [out[1] * up[2] - out[2] * up[1], out[2] * up[0] - out[0] * up[2], out[0] * up[1] - out[1] * up[0]];
-  const along = (p: Vec3) => p[0] * right[0] + p[1] * right[1] + p[2] * right[2];
-  const { face, a, b } = foot[front];
-  const corner = [point(face, a), point(face, b)].sort((p, q) => along(p) - along(q))[0];
-  const was = { at: corner, right, up, into: out.map((v) => -v) as Vec3 };
-
-  /** Which wall of the object wall `id` becomes: round from the back by the left. */
-  const step = along(middle(foot[(front + 1) % 4])) > along(middle(foot[front])) ? 1 : -1;
-  const sideOf = (id: string) => (FRONT + step * (box.walls.indexOf(id) - front) + 8) % 4;
-  const closed = closureOn(net, { page: foot[0].face, edge: foot[0].edge });
-  const tree = foldTree(t);
-  const hangs = below.edges.find((e) => tree.get(below.cover ?? "")?.parent === e.face)?.face;
-  const bottom: Carton["bottom"] = closed
-    ? { kind: closed.kind, side: sideOf(closed.page) }
-    : { kind: below.cover ? "plain" : "open", side: hangs ? sideOf(hangs) : FRONT };
-
-  const mm = (v: Vec3) => Math.round(Math.hypot(...v) * 1000) / 1000;
-  const id = newId("o");
-  const made: Carton = { ...newCarton(kind, id, [mm(across((front + 1) % 4)), mm(across(front)), mm(minus(middle(rim[front]), middle(foot[front])))]), bottom };
-  const least = smallest(made);
-  const next = { ...made, size: made.size.map((v, i) => Math.max(v, least[i])) as Carton["size"] };
-  const piece = netPieces(t).find((p) => p.faces.includes(face))!;
-  const gone = removePages(net, pages);
-  const mine = new Set(pages);
-  const poses = Object.fromEntries(Object.entries(net.poses ?? {}).filter(([k]) => !mine.has(k)));
-  const stands = Object.fromEntries(Object.entries(net.stands ?? {}).filter(([k]) => !mine.has(k)));
-  const rest: CustomNet = { ...gone, ...(net.closures && { closures: net.closures.filter((c) => !mine.has(c.page)) }), ...(net.poses && { poses }), ...(net.stands && { stands }) };
-  return { net: makeRoom(laidIn(rest, next, was, boxOf(t, piece.root)), id), id };
-}
-
-/** Every page of the piece `box` is: its walls, what closes its ends and all that hangs on `top`; null where anything else hangs on it. */
-function boxPages(t: NetTemplate, box: Box, top: BoxEnd, below: BoxEnd): string[] | null {
-  const piece = netPieces(t).find((p) => p.faces.includes(box.walls[0]))!;
-  const mine = new Set([...box.walls, ...[top, below].flatMap((e) => (e.cover ? [e.cover] : []))]);
-  const folds = classifyEdges(t).flatMap((e) => (e.kind === "fold" && e.other ? [[e, e.other], [e.other, e]] : []));
-  const over = folds.filter(([e]) => top.edges.some((x) => x.face === e.face && x.edge === e.edge)).map(([, o]) => o.face);
-  for (const id of over) {
-    mine.add(id);
-    // What hangs on that in turn.
-    for (const [e, o] of folds) if (e.face === id && !mine.has(o.face)) over.push(o.face);
-  }
-  return piece.faces.every((id) => mine.has(id)) ? [...mine] : null;
 }
 
 /** The net with object `id` pulled at `side` until it measures `mm` that way, as near as it can be made; the side across stays. */
