@@ -77,12 +77,17 @@ export type PieceInfo = {
   bent?: Omit<Face, "page">[];
 };
 
+/** How far (degrees) a folded shape is turned when first shown, so its front and a side are seen. */
+export const REST_YAW = -32;
+
 export type NetTemplate = {
   slug: string;
   name: string;
   blurb: string;
   /** The face that stays put while the rest folds around it (usually the bottom). */
   root: string;
+  /** How far (degrees) the folded shape is turned when first shown; left out, `REST_YAW`. */
+  yaw?: number;
   faces: Face[];
   tabs: Tab[];
   /** Cuts inside pages, drawn dashed: where pages pass through each other once folded. */

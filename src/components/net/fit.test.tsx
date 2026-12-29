@@ -1,7 +1,9 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { TEMPLATES } from "@/lib/templates";
+import { FoldStage } from "@/app/design/FoldStage";
+import { getTemplate, TEMPLATES } from "@/lib/templates";
 import { FoldedSvg } from "./FoldedSvg";
+import { FoldViewer } from "./FoldViewer";
 
 /** The room left around the drawn outlines on each side, as a share of the picture. */
 function margins(c: HTMLElement) {
@@ -28,5 +30,29 @@ describe("a folded shape fitted to its picture, as on a template card", () => {
     expect(m.left).toBeCloseTo(m.right, 2);
     expect(m.top).toBeCloseTo(m.bottom, 2);
     expect(Math.min(m.left, m.top)).toBeCloseTo(0, 2);
+  });
+});
+
+/** How big side `id` is drawn, by the outline it is drawn with; 0 where it faces away. */
+function drawn(c: HTMLElement, id: string) {
+  const outline = c.querySelector(`[data-side="${id}"] > svg polygon, [data-side="${id}"] > svg path`);
+  const n = (outline?.getAttribute("points") ?? outline?.getAttribute("d") ?? "").match(/-?[\d.]+(?:e-?\d+)?/g)?.map(Number) ?? [];
+  const pts = n.flatMap((v, i) => (i % 2 ? [] : [[v, n[i + 1]]]));
+  return Math.abs(pts.reduce((sum, [x, y], i) => sum + x * pts[(i + 1) % pts.length][1] - pts[(i + 1) % pts.length][0] * y, 0)) / 2;
+}
+
+describe("the blind box, first seen", () => {
+  const net = getTemplate("mystery-box")!;
+  it.each([
+    ["on its card", <FoldedSvg key="a" net={net} design={{}} idPrefix="a" fit />],
+    ["in the preview beside the cards", <FoldViewer key="b" net={net} design={{}} idPrefix="b" />],
+    ["on the design page", <FoldStage key="c" net={net} design={{}} progress={1} selected={null} onSelect={() => {}} />],
+  ])("shows its front well before the walls beside it %s", (_, view) => {
+    const { container } = render(view);
+    const front = drawn(container, "front");
+    expect(front).toBeGreaterThan(0);
+    expect(front).toBeGreaterThan(drawn(container, "left") * 1.6);
+    // The wall on its other side is seen as a wall, not as a sliver.
+    expect(drawn(container, "right")).toBeGreaterThan(front * 0.15);
   });
 });
