@@ -233,6 +233,35 @@ export function photoBox(place: PhotoPlace, face: { w: number; h: number }) {
   return { w: face.w * place.scale * (place.wide ?? 1), h: face.h * place.scale * (place.tall ?? 1) };
 }
 
+/** `place` with its box made `w` × `h` mm about the same middle. */
+function boxed(place: PhotoPlace, face: { w: number; h: number }, { w, h }: { w: number; h: number }): PhotoPlace {
+  const plain = { ...place };
+  delete plain.wide;
+  delete plain.tall;
+  const full = photoBox(plain, face);
+  const [wide, tall] = [w / full.w, h / full.h];
+  return { ...plain, ...(wide !== 1 && { wide }), ...(tall !== 1 && { tall }) };
+}
+
+/** A picture of `shape` (its width over its height) put where `place` is, all of it to see: as large as fits in the face's box, scaled. */
+export function wholePhoto(place: PhotoPlace, face: { w: number; h: number }, shape: number): PhotoPlace {
+  const { w, h } = photoBox({ ...place, wide: 1, tall: 1 }, face);
+  return boxed(place, face, { w: Math.min(w, h * shape), h: Math.min(h, w / shape) });
+}
+
+/**
+ * Where a photo with no place of its own is: covering the face, what is cut off there reaching past
+ * it, so that making it smaller brings that in. Until its `shape` is known, the face's own box.
+ */
+export function coveringPhoto(face: { w: number; h: number }, shape: number | undefined): PhotoPlace {
+  return shape ? boxed(PHOTO_COVER, face, { w: Math.max(face.w, face.h * shape), h: Math.max(face.h, face.w / shape) }) : PHOTO_COVER;
+}
+
+/** A photo's place on the face `from` as it is on the face `to`: the same size in mm. */
+export function photoOnto(place: PhotoPlace, from: { w: number; h: number }, to: { w: number; h: number }): PhotoPlace {
+  return from.w === to.w && from.h === to.h ? place : boxed(place, to, photoBox(place, from));
+}
+
 /** Drag the photo's `grip` corner from `from` to `to`: it scales about the opposite corner, as a sticker does. */
 export function resizePhoto(place: PhotoPlace, face: { w: number; h: number }, grip: Grip, from: Vec2, to: Vec2): PhotoPlace {
   const { k, middle } = cornerScale(place, photoBox(place, face), grip, from, to);

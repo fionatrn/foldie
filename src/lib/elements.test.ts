@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { PHOTO_ID, type LabelElement, type PhotoPlace, type ShapeElement, type StickerElement, type TextElement } from "./design";
-import { elementAt, elementBox, labelText, pickAt, pasteElement, photoBox, restack, wrapWords, resizeElement, resizePhoto, rotateText, stretchElement, stretchPhoto, textBox } from "./elements";
+import { PHOTO_COVER, PHOTO_ID, type LabelElement, type PhotoPlace, type ShapeElement, type StickerElement, type TextElement } from "./design";
+import { elementAt, elementBox, labelText, pickAt, pasteElement, coveringPhoto, photoBox, photoOnto, restack, wrapWords, resizeElement, resizePhoto, rotateText, stretchElement, stretchPhoto, textBox, wholePhoto } from "./elements";
 import type { Face } from "./net";
 
 const hello: TextElement = { id: "a", kind: "text", text: "hello", x: 10, y: 5, size: 8, rotate: 0 };
@@ -263,6 +263,34 @@ describe("resizePhoto", () => {
     const smallest = photoBox(resizePhoto(place, { w: 40, h: 20 }, [1, 1], [40, 5], [-40, -5]), { w: 40, h: 20 });
     expect(smallest.w).toBeCloseTo(16);
     expect(smallest.h).toBeCloseTo(2);
+  });
+});
+
+describe("a photo's whole picture", () => {
+  const face = { w: 40, h: 20 };
+
+  it("fits inside the page when it is put there, wide or tall", () => {
+    expect(photoBox(wholePhoto(PHOTO_COVER, face, 4), face)).toEqual({ w: 40, h: 10 });
+    expect(photoBox(wholePhoto(PHOTO_COVER, face, 0.5), face)).toEqual({ w: 10, h: 20 });
+  });
+
+  it("fits where the photo it takes the place of was moved to, however often it is swapped", () => {
+    const place: PhotoPlace = { x: 5, y: 2, scale: 0.5, rotate: 30 };
+    const next = wholePhoto(wholePhoto(place, face, 0.5), face, 4);
+    expect(next).toMatchObject({ x: 5, y: 2, rotate: 30 });
+    expect(photoBox(next, face)).toEqual({ w: 20, h: 5 });
+  });
+
+  it("reaches past the page where it covers it, so making it smaller brings the rest in", () => {
+    expect(photoBox(coveringPhoto(face, 4), face)).toEqual({ w: 80, h: 20 });
+    expect(photoBox(coveringPhoto(face, 1), face)).toEqual({ w: 40, h: 40 });
+    expect(photoBox(coveringPhoto(face, undefined), face)).toEqual(face);
+  });
+
+  it("keeps its size on another page", () => {
+    const place: PhotoPlace = { x: 5, y: 2, scale: 0.5, rotate: 0, wide: 0.5 };
+    expect(photoBox(photoOnto(place, face, { w: 50, h: 50 }), { w: 50, h: 50 })).toEqual({ w: 10, h: 10 });
+    expect(photoOnto(place, face, face)).toEqual(place);
   });
 });
 
