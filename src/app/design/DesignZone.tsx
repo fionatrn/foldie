@@ -42,10 +42,10 @@ import {
   type ElementStyle,
   type TextLook,
 } from "@/lib/design";
-import { mirrored, pasteElement, restack } from "@/lib/elements";
+import { coverPhoto, mirrored, pasteElement, restack } from "@/lib/elements";
 import { editSaved, savedId } from "@/lib/finish";
 import { roomAround, sameRoom, type Room } from "@/lib/room";
-import type { Face } from "@/lib/net";
+import { artFrame, type Face } from "@/lib/net";
 import { nudgeOf } from "@/lib/nudge";
 import { iconStroke } from "@/lib/line";
 import { LABELS, type LabelId } from "@/lib/labels";
@@ -726,9 +726,15 @@ export function DesignZone({ at }: { at: DesignAt }) {
       setBusy(false);
     }
   };
+  /** Page `faceId` with `image` on it, the right way up as the page was last turned. */
+  const withPhoto = (faceId: string, image: string): FaceDesign => {
+    const onPage = design[faceId] ?? BLANK_FACE;
+    const size = artFrame(net.faces.find((f) => f.id === faceId)!);
+    return { ...onPage, image, photo: coverPhoto(size, turnOf(faceId), onPage.image ? onPage.photo : undefined) };
+  };
   /** `image` on page `faceId`, picked, with the net laid flat and the page close up. */
   const putPhoto = (faceId: string, image: string) => {
-    setDesign({ ...design, [faceId]: { ...(design[faceId] ?? BLANK_FACE), image } });
+    setDesign({ ...design, [faceId]: withPhoto(faceId, image) });
     setSelected(faceId);
     setNoticeClosed(false);
     setActive(PHOTO_ID);
@@ -1055,7 +1061,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                               }}
                               onDragEnd={() => (draggedPhoto.current = null)}
                               onClick={() => {
-                                update(on ? { image: undefined, photo: undefined } : { image: src });
+                                if (face) update(on ? { image: undefined, photo: undefined } : withPhoto(face.id, src));
                                 if (on) setActive(null);
                                 else showPhoto();
                               }}

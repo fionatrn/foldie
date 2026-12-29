@@ -222,9 +222,10 @@ export const hasWords = (el: FaceElement): el is TextElement | LabelElement => e
 /**
  * Where a page's photo sits, in the face's upright frame: its middle (mm from
  * the face's middle), its size as a share of the face's own box, and its turn
- * in degrees, clockwise. Left out, the photo covers the face.
+ * in degrees, clockwise; `sideways`, that box has its width and height swapped.
+ * Left out, the photo covers the face.
  */
-export type PhotoPlace = { x: number; y: number; scale: number; rotate: number } & Mirrored;
+export type PhotoPlace = { x: number; y: number; scale: number; rotate: number; sideways?: true } & Mirrored;
 
 export const PHOTO_COVER: PhotoPlace = { x: 0, y: 0, scale: 1, rotate: 0 };
 

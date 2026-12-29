@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PHOTO_ID, type LabelElement, type PhotoPlace, type ShapeElement, type StickerElement, type TextElement } from "./design";
-import { elementAt, elementBox, labelText, pickAt, pasteElement, restack, wrapWords, resizeElement, resizePhoto, rotateText, stretchElement, textBox } from "./elements";
+import { coverPhoto, photoBox, elementAt, elementBox, labelText, pickAt, pasteElement, restack, wrapWords, resizeElement, resizePhoto, rotateText, stretchElement, textBox } from "./elements";
 import type { Face } from "./net";
 
 const hello: TextElement = { id: "a", kind: "text", text: "hello", x: 10, y: 5, size: 8, rotate: 0 };
@@ -302,5 +302,35 @@ describe("moving a layer past a see-through outline", () => {
     const far: ShapeElement = { ...ring, id: "far", x: 50 };
     const under: ShapeElement = { ...ring, id: "under", x: 12 };
     expect(restack([under, ring, far, next], "next", -1).map((e) => e.id).join(" ")).toBe("under next ring far");
+  });
+});
+
+describe("a photo put on a turned page", () => {
+  const face = { w: 90, h: 40 };
+  it("reads the right way up and covers the page exactly, whole quarters turned", () => {
+    expect(coverPhoto(face, 0)).toBeUndefined();
+    const side = coverPhoto(face, 90)!;
+    expect(side).toMatchObject({ x: 0, y: 0, rotate: -90 });
+    // Turned with the page, its own width runs along the page's height.
+    expect(photoBox(side, face)).toEqual({ w: 40, h: 90 });
+    expect(photoBox(coverPhoto(face, 180)!, face)).toEqual({ w: 90, h: 40 });
+  });
+
+  it("still covers every corner of the page, turned freely", () => {
+    for (const turn of [30, -50, 100]) {
+      const { w, h } = photoBox(coverPhoto(face, turn)!, face);
+      const t = (turn * Math.PI) / 180;
+      for (const [x, y] of [[45, 20], [-45, 20]]) {
+        expect(Math.abs(x * Math.cos(t) - y * Math.sin(t))).toBeLessThanOrEqual(w / 2 + 1e-6);
+        expect(Math.abs(x * Math.sin(t) + y * Math.cos(t))).toBeLessThanOrEqual(h / 2 + 1e-6);
+      }
+    }
+  });
+
+  it("stays where it was put by hand when another photo takes its place, but not where it only covered", () => {
+    const byHand: PhotoPlace = { x: 4, y: 0, scale: 0.5, rotate: 10 };
+    expect(coverPhoto(face, 90, byHand)).toBe(byHand);
+    expect(coverPhoto(face, 90, coverPhoto(face, 180))).toEqual(coverPhoto(face, 90));
+    expect(coverPhoto(face, 0, coverPhoto(face, 90))).toBeUndefined();
   });
 });

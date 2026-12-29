@@ -2405,6 +2405,20 @@ describe("design page: dropping photos", () => {
     expect(page("Lid").querySelector("image")).not.toBeInTheDocument();
   });
 
+  it("puts a photo on a turned page the right way up as it is turned, from its card and dropped on it", async () => {
+    renderOnLid();
+    flatten();
+    fireEvent.click(screen.getByRole("button", { name: "Turn" }));
+    fireEvent.drop(tools(), files("a"));
+    fireEvent.click(await screen.findByRole("button", { name: "Photo 1" }));
+    const turned = () => page("Lid").querySelector("image")?.getAttribute("transform");
+    expect(turned()).toContain("rotate(-90)");
+    fireEvent.click(photoCards()[0]);
+    expect(turned()).toBeUndefined();
+    fireEvent.drop(page("Lid"), files("b"));
+    await waitFor(() => expect(turned()).toContain("rotate(-90)"));
+  });
+
   it("leaves the pages be when a photo is dropped on the paper around them", async () => {
     renderOnLid();
     fireEvent.drop(surface(), files("a"));
