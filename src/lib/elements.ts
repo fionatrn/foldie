@@ -249,8 +249,63 @@ export function coverPhoto(face: { w: number; h: number }, turn: number, before?
   const [long, short] = [Math.max(face.w, face.h), Math.min(face.w, face.h)];
   return { ...PHOTO_COVER, scale: c + (s * long) / short, rotate: wrap(-turn), ...(sideways && { sideways }) };
 }
+const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 const sameCover = (a: PhotoPlace, b: PhotoPlace) =>
-  a.x === b.x && a.y === b.y && !a.flipX && !a.flipY && !!a.sideways === !!b.sideways && (a.wide ?? 1) === (b.wide ?? 1) && (a.tall ?? 1) === (b.tall ?? 1) && Math.abs(a.scale - b.scale) < 1e-9;
+  a.x === b.x && a.y === b.y && !a.flipX && !a.flipY && !!a.sideways === !!b.sideways && near(a.wide ?? 1, b.wide ?? 1) && near(a.tall ?? 1, b.tall ?? 1) && near(a.scale, b.scale);
+
+/** `place` with its box made `w` × `h` mm about the same middle. */
+function boxed(place: PhotoPlace, face: { w: number; h: number }, { w, h }: { w: number; h: number }): PhotoPlace {
+  const plain = { ...place };
+  delete plain.wide;
+  delete plain.tall;
+  const full = photoBox(plain, face);
+  const [wide, tall] = [w / full.w, h / full.h];
+  return { ...plain, ...(wide !== 1 && { wide }), ...(tall !== 1 && { tall }) };
+}
+
+/** A picture of `shape` (its width over its height) put where `place` is, all of it to see: as large as fits in the face's box, scaled. */
+export function wholePhoto(place: PhotoPlace, face: { w: number; h: number }, shape: number): PhotoPlace {
+  const { w, h } = photoBox({ ...place, wide: 1, tall: 1 }, face);
+  return boxed(place, face, { w: Math.min(w, h * shape), h: Math.min(h, w / shape) });
+}
+
+/**
+ * Where a photo with no place of its own is: covering the face, what is cut off there reaching past
+ * it, so that making it smaller brings that in. Until its `shape` is known, the face's own box.
+ */
+export function coveringPhoto(face: { w: number; h: number }, shape: number | undefined): PhotoPlace {
+  return shape ? boxed(PHOTO_COVER, face, { w: Math.max(face.w, face.h * shape), h: Math.max(face.h, face.w / shape) }) : PHOTO_COVER;
+}
+
+/** A photo's place on the face `from` as it is on the face `to`: the same size in mm. */
+export function photoOnto(place: PhotoPlace, from: { w: number; h: number }, to: { w: number; h: number }): PhotoPlace {
+  return from.w === to.w && from.h === to.h ? place : boxed(place, to, photoBox(place, from));
+}
+
+/** A picture of `shape` in the middle of a face shown turned `turn` degrees clockwise: the right way up, as large as fits whole on it. */
+function uprightPhoto(face: { w: number; h: number }, turn: number, shape: number): PhotoPlace {
+  const quarters = Math.round(turn / 90);
+  const sideways = quarters % 2 !== 0;
+  const past = ((turn - quarters * 90) * Math.PI) / 180;
+  const [c, s] = [Math.cos(past), Math.abs(Math.sin(past))];
+  const [across, down] = sideways ? [face.h, face.w] : [face.w, face.h];
+  const w = Math.min(across / (c + s / shape), down / (s + c / shape));
+  return boxed({ ...PHOTO_COVER, rotate: turn ? wrap(-turn) : 0, ...(sideways && { sideways }) }, face, { w, h: w / shape });
+}
+
+/**
+ * Where a photo put on a face goes, for a page shown turned `turn` degrees clockwise: whole and the right way up, or fitted
+ * in where the one `before` it was moved to by hand. Until its `shape` is known, it covers the face.
+ */
+export function newPhotoPlace(face: { w: number; h: number }, turn: number, shape: number | undefined, before?: { place: PhotoPlace; shape?: number }): PhotoPlace | undefined {
+  if (!shape) return coverPhoto(face, turn, before?.place);
+  if (before) {
+    const back = -before.place.rotate;
+    const asPut = sameCover(before.place, coverPhoto(face, back) ?? PHOTO_COVER) || (before.shape && sameCover(before.place, uprightPhoto(face, back, before.shape)));
+    if (!asPut) return wholePhoto(before.place, face, shape);
+  }
+  return uprightPhoto(face, turn, shape);
+}
 
 /** Drag the photo's `grip` corner from `from` to `to`: it scales about the opposite corner, as a sticker does. */
 export function resizePhoto(place: PhotoPlace, face: { w: number; h: number }, grip: Grip, from: Vec2, to: Vec2): PhotoPlace {

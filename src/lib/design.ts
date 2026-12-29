@@ -1,6 +1,7 @@
 // What the user paints onto each face of a net.
 
 import { wrap } from "./camera";
+import { notePhotoShape } from "./photoShape";
 import { artFrame, type Face } from "./net";
 import { isLabel, LABELS, type LabelId } from "./labels";
 import { isShape, SHAPES, type ShapeId } from "./shapes";
@@ -481,7 +482,9 @@ export async function readImage(file: File, maxSide = 1100): Promise<string> {
     canvas.width = Math.round(img.naturalWidth * scale);
     canvas.height = Math.round(img.naturalHeight * scale);
     canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/jpeg", 0.85);
+    const read = canvas.toDataURL("image/jpeg", 0.85);
+    notePhotoShape(read, canvas.width / canvas.height);
+    return read;
   } finally {
     URL.revokeObjectURL(url);
   }
