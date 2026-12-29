@@ -8,7 +8,7 @@ const NEAR = 24;
 type Press = { at: number; x: number; y: number; target: EventTarget };
 
 /**
- * Makes a double-click that picks a page do what one click does. The first click turns the page upright, so the
+ * Keeps a double-click that picks a page to that page. The first click turns the page upright, so the
  * second lands on whatever has moved under the pointer by then: it is kept from the views, which would take it
  * for a click on another page or a drag of a text, and stop the turn halfway.
  *

@@ -114,7 +114,7 @@ describe("design page: a key pressed with a page picked and nothing on it", () =
   });
 });
 
-describe("design page: a double-click picks a page as one click does", () => {
+describe("design page: a double-click on a page", () => {
   /** A press and click on `target` at one place on screen (px). */
   const clickAt = (target: Element, x = 300, y = 300) => {
     fireEvent.pointerDown(target, { clientX: x, clientY: y, pointerId: 1, button: 0 });
@@ -164,6 +164,28 @@ describe("design page: a double-click picks a page as one click does", () => {
 
     expect(veiled("Front")).toBe(false);
     expect(veiled("Lid")).toBe(true);
+  });
+
+  it("opens the folded shape flat, with the side double-clicked close up", () => {
+    render(<DesignZone at={NEW_CUBE} />);
+    const whole = zoom();
+    clickAt(shapeSide("front"));
+    expect(foldSlider()).toHaveValue("1");
+    clickAt(shapeSide("lid"));
+
+    expect(foldSlider()).toHaveValue("0");
+    expect(veiled("Front")).toBe(false);
+    expect(veiled("Lid")).toBe(true);
+    expect(zoom()).toBeGreaterThan(whole * 2);
+  });
+
+  it("opens it flat from the side already picked too", () => {
+    renderOnLid();
+    clickAt(shapeSide("lid"));
+    clickAt(shapeSide("lid"));
+
+    expect(foldSlider()).toHaveValue("0");
+    expect(veiled("Lid")).toBe(false);
   });
 
   it("picks a text clicked elsewhere on the page right after", () => {

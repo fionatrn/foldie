@@ -565,10 +565,17 @@ export function DesignZone({ at }: { at: DesignAt }) {
     // Closing the "Select a page" bar holds until the next time no page is picked.
     setNoticeClosed(false);
   };
+  /** Lays the net flat with page `id` close up. */
+  const openFlat = (id: string) => {
+    foldTo(0);
+    workspace.current?.zoomToPage(id);
+  };
   /** A page clicked on the net or the shape, or null to let the picked one go. */
   const clickPage = (id: string | null) => {
     // On the net, a double-click on the page already picked still fits it into the view again.
-    if (id && (id !== selected || !flat)) settle();
+    // On the folded shape, it opens the shape flat with that page close up.
+    if (id && !flat) settle(() => openFlat(id));
+    else if (id && id !== selected) settle();
     // With a page picked, the first click on another only lets it go: the second goes over to the one clicked.
     const other = !id && selected ? pageAt(pressedOn()) : null;
     if (other && other !== selected) settle(() => pickPage(other));
