@@ -36,7 +36,6 @@ const ADD = DUSK;
 const ADD_FILL = "#E7EDF3";
 /** What a click takes away: pink. */
 const DEL = "#D0607F";
-const DEL_FILL = "#FBE9EC";
 /** Each part shows its own focus. The site's focus frame would be drawn on the net's scale, huge when zoomed in; it wins over a class. */
 const NO_FRAME = { outline: "none" };
 
@@ -139,8 +138,6 @@ function Finish({ net }: { net: CustomNet }) {
       }),
       group,
     );
-  const toggleTab = (face: string, edge: number) =>
-    setFlap(face, edge, template.tabs.some((t) => t.face === face && t.edge === edge) ? "none" : "glue");
   /** Whether edge `edge` of page `face` has a half-moon lock: cut like any free edge, the lock just inside it. */
   const isMoon = (face: string, edge: number) => template.tabs.some((t) => t.kind === "moon" && t.face === face && t.edge === edge);
 
@@ -370,7 +367,7 @@ function Finish({ net }: { net: CustomNet }) {
   };
 
   // Ctrl/⌘ + Z undoes the last change, Ctrl/⌘ + Shift + Z or Ctrl + Y brings it back.
-  // Keys for the window picked: Delete takes it away, arrows move it, Escape lets go; Ctrl/⌘ + C and V copy it.
+  // Keys for the window picked: Delete takes it away, as it does a line or an edge's flap, arrows move it, Escape lets go; Ctrl/⌘ + C and V copy it.
   const onKey = (e: KeyboardEvent) => {
     if ((e.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable='true']")) return;
     const mod = e.ctrlKey || e.metaKey;
@@ -389,6 +386,10 @@ function Finish({ net }: { net: CustomNet }) {
       const c = copied.current;
       if ("kind" in c) addLine(page ?? c.face, c);
       else addWindow(page ?? c.face, c);
+      e.preventDefault();
+    } else if (!mod && pickedEdge && !e.defaultPrevented && (e.key === "Delete" || e.key === "Backspace")) {
+      const [face, edge] = pickedEdge.split(":");
+      setFlap(face, Number(edge), "none");
       e.preventDefault();
     } else if (!mod && pickedLine && (e.key === "Delete" || e.key === "Backspace")) {
       deleteLine(pickedLine.id);
@@ -476,13 +477,14 @@ function Finish({ net }: { net: CustomNet }) {
                 }
               }}
             >
-              {/* Glue tabs, and the one a bare cut edge would get under the pointer: beneath the pages, which hide them where they overlap. */}
+              {/* Glue tabs, a click picking each with its edge, and the one a bare cut edge would get under the pointer: beneath the pages, which hide them where they overlap. */}
               {edges
                 .filter((e) => e.kind !== "fold")
                 .map((e) => {
                   const k = edgeKey(e.face, e.edge);
                   const on = hover === k;
                   const has = e.kind === "tab";
+                  const blue = on || pickedEdge === `${e.face}:${e.edge}`;
                   if (!has && (!on || isMoon(e.face, e.edge))) return null;
                   const pieces = has ? flapPolygons(faces.get(e.face)!, tabOf(template, e), e.a, e.b) : [tabPolygon(faces.get(e.face)!, e.a, e.b)];
                   return (
@@ -494,16 +496,16 @@ function Finish({ net }: { net: CustomNet }) {
                         className: "cursor-pointer",
                         onPointerEnter: () => setHover(k),
                         onPointerLeave: () => setHover((h) => (h === k ? null : h)),
-                        onPointerDown: () => toggleTab(e.face, e.edge),
+                        onPointerDown: () => pickEdge(e.face, e.edge),
                       })}
                     >
                       {pieces.map((tab, i) => (
                         <g key={i}>
-                          <polygon points={pts(tab)} fill={on ? (has ? DEL_FILL : ADD_FILL) : "#FFFFFF"} />
+                          <polygon points={pts(tab)} fill={blue ? ADD_FILL : "#FFFFFF"} />
                           <polyline
                             points={pts(tabSides(tab))}
                             fill="none"
-                            stroke={on ? (has ? DEL : ADD) : INK}
+                            stroke={blue ? ADD : INK}
                             strokeDasharray={has ? undefined : "5 4"}
                             strokeLinejoin="round"
                             strokeLinecap="round"
@@ -605,7 +607,7 @@ function Finish({ net }: { net: CustomNet }) {
                   <line key={edgeKey(e.face, e.edge)} x1={e.a[0]} y1={e.a[1]} x2={e.b[0]} y2={e.b[1]} stroke={DUSK} strokeDasharray="5 4" strokeLinecap="round" {...line} />
                 ))}
 
-              {/* Cut edges, over the pages: a click picks the edge, its bar showing its shapes; on hover, a button to add the glue tab or take it away. */}
+              {/* Cut edges, over the pages: a click picks the edge, its bar showing its shapes; on hover, a bare one has a button to add a glue tab. */}
               {edges
                 .filter((e) => e.kind !== "fold")
                 .map((e) => {
@@ -615,8 +617,8 @@ function Finish({ net }: { net: CustomNet }) {
                   const xy = { x1: e.a[0], y1: e.a[1], x2: e.b[0], y2: e.b[1] };
                   if (isSnap(e.face, e.edge)) return <line key={k} data-edge={`${e.face}:${e.edge}`} {...xy} stroke={DUSK} strokeDasharray="5 4" strokeLinecap="round" {...line} />;
                   const moon = isMoon(e.face, e.edge);
-                  const tab = on ? (has ? flapPolygons(faces.get(e.face)!, tabOf(template, e), e.a, e.b)[0] : tabPolygon(faces.get(e.face)!, e.a, e.b)) : null;
-                  const flip = () => toggleTab(e.face, e.edge);
+                  const spot = on && !has ? centroid(tabPolygon(faces.get(e.face)!, e.a, e.b)) : null;
+                  const drop = () => setFlap(e.face, e.edge, "none");
                   const choose = () => pickEdge(e.face, e.edge);
                   const run = !has ? shaped.get(e.face)?.runs[e.edge] : undefined;
                   const chosen = pickedEdge === `${e.face}:${e.edge}`;
@@ -626,18 +628,16 @@ function Finish({ net }: { net: CustomNet }) {
                       data-edge={`${e.face}:${e.edge}`}
                       data-profile={has ? undefined : profileOf(e.face, e.edge)}
                       aria-pressed={chosen}
-                      {...live(k, `Page ${pageNo(e.face)}, edge ${e.edge + 1}`, choose, has || moon ? flip : undefined)}
+                      {...live(k, `Page ${pageNo(e.face)}, edge ${e.edge + 1}`, choose, has || moon ? drop : undefined)}
                       onPointerDown={choose}
                     >
-                      {tab &&
+                      {spot &&
                         float(
                           k,
-                          has
-                            ? knob(centroid(tab), BIN, "Delete flap", flip, "delete")
-                            : moon
-                            ? knob(centroid(tab), BIN, "Delete lock", flip, "delete")
+                          moon
+                            ? knob(spot, BIN, "Delete lock", drop, "delete")
                             : // Added, the edge is picked too: its bar offers the other flaps and the depth.
-                              knob(centroid(tab), PLUS, "Add flap", () => (flip(), choose()), "add"),
+                              knob(spot, PLUS, "Add flap", () => (setFlap(e.face, e.edge, "glue"), choose()), "add"),
                         )}
                       {has && tabOf(template, e).kind === "lock" ? (
                         (() => {
@@ -647,14 +647,14 @@ function Finish({ net }: { net: CustomNet }) {
                           const seg = (t0: number, t1: number) => ({ x1: at(t0)[0], y1: at(t0)[1], x2: at(t1)[0], y2: at(t1)[1] });
                           return edgeParts(tabOf(template, e), len).map((x) =>
                             x.fold ? (
-                              <line key={x.from} {...seg(x.from, x.to)} stroke={on ? DEL : DUSK} strokeDasharray="5 4" strokeLinecap="round" {...line} />
+                              <line key={x.from} {...seg(x.from, x.to)} stroke={DUSK} strokeDasharray="5 4" strokeLinecap="round" {...line} />
                             ) : (
-                              <line key={x.from} {...seg(x.from, x.to)} stroke={on ? DEL : INK} strokeLinecap="round" {...line} />
+                              <line key={x.from} {...seg(x.from, x.to)} stroke={on || chosen ? ADD : INK} strokeLinecap="round" {...line} />
                             ),
                           );
                         })()
                       ) : has ? (
-                        <line {...xy} stroke={on ? DEL : DUSK} strokeDasharray="5 4" strokeLinecap="round" {...line} />
+                        <line {...xy} stroke={DUSK} strokeDasharray="5 4" strokeLinecap="round" {...line} />
                       ) : run && run.length > 2 ? (
                         <polyline points={pts(run)} fill="none" stroke={on || chosen ? ADD : INK} strokeLinejoin="round" strokeLinecap="round" {...line} />
                       ) : (
