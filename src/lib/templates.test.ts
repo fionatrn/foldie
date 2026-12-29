@@ -399,7 +399,7 @@ describe("the example designs", () => {
   it("keep every sticker and text within its page", () => {
     // Fiona's designs were drawn by hand in the design zone and are kept as drawn: shapes, bands and lettering run off the edge, a
     // text's box can reach past its words, and the cosmetic box's lip gloss is far slimmer than the square it is drawn in.
-    for (const t of TEMPLATES.filter((t) => !["heart-box", "mystery-box", "cosmetic-box", "cake-box", "shop-box", "display-box", "tea-box"].includes(t.slug)))
+    for (const t of TEMPLATES.filter((t) => !["heart-box", "mailer-box", "mystery-box", "cosmetic-box", "cake-box", "shop-box", "display-box", "tea-box"].includes(t.slug)))
       for (const face of t.faces) {
         const { w, h } = artFrame(face);
         for (const el of EXAMPLE_DESIGNS[t.slug]?.[face.id]?.elements ?? []) {

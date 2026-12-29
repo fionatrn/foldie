@@ -1,6 +1,8 @@
+import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { isFlap, withFlaps } from "./flaps";
 import { apply, foldTransforms, netBounds, type Vec3 } from "./net";
+import mailerBoxDesign from "./examples/mailer-box.json";
 import { EXAMPLE_DESIGNS, getTemplate, TEMPLATES } from "./templates";
 
 /** Every page of `slug` folded up, flaps included: its corners in space, x to the right, y towards you, up over the table. */
@@ -93,6 +95,14 @@ describe("the snaplock box", () => {
 describe("both low boxes", () => {
   it("are on the shelf, after the ones Fiona put in order", () => {
     expect(TEMPLATES.slice(-3, -1).map((t) => t.name)).toEqual(["Mailer box", "Snaplock box"]);
+  });
+
+  it("the mailer box as Fiona designed it, the croissant one picture, its pictures files of the site's own", () => {
+    const pictures = mailerBoxDesign.lid.elements.flatMap((e) => (e.kind === "photo" ? [e.image!] : []));
+    expect(pictures).toEqual(["/examples/mailer-box/stamp.webp", "/examples/mailer-box/croissant.webp"]);
+    for (const src of pictures) expect(existsSync(`public${src}`), src).toBe(true);
+    const words = EXAMPLE_DESIGNS["mailer-box"].lid.elements.flatMap((e) => (e.kind === "text" ? [e.text] : []));
+    expect(words).toContain("Your Parcel");
   });
 
   it("come with an example design on every page", () => {

@@ -8,6 +8,7 @@ import cosmeticBoxDesign from "./examples/cosmetic-box.json";
 import displayBoxDesign from "./examples/display-box.json";
 import heartBox from "./examples/heart-box.json";
 import blindBoxDesign from "./examples/blind-box.json";
+import mailerBoxDesign from "./examples/mailer-box.json";
 import shopBoxDesign from "./examples/shop-box.json";
 import { gingerbreadDesign } from "./gingerbread";
 import { CARD_DECK, cardDeckDesign } from "./cardDeck";
@@ -570,15 +571,6 @@ const EXAMPLE_SKETCHES: Record<string, Record<string, Sketch>> = {
     "end-left": f(DUSK),
     "end-right": f(DUSK),
   },
-  "mailer-box": {
-    // A parcel for a friend: dusk blue and paper white, a bow on the lid, hearts round the sides.
-    lid: f(MIST, "ribbon-cross", undefined, { stickers: [dab("bow", 0, 0, 0.55, 0, PAPER)] }),
-    front: f(MIST, "none", undefined, { stickers: [dab("heart", -0.38, 0, 0.45, -10, DUSK), dab("heart", 0.38, 0, 0.45, 10, DUSK)] }),
-    back: f(MIST, "none", undefined, { words: [{ text: "happy mail", size: 0.42, font: "script", ink: DUSK }] }),
-    left: f(MIST, "hearts"),
-    right: f(MIST, "hearts"),
-    base: f(PAPER),
-  },
   "snaplock-box": {
     // Treats from the garden: sage and paper white, a wreath on the lid.
     lid: f(SAGE, "none", undefined, { stickers: [dab("wreath", 0, 0, 0.75, 0, MOSS), dab("cherries", 0, 0, 0.28, 0, MOSS)] }),
@@ -632,6 +624,8 @@ export const EXAMPLE_DESIGNS: Record<string, Design> = {
   "cosmetic-box": normalizeDesign(cosmeticBoxDesign, getTemplate("cosmetic-box")?.faces ?? []),
   "display-box": normalizeDesign(displayBoxDesign, getTemplate("display-box")?.faces ?? []),
   "heart-box": normalizeDesign(heartBox, getTemplate("heart-box")?.faces ?? []),
+  // Its pictures are files of the site's own: designs people keep point to them, so they have to stay where they are.
+  "mailer-box": normalizeDesign(mailerBoxDesign, getTemplate("mailer-box")?.faces ?? []),
   "mystery-box": normalizeDesign(blindBoxDesign, getTemplate("mystery-box")?.faces ?? []),
   "shop-box": normalizeDesign(shopBoxDesign, getTemplate("shop-box")?.faces ?? []),
   "little-house": gingerbreadDesign(...HOUSE),
