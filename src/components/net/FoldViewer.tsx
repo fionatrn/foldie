@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Design } from "@/lib/design";
-import type { NetTemplate } from "@/lib/net";
+import { REST_YAW, type NetTemplate } from "@/lib/net";
 import { FoldedSvg } from "./FoldedSvg";
 
 type Props = {
@@ -25,7 +25,7 @@ type Props = {
 
 /** Folded preview you can drag to turn, with a slider that folds and unfolds the net. */
 export function FoldViewer({ net, design, idPrefix, selected, onSelect, spin, startFlat, label, className, backs, measure }: Props) {
-  const [yaw, setYaw] = useState(-32);
+  const [yaw, setYaw] = useState(net.yaw ?? REST_YAW);
   const [pitch, setPitch] = useState(24);
   const [progress, setProgress] = useState(startFlat ? 0 : 1);
   const drag = useRef<{ x: number; y: number; yaw: number; pitch: number; moved: boolean } | null>(null);

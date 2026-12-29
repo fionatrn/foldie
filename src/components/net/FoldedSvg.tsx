@@ -7,7 +7,7 @@ import { depthOrder } from "@/lib/depthOrder";
 import { pickAt } from "@/lib/elements";
 import { inView } from "@/lib/pieces";
 import { flattenPath } from "@/lib/flatten";
-import { apply, artFrame, camera, foldTransforms, mul, type Mat, type NetTemplate, type Vec2, type Vec3 } from "@/lib/net";
+import { REST_YAW, apply, artFrame, camera, foldTransforms, mul, type Mat, type NetTemplate, type Vec2, type Vec3 } from "@/lib/net";
 import { LINE } from "@/lib/line";
 import { shapedPages } from "@/lib/edges";
 import { isFlap, liftLayers, withFlaps } from "@/lib/flaps";
@@ -136,7 +136,7 @@ export function FoldedSvg({
   design,
   idPrefix,
   progress = 1,
-  yaw = -32,
+  yaw = flat.yaw ?? REST_YAW,
   pitch = 24,
   selected,
   onSelect,

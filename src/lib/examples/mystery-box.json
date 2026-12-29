@@ -1,0 +1,432 @@
+{
+  "back-left": {
+    "fill": "#F5CCD5",
+    "pattern": "dots",
+    "inks": [
+      "#F8E8EB"
+    ],
+    "elements": []
+  },
+  "left": {
+    "fill": "#F5CCD5",
+    "pattern": "dots",
+    "inks": [
+      "#F8E8EB"
+    ],
+    "elements": [
+      {
+        "id": "867269cf-b059-4d57-8e5c-00db11f67a01",
+        "kind": "shape",
+        "shape": "square",
+        "x": 0.057692368846375075,
+        "y": 0.19834685621184178,
+        "w": 24.6902886257742,
+        "h": 82.31405592654355,
+        "rotate": 0,
+        "radius": 3.5,
+        "filled": true,
+        "fill": "#FBF3F0",
+        "color": "#FBF3F0"
+      },
+      {
+        "id": "0016cf6f-dd29-42ca-8cc4-f0398764e0f7",
+        "kind": "shape",
+        "shape": "star",
+        "x": -6.2144733639010425,
+        "y": -26.257427635800738,
+        "w": 10.067076240575098,
+        "h": 9.563722428546344,
+        "rotate": 0,
+        "filled": true,
+        "fill": "#D38C9C",
+        "color": "#D38C9C"
+      },
+      {
+        "id": "bf39c8ca-5b75-4d68-b2dd-15ed4d429f2f",
+        "kind": "shape",
+        "shape": "star",
+        "x": 5.862456182048973,
+        "y": -26.207030433280956,
+        "w": 10.067076240575098,
+        "h": 9.563722428546344,
+        "rotate": 0,
+        "filled": true,
+        "fill": "#D38C9C",
+        "color": "#D38C9C"
+      },
+      {
+        "id": "cfd131f1-ba51-49f7-abb4-199abe0d9838",
+        "kind": "shape",
+        "shape": "star",
+        "x": -6.07012027752134,
+        "y": -11.0799001596652,
+        "w": 10.067076240575098,
+        "h": 9.563722428546344,
+        "rotate": 0,
+        "filled": true,
+        "color": "#D38C9C",
+        "fill": "#D38C9C"
+      },
+      {
+        "id": "a5e0c0c9-8dca-4876-ba36-0dee44412aeb",
+        "kind": "shape",
+        "shape": "star",
+        "x": 5.862456182048959,
+        "y": -11.079896575477974,
+        "w": 10.067076240575098,
+        "h": 9.563722428546344,
+        "rotate": 0,
+        "filled": true,
+        "fill": "#D38C9C",
+        "color": "#D38C9C"
+      },
+      {
+        "id": "61429b63-5daf-4e9b-b7e9-eea0c3060e9d",
+        "kind": "shape",
+        "shape": "star",
+        "x": -6.066363432641836,
+        "y": 4.275258198694335,
+        "w": 10.067076240575098,
+        "h": 9.563722428546344,
+        "rotate": 0,
+        "filled": true,
+        "fill": "#D38C9C",
+        "color": "#D38C9C"
+      },
+      {
+        "id": "81b3bc71-4d32-4bdf-b57c-28ca1a2269b7",
+        "kind": "shape",
+        "shape": "star",
+        "x": 5.906063707547602,
+        "y": 4.275265118572456,
+        "w": 10.067076240575098,
+        "h": 9.563722428546344,
+        "rotate": 0,
+        "filled": true,
+        "color": "#D38C9C",
+        "fill": "#D38C9C"
+      },
+      {
+        "id": "eb140a65-863c-40e5-b4ff-28383aa152d6",
+        "kind": "shape",
+        "shape": "circle",
+        "x": 0,
+        "y": 32.498236222553246,
+        "w": 17.25837320539999,
+        "h": 3.4764076530062367,
+        "rotate": 0,
+        "filled": true,
+        "color": "#AE9DA1",
+        "fill": "#AE9DA1"
+      },
+      {
+        "id": "aa593700-6fbc-47ad-b5ed-6d9508653c79",
+        "kind": "shape",
+        "shape": "star",
+        "x": 0,
+        "y": 23.592701965019927,
+        "w": 18.95300232373816,
+        "h": 18.005352207551255,
+        "rotate": 0,
+        "filled": true
+      },
+      {
+        "id": "1633decc-11ec-45a6-9fb5-12a8a67969b9",
+        "kind": "text",
+        "text": "?",
+        "x": 0,
+        "y": 24.70238543102709,
+        "size": 8.913403500147695,
+        "rotate": 0,
+        "bold": true,
+        "font": "round",
+        "color": "#FBF3F0"
+      },
+      {
+        "id": "900eff38-bf0c-4adf-b46c-ee89bb962873",
+        "kind": "text",
+        "text": "1",
+        "x": -6.258826117548065,
+        "y": -25.710611942960092,
+        "size": 4.634175032099215,
+        "rotate": 0,
+        "bold": true,
+        "font": "round",
+        "color": "#FBF3F0"
+      },
+      {
+        "id": "f80fe456-e560-481f-957a-945d45051bdc",
+        "kind": "text",
+        "text": "2",
+        "x": 5.870233717886215,
+        "y": -25.743893172605866,
+        "size": 4.634175032099215,
+        "rotate": 0,
+        "bold": true,
+        "font": "round",
+        "color": "#FBF3F0"
+      },
+      {
+        "id": "04ad6032-ad3b-4675-b7c4-98794a8c6c36",
+        "kind": "text",
+        "text": "Collect them all!",
+        "x": 0,
+        "y": -35.777385561475334,
+        "size": 2.7205434356949896,
+        "rotate": 0,
+        "bold": true,
+        "font": "round"
+      },
+      {
+        "id": "cf389065-03c0-49fd-b7ae-405783a119c6",
+        "kind": "text",
+        "text": "3",
+        "x": -6.139632496118715,
+        "y": -10.575871059229698,
+        "size": 4.634175032099215,
+        "rotate": 0,
+        "bold": true,
+        "font": "round",
+        "color": "#FBF3F0"
+      },
+      {
+        "id": "029a15e6-f6c5-4ab6-8c82-cb476653b627",
+        "kind": "text",
+        "text": "4",
+        "x": 5.51040076550867,
+        "y": -10.73120073159648,
+        "size": 4.634175032099215,
+        "rotate": 0,
+        "bold": true,
+        "font": "round",
+        "color": "#FBF3F0"
+      },
+      {
+        "id": "b8fb5cc7-add5-4ba9-9419-a1f1b49afb0e",
+        "kind": "text",
+        "text": "5",
+        "x": -6.070698430592081,
+        "y": 4.917081961225328,
+        "size": 4.634175032099215,
+        "rotate": 0,
+        "bold": true,
+        "font": "round",
+        "color": "#FBF3F0"
+      },
+      {
+        "id": "a0612647-7a4f-4aa8-9a76-812411530c0b",
+        "kind": "text",
+        "text": "6",
+        "x": 5.7861422869473245,
+        "y": 4.71027187564728,
+        "size": 4.634175032099215,
+        "rotate": 0,
+        "bold": true,
+        "font": "round",
+        "color": "#FBF3F0"
+      }
+    ]
+  },
+  "front": {
+    "fill": "#F5CCD5",
+    "pattern": "dots",
+    "inks": [
+      "#F8E8EB"
+    ],
+    "elements": [
+      {
+        "id": "4a46d38c-35c7-4fe5-8230-52073c1349e9",
+        "kind": "text",
+        "text": "Blind",
+        "x": 0,
+        "y": -27.53315474123852,
+        "size": 9.934568644294508,
+        "rotate": 0,
+        "bold": true,
+        "font": "round"
+      },
+      {
+        "id": "d677dc34-ba4a-44f4-a51e-2da334b4cf34",
+        "kind": "text",
+        "text": "Box",
+        "x": 0,
+        "y": -18.792108381336618,
+        "size": 9.934568644294508,
+        "rotate": 0,
+        "bold": true,
+        "font": "round"
+      },
+      {
+        "id": "caa4f709-70c2-41e7-bf57-19e2b7c712a3",
+        "kind": "shape",
+        "shape": "circle",
+        "x": 0,
+        "y": 19.6189895783456,
+        "w": 24.53023302394281,
+        "h": 4.941200934731129,
+        "rotate": 0,
+        "filled": true,
+        "color": "#AE9DA1",
+        "fill": "#AE9DA1"
+      },
+      {
+        "id": "808d2e23-2132-4783-b046-be57e0333744",
+        "kind": "shape",
+        "shape": "star",
+        "x": 0,
+        "y": 6.957219809820089,
+        "w": 26.818050972928795,
+        "h": 25.477148424282355,
+        "rotate": 0,
+        "filled": true
+      },
+      {
+        "id": "1956fc31-76c3-4bbf-8cd5-5d966f60aa7c",
+        "kind": "text",
+        "text": "?",
+        "x": 0,
+        "y": 8.449823694521312,
+        "size": 12.139261361064888,
+        "rotate": 0,
+        "bold": true,
+        "font": "round",
+        "color": "#FBF3F0"
+      },
+      {
+        "id": "391c7908-e7a4-4a23-b08c-c29bdc4a93ad",
+        "kind": "text",
+        "text": "Mini Figure",
+        "x": 0,
+        "y": -11.794714851541606,
+        "size": 2.7205434356949896,
+        "rotate": 0,
+        "bold": true,
+        "font": "round"
+      },
+      {
+        "id": "145b3034-fed3-4ed3-8d22-75c92d1c53bf",
+        "kind": "text",
+        "text": "Foldie",
+        "x": 0,
+        "y": 40.814758214331164,
+        "size": 2.7205434356949896,
+        "rotate": 0,
+        "bold": true,
+        "font": "round"
+      }
+    ]
+  },
+  "right": {
+    "fill": "#F5CCD5",
+    "pattern": "dots",
+    "inks": [
+      "#F8E8EB"
+    ],
+    "elements": [
+      {
+        "id": "93b7cbc5-13cf-451a-8b2b-0e1b73a9517b",
+        "kind": "text",
+        "text": "Designed \nto spark joy, \ncrafted \nto be folded \ninto your \nworld.",
+        "x": 5.7090517410628046,
+        "y": 27.363827865580518,
+        "size": 4.326407353051447,
+        "rotate": 0,
+        "align": "left",
+        "font": "round",
+        "bold": true
+      }
+    ]
+  },
+  "back-right": {
+    "fill": "#F5CCD5",
+    "pattern": "dots",
+    "inks": [
+      "#F8E8EB"
+    ],
+    "elements": []
+  },
+  "back": {
+    "fill": "#F5CCD5",
+    "pattern": "dots",
+    "inks": [
+      "#F8E8EB"
+    ],
+    "elements": [
+      {
+        "id": "d9e30bc2-5e82-47eb-95ab-f72664a60c9d",
+        "kind": "shape",
+        "shape": "square",
+        "x": 0.057692368846375075,
+        "y": 0.19834685621184178,
+        "w": 24.6902886257742,
+        "h": 82.31405592654355,
+        "rotate": 0,
+        "radius": 3.5,
+        "filled": true,
+        "fill": "#FBF3F0",
+        "color": "#FBF3F0"
+      },
+      {
+        "id": "427efc20-496f-4f47-8652-63f5ecf50175",
+        "kind": "sticker",
+        "sticker": "barcode",
+        "x": 0.060872965492812625,
+        "y": 36.994490234007365,
+        "w": 22.615673085154683,
+        "h": 4.186396098365853,
+        "rotate": 0
+      },
+      {
+        "id": "12dc998f-efb4-470b-8866-68cbeaeb91bc",
+        "kind": "text",
+        "text": "Every figure starts as a \nsimple idea and is \nbrought to life with love \nfor detail. \nWhich of the six unique \nmini figures - or maybe \neven the rare Secret \nEdition - is hiding inside \nyour box?\n",
+        "x": 5.008189375075283,
+        "y": -26.866454785173246,
+        "size": 2,
+        "rotate": 0,
+        "align": "left",
+        "font": "round",
+        "bold": true,
+        "color": "#D38C9C"
+      },
+      {
+        "id": "77bd2461-9061-4fd3-9f70-aac40504a3b8",
+        "kind": "text",
+        "text": "Contents:\n1x Mini Figure \n1x Collector Card\n\n\n",
+        "x": -0.8968020433953399,
+        "y": 12.451547690381325,
+        "size": 2,
+        "rotate": 0,
+        "align": "left",
+        "font": "round",
+        "bold": true,
+        "color": "#3A3836"
+      },
+      {
+        "id": "eaa63e90-19b1-480f-89c2-df803760605a",
+        "kind": "text",
+        "text": "Blind Box Disclaimer:\nNote: This box is sealed. \nThe figure inside is \nrandomly selected. \nSpecific figures cannot \nbe chosen.",
+        "x": 4.277955079008898,
+        "y": 25.07475967269708,
+        "size": 2,
+        "rotate": 0,
+        "align": "left",
+        "font": "round",
+        "bold": true
+      }
+    ]
+  },
+  "lid": {
+    "fill": "#F5CCD5",
+    "pattern": "dots",
+    "inks": [
+      "#F8E8EB"
+    ],
+    "elements": []
+  },
+  "base": {
+    "fill": "#F4B6C4",
+    "pattern": "none",
+    "elements": []
+  }
+}
