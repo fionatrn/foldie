@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { flapPolygons, lockSlots, SLOT_WIDTH, withFlaps } from "./flaps";
+import { flapPolygons, lockSlots, withFlaps } from "./flaps";
 import { foldTransforms, type Face, type NetTemplate, type Tab, type Vec2 } from "./net";
 
 /**
@@ -65,9 +65,9 @@ describe("lockSlots", () => {
     for (const slot of slots) {
       expect(slot.face).toBe("base");
       for (const p of [slot.a, slot.b]) expect(p[1]).toBeCloseTo(50);
-      // As long as the nub is wide at its base and a little more, so it goes in; as wide as two layers of card.
+      // As long as the nub is wide at its base and a little more, so it goes in; half a millimetre wide, for paper.
       expect(Math.abs(slot.b[0] - slot.a[0])).toBeCloseTo(12);
-      expect(slot.width).toBeCloseTo(SLOT_WIDTH);
+      expect(slot.width).toBeCloseTo(0.5);
     }
     const middles = slots.map((s) => (s.a[0] + s.b[0]) / 2).sort((x, y) => x - y);
     expect(middles[0]).toBeCloseTo(15);

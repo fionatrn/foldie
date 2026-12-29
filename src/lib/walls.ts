@@ -1,22 +1,19 @@
 // Double walls, as the folded preview shows them: a page folded back (180°) onto the one before it would lie in the
-// same plane as it and not show. For the picture only, it stands a card's thickness off it, a narrow rim between them.
+// same plane as it and not show. For the picture only, it stands a hair (WALL_GAP) off it, a narrow rim between them.
 
 import { centroid, foldTree, type NetTemplate, type Vec2 } from "./net";
 
-/**
- * How far (mm) a page folded back along a fold `len` mm long stands off the one before it in the picture: wider than card
- * is, so the two layers show, and more on a bigger wall.
- */
-export const wallGap = (len: number) => Math.min(8, Math.max(3, len * 0.08));
+/** How far (mm) a page folded back stands off the one before it: these are made of paper, not card. */
+export const WALL_GAP = 0.3;
 /** A fold this far or more is a fold back. */
 const BACK = 179;
 
 /**
- * The net as the folded preview draws it: each page folded back moved `gap` (or a `wallGap`) off the page before it, with every
+ * The net as the folded preview draws it: each page folded back moved `gap` off the page before it, with every
  * page hanging off it, and a rim page (`parent~page`) put between the two, folding square to each. Its windows, lines and slots
  * go with it. A net with no page folded back is handed back as it is. `only` picks which of the pages folded back move.
  */
-export function withWallGaps(net: NetTemplate, gap?: number, only?: (id: string) => boolean): NetTemplate {
+export function withWallGaps(net: NetTemplate, gap = WALL_GAP, only?: (id: string) => boolean): NetTemplate {
   const tree = foldTree(net);
   // Held together by a half-moon lock, the two lie on each other.
   const locked = new Set(net.moons?.flatMap((m) => [m.lid, m.face]));
@@ -34,8 +31,7 @@ export function withWallGaps(net: NetTemplate, gap?: number, only?: (id: string)
     let n: Vec2 = [-(b[1] - a[1]) / len, (b[0] - a[0]) / len];
     const c = centroid(f.points);
     if ((c[0] - a[0]) * n[0] + (c[1] - a[1]) * n[1] < 0) n = [-n[0], -n[1]];
-    const g = gap ?? wallGap(len);
-    const by: Vec2 = [n[0] * g, n[1] * g];
+    const by: Vec2 = [n[0] * gap, n[1] * gap];
     // Moved with what it already moves with, if a page before it was folded back too.
     const before = shift.get(link.parent) ?? [0, 0];
     const [pa, pb]: Vec2[] = [
