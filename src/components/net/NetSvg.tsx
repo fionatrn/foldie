@@ -111,7 +111,7 @@ export function NetSvg({ net, design, idPrefix, print, scale = 1, selected, onSe
                     {/* Every flap takes its page's background, its colour and pattern: printed on as the page is. */}
                     <FaceArt
                       face={{ id: `${e.face}~${e.edge}`, name: face.name, points: tab, upright: face.upright }}
-                      design={{ ...BLANK_FACE, fill: own.fill, pattern: own.pattern, inks: own.inks }}
+                      design={{ ...BLANK_FACE, fill: own.fill, pattern: own.pattern, inks: own.inks, patternTurn: own.patternTurn }}
                       clipId={`${idPrefix}-flap-${e.face}-${e.edge}-${i}`}
                     />
                     <polyline

@@ -11,10 +11,12 @@ import {
   loadDesignPages,
   loadDesigns,
   loadPicks,
+  loadTurns,
   loadPrint,
   renameDesign,
   storeDesign,
   storePicks,
+  storeTurns,
   storePrint,
 } from "./designs";
 import { SAVED_KEY } from "./finish";
@@ -36,9 +38,14 @@ describe("designs", () => {
   it("keeps the colours picked for a design's patterns, and drops or copies them with it", () => {
     storeDesign("a", "cube", {}, "A");
     storePicks("a", { zebra: { fill: "#CFD9E4", inks: ["#3A3836"] } });
+    storeTurns("a", { lid: 90 });
     const copy = duplicateDesign("a")!;
     deleteDesign("a");
     expect(loadPicks("a")).toEqual({});
+    expect(loadTurns("a")).toEqual({});
+    expect(loadTurns(copy)).toEqual({ lid: 90 });
+    localStorage.setItem("foldie:page-turns:b", JSON.stringify({ lid: "90", front: 0, back: -90, base: null }));
+    expect(loadTurns("b")).toEqual({ back: -90 });
     expect(loadPicks(copy)).toEqual({ zebra: { fill: "#CFD9E4", inks: ["#3A3836"] } });
     localStorage.setItem("foldie:pattern-colours:b", JSON.stringify({ zebra: { fill: "red" }, tiger: 4, nope: { fill: "#CFD9E4" }, dots: { fill: "#CFD9E4", inks: ["red"] } }));
     expect(loadPicks("b")).toEqual({ dots: { fill: "#CFD9E4", inks: [null] } });

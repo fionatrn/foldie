@@ -158,7 +158,7 @@ export function FoldedSvg({
   const ownerOf = (id: string) => (isFlap(id) ? id.slice(0, id.indexOf("~")) : id);
   const designOf = (id: string) => {
     const own = design[ownerOf(id)] ?? BLANK_FACE;
-    return isFlap(id) ? { ...BLANK_FACE, fill: own.fill, pattern: own.pattern, inks: own.inks } : own;
+    return isFlap(id) ? { ...BLANK_FACE, fill: own.fill, pattern: own.pattern, inks: own.inks, patternTurn: own.patternTurn } : own;
   };
   const transforms = liftLayers(net, liftLocked(net, foldTransforms(net, progress), progress), progress);
   const cam = view ?? camera(yaw, pitch);
@@ -292,7 +292,7 @@ export function FoldedSvg({
     const map = mul3(flipY, eyeAt.homography(plane));
     const { cx, cy, rot } = artFrame(face);
     const { grow } = project(face, m, "", 0, 0, 0);
-    return mergedPattern(design.pattern, face).map((mark) => ({
+    return mergedPattern(design.pattern, face, design.patternTurn).map((mark) => ({
       mark,
       // Its marks are small or straight, so moving their points alone sets them right.
       d: moveMark(mark, (p) => through(map, place(p, cx, cy, rot))),
