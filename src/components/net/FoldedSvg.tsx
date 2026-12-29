@@ -80,10 +80,16 @@ const NEAREST = EYE_DISTANCE / (EYE_DISTANCE - 1);
 const mul3 = (a: Mat3, b: Mat3): Mat3 =>
   [0, 1, 2].flatMap((r) => [0, 1, 2].map((c) => a[r * 3] * b[c] + a[r * 3 + 1] * b[3 + c] + a[r * 3 + 2] * b[6 + c])) as Mat3;
 
+/**
+ * `v` rounded far below what shows. Node and browsers may differ in the last digit of a sine: left as it is, a shape drawn on
+ * the server would not match the one in the browser (a hydration error).
+ */
+const steady = (v: number) => Math.round(v * 1e10) / 1e10;
+
 /** Where a 3×3 map takes a point. */
 const through = (h: Mat3, [x, y]: Vec2): Vec2 => {
   const w = h[6] * x + h[7] * y + h[8];
-  return [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w];
+  return [steady((h[0] * x + h[1] * y + h[2]) / w), steady((h[3] * x + h[4] * y + h[5]) / w)];
 };
 
 /** A point turned by `deg` (as SVG's rotate) and moved by (x, y). */
@@ -102,7 +108,8 @@ const invert3 = (h: Mat3): Mat3 => {
 };
 
 /** A 3×3 map of the flat page as a CSS matrix3d (column by column), the page staying at depth 0. */
-const matrix3d = (h: Mat3) => `matrix3d(${[h[0], h[3], 0, h[6], h[1], h[4], 0, h[7], 0, 0, 1, 0, h[2], h[5], 0, h[8]].join(",")})`;
+const matrix3d = (h: Mat3) =>
+  `matrix3d(${[h[0], h[3], 0, h[6], h[1], h[4], 0, h[7], 0, 0, 1, 0, h[2], h[5], 0, h[8]].map(steady).join(",")})`;
 
 /** The size of an element's content box, kept up to date. */
 function useSize() {
@@ -170,7 +177,7 @@ export function FoldedSvg({
   const eyeAt = perspective(apply(cam, mid), folded * EYE_DISTANCE);
   const toScreen = (p: Vec3): Vec2 => {
     const q = eyeAt.project(p);
-    return [q[0], -q[1]];
+    return [steady(q[0]), steady(-q[1])];
   };
   const centre = apply(cam, frame?.centre ?? mid);
   const shaped = shapedPages(net);
@@ -501,7 +508,7 @@ export function FoldedSvg({
                       className={onSelect ? "pointer-events-auto cursor-pointer" : undefined}
                     >
                       {!front && <polygon points={poly} fill={backs?.[face.id] ?? "#F3F1EE"} />}
-                      <polygon points={poly} fill="#3A3836" fillOpacity={(1 - light) * (front ? 0.26 : 0.16)} />
+                      <polygon points={poly} fill="#3A3836" fillOpacity={steady((1 - light) * (front ? 0.26 : 0.16))} />
                       {/* The page being worked on stays clear; the rest fades back. */}
                       <polygon
                         points={poly}
