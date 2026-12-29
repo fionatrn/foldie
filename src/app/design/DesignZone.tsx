@@ -41,10 +41,11 @@ import {
   type ElementStyle,
   type TextLook,
 } from "@/lib/design";
-import { mirrored, pasteElement, restack } from "@/lib/elements";
+import { coveringPhoto, mirrored, pasteElement, photoOnto, restack, wholePhoto } from "@/lib/elements";
+import { photoShape, readPhotoShape } from "@/lib/photoShape";
 import { editSaved, savedId } from "@/lib/finish";
 import { roomAround, sameRoom, type Room } from "@/lib/room";
-import type { Face } from "@/lib/net";
+import { artFrame, type Face } from "@/lib/net";
 import { nudgeOf } from "@/lib/nudge";
 import { iconStroke } from "@/lib/line";
 import { LABELS, type LabelId } from "@/lib/labels";
@@ -166,12 +167,12 @@ type ToolId = (typeof TOOLS)[number]["id"];
 /** The tool whose card works on each kind of element. */
 const TOOL_OF: Record<FaceElement["kind"], ToolId> = { text: "text", sticker: "stickers", label: "labels", shape: "shapes" };
 
-/** What was copied: a text or sticker kept whole (font, size, turn, colour), or a page's photo with its place. */
-type Clip = { kind: "element"; el: FaceElement } | { kind: "photo"; image: string; photo?: PhotoPlace };
+/** What was copied: a text or sticker kept whole (font, size, turn, colour), or a page's photo with its place and the size of that page. */
+type Clip = { kind: "element"; el: FaceElement } | { kind: "photo"; image: string; photo?: PhotoPlace; from: { w: number; h: number } };
 
 /** What is picked on `onPage`, as it would be copied. */
-function clipOf(onPage: FaceDesign, active: string | null): Clip | null {
-  if (active === PHOTO_ID) return onPage.image ? { kind: "photo", image: onPage.image, photo: onPage.photo } : null;
+function clipOf(onPage: FaceDesign, face: Face | null | undefined, active: string | null): Clip | null {
+  if (active === PHOTO_ID) return face && onPage.image ? { kind: "photo", image: onPage.image, photo: onPage.photo, from: artFrame(face) } : null;
   const el = onPage.elements.find((e) => e.id === active);
   return el ? { kind: "element", el } : null;
 }
@@ -184,9 +185,18 @@ function without(onPage: FaceDesign, active: string): FaceDesign {
   return active === PHOTO_ID ? { ...onPage, image: undefined, photo: undefined } : { ...onPage, elements: onPage.elements.filter((e) => e.id !== active) };
 }
 
+/** Where the photo on `onPage` is. */
+const placeOf = (onPage: FaceDesign, face: Face) => onPage.photo ?? coveringPhoto(artFrame(face), photoShape(onPage.image));
+
+/** `onPage` with the photo `image` on it, all of it to see, where the one before was. */
+function withPhoto(onPage: FaceDesign, face: Face, image: string): FaceDesign {
+  const shape = photoShape(image);
+  return { ...onPage, image, photo: shape ? wholePhoto(onPage.photo ?? PHOTO_COVER, artFrame(face), shape) : onPage.photo };
+}
+
 /** `onPage` with `clip` pasted on, and the id of what was pasted, to pick. A photo takes the place of the page's own. */
 function withPasted(onPage: FaceDesign, face: Face, clip: Clip): [FaceDesign, string] {
-  if (clip.kind === "photo") return [{ ...onPage, image: clip.image, photo: clip.photo }, PHOTO_ID];
+  if (clip.kind === "photo") return [{ ...onPage, image: clip.image, photo: clip.photo && photoOnto(clip.photo, clip.from, artFrame(face), photoShape(clip.image)) }, PHOTO_ID];
   const el = pasteElement(clip.el, face, onPage.elements);
   return [{ ...onPage, elements: [...onPage.elements, el] }, el.id];
 }
@@ -262,7 +272,14 @@ export function DesignZone({ at }: { at: DesignAt }) {
     };
   }, [stage, toolCard, viewBar, exportCard, nameField]);
   /** The element picked on the close-up page, if any. */
-  const [active, setActive] = useState<string | null>(null);
+  const [active, setPicked] = useState<string | null>(null);
+  /** The picked photo is being cropped. */
+  const [cropping, setCropping] = useState(false);
+  /** Picking anything, or nothing, ends the cropping. */
+  const setActive = useCallback((id: string | null) => {
+    setPicked(id);
+    setCropping(false);
+  }, []);
   const [noticeClosed, setNoticeClosed] = useState(false);
   /** A short note along the bottom. */
   const [toast, setToast] = useState<string | null>(null);
@@ -349,6 +366,8 @@ export function DesignZone({ at }: { at: DesignAt }) {
   const flat = progress === 0;
 
   const foldTo = (to: number) => {
+    // The photo is cropped on the flat net alone.
+    if (to > 0) setCropping(false);
     if (foldGlide.current !== null) cancelAnimationFrame(foldGlide.current);
     foldGlide.current = null;
     const from = progress;
@@ -366,6 +385,11 @@ export function DesignZone({ at }: { at: DesignAt }) {
     foldGlide.current = requestAnimationFrame(step);
   };
 
+  // The shapes of the photos on the pages, for their frames and for putting them on another page.
+  useEffect(() => {
+    for (const p of Object.values(design)) if (p.image) readPhotoShape(p.image);
+  }, [design]);
+
   // Ctrl/⌘ + C, X and V copy, cut and paste the picked text, sticker or photo, onto this page or another one.
   // Text copied from elsewhere pastes as a new text. While typing, the keys do what they always do.
   useEffect(() => {
@@ -373,7 +397,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
     const pageId = selected;
     const face = net.faces.find((f) => f.id === pageId);
     const onPage = (pageId && design[pageId]) || BLANK_FACE;
-    const picked = clipOf(onPage, active);
+    const picked = clipOf(onPage, face, active);
     const onCopy = (e: ClipboardEvent) => {
       if (!picked || !pageId || !active || isTyping() || window.getSelection()?.toString()) return;
       e.preventDefault();
@@ -402,7 +426,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
       document.removeEventListener("cut", onCopy);
       document.removeEventListener("paste", onPaste);
     };
-  }, [net, design, selected, active, look, clip, setDesign]);
+  }, [net, design, selected, active, look, clip, setActive, setDesign]);
 
   // Ctrl/⌘ + Z undoes the last change, and again the one before; Ctrl/⌘ + Shift + Z or Ctrl + Y brings it back.
   // While a field is being written in, the keys undo the writing there instead.
@@ -421,7 +445,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [undo, redo, selected, active]);
+  }, [undo, redo, selected, active, setActive]);
 
   // With a text picked: Ctrl/⌘ + B, I and U set it bold, italic or underlined, also while writing it.
   // Delete or Backspace bins it and Escape lets it go, unless it is being written.
@@ -434,8 +458,10 @@ export function DesignZone({ at }: { at: DesignAt }) {
       const onPhotoKey = (e: KeyboardEvent) => {
         if (isTyping()) return;
         if (e.ctrlKey || e.metaKey || e.altKey) return;
-        if (e.key === "Escape") setActive(null);
-        else if (e.key === "Delete" || e.key === "Backspace") {
+        if (e.key === "Escape") {
+          if (cropping) setCropping(false);
+          else setActive(null);
+        } else if (e.key === "Delete" || e.key === "Backspace") {
           e.preventDefault();
           setDesign({ ...design, [pageId]: { ...onPage, image: undefined, photo: undefined } });
           setActive(null);
@@ -465,13 +491,14 @@ export function DesignZone({ at }: { at: DesignAt }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [design, selected, active, setDesign]);
+  }, [design, selected, active, cropping, setActive, setDesign]);
 
   // The arrow keys move the picked text, sticker, shape or photo; Shift takes bigger steps. A key held down is one step to undo.
   const nudges = useRef(0);
   useEffect(() => {
     const onPage = selected ? design[selected] : undefined;
-    if (!selected || !active || !onPage || confirming) return;
+    const face = net?.faces.find((f) => f.id === selected);
+    if (!face || !selected || !active || !onPage || confirming) return;
     const onKey = (e: KeyboardEvent) => {
       let by = nudgeOf(e);
       if (!by || isTyping() || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -483,13 +510,13 @@ export function DesignZone({ at }: { at: DesignAt }) {
       if (!e.repeat) nudges.current++;
       const next =
         active === PHOTO_ID
-          ? { ...onPage, photo: move(onPage.photo ?? PHOTO_COVER) }
+          ? { ...onPage, photo: move(placeOf(onPage, face)) }
           : { ...onPage, elements: onPage.elements.map((x) => (x.id === active ? move(x) : x)) };
       setDesign({ ...design, [selected]: next }, `nudge:${nudges.current}`);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [design, selected, active, confirming, flat, setDesign]);
+  }, [net, design, selected, active, confirming, flat, setDesign]);
 
   if (!net) {
     return (
@@ -639,13 +666,19 @@ export function DesignZone({ at }: { at: DesignAt }) {
   const layerAt = activeEl ? current.elements.indexOf(activeEl) : -1;
   const moveLayer = (by: 1 | -1) => activeEl && update({ elements: restack(current.elements, activeEl.id, by) });
   /** The picked sticker or photo as a mirror shows it. */
+  /** Puts the frame to crop the photo on it, with the net laid flat and the page close up, or takes it off. */
+  const cropPicked = () => {
+    if (cropping) return setCropping(false);
+    showPhoto();
+    setCropping(true);
+  };
   const mirrorPicked = (along: "x" | "y") => {
     if (activeEl?.kind === "sticker") update({ elements: current.elements.map((e) => (e === activeEl ? mirrored(activeEl, along) : e)) });
-    else if (photoPicked) update({ photo: mirrored(current.photo ?? PHOTO_COVER, along) });
+    else if (photoPicked && face) update({ photo: mirrored(placeOf(current, face), along) });
   };
   /** Keeps the picked text, sticker or photo to paste, here or on another page, and puts a text's words on the system clipboard too. */
   const copyPicked = () => {
-    const c = clipOf(current, active);
+    const c = clipOf(current, face, active);
     if (!c) return;
     setClip(c);
     navigator.clipboard?.writeText(clipText(c)).catch(() => {});
@@ -699,7 +732,9 @@ export function DesignZone({ at }: { at: DesignAt }) {
   };
   /** `image` on page `faceId`, picked, with the net laid flat and the page close up. */
   const putPhoto = (faceId: string, image: string) => {
-    setDesign({ ...design, [faceId]: { ...(design[faceId] ?? BLANK_FACE), image } });
+    const at = net.faces.find((f) => f.id === faceId);
+    if (!at) return;
+    setDesign({ ...design, [faceId]: withPhoto(design[faceId] ?? BLANK_FACE, at, image) });
     setSelected(faceId);
     setNoticeClosed(false);
     setActive(PHOTO_ID);
@@ -793,6 +828,8 @@ export function DesignZone({ at }: { at: DesignAt }) {
               onChange={(next, group) => selected && setDesign({ ...design, [selected]: next }, group)}
               active={active}
               onActive={pickElement}
+              cropping={cropping}
+              onCropped={() => setCropping(false)}
               room={room}
               controls={flat ? controls : null}
               className={`absolute inset-0 transition-opacity duration-300 ${flat ? "" : "pointer-events-none invisible opacity-0"}`}
@@ -814,7 +851,12 @@ export function DesignZone({ at }: { at: DesignAt }) {
 
           {/* Over the piece: the bar for the picked text.
               Centred over the same stretch as the fold bar along the bottom, so the two line up. */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center-safe gap-2 px-2 text-center lg:left-[calc(var(--side)+448px)] lg:right-[calc(var(--side)+280px)] lg:top-[calc(var(--edge)+62px)]">
+          <div
+            // Any button of the bar ends the cropping, before it does its own work. The Crop button does so itself:
+            // the bar is drawn anew before its own click arrives, which would start the cropping again.
+            onClickCapture={(e) => !(e.target as Element).closest('[aria-label="Crop"]') && setCropping(false)}
+            className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center-safe gap-2 px-2 text-center lg:left-[calc(var(--side)+448px)] lg:right-[calc(var(--side)+280px)] lg:top-[calc(var(--edge)+62px)]"
+          >
             {(activeEl || photoPicked || (face && clip)) && (
               <TextBar
                 el={activeEl}
@@ -827,6 +869,8 @@ export function DesignZone({ at }: { at: DesignAt }) {
                 onPaste={clip ? pasteClip : undefined}
                 onDuplicate={activeEl ? duplicateElement : undefined}
                 onDelete={activeEl || photoPicked ? deletePicked : undefined}
+                onCrop={photoPicked ? cropPicked : undefined}
+                cropping={cropping}
                 onMirror={activeEl?.kind === "sticker" || photoPicked ? mirrorPicked : undefined}
                 layer={
                   activeEl && current.elements.length > 1
@@ -1020,7 +1064,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                               }}
                               onDragEnd={() => (draggedPhoto.current = null)}
                               onClick={() => {
-                                update(on ? { image: undefined, photo: undefined } : { image: src });
+                                if (face) update(on ? { image: undefined, photo: undefined } : withPhoto(current, face, src));
                                 if (on) setActive(null);
                                 else showPhoto();
                               }}

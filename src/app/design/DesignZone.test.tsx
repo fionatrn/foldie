@@ -8,6 +8,7 @@ import { DesignZone } from "./DesignZone";
 
 const router = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/design/new/cube" }));
+import { notePhotoShape } from "@/lib/photoShape";
 // Images are read as they are named, with no canvas to shrink them in.
 vi.mock("@/lib/design", async (original) => ({
   ...(await original<typeof import("@/lib/design")>()),
@@ -641,10 +642,10 @@ describe("design page: stickers", () => {
     await addSticker(user, "Star");
     const sticker = () => within(surface()).getByRole("button", { name: "Sticker: Star" });
     const rect = () => sticker().querySelector("rect")!;
-    const grip = (g: string) => sticker().querySelector(`[data-grip="${g}"]`)!;
+    const grip = (g: string) => surface().querySelector(`[data-grip="${g}"]`)!;
     const side = Number(rect().getAttribute("width"));
     // Still the turn, resize, width and height handles alone.
-    expect(within(sticker()).getAllByRole("button")).toHaveLength(4);
+    expect(within(surface()).getAllByRole("button", { name: /of sticker$|^(Turn|Resize) sticker$/ })).toHaveLength(4);
     expect((grip("-1 -1") as SVGElement).style.cursor).toMatch(/nwse-resize$/);
     expect((grip("1 -1") as SVGElement).style.cursor).toMatch(/nesw-resize$/);
     expect((grip("-1 0") as SVGElement).style.cursor).toMatch(/ew-resize$/);
@@ -1727,6 +1728,158 @@ describe("design page: tool rows", () => {
     await user.click(within(bar()).getByRole("button", { name: "Delete" }));
     expect(card()).toHaveAttribute("aria-pressed", "false");
     expect(screen.queryByRole("toolbar", { name: "Photo" })).not.toBeInTheDocument();
+  });
+
+  it("puts a photo on a page whole, and shows one that covers its page whole once made smaller", async () => {
+    const user = userEvent.setup();
+    const image = "data:image/png;base64,WIDE";
+    notePhotoShape(image, 2);
+    // The cube's pages are 50 mm square: from before, the picture covers the lid, its left and right cut off.
+    renderOnLid(kept({ lid: { fill: "#FFFFFF", pattern: "none", image, elements: [] } }));
+    const box = () => within(surface()).getByRole("button", { name: "Photo" });
+    const size = () => ["width", "height"].map((k) => Number(box().querySelector("rect")!.getAttribute(k)));
+    expect(size()).toEqual([100, 50]);
+    fireEvent.pointerDown(box(), { pointerId: 1, button: 0 });
+    fireEvent.pointerUp(surface(), { pointerId: 1 });
+    await user.keyboard("{ArrowLeft}");
+    expect(size()).toEqual([100, 50]);
+
+    await openTool(user, "Photo");
+    const card = () => within(tools()).getByRole("button", { name: "Photo 1" });
+    await pickAnother(user, "Base");
+    await user.click(card());
+    expect(size()).toEqual([50, 25]);
+  });
+
+  it("has the picked photo's handles over what lies on the photo, the photo itself under it", () => {
+    const heart = { id: "h", kind: "sticker", sticker: "heart", x: 0, y: 10, w: 20, h: 20, rotate: 0 };
+    renderOnLid(kept({ lid: { fill: "#FFFFFF", pattern: "none", image: "data:image/png;base64,AAAA", photo: { x: 0, y: 0, scale: 0.5, rotate: 0 }, elements: [heart] } }));
+    const on = (name: string) => within(surface()).getByRole("button", { name });
+    fireEvent.pointerDown(on("Photo"), { pointerId: 1, button: 0 });
+    fireEvent.pointerUp(surface(), { pointerId: 1 });
+    const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(before(on("Photo"), on("Sticker: Heart"))).toBe(true);
+    for (const handle of ["Height of photo", "Width of photo", "Resize photo", "Turn photo"]) expect(before(on("Sticker: Heart"), on(handle))).toBe(true);
+  });
+
+  it("makes the picked photo wider or taller alone from its sides, undone in one step", async () => {
+    const user = userEvent.setup();
+    renderOnLid(kept({ lid: { fill: "#FFFFFF", pattern: "none", image: "data:image/png;base64,AAAA", photo: { x: 0, y: 0, scale: 0.5, rotate: 0 }, elements: [] } }));
+    fireEvent.pointerDown(within(surface()).getByRole("button", { name: "Photo" }), { pointerId: 1, button: 0 });
+    fireEvent.pointerUp(surface(), { pointerId: 1 });
+    const size = () => {
+      const image = surface().querySelector("[data-face] image")!;
+      return [Number(image.getAttribute("width")), Number(image.getAttribute("height"))];
+    };
+    const [w, h] = size();
+    // From before photos had their own shape: cut to the page's.
+    const fit = () => surface().querySelector("[data-face] image")!.getAttribute("preserveAspectRatio");
+    expect(fit()).toBe("xMidYMid slice");
+
+    drag(within(surface()).getByRole("button", { name: "Width of photo" }), [w / 2, 0], [w, 0]);
+    expect(size()[0]).toBeGreaterThan(w);
+    expect(size()[1]).toBe(h);
+    // The whole picture is stretched with its box, not cut to it.
+    expect(fit()).toBe("none");
+    const wide = size()[0];
+    drag(within(surface()).getByRole("button", { name: "Height of photo" }), [0, h / 2], [0, h]);
+    expect(size()[0]).toBe(wide);
+    expect(size()[1]).toBeGreaterThan(h);
+
+    await user.keyboard("{Control>}z{/Control}");
+    expect(size()).toEqual([wide, h]);
+  });
+
+  describe("cropping the picked photo", () => {
+    // 50 mm square pages: the photo lies 40 × 40 in the middle of the lid.
+    const photo = { x: 0, y: 0, scale: 0.8, rotate: 0, wide: 1, tall: 1 };
+    const image = "data:image/png;base64,CROP";
+    const on = (name: string) => within(surface()).queryByRole("button", { name });
+    const bar = () => screen.getByRole("toolbar", { name: "Photo" });
+    const crop = () => within(bar()).getByRole("button", { name: "Crop" });
+    const cropping = () => crop().getAttribute("aria-pressed") === "true";
+    /** Width and height of the photo's frame while it is not being cropped. */
+    const size = () => ["width", "height"].map((k) => Number(on("Photo")!.querySelector("rect")!.getAttribute(k)));
+    /** A whole click: down, up and click, as a mouse makes it. */
+    const press = (at: Element) => {
+      fireEvent.pointerDown(at, { pointerId: 1, button: 0 });
+      fireEvent.pointerUp(at, { pointerId: 1 });
+      fireEvent.click(at);
+    };
+    const start = async (elements: unknown[] = []) => {
+      const user = userEvent.setup();
+      renderOnLid(kept({ lid: { fill: "#FFFFFF", pattern: "none", image, photo, elements } }));
+      fireEvent.pointerDown(on("Photo")!, { pointerId: 1, button: 0 });
+      fireEvent.pointerUp(surface(), { pointerId: 1 });
+      await user.click(crop());
+      return user;
+    };
+
+    it("opens a frame on the photo from the bar, and cuts it to the frame once the bar is clicked again", async () => {
+      const user = await start();
+      expect(cropping()).toBe(true);
+      expect(on("Resize photo")).not.toBeInTheDocument();
+      drag(on("Crop right")!, [20, 0], [10, 0]);
+      drag(on("Crop top left")!, [-20, -20], [-10, -5]);
+      // The whole picture stays there to see, where it was, while the frame is on.
+      const whole = surface().querySelector("[data-crop] image")!;
+      expect(["x", "y", "width", "height"].map((k) => Number(whole.getAttribute(k)))).toEqual([-20, -20, 40, 40]);
+
+      await user.click(crop());
+      expect(cropping()).toBe(false);
+      expect(size().map((n) => Math.round(n * 1e6) / 1e6)).toEqual([20, 25]);
+      expect(on("Resize photo")).toBeInTheDocument();
+    });
+
+    it("ends on a click out of the frame, keeping the photo picked", async () => {
+      await start();
+      drag(on("Crop right")!, [20, 0], [10, 0]);
+      press(page("Lid"));
+      expect(cropping()).toBe(false);
+      expect(size()).toEqual([30, 40]);
+    });
+
+    it("ends on a click on another page too, without going there", async () => {
+      await start();
+      press(page("Base"));
+      expect(cropping()).toBe(false);
+      expect(heading()).toHaveTextContent("Photo");
+    });
+
+    it("ends with any other button of the bar, and with Escape", async () => {
+      const user = await start();
+      await user.click(within(bar()).getByRole("button", { name: "Mirror horizontally" }));
+      expect(cropping()).toBe(false);
+      await user.click(crop());
+      await user.keyboard("{Escape}");
+      expect(cropping()).toBe(false);
+    });
+
+    it("shows another part of the photo when the frame is dragged, and takes each change back with undo", async () => {
+      const user = await start();
+      drag(on("Crop right")!, [20, 0], [0, 0]);
+      drag(on("Crop frame")!, [-10, 0], [0, 0]);
+      expect(Number(surface().querySelector("[data-face] svg image")!.getAttribute("x"))).toBeCloseTo(-20);
+      await user.keyboard("{Control>}z{/Control}{Control>}z{/Control}");
+      expect(cropping()).toBe(true);
+      await user.click(crop());
+      expect(size()).toEqual([40, 40]);
+    });
+
+    it("leaves what lies on the photo alone meanwhile", async () => {
+      await start([{ id: "h", kind: "sticker", sticker: "heart", x: 0, y: 10, w: 20, h: 20, rotate: 0 }]);
+      expect(on("Sticker: Heart")).not.toBeInTheDocument();
+    });
+
+    it("gives a photo from before, cut to its page, the rest of its picture back to crop", async () => {
+      const user = userEvent.setup();
+      notePhotoShape("data:image/png;base64,OLD", 2);
+      renderOnLid(kept({ lid: { fill: "#FFFFFF", pattern: "none", image: "data:image/png;base64,OLD", photo: { x: 0, y: 0, scale: 0.8, rotate: 0 }, elements: [] } }));
+      fireEvent.pointerDown(on("Photo")!, { pointerId: 1, button: 0 });
+      fireEvent.pointerUp(surface(), { pointerId: 1 });
+      await user.click(crop());
+      expect(Number(surface().querySelector("[data-crop] image")!.getAttribute("width"))).toBe(80);
+    });
   });
 
   it("mirrors the picked photo from the bar, and back to how it came", async () => {
