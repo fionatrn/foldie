@@ -18,6 +18,8 @@ export const DESIGNS_EVENT = "foldie:designs";
 export const printKey = (id: string) => `foldie:print:${id}`;
 /** The colours last picked for each pattern in a design, kept apart from its pages likewise. */
 export const picksKey = (id: string) => `foldie:pattern-colours:${id}`;
+/** Which way round each page of a design was last turned, kept apart from its pages likewise. */
+export const turnsKey = (id: string) => `foldie:page-turns:${id}`;
 /** Where a design was kept before designs had places of their own: one per template. */
 const OLD_PREFIX = "foldie:design:";
 
@@ -173,6 +175,7 @@ export function duplicateDesign(id: string): string | null {
   const print = loadPrint(id);
   if (print) storePrint(copy, print);
   storePicks(copy, loadPicks(id));
+  storeTurns(copy, loadTurns(id));
   const now = Date.now();
   const name = fitName(at.name, " copy");
   return writeList([{ id: copy, name, template: at.template, created: now, updated: now }, ...list]) ? copy : null;
@@ -216,9 +219,34 @@ export function storePicks(id: string, picks: PatternPicks) {
   }
 }
 
+/** Degrees each page was last turned by hand, clockwise from its own right way up; a page left upright is not in it. */
+export type PageTurns = Record<string, number>;
+/** Stored turns, anything broken left out. */
+export function normalizeTurns(raw: unknown): PageTurns {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  return Object.fromEntries(Object.entries(raw).filter(([, deg]) => Number.isFinite(deg) && deg !== 0));
+}
+
+export function loadTurns(id: string): PageTurns {
+  try {
+    return normalizeTurns(JSON.parse(localStorage.getItem(turnsKey(id)) ?? "null"));
+  } catch {
+    return {};
+  }
+}
+
+export function storeTurns(id: string, turns: PageTurns) {
+  try {
+    if (Object.keys(turns).length) localStorage.setItem(turnsKey(id), JSON.stringify(turns));
+    else localStorage.removeItem(turnsKey(id));
+  } catch {
+    /* storage full: kept for this visit only */
+  }
+}
+
 /** Takes away all that is kept of design `id`, apart from its place in the list. */
 function forget(id: string) {
-  for (const key of [designKey, printKey, picksKey]) localStorage.removeItem(key(id));
+  for (const key of [designKey, printKey, picksKey, turnsKey]) localStorage.removeItem(key(id));
 }
 
 export function deleteDesign(id: string) {

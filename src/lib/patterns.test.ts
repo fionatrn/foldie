@@ -53,6 +53,33 @@ describe("the patterns with colours of their own", () => {
   });
 });
 
+describe("a pattern turned on its page", () => {
+  it.each([...NEW, "awning", "dots", "lattice"] as PatternId[])("%s still goes on over the whole page, to each of its sides", (id) => {
+    for (const turn of [90, 180, -90, 30])
+      for (const [w, h] of [[30, 90], [280, 40]]) {
+        const r = reach(pagePattern(id, page(w, h), turn));
+        expect(r.left).toBeLessThan(-w / 2 + 8);
+        expect(r.right).toBeGreaterThan(w / 2 - 8);
+        expect(r.top).toBeLessThan(-h / 2 + 8);
+        expect(r.foot).toBeGreaterThan(h / 2 - 8);
+      }
+  });
+
+  it("runs the way it is turned, clockwise: a fade's top goes to the right after a quarter", () => {
+    const last = pagePattern("fade", page(80, 30), 90).at(-1)!;
+    // The second colour ends up at the far left, from top to foot.
+    expect(reach([last]).right).toBeLessThan(-38);
+    expect(reach([last]).top).toBeLessThanOrEqual(-15);
+    expect(reach([last]).foot).toBeGreaterThanOrEqual(15);
+  });
+
+  it("comes back from a stored design, a broken turn left out", () => {
+    const read = (patternTurn: unknown) => normalizeDesign({ p: { fill: "#FFFFFF", pattern: "zebra", elements: [], patternTurn } }, [page(10, 10)]).p;
+    expect(read(90).patternTurn).toBe(90);
+    for (const broken of ["90", null, undefined]) expect(read(broken)).not.toHaveProperty("patternTurn");
+  });
+});
+
 describe("a page's box about its art's middle", () => {
   it("is lopsided on a triangle, whose middle is not its box's", () => {
     const b = artBox({ id: "t", name: "T", points: [[30, 0], [60, 60], [0, 60]] });

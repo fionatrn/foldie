@@ -1,5 +1,6 @@
 import { AWNING_STRIPE, labelOn, normalizeDesign, stickerOn, textOn, type Design, type FaceDesign, type FaceElement, type FontId } from "./design";
 import type { LabelId } from "./labels";
+import cosmeticBoxDesign from "./examples/cosmetic-box.json";
 import heartBox from "./examples/heart-box.json";
 import { gingerbreadDesign } from "./gingerbread";
 import { PHOTO_BOOTH, photoBoothDesign } from "./photobooth";
@@ -87,6 +88,39 @@ function tuckBox(
       { face: "right", edge: 1 },
     ],
     ...(window.length && { windows: window }),
+  };
+}
+
+/**
+ * A cosmetic box, after a net of Fiona's own: a slim tuck end box whose lid and base both hang on the front, where its glue
+ * tab is too, with a thumb notch at the top of the back, behind the lid's tuck flap, to open it by.
+ */
+function cosmeticBox(w: number, d: number, h: number): NetTemplate {
+  // Half the box's width each, so the two at an end lie side by side under its lid.
+  const dust = { kind: "dust", depth: w / 2 - 0.5 } as const;
+  return {
+    slug: "cosmetic-box",
+    name: "Cosmetic box",
+    blurb: "A slim carton with a thumb notch to open it by.",
+    root: "base",
+    faces: [
+      { id: "front", name: "Front", points: rect(0, 0, w, h) },
+      { id: "right", name: "Right", points: rect(w, 0, d, h) },
+      { id: "back", name: "Back", points: rect(w + d, 0, w, h) },
+      { id: "left", name: "Left", points: rect(2 * w + d, 0, d, h) },
+      { id: "lid", name: "Lid", points: rect(0, -d, w, d) },
+      { id: "base", name: "Base", points: rect(0, h, w, d), upright: 180 },
+    ],
+    tabs: [
+      { face: "lid", edge: 0, kind: "tuck" },
+      { face: "base", edge: 2, kind: "tuck" },
+      { face: "right", edge: 0, ...dust },
+      { face: "right", edge: 2, ...dust, mirror: true },
+      { face: "left", edge: 0, ...dust, mirror: true },
+      { face: "left", edge: 2, ...dust },
+      { face: "front", edge: 3 },
+    ],
+    profiles: [{ face: "back", edge: 0, profile: "thumb" }],
   };
 }
 
@@ -329,6 +363,7 @@ const HOUSE = [56, 48, 40, 26] as const;
 /** The templates on the shelf: the cube first, then the newest first. */
 export const TEMPLATES: NetTemplate[] = [
   box("cube", "Cube", "Six equal squares. The classic photo cube.", 50, 50, 50),
+  cosmeticBox(40, 40, 115),
   MILK_CARTON,
   ATM,
   TICKET_DISPENSER,
@@ -541,7 +576,8 @@ function fromSketch(faces: Face[], sketch: Record<string, Sketch>): Design {
 
 export const EXAMPLE_DESIGNS: Record<string, Design> = {
   ...Object.fromEntries(Object.entries(EXAMPLE_SKETCHES).map(([slug, sketch]) => [slug, fromSketch(getTemplate(slug)?.faces ?? [], sketch)])),
-  // Fiona's own design, made in the design zone and kept as it was drawn.
+  // Fiona's own designs, made in the design zone and kept as they were drawn.
+  "cosmetic-box": normalizeDesign(cosmeticBoxDesign, getTemplate("cosmetic-box")?.faces ?? []),
   "heart-box": normalizeDesign(heartBox, getTemplate("heart-box")?.faces ?? []),
   "little-house": gingerbreadDesign(...HOUSE),
   [PHOTO_BOOTH.slug]: photoBoothDesign(),
