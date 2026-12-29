@@ -26,7 +26,7 @@ const STYLES: Record<CartonStyle, { size: Size; top: TopKind; bottom: BottomKind
   "tuck-notch": { size: [50, 30, 80], top: "tuck-notch", bottom: "tuck" },
   snap: { size: [60, 40, 80], top: "tuck", bottom: "snap" },
   gable: { size: [90, 60, 30], top: "gable", bottom: "snap" },
-  mailer: { size: [90, 70, 25], top: "mailer", bottom: "tray" },
+  mailer: { size: [90, 70, 25], top: "tuck-notch", bottom: "tray" },
   bakery: { size: [80, 80, 35], top: "bakery", bottom: "tray" },
 };
 
@@ -157,17 +157,19 @@ export function layCarton(c: Carton): CustomNet {
   // On top, from wall `s`: a gable's roofs come from the long walls.
   const s = c.top.kind === "gable" && along(c.top.side) < across(c.top.side) ? c.top.side + 1 : c.top.side;
   const [wide, deep] = [along(s), across(s)];
-  if (tray && (c.top.kind === "mailer" || c.top.kind === "open")) {
+  /** A mailer keeps its double walls under a tuck flap too. */
+  const doubled = tray && (c.top.kind === "mailer" || c.top.kind === "open" || (c.style === "mailer" && isTuck(c.top.kind)));
+  if (doubled) {
     // The walls beside the lid's are double and lock in the base, holding the ears of the other two between them: no glue.
     for (const k of [1, 3]) flap(wall(s + k), 0, "wall", { lock: true });
-    for (const k of [0, 2]) for (const i of [1, 3]) flap(wall(s + k), i, "dust", { shape: "square", depth: Math.min(deep / 2 - 1, EAR_DEEPEST) });
+    for (const k of [0, 2]) for (const i of [1, 3]) flap(wall(s + k), i, "dust", { depth: Math.min(h * 0.7, deep / 2 - 1, EAR_DEEPEST), ...(i === 1 && { mirror: true }) });
   }
   // Standing on its bottom wherever it is shown: folded round the bottom page, or as if there were one under its front.
   const based = !!pages[page("bottom")] && (tray || c.bottom.side % 4 === FRONT);
   if (c.top.kind === "gable") gable();
   else if (c.top.kind !== "open") {
-    // A mailer's lid lies on the rims of the double walls.
-    hang("top", wall(s), 0, deep, 90, c.top.kind === "mailer" ? 1 : undefined);
+    // Over double walls the lid lies on their rims.
+    hang("top", wall(s), 0, deep, 90, c.top.kind === "mailer" || doubled ? 1 : undefined);
     if (isTuck(c.top.kind)) closures.push({ kind: c.top.kind, page: page(wall(s)), edge: 0 });
     if (c.top.kind === "mailer") for (const { on, kind, ...more } of mailerFlaps(wide, deep, h)) flap("top", on, kind, more);
     if (c.top.kind === "bakery") {

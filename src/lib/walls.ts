@@ -14,15 +14,15 @@ const BACK = 179;
 /**
  * The net as the folded preview draws it: each page folded back moved `gap` (or a `wallGap`) off the page before it, with every
  * page hanging off it, and a rim page (`parent~page`) put between the two, folding square to each. Its windows, lines and slots
- * go with it. A net with no page folded back is handed back as it is.
+ * go with it. A net with no page folded back is handed back as it is. `only` picks which of the pages folded back move.
  */
-export function withWallGaps(net: NetTemplate, gap?: number): NetTemplate {
+export function withWallGaps(net: NetTemplate, gap?: number, only?: (id: string) => boolean): NetTemplate {
   const tree = foldTree(net);
   // Held together by a half-moon lock, the two lie on each other.
   const locked = new Set(net.moons?.flatMap((m) => [m.lid, m.face]));
   // So does a page with a layer of its own (a flap's id has a ~: a double wall's stands off its page).
   const flush = (f: (typeof net.faces)[number]) => !!f.layer && !f.id.includes("~");
-  const backs = net.faces.filter((f) => (f.fold ?? 90) >= BACK && tree.get(f.id) && !locked.has(f.id) && !flush(f));
+  const backs = net.faces.filter((f) => (f.fold ?? 90) >= BACK && tree.get(f.id) && !locked.has(f.id) && !flush(f) && (!only || only(f.id)));
   if (!backs.length) return net;
   const shift = new Map<string, Vec2>();
   const rims: NetTemplate["faces"] = [];

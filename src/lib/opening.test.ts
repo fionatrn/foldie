@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cartonNet, type BottomKind, type CartonStyle, type Size, type TopKind } from "./cartons";
 import { setClosure, turnClosure, type EndRef } from "./closures";
-import { flapId, withFlaps } from "./flaps";
+import { flapId, withFlaps, withStandingWalls } from "./flaps";
 import { apply, type Vec3 } from "./net";
 import { openingAt, standOpen } from "./opening";
 import { placed } from "./pieces";
@@ -135,4 +135,30 @@ describe("an end standing open", () => {
     expect(at(box("open", "tray"), top)).toBeNull();
     expect(at(box("mailer", "tray"), bottom)).toBeNull();
   });
+});
+
+describe("a mailer box standing open", () => {
+  for (const kind of ["mailer", "tuck-notch"] as const)
+    it(`shows both double walls under a ${kind} lid, each upright a little inside its own wall, joined to it by a rim`, () => {
+      const net = box(kind, "tray", [90, 70, 25], 0, "mailer");
+      const made = customToTemplate(net);
+      // As the editor shows it: the nubs, down through the base, left off.
+      const t = { ...made, tabs: made.tabs.map((tab) => ({ ...tab, lock: undefined })) };
+      const sides = withStandingWalls(t);
+      const now = standOpen(t, placed(sides), openingAt(net, top)!);
+      const at = (id: string) => sides.faces.find((f) => f.id === id)!.points.map((p) => apply(now.get(id)!, [p[0], p[1], 0]));
+      const xs = (id: string) => at(id).map((p) => p[0]);
+      const middle = (Math.min(...xs("o-bottom")) + Math.max(...xs("o-bottom"))) / 2;
+      for (const w of ["o-left", "o-right"]) {
+        const inner = xs(flapId(w, 0));
+        expect(Math.max(...inner) - Math.min(...inner), w).toBeLessThan(0.1);
+        const off = Math.abs(xs(w)[0] - middle) - Math.abs(inner[0] - middle);
+        expect(off, w).toBeGreaterThan(2);
+        expect(off, w).toBeLessThan(9);
+        // From the rim down to the base.
+        expect(Math.max(...height(at(flapId(w, 0)))), w).toBeCloseTo(25, 0);
+        const rim = at(`${w}~${flapId(w, 0)}`);
+        for (const h of height(rim)) expect(h, w).toBeCloseTo(25, 0);
+      }
+    });
 });

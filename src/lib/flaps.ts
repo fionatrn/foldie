@@ -59,6 +59,9 @@ export function withFlaps(net: NetTemplate): NetTemplate {
   return { ...net, faces: [...net.faces, ...added], tabs: net.tabs.filter((t) => !folding.includes(t)) };
 }
 
+/** The net with its flaps as pages (see `withFlaps`), each double wall a little inside its own wall, a rim between the two; its pages stay as they are. */
+export const withStandingWalls = (net: NetTemplate): NetTemplate => withWallGaps(withFlaps(net), undefined, isFlap);
+
 /**
  * A snap-lock's flap on edge a→b of `face` as a page of its own; the one with the tongue as two, since folded its tongue lies
  * inside the flap with the recess and the rest of it outside.

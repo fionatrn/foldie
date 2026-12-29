@@ -263,9 +263,12 @@ export function flapsOf(net: NetTemplate, c: Closure): Tab[] | null {
       return clearOf(net, tabs) ? tabs : null;
     }
     const fit = (tab: Tab, len: number, room: number): Tab => (flapDepth(tab, len) > room ? { ...tab, depth: room } : tab);
+    const tongue = fit({ face: page.id, edge: (own.edge + 2) % 4, kind: "tuck" }, length(across), high - 1);
+    // A wall folded over double has no edge left for a dust flap.
+    const single = (e: EndEdge) => !net.tabs.some((t) => t.kind === "wall" && t.face === e.face && t.edge === e.edge);
     return [
-      fit({ face: page.id, edge: (own.edge + 2) % 4, kind: "tuck" }, length(across), high - 1),
-      ...[left, right].map((e) => fit({ face: e.face, edge: e.edge, kind: "dust", ...(starts(e, first) ? {} : { mirror: true }) }, length(e), length(first) / 2 - 0.5)),
+      tongue,
+      ...[left, right].filter(single).map((e) => fit({ face: e.face, edge: e.edge, kind: "dust", ...(starts(e, first) ? {} : { mirror: true }) }, length(e), length(first) / 2 - 0.5)),
     ];
   }
   const [long, short] = [length(first), length(left)];
@@ -298,8 +301,8 @@ export function withClosures(net: NetTemplate, closures: Closure[] = []): NetTem
     const free = new Set(end.edges.map((e) => `${e.face}:${e.edge}`));
     // Across from the wall its page hangs on.
     if (c.kind === "tuck-notch") notches.push({ face: end.edges[2].face, edge: end.edges[2].edge, profile: "thumb" });
-    // Double walls stay under a mailer's lid.
-    tabs = [...tabs.filter((t) => t.face !== end.cover && (!free.has(`${t.face}:${t.edge}`) || (c.kind === "mailer" && t.kind === "wall"))), ...made];
+    // Double walls stay under a lid.
+    tabs = [...tabs.filter((t) => t.face !== end.cover && (!free.has(`${t.face}:${t.edge}`) || (c.kind !== "snap" && t.kind === "wall"))), ...made];
   }
   return tabs === net.tabs ? net : { ...net, tabs, ...(notches.length && { profiles: [...(net.profiles ?? []), ...notches] }) };
 }

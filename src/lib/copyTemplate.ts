@@ -67,7 +67,8 @@ function withClosuresOf(net: CustomNet, t: NetTemplate): CustomNet {
   const ends = boxesOf(t).flatMap((b) => b.ends);
   const closures = ends.flatMap((end) => {
     const on = new Set(end.edges.map(where));
-    const there = as(t.tabs.filter((tab) => tab.face === end.cover || on.has(where(tab))));
+    // Double walls are their walls' own.
+    const there = as(t.tabs.filter((tab) => tab.kind !== "wall" && (tab.face === end.cover || on.has(where(tab)))));
     // The notch goes across from the wall the page hangs on: a tuck flap has one only where the template does.
     const notched = end.edges.some((e) => t.profiles?.some((p) => p.profile === "thumb" && where(p) === where(e)));
     const fits = (["snap", notched ? "tuck-notch" : "tuck"] as const).flatMap((kind) => end.edges.map((e): Closure => ({ kind, page: e.face, edge: e.edge })));
