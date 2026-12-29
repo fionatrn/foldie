@@ -1,8 +1,9 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { BLANK_FACE } from "@/lib/design";
 import { loadDesigns, storeDesign } from "@/lib/designs";
-import { SAVED_KEY } from "@/lib/finish";
+import { getSaved, SAVED_KEY, savedToTemplate } from "@/lib/finish";
 import { cubeCustomNet } from "@/lib/templates";
 import TemplatesPage from "./page";
 
@@ -102,6 +103,20 @@ describe("templates page", () => {
     expect(mine.map((l) => l.getAttribute("href"))).toEqual(["/design/b", "/design/a"]);
     expect(screen.getByRole("link", { name: /new design/i })).toHaveAttribute("href", "/design/new/cube");
     expect(screen.getByRole("link", { name: "All designs" })).toHaveAttribute("href", "/designs");
+  });
+
+  it("shows the user's own template blank, whatever has been designed on it", async () => {
+    const user = userEvent.setup();
+    saveMine(1);
+    const { id: page } = savedToTemplate(getSaved("t0")!).faces[0];
+    storeDesign("a", "my-t0", { [page]: { ...BLANK_FACE, fill: "#12ab34" } });
+    render(<TemplatesPage />);
+    await user.click(screen.getByRole("tab", { name: "Your templates" }));
+    await user.click(within(grid()).getByRole("button", { name: "Mine 0" }));
+
+    const mine = within(screen.getByRole("complementary", { name: "Selected template" })).getByRole("region", { name: "Your designs" });
+    expect(mine.innerHTML).toContain("#12ab34");
+    expect(document.body.innerHTML.replace(mine.innerHTML, "")).not.toContain("#12ab34");
   });
 
   it("deletes one of the user's templates, its designs with it, once asked", async () => {
