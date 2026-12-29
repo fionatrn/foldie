@@ -136,6 +136,60 @@ describe("the cosmetic box", () => {
   });
 });
 
+describe("the mystery box", () => {
+  const mystery = () => getTemplate("mystery-box")!;
+  const SIDES = ["back-left", "left", "front", "right", "back-right", "back"];
+
+  it("stands on a hexagon: six walls 30 mm wide and 90 mm tall round it, a lid and a base of six corners", () => {
+    expect(mystery()).toBeDefined();
+    const corners = Object.fromEntries(mystery().faces.map((f) => [f.id, f.points.length]));
+    expect(corners).toEqual({ ...Object.fromEntries(SIDES.map((id) => [id, 4])), lid: 6, base: 6 });
+    // A hexagon with 30 mm sides is 60 mm across its corners and 52 mm across its sides.
+    expect(foldsShut("mystery-box").map((v) => Math.round(v))).toEqual([60, 52, 90]);
+    const pages = folded("mystery-box");
+    const middle = (id: string) => pages.get(id)!.reduce(([x, y], p) => [x + p[0] / 4, y + p[1] / 4], [0, 0]);
+    const walls = SIDES.map(middle);
+    const centre = [0, 1].map((i) => walls.reduce((sum, p) => sum + p[i] / 6, 0));
+    for (const p of walls) expect(Math.hypot(p[0] - centre[0], p[1] - centre[1])).toBeCloseTo(26, 0);
+    // The front faces you, the back behind it.
+    expect(middle("back")[1] - middle("front")[1]).toBeCloseTo(52, 0);
+  });
+
+  it("opens at both ends: lid and base hang on the front and tuck in behind the back, over flaps on the walls between", () => {
+    const hangsOn = (id: string) => classifyEdges(mystery()).flatMap((e) => (e.kind !== "fold" ? [] : e.face === id ? [e.other!.face] : e.other!.face === id ? [e.face] : []));
+    const pages = folded("mystery-box");
+    const back = pages.get("back")![0][1];
+    for (const id of ["lid", "base"]) {
+      expect(hangsOn(id), id).toEqual(["front"]);
+      const tuck = mystery().tabs.filter((t) => t.face === id);
+      expect(tuck.map((t) => t.kind), id).toEqual(["tuck"]);
+      for (const p of pages.get(flapId(id, tuck[0].edge))!) expect(Math.abs(p[1] - back), id).toBeLessThan(0.5);
+    }
+    const dust = mystery().tabs.filter((t) => t.kind === "dust");
+    expect(dust.map((t) => t.face).sort()).toEqual(["back-left", "back-left", "back-right", "back-right", "left", "left", "right", "right"]);
+  });
+
+  it("is glued down one side only", () => {
+    expect(mystery().tabs.filter((t) => (t.kind ?? "glue") === "glue").map((t) => t.face)).toEqual(["back"]);
+  });
+
+  it("lies flat with none of its pages and flaps over another", () => {
+    const flat = withFlaps(mystery()).faces;
+    flat.forEach((a, i) => flat.slice(i + 1).forEach((b) => expect(overlap(a.points, b.points), `${a.id} ${b.id}`).toBe(false)));
+  });
+
+  it("has flaps that lie beside each other under the lid, none over the next", () => {
+    const pages = folded("mystery-box");
+    const tops = mystery().tabs.filter((t) => t.kind === "dust" && t.edge === 0).map((t) => pages.get(flapId(t.face, t.edge))!.map(([x, y]) => [x, y] as [number, number]));
+    expect(tops).toHaveLength(4);
+    tops.forEach((a, i) => tops.slice(i + 1).forEach((b) => expect(overlap(a, b)).toBe(false)));
+  });
+
+  it("lies flat on an A4 sheet", () => {
+    expect(fitsA4("mystery-box")).toBe(true);
+  });
+});
+
 describe("the cake slice", () => {
   const slice = () => getTemplate("cake-slice")!;
 
