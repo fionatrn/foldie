@@ -252,7 +252,7 @@ export function NetEditor() {
   const endRef: EndRef | null = end && { page: end.edges[0].face, edge: end.edges[0].edge };
   const closure = endRef && closureAt(net, endRef);
   /** What the end picked can be closed with, by the way it faces. */
-  // A gable or a mailer's lid makes the box an object, all its walls rectangles: not where they slant or bend.
+  // A gable makes the box an object, all its walls rectangles, and a mailer's lid goes down along them: not where they slant or bend.
   const whole = !!end && boxesOf(template).some((b) => b.ends.length === 2 && b.ends.some((e) => e.edges.some((x) => x.face === end.edges[0].face && x.edge === end.edges[0].edge)));
   const endChoices = (end ? { up: TOPS, down: BOTTOMS, side: SIDES }[facing(template, end)] : SIDES).filter((c) => whole || !["gable", "mailer"].includes(c.kind));
   /** Every end to draw something for: both ends of that box, and any with a snap-lock, which can be picked at any time. An object's are its own, below. */
@@ -298,10 +298,10 @@ export function NetEditor() {
     setCorner(null);
     setEdge(null);
   };
-  /** The end picked closed by `kind`: a gable or a mailer's lid makes the box an object, that end picked still. */
+  /** The end picked closed by `kind`: a gable makes the box an object, that end picked still. */
   const chooseEnd = (at: EndRef, kind: EndKind) => {
-    if (kind !== "gable" && kind !== "mailer") return closeEnd(at, setClosure(net, at, kind as ClosureKind));
-    const made = lidOn(net, at, kind);
+    if (kind !== "gable") return closeEnd(at, setClosure(net, at, kind as ClosureKind));
+    const made = lidOn(net, at);
     if (typeof made === "string") return flash(made);
     setNet(made.net);
     pickObject(made.id, "top");

@@ -177,3 +177,47 @@ describe("a tuck flap with a notch to pull it out by", () => {
     expect(thumbs(ok(turnClosure(net, bottom)))).toEqual(["w3:2 thumb"]);
   });
 });
+
+describe("a mailer's lid", () => {
+  const lid = (net: CustomNet, at = { page: "c2_2", edge: 0 }) => ok(setClosure(net, at, "mailer"));
+
+  it("leaves every page where it hangs on the flat net, only adding a tongue and two ears to the lid there is", () => {
+    const cube = cubeCustomNet();
+    const net = lid(cube);
+    expect([net.root, net.points, net.pages]).toEqual([cube.root, cube.points, cube.pages]);
+    expect(net.objects ?? []).toEqual([]);
+    expect(closureAt(net, { page: "c2_2", edge: 0 })).toBe("mailer");
+    const flaps = customToTemplate(net).tabs.filter((t) => t.kind);
+    expect(flaps.map((t) => t.kind).sort()).toEqual(["dust", "dust", "tuck"]);
+    expect(flaps.every((t) => t.face === flaps[0].face && !cube.pages[t.face].corners.every((k) => cube.pages.c2_2.corners.includes(k)))).toBe(true);
+  });
+
+  it("gets a page of its own on an open end, the walls staying as they are", () => {
+    const net = lid(sleeve(), { page: "w1", edge: 0 });
+    expect(Object.keys(net.pages)).toHaveLength(5);
+    for (const [id, page] of Object.entries(sleeve().pages)) expect(net.pages[id]).toEqual(page);
+    stay(sleeve(), net, ["w0", "w1", "w2", "w3"]);
+    expect(net.closures).toEqual([{ kind: "mailer", page: "w1", edge: 0 }]);
+  });
+
+  it("turns, gives way to a tuck flap, and comes off with its page", () => {
+    const at = { page: "w0", edge: 0 };
+    const net = lid(sleeve(), at);
+    expect(ok(turnClosure(net, at)).closures![0].page).not.toBe("w0");
+    expect(closureAt(ok(setClosure(net, at, "tuck")), at)).toBe("tuck");
+    expect(Object.keys(ok(setClosure(net, at, null)).pages)).toHaveLength(4);
+  });
+
+  it("takes the place of a lid with a page hanging on it", () => {
+    const net = ok(setClosure(sleeve(), { page: "w0", edge: 0 }, "tuck"));
+    const top = Object.keys(net.pages).at(-1)!;
+    const [a, b] = [net.pages[top].corners.find((k) => !net.pages.w0.corners.includes(k))!, net.pages[top].corners.findLast((k) => !net.pages.w0.corners.includes(k))!];
+    const up = (k: string): [number, number] => [net.points[k][0], net.points[k][1] - 15];
+    const i = net.pages[top].corners.indexOf(a);
+    const [from, to] = net.pages[top].corners[(i + 1) % 4] === b ? [a, b] : [b, a];
+    const more: CustomNet = { ...net, closures: [], points: { ...net.points, x0: up(from), x1: up(to) }, pages: { ...net.pages, rim: { corners: [to, from, "x0", "x1"], fold: 90 } } };
+    const made = lid(more, { page: "w0", edge: 0 });
+    expect(made.pages.rim).toBeUndefined();
+    expect(Object.keys(made.pages)).toHaveLength(5);
+  });
+});

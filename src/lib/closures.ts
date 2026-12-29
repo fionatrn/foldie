@@ -1,4 +1,4 @@
-// Closing the ends of a custom net's boxes: a snap-lock, or a page with a tuck flap. What closed the end before gives way,
+// Closing the ends of a custom net's boxes: a snap-lock, or a page with a tuck flap or a mailer's ears. What closed the end before gives way,
 // and the walls stay where they are.
 
 import { boxesOf, endWith, flapsOf, type BoxEnd, type Closure, type ClosureKind } from "./boxes";
@@ -36,8 +36,11 @@ export function settleClosures(net: CustomNet): CustomNet {
   return closures.length === net.closures.length ? net : { ...net, closures };
 }
 
-/** The net without what closes `end`, its pages and flaps, every other page staying where it is; or why that can't be. */
-function cleared(net: CustomNet, end: BoxEnd): CustomNet | string {
+/**
+ * The net without what closes `end`, its pages and flaps, every other page staying where it is; or why that can't be. With
+ * `whole`, what hangs on those pages goes with them, as the rims on a lid do.
+ */
+function cleared(net: CustomNet, end: BoxEnd, whole = false): CustomNet | string {
   const walls = new Set(end.edges.map((e) => e.face));
   const edges = new Set(end.edges.map((e) => `${e.face}:${e.edge}`));
   const t = customToTemplate(net);
@@ -46,6 +49,17 @@ function cleared(net: CustomNet, end: BoxEnd): CustomNet | string {
     if (e.kind !== "fold" || !e.other) continue;
     if (edges.has(`${e.face}:${e.edge}`)) gone.add(e.other.face);
     if (edges.has(`${e.other.face}:${e.other.edge}`)) gone.add(e.face);
+  }
+  if (whole) {
+    const folds = classifyEdges(t).flatMap((e) => (e.kind === "fold" && e.other ? [[e.face, e.other.face], [e.other.face, e.face]] : []));
+    /** All that hangs together with page `id` but for the walls and what goes anyway. */
+    const beyond = (id: string) => {
+      const found = [id];
+      for (const at of found) for (const [a, b] of folds) if (a === at && !gone.has(b) && !found.includes(b)) found.push(b);
+      return found;
+    };
+    const next = folds.filter(([a, b]) => gone.has(a) && !gone.has(b) && !walls.has(b)).map(([, b]) => beyond(b));
+    for (const ids of next) if (!ids.some((id) => walls.has(id))) ids.forEach((id) => gone.add(id));
   }
   const open = { ...net, closures: net.closures?.filter((c) => !on(end)(c)) };
   if (!gone.size) return open;
@@ -123,7 +137,7 @@ function hang(net: CustomNet, parts: string[][], main: string, seams: (readonly 
 /**
  * The net with the end that edge is on closed by `kind`, or by nothing; or why it can't be. The closure hangs from the wall
  * asked for where it can: a snap-lock's recess goes on a long wall, and a tuck flap keeps the page already closing the end
- * from one wall unless `move` asks for another. A second tuck flap hangs across from the first.
+ * from one wall unless `move` asks for another. A second tuck flap hangs across from the first. A mailer's lid goes on likewise.
  */
 export function setClosure(net: CustomNet, at: EndRef, kind: ClosureKind | null, move = false): CustomNet | string {
   const end = endAt(net, at);
@@ -139,7 +153,7 @@ export function setClosure(net: CustomNet, at: EndRef, kind: ClosureKind | null,
     const kept = end.cover && end.edges.map((e) => made(net, e.face, e.edge)).find(Boolean);
     if (kept) return kept;
   }
-  const open = cleared(net, end);
+  const open = cleared(net, end, kind === "mailer");
   if (typeof open === "string") return open;
   if (kind === "snap") {
     const long = (i: number) => Math.hypot(end.edges[i].b[0] - end.edges[i].a[0], end.edges[i].b[1] - end.edges[i].a[1]);
