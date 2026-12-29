@@ -47,6 +47,8 @@ export function withWallGaps(net: NetTemplate, gap?: number, only?: (id: string)
       name: `${f.name} rim`,
       points: [pa, pb, [pb[0] + by[0], pb[1] + by[1]], [pa[0] + by[0], pa[1] + by[1]]],
       fold: 90,
+      // Under a lid that closes the box: the two are in one plane, and which showed was chance.
+      layer: -1,
       hinge: { parent: link.parent, a: pa, b: pb },
     });
     turned.add(f.id);

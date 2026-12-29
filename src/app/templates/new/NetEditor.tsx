@@ -41,7 +41,7 @@ import {
   type CustomNet,
   type Page,
 } from "@/lib/templates";
-import { keepCustomNet, loadCustomNet } from "@/lib/finish";
+import { keepCustomNet, loadNetToEdit } from "@/lib/finish";
 import { AddMenu, type Addition } from "./AddMenu";
 import { BOTTOMS, ClosureBar, SIDES, TOPS } from "./ClosureBar";
 import { NetStage, NUMBER, PICKED, type Corner, type End, type Spot } from "./NetStage";
@@ -78,7 +78,7 @@ const HISTORY = 80;
 
 export function NetEditor() {
   const router = useRouter();
-  const [net, setNetState] = useState<CustomNet>(() => loadCustomNet() ?? cubeCustomNet());
+  const [net, setNetState] = useState<CustomNet>(() => loadNetToEdit() ?? cubeCustomNet());
   /** The net as it is now, also between a change and the render it brings: a drag may change it twice in one go. */
   const netRef = useRef(net);
   /** The pages picked: a click picks one, Shift or Ctrl/⌘ + click adds or takes away. */

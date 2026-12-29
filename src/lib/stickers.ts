@@ -262,9 +262,12 @@ export function acrossPage(id: string): number | null {
   return "across" in s ? s.across : null;
 }
 
-/** The line width (mm) a sticker is drawn with: a low one that runs across a page has the line of a square one as wide. */
-export const lineOf = (el: { sticker: string; w: number; h: number }) =>
-  acrossPage(el.sticker) ? Math.min(stickerLine(el.w, el.w), ACROSS_LINE_MAX) : stickerLine(el.w, el.h);
+/** Whether any of a sticker is drawn in lines; the rest are solid through and through, with no line to set a width for. */
+export const hasLines = (id: string) => stickerOf(id).paths.some((_, i) => !solidParts(id).includes(i) && !paperParts(id).includes(i));
+
+/** The line width (mm) a sticker is drawn with: as set; else by its size, where a low one that runs across a page has the line of a square one as wide. */
+export const lineOf = (el: { sticker: string; w: number; h: number; line?: number }) =>
+  el.line ?? (acrossPage(el.sticker) ? Math.min(stickerLine(el.w, el.w), ACROSS_LINE_MAX) : stickerLine(el.w, el.h));
 
 /** Which of a sticker's paths are piped: lines like its others, but white, as icing on its ink. */
 export function pipedParts(id: string): readonly number[] {

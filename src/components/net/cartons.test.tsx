@@ -2,6 +2,7 @@ import { render } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { cartonNet, type CartonStyle, type Size } from "@/lib/cartons";
 import { finishFrom, finishedTemplate, getSaved, keepCustomNet, savedToTemplate } from "@/lib/finish";
+import { getTemplate } from "@/lib/templates";
 import { PrintSheet } from "../PrintSheet";
 import { FoldedSvg } from "./FoldedSvg";
 import { NetSvg } from "./NetSvg";
@@ -89,4 +90,16 @@ it("a gable's handle hole is outlined over the parts of the handle it is cut in,
     const at = (p: HTMLElement) => Number(p.style.zIndex);
     expect(at(holding[0]), id).toBeGreaterThan(Math.min(...parts.map(at)));
   }
+});
+
+describe("a box with double side walls, its lid closed", () => {
+  // As Fiona's own box is: its lid a page like any other, not said to lie over the walls.
+  const mailer = getTemplate("mailer-box")!;
+  const own = { ...mailer, faces: mailer.faces.map((f) => ({ ...f, layer: undefined })) };
+
+  it.each([-150, -60, -25, 25, 60, 150])("has the lid over the rims of both walls, seen from %i°", (yaw) => {
+    const { container } = render(<FoldedSvg net={own} design={{}} idPrefix="f" yaw={yaw} />);
+    const layer = (id: string) => Number(container.querySelector<HTMLElement>(`[data-side="${id}"]`)!.style.zIndex);
+    expect({ left: layer("left~left~3") < layer("lid"), right: layer("right~right~1") < layer("lid") }).toEqual({ left: true, right: true });
+  });
 });
