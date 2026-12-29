@@ -439,7 +439,7 @@ describe("design page: text on a page", () => {
     const field = screen.getByRole("textbox", { name: "Edit text" });
     expect(field).toHaveFocus();
     await user.clear(field);
-    await user.type(field, "for you{Escape}");
+    await user.type(field, "for you{Escape}", { skipClick: true });
 
     expect(screen.queryByRole("textbox", { name: "Edit text" })).not.toBeInTheDocument();
     expect(within(surface()).getByRole("button", { name: "Text: for you" })).toBeInTheDocument();
@@ -458,6 +458,63 @@ describe("design page: text on a page", () => {
     fireEvent.doubleClick(surface());
 
     expect(screen.getByRole("textbox", { name: "Edit text" })).toBeInTheDocument();
+  });
+
+  describe("a click out of the text being written", () => {
+    const text = () => within(surface()).getByRole("button", { name: "Text: for you" });
+    const field = () => screen.queryByRole("textbox", { name: "Edit text" });
+    /** Writes "for you" in a new text on `at`'s lid and leaves the field open. */
+    async function write(user: User, at?: DesignAt) {
+      renderOnLid(at);
+      await addText(user);
+      await user.dblClick(within(surface()).getByRole("button", { name: "Text: your text" }));
+      await user.clear(field()!);
+      await user.type(field()!, "for you", { skipClick: true });
+    }
+    const donePicked = () => {
+      expect(field()).not.toBeInTheDocument();
+      expect(text()).toHaveAttribute("aria-pressed", "true");
+      expect(within(surface()).getByRole("button", { name: "Resize text" })).toBeInTheDocument();
+    };
+
+    it.each([
+      ["its page", () => page("Lid")],
+      ["another page", () => page("Front")],
+      ["the paper around the net", () => surface()],
+    ])("on %s ends the writing and keeps the text picked; the next click lets it go", async (_, target) => {
+      const user = userEvent.setup();
+      await write(user);
+      await clickElsewhere(user, target());
+      donePicked();
+
+      await user.pointer({ keys: "[MouseLeft]", target: target(), coords: { clientX: 200, clientY: 200 } });
+      expect(within(surface()).queryByRole("button", { name: "Resize text" })).not.toBeInTheDocument();
+    });
+
+    it("on the photo behind it keeps the text picked, not the photo", async () => {
+      const user = userEvent.setup();
+      await write(user, kept({ lid: { fill: "#FFFFFF", image: "data:image/png;base64,a", elements: [] } }));
+      await clickElsewhere(user, within(surface()).getByRole("button", { name: "Photo" }));
+      donePicked();
+    });
+
+    it("on the field's margin, past the dashed frame, counts as out; inside the frame it goes on writing", async () => {
+      const user = userEvent.setup();
+      await write(user);
+      const frame = text().querySelector("rect")!;
+      const [width, height] = [Number(frame.getAttribute("width")), Number(frame.getAttribute("height"))];
+      const press = ([x, y]: [number, number]) => {
+        const [clientX, clientY] = onScreen([x, y]);
+        fireEvent.pointerDown(field()!, { clientX, clientY, pointerId: 1, button: 0 });
+      };
+      press([width / 2 - 1, height / 2 - 1]);
+      expect(field()).toBeInTheDocument();
+      press([width / 2 + 4, 0]);
+      donePicked();
+      // A tap in the field and one out of it soon after reach the net as a double-click, which must not open it again.
+      fireEvent.doubleClick(page("Lid"));
+      donePicked();
+    });
   });
 
   it("removes a text box that is left empty", async () => {
@@ -958,7 +1015,7 @@ describe("design page: text stickers", () => {
     await user.dblClick(label());
     const field = screen.getByRole("textbox", { name: "Edit text" });
     await user.clear(field);
-    await user.type(field, "for you{Escape}");
+    await user.type(field, "for you{Escape}", { skipClick: true });
     expect(label()).toHaveAccessibleName("Text sticker: Tag, for you");
   });
 
@@ -981,7 +1038,7 @@ describe("design page: text stickers", () => {
     await user.dblClick(label());
     const field = screen.getByRole("textbox", { name: "Edit text" });
     await user.clear(field);
-    await user.type(field, "happy birthday my dearest friend{Escape}");
+    await user.type(field, "happy birthday my dearest friend{Escape}", { skipClick: true });
     expect(Number(lidText().getAttribute("font-size"))).toBeLessThan(before);
     expect(lidText().querySelectorAll("tspan").length).toBeGreaterThan(1);
   });
@@ -1135,7 +1192,7 @@ describe("design page: keeping the work", () => {
     await addText(user);
     await user.dblClick(within(surface()).getByRole("button", { name: "Text: your text" }));
     await user.clear(screen.getByRole("textbox", { name: "Edit text" }));
-    await user.type(screen.getByRole("textbox", { name: "Edit text" }), "hi there{Escape}");
+    await user.type(screen.getByRole("textbox", { name: "Edit text" }), "hi there{Escape}", { skipClick: true });
     // "hi there" at 8.5 mm: box 34 × 10.2 mm, corner at (17, 5.1), held at (-17, -5.1): its middle goes to (8.5, 2.55).
     drag(within(surface()).getByRole("button", { name: "Resize text" }), [17, 5.1], [34, 10.2]);
     drag(within(surface()).getByRole("button", { name: "Turn text" }), [8.5, -10], [-11.5, 2.55]);
@@ -2057,7 +2114,7 @@ describe("design page: undo", () => {
     renderOnLid();
     await addText(user);
     await user.dblClick(within(surface()).getByRole("button", { name: "Text: your text" }));
-    await user.type(screen.getByRole("textbox", { name: "Edit text" }), " here{Escape}");
+    await user.type(screen.getByRole("textbox", { name: "Edit text" }), " here{Escape}", { skipClick: true, initialSelectionStart: 9 });
     expect(within(surface()).getByRole("button", { name: "Text: your text here" })).toBeInTheDocument();
 
     await user.keyboard("{Control>}z{/Control}");

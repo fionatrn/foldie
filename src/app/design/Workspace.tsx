@@ -86,6 +86,8 @@ const FALLBACK = 600;
 const HANDLE_PX = 11;
 /** Movement (px) before a press becomes a pan rather than a click. */
 const SLOP = 4;
+/** How far (px) past its dashed frame a press still lands in the text being written: its last letter sits right at the edge. */
+const FRAME_SLOP = 4;
 /** Most time (ms) between two taps that count as one double tap. */
 const DOUBLE_TAP = 400;
 /** How far in and out you can go, relative to the whole net filling the view. */
@@ -339,6 +341,10 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
   /** The last tap on a text with a finger or pen: a second one on it soon after writes in it, as a double-click does. */
   const lastTap = useRef<{ id: string; at: number } | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  /** The field a text is written in, while one is. */
+  const field = useRef<HTMLTextAreaElement>(null);
+  /** The press going on ended the writing: its click does nothing more, so the text stays picked to move, size or turn. */
+  const leaving = useRef(false);
   const [panning, setPanning] = useState(false);
   // While dragging, the element changes here and is saved once on letting go.
   const [draft, setDraft] = useState<FaceElement | null>(null);
@@ -365,6 +371,8 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
   };
 
   const startPhotoDrag = (e: React.PointerEvent, place: PhotoPlace, mode: DragMode, grip: Grip = CORNER) => {
+    // Out of a text being written, a press on the photo is one on the page behind it.
+    if (leaving.current) return;
     e.stopPropagation();
     pressed.current = PHOTO_ID;
     onActive(PHOTO_ID);
@@ -486,6 +494,25 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
     }
   };
 
+  /** Ends the writing by a press out of it. */
+  const leaveField = () => {
+    leaving.current = true;
+    pressed.current = null;
+    field.current?.blur();
+  };
+  /** The field reaches past the text's dashed frame, for letters to come: a press there is out of the text too. */
+  const onFieldDown = (e: React.PointerEvent) => {
+    if (!editingEl || !frame || e.button !== 0) return;
+    const [x, y] = apply(invert(frame), local(e));
+    const t = (-editingEl.rotate * Math.PI) / 180;
+    const [dx, dy] = [x - editingEl.x, y - editingEl.y];
+    const { w: bw, h: bh } = elementBox(editingEl);
+    const near = FRAME_SLOP / cam.s;
+    const inside =
+      Math.abs(dx * Math.cos(t) - dy * Math.sin(t)) <= bw / 2 + near && Math.abs(dx * Math.sin(t) + dy * Math.cos(t)) <= bh / 2 + near;
+    if (!inside) leaveField();
+  };
+
   // The text being written shows in the field, not twice.
   const shown: Design = selected
     ? {
@@ -518,10 +545,18 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
         width={w}
         height={h}
         viewBox={`0 0 ${w} ${h}`}
+        onPointerDownCapture={() => {
+          leaving.current = false;
+          if (editing) leaveField();
+        }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
+        onClickCapture={(e) => {
+          if (leaving.current) e.stopPropagation();
+          leaving.current = false;
+        }}
         onClick={(e) => {
           // Pages pick themselves (see NetSvg); the paper around them picks nothing.
           if (moved.current || pressed.current || pageOf(e.target)) return;
@@ -603,7 +638,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
       </svg>
 
       {/* The text being written: plain HTML at screen size over the page, so the caret is a normal hairline at any zoom. */}
-      {writing && frame && <TextField el={writing} value={editingEl?.kind === "label" ? editingEl.text : undefined} ink={writing.color ?? (page.image ? "#FFFFFF" : inkOn(page.fill))} frame={frame} onText={(text) => rewrite(writing.id, text, `write:${writing.id}`)} onDone={finishEditing} />}
+      {writing && frame && <TextField el={writing} value={editingEl?.kind === "label" ? editingEl.text : undefined} ink={writing.color ?? (page.image ? "#FFFFFF" : inkOn(page.fill))} frame={frame} onText={(text) => rewrite(writing.id, text, `write:${writing.id}`)} onDown={onFieldDown} onDone={finishEditing} ref={field} />}
 
       {controls &&
         createPortal(
@@ -798,7 +833,9 @@ function TextField({
   ink,
   frame,
   onText,
+  onDown,
   onDone,
+  ref,
 }: {
   el: TextElement;
   /** The colour the words are written in on the page. */
@@ -808,7 +845,9 @@ function TextField({
   /** The selected page's frame (mm) to screen (px). */
   frame: Matrix;
   onText: (text: string) => void;
+  onDown: (e: React.PointerEvent) => void;
   onDone: () => void;
+  ref: Ref<HTMLTextAreaElement>;
 }) {
   const { w, h } = textBox(el);
   const s = Math.hypot(frame[0], frame[1]);
@@ -821,10 +860,12 @@ function TextField({
   const height = (h + el.size) * s * k;
   return (
     <textarea
+      ref={ref}
       aria-label="Edit text"
       autoFocus
       value={value ?? el.text}
       onChange={(e) => onText(e.target.value)}
+      onPointerDown={onDown}
       onBlur={onDone}
       onKeyDown={(e) => e.key === "Escape" && onDone()}
       className="absolute m-0 block resize-none overflow-hidden border-0 bg-transparent p-0 caret-dusk outline-none"
