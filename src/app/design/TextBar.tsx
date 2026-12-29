@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { deleteHover, panel, text } from "@/components/appStyles";
-import { MIRROR_ICON } from "@/components/mirrorIcon";
 import { FONTS, fontOf, hasWords, shapeLine, TEXT_ALIGNS, type ElementStyle, type FaceElement, type Swatch } from "@/lib/design";
 import { maxRadius, SHAPE_LINE_MAX, SHAPE_LINE_MIN, shapeOf } from "@/lib/shapes";
 import { iconStroke } from "@/lib/line";
+import { MIRROR_ICON } from "@/components/mirrorIcon";
 import { ColourRow } from "./ColourRow";
 import { AUTO_INK } from "./SwatchButton";
 
