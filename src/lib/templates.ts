@@ -2,6 +2,7 @@ import { AWNING_STRIPE, labelOn, normalizeDesign, stickerOn, textOn, type Design
 import type { LabelId } from "./labels";
 import cakeBoxDesign from "./examples/cake-box.json";
 import cosmeticBoxDesign from "./examples/cosmetic-box.json";
+import displayBoxDesign from "./examples/display-box.json";
 import heartBox from "./examples/heart-box.json";
 import mysteryBoxDesign from "./examples/mystery-box.json";
 import shopBoxDesign from "./examples/shop-box.json";
@@ -535,23 +536,6 @@ const EXAMPLE_SKETCHES: Record<string, Record<string, Sketch>> = {
     }),
     lid: f(PAPER, "none", undefined, { stickers: [dab("wreath", 0, 0, 0.5, 0, DUSK)] }),
   },
-  "display-box": {
-    // A little night under the arch: dusk blue, a pale moon and butter sparkles.
-    front: f(DUSK, "none", undefined, {
-      words: [{ text: "sweet dreams", y: 0.38, size: 0.1, font: "script", ink: PAPER }],
-      stickers: [
-        dab("moon", 0.3, -0.4, 0.22, -15, PAPER),
-        dab("sparkle", -0.3, -0.38, 0.14, 0, BUTTER),
-        dab("sparkle", -0.08, -0.44, 0.08, 0, BUTTER),
-        dab("sparkle", 0.12, -0.33, 0.08, 0, BUTTER),
-      ],
-    }),
-    lid: f(DUSK, "stars", undefined, { stickers: [dab("moon", 0, 0, 0.5, -15, PAPER)] }),
-    back: f(DUSK, "stars"),
-    left: f(DUSK, "stars", undefined, { stickers: [dab("bow", 0, 0.25, 0.7, 0, PAPER)] }),
-    right: f(DUSK, "stars", undefined, { stickers: [dab("bow", 0, 0.25, 0.7, 0, PAPER)] }),
-    base: f(MIST),
-  },
 };
 
 /** Turn a face-by-face sketch into a design, placing each text, sticker and label on its face. */
@@ -588,6 +572,7 @@ export const EXAMPLE_DESIGNS: Record<string, Design> = {
   // Fiona's own designs, made in the design zone and kept as they were drawn.
   "cake-box": normalizeDesign(cakeBoxDesign, getTemplate("cake-box")?.faces ?? []),
   "cosmetic-box": normalizeDesign(cosmeticBoxDesign, getTemplate("cosmetic-box")?.faces ?? []),
+  "display-box": normalizeDesign(displayBoxDesign, getTemplate("display-box")?.faces ?? []),
   "heart-box": normalizeDesign(heartBox, getTemplate("heart-box")?.faces ?? []),
   "mystery-box": normalizeDesign(mysteryBoxDesign, getTemplate("mystery-box")?.faces ?? []),
   "shop-box": normalizeDesign(shopBoxDesign, getTemplate("shop-box")?.faces ?? []),

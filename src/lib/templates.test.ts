@@ -259,7 +259,6 @@ describe("the example designs", () => {
       );
     expect(stickers("tea-box")).toEqual(expect.arrayContaining(["teacup", "blossom", "sprig", "fern"]));
     expect(stickers("cake-slice")).toEqual(expect.arrayContaining(["layers", "frame", "wreath"]));
-    expect(stickers("display-box")).toEqual(expect.arrayContaining(["moon", "bow", "sparkle"]));
   });
 
   it("dress the heart box as Fiona drew it: red and blush, Sweethearts on its front, back and lid, a tag on the back", () => {
@@ -322,6 +321,25 @@ describe("the example designs", () => {
     expect(box.base).toMatchObject({ fill: "#F4B6C4", pattern: "none" });
   });
 
+  it("dress the display box as Fiona drew it: dusty blue and cream, Foldie on its front and back, stars on the left, three flowers on the right, a moon on the lid", () => {
+    const display = EXAMPLE_DESIGNS["display-box"];
+    const texts = (page: string) => display[page].elements.flatMap((e) => (e.kind === "text" ? [e.text] : []));
+    const stickers = (page: string) => display[page].elements.flatMap((e) => (e.kind === "sticker" ? [e.sticker] : []));
+    const shapes = (page: string, shape: string) => display[page].elements.filter((e) => e.kind === "shape" && e.shape === shape);
+    for (const page of ["front", "back", "left", "right", "lid", "base"]) {
+      expect(display[page], page).toMatchObject({ pattern: "none", fill: "#95ADC6" });
+      // A thin cream frame runs round every page but the back; the front's holds its greeting.
+      expect(shapes(page, "square").filter((e) => e.color === "#FBF3F0").length > 0, page).toBe(page !== "back");
+    }
+    expect(texts("front")).toEqual(["oldie", "LATEST COLLECTION", "F", "A GIFT ONLY FOR YOU!"]);
+    expect(texts("back")).toEqual(["Foldie"]);
+    expect(texts("right")).toEqual(["NATURAL", "PURE", "ORGANIC"]);
+    expect(stickers("right")).toEqual(["blossom", "flower", "leaf"]);
+    expect(shapes("left", "star")).toHaveLength(7);
+    expect(stickers("left")).toEqual(["barcode"]);
+    expect(stickers("lid")).toEqual(["moon", "sparkle", "sparkle"]);
+  });
+
   it("dress the little house as a gingerbread house: icing on every wall, a lattice roof, a door in front, a gingerbread man behind", () => {
     const house = EXAMPLE_DESIGNS["little-house"];
     const on = (face: string) => house[face].elements.flatMap((e) => (e.kind === "sticker" ? [e.sticker as string] : []));
@@ -362,9 +380,9 @@ describe("the example designs", () => {
   });
 
   it("keep every sticker and text within its page", () => {
-    // Fiona's designs were drawn by hand in the design zone and are kept as drawn: shapes and bands run off the edge, a text's box
-    // can reach past its words, and the cosmetic box's lip gloss is far slimmer than the square it is drawn in.
-    for (const t of TEMPLATES.filter((t) => !["heart-box", "mystery-box", "cosmetic-box", "cake-box", "shop-box"].includes(t.slug)))
+    // Fiona's designs were drawn by hand in the design zone and are kept as drawn: shapes, bands and lettering run off the edge, a
+    // text's box can reach past its words, and the cosmetic box's lip gloss is far slimmer than the square it is drawn in.
+    for (const t of TEMPLATES.filter((t) => !["heart-box", "mystery-box", "cosmetic-box", "cake-box", "shop-box", "display-box"].includes(t.slug)))
       for (const face of t.faces) {
         const { w, h } = artFrame(face);
         for (const el of EXAMPLE_DESIGNS[t.slug]?.[face.id]?.elements ?? []) {
