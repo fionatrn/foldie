@@ -121,6 +121,16 @@ describe("the stickers", () => {
     });
   });
 
+  it("draw the lip gloss all in the ink: a tube, its crimped end above and its cap below, a gap between each", () => {
+    expect(STICKERS.map((s) => s.id as string)).toContain("lip-gloss");
+    const { paths } = STICKERS.find((s) => (s.id as string) === "lip-gloss")!;
+    expect(paths).toHaveLength(3);
+    expect(solidParts("lip-gloss")).toEqual([0, 1, 2]);
+    const [crimp, tube, cap] = paths.map((d) => d.match(/-?\d*\.?\d+/g)!.map(Number).filter((_, i) => i % 2));
+    expect(Math.min(...tube) - Math.max(...crimp)).toBeGreaterThan(0.3);
+    expect(Math.min(...cap) - Math.max(...tube)).toBeGreaterThan(0.3);
+  });
+
   it("draw the milk's wave to go on from page to page: it ends as high as it begins", () => {
     const [wave] = STICKERS.find((s) => (s.id as string) === "milk-wave")!.paths;
     const n = wave.match(/-?\d*\.?\d+/g)!.map(Number);
