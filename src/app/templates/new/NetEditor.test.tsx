@@ -703,11 +703,39 @@ describe("building a template: whole objects", () => {
     click(screen.getByRole("button", { name: "Open end" }));
     expect(choose()).toEqual(["Tuck flap", "Tuck flap notch", "Gable with handle", "Mailer lid"]);
     fireEvent.click(screen.getByRole("button", { name: "Gable with handle" }));
-    const [o] = kept().objects!;
-    expect(o).toMatchObject({ size: [50, 50, 50], top: { kind: "gable" } });
+    expect(kept().objects ?? []).toEqual([]);
+    expect(kept().closures!.map((c) => c.kind)).toEqual(["gable"]);
     expect(within(yellow()!).getByRole("button", { name: "Closure: Gable with handle" })).toBeInTheDocument();
     fireEvent.keyDown(window, { key: "z", ctrlKey: true });
-    expect(kept().objects ?? []).toEqual([]);
+    expect(pages()).toHaveLength(5);
+  });
+
+  it("deletes a gable on a net by its bin, or page by page after coming back, a roof with its handle", () => {
+    const cube = cubeCustomNet();
+    start(setClosure(cube, { page: "c2_2", edge: 0 }, "gable") as CustomNet);
+    const { unmount } = render(<NetEditor />);
+    const all = pages();
+    const roof = all.find((id) => id.endsWith("roof-a"))!;
+    click(stage().querySelector(`[data-page="${roof}"]`)!);
+    // The end it closes is picked with it, to be closed another way.
+    expect(within(yellow()!).getByRole("button", { name: "Closure: Gable with handle" })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Delete" });
+    expect(pages()).toEqual(all.filter((id) => !/(roof|handle)-a$/.test(id)));
+    fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+    // A wall takes the flap over it along.
+    click(stage().querySelector('[data-page="c1_2"]')!);
+    fireEvent.keyDown(window, { key: "Delete" });
+    expect(pages()).not.toContain("c1_2");
+    expect(pages()).toHaveLength(all.length - 2);
+    unmount();
+
+    start(cube);
+    render(<NetEditor />);
+    click(stage().querySelector('[data-page="c2_1"]')!);
+    fireEvent.click(within(yellow()!).getByRole("button", { name: /^Closure: / }));
+    fireEvent.click(screen.getByRole("button", { name: "Gable with handle" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete gable" }));
+    expect(pages()).toEqual(Object.keys(cube.pages).filter((id) => id !== "c2_1"));
   });
 
   it("turns what closes an end on to the next wall", () => {

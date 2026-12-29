@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { boxOf } from "./boxes";
-import { closureAt, endAt, setClosure, settleClosures, turnClosure } from "./closures";
+import { boxOf, gablePages } from "./boxes";
+import { closureAt, endAt, setClosure, settleClosures, turnClosure, turnsClosure } from "./closures";
 import { apply, classifyEdges, type Tab, type Vec3 } from "./net";
 import { netPieces, placed } from "./pieces";
 import { sleeve } from "./testNets";
-import { cubeCustomNet, customToTemplate, overlaps, type CustomNet } from "./templates";
+import { cubeCustomNet, customToTemplate, emptyCustomNet, overlaps, type CustomNet } from "./templates";
 
 const ok = (net: CustomNet | string): CustomNet => {
   if (typeof net === "string") throw new Error(net);
@@ -219,5 +219,92 @@ describe("a mailer's lid", () => {
     const made = lid(more, { page: "w0", edge: 0 });
     expect(made.pages.rim).toBeUndefined();
     expect(Object.keys(made.pages)).toHaveLength(5);
+  });
+});
+
+describe("a gable", () => {
+  const partsOf = (net: CustomNet) => {
+    const c = net.closures!.find((x) => x.kind === "gable")!;
+    return gablePages(customToTemplate(net), c.page, c.edge)!;
+  };
+  /** It closes the end and stands up from it: the roofs meet over its middle, the handles out beyond, away from the box. */
+  const closes = (net: CustomNet, walls: string[]) => {
+    const { roofs, handles, sides } = partsOf(net);
+    const [a, b] = roofs.map((id) => where(net, id));
+    const near = (p: Vec3, q: Vec3) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 0.05;
+    const ridge = a.filter((p) => b.some((q) => near(p, q)));
+    expect(ridge).toHaveLength(2);
+    const box = walls.flatMap((id) => where(net, id));
+    const middle = [0, 1, 2].map((k) => box.reduce((s, p) => s + p[k], 0) / box.length);
+    const out = [0, 1, 2].map((k) => (ridge[0][k] + ridge[1][k]) / 2 - middle[k]);
+    const far = (p: Vec3) => p.reduce((s, v, k) => s + (v - middle[k]) * out[k], 0) / Math.hypot(...out);
+    const rim = far(ridge[0]);
+    for (const id of roofs) for (const p of where(net, id)) expect(far(p), id).toBeCloseTo(rim, 1);
+    for (const id of [...handles, ...sides]) expect(Math.max(...where(net, id).map(far)), id).toBeGreaterThan(rim + 3);
+    expect(overlaps(net)).toBe(false);
+  };
+  const at = { page: "w0", edge: 0 };
+
+  it("on a cube takes the place of the lid alone, every other page staying where it hangs", () => {
+    const cube = cubeCustomNet();
+    const net = ok(setClosure(cube, { page: "c2_2", edge: 0 }, "gable"));
+    for (const [id, page] of Object.entries(cube.pages)) if (id !== "c2_1") expect(net.pages[id], id).toEqual(page);
+    expect(net.pages.c2_1).toBeUndefined();
+    expect(net.objects ?? []).toEqual([]);
+    expect(Object.keys(net.pages)).toHaveLength(11);
+    stay(cube, net, ["c2_2", "c2_3", "c2_4", "c1_2", "c3_2"]);
+    closes(net, ["c2_2", "c2_3", "c2_4", "c1_2", "c3_2"]);
+    expect(closureAt(net, { page: "c2_2", edge: 0 })).toBe("gable");
+    expect(customToTemplate(net).windows).toHaveLength(2);
+  });
+
+  it("goes on four walls alone at either end, whichever wall is asked and whichever way they fold, its roofs on the long ones", () => {
+    for (const edge of [0, 2])
+      for (const page of ["w0", "w1", "w2", "w3"])
+        for (const fold of [90, -90]) {
+          const was = sleeve(undefined, fold);
+          const net = ok(setClosure(was, { page, edge }, "gable"));
+          for (const [id, p] of Object.entries(was.pages)) expect(net.pages[id]).toEqual(p);
+          expect(["w0", "w2"]).toContain(net.closures![0].page);
+          closes(net, ["w0", "w1", "w2", "w3"]);
+        }
+  });
+
+  it("keeps what closes the other end", () => {
+    for (const kind of ["snap", "tuck"] as const) {
+      const net = ok(setClosure(ok(setClosure(sleeve(), bottom, kind)), at, "gable"));
+      expect(closureAt(net, bottom)).toBe(kind);
+      expect(closureAt(net, at)).toBe("gable");
+    }
+  });
+
+  it("gives way whole to another closure, to one of its own kind and to nothing", () => {
+    const net = ok(setClosure(sleeve(), at, "gable"));
+    expect(Object.keys(ok(setClosure(net, at, null)).pages)).toEqual(["w0", "w1", "w2", "w3"]);
+    for (const kind of ["tuck", "mailer", "snap"] as const) {
+      const next = ok(setClosure(net, at, kind));
+      expect(closureAt(next, at)).toBe(kind);
+      expect(Object.keys(next.pages)).toHaveLength(kind === "snap" ? 4 : 5);
+      expect(next.holes ?? []).toEqual([]);
+    }
+    expect(Object.keys(ok(setClosure(net, at, "gable")).pages)).toHaveLength(10);
+  });
+
+  it("turns only where the box is square", () => {
+    const long = ok(setClosure(sleeve(), at, "gable"));
+    expect(turnsClosure(long, at)).toBe(false);
+    const square = ok(setClosure(sleeve([50, 50, 50, 50]), at, "gable"));
+    expect(turnsClosure(square, at)).toBe(true);
+    const turned = ok(turnClosure(square, at));
+    expect(turned.closures![0].page).toBe("w1");
+    closes(turned, ["w0", "w1", "w2", "w3"]);
+  });
+
+  it("is only pages again once a handle is gone, and needs four walls", () => {
+    const net = ok(setClosure(sleeve(), at, "gable"));
+    const { [partsOf(net).handles[0]]: gone, ...pages } = net.pages;
+    expect(gone).toBeDefined();
+    expect(settleClosures({ ...net, pages }).closures).toEqual([]);
+    expect(typeof setClosure(emptyCustomNet(), { page: "c2_2", edge: 0 }, "gable")).toBe("string");
   });
 });

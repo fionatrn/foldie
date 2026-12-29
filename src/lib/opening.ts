@@ -1,6 +1,7 @@
 // An end of a box standing open, as it is shown while picked: what closes it swung out from the wall it hangs from. Only how
 // it is shown: the net and its folds stay as they are.
 
+import { gablePages } from "./boxes";
 import { cartonPage } from "./cartons";
 import { closureOn, endAt, type EndRef } from "./closures";
 import { flapId, liftLayers, withFlaps } from "./flaps";
@@ -31,6 +32,10 @@ export function openingAt(net: CustomNet, at: EndRef): Opening | null {
   const along = (fold: number) => end.edges.map((e) => [flapId(e.face, e.edge), fold] as const);
 
   if (c?.kind === "snap") return { wall: c.page, folds: Object.fromEntries(along(SNAP)) };
+  if (c?.kind === "gable") {
+    const { roofs, handles, sides } = gablePages(t, c.page, c.edge)!;
+    return { wall: c.page, folds: Object.fromEntries([...roofs, ...handles, ...sides].map((id) => [id, 0])) };
+  }
   if (o?.top.kind === "gable" && !end.cover && end.edges.some((e) => tree.get(cartonPage(o.id, "roof-a"))?.parent === e.face)) {
     // Straight up, each part in one plane with the wall below it.
     const parts = Object.keys(net.pages).filter((id) => objectOf(net, id) === o && /-(roof|handle|gable)-/.test(id));
