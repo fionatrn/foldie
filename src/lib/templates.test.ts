@@ -251,6 +251,17 @@ describe("the example designs", () => {
     expect(heart.front.elements.filter((e) => e.kind === "shape" && e.shape === "heart")).toHaveLength(4);
   });
 
+  it("dress the mystery box as Fiona drew it: a blind box in dotted blush, a secret star in front, the six figures to collect beside it", () => {
+    const box = EXAMPLE_DESIGNS["mystery-box"];
+    const texts = (face: string) => box[face].elements.flatMap((e) => (e.kind === "text" ? [e.text] : []));
+    expect(texts("front")).toEqual(["Blind", "Box", "?", "Mini Figure", "Foldie"]);
+    expect(texts("left")).toEqual(expect.arrayContaining(["Collect them all!", "1", "2", "3", "4", "5", "6"]));
+    expect(box.left.elements.filter((e) => e.kind === "shape" && e.shape === "star")).toHaveLength(7);
+    expect(box.back.elements.some((e) => e.kind === "sticker" && e.sticker === "barcode")).toBe(true);
+    for (const id of ["back-left", "left", "front", "right", "back-right", "back", "lid"]) expect(box[id], id).toMatchObject({ fill: "#F5CCD5", pattern: "dots", inks: ["#F8E8EB"] });
+    expect(box.base).toMatchObject({ fill: "#F4B6C4", pattern: "none" });
+  });
+
   it("dress the little house as a gingerbread house: icing on every wall, a lattice roof, a door in front, a gingerbread man behind", () => {
     const house = EXAMPLE_DESIGNS["little-house"];
     const on = (face: string) => house[face].elements.flatMap((e) => (e.kind === "sticker" ? [e.sticker as string] : []));
@@ -291,8 +302,8 @@ describe("the example designs", () => {
   });
 
   it("keep every sticker and text within its page", () => {
-    // The heart box's design was drawn by hand in the design zone and is kept as drawn, its shapes running off the edge.
-    for (const t of TEMPLATES.filter((t) => t.slug !== "heart-box"))
+    // Fiona's designs were drawn by hand in the design zone and are kept as drawn: shapes run off the edge, and a text's box can reach past its words.
+    for (const t of TEMPLATES.filter((t) => !["heart-box", "mystery-box"].includes(t.slug)))
       for (const face of t.faces) {
         const { w, h } = artFrame(face);
         for (const el of EXAMPLE_DESIGNS[t.slug]?.[face.id]?.elements ?? []) {
