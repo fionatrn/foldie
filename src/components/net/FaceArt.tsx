@@ -1,4 +1,4 @@
-import { fontOf, inkOn, patternColours, PHOTO_COVER, shapeLine, type FaceDesign, type FaceElement, type LabelElement, type ShapeElement, type StickerElement, type TextElement } from "@/lib/design";
+import { fontOf, inkOn, patternColours, PHOTO_COVER, shapeLine, type FaceDesign, type FaceElement, type LabelElement, type PhotoPlace, type ShapeElement, type StickerElement, type TextElement } from "@/lib/design";
 import { labelText, isUncut, photoBox, textBox } from "@/lib/elements";
 import { labelOf } from "@/lib/labels";
 import { artFrame, type Face, type Vec2 } from "@/lib/net";
@@ -139,6 +139,23 @@ export function ShapeArt({
   );
 }
 
+/** A photo in its box, `size` across, turned and mirrored as it is `at`: whole, or the part it is cropped to. */
+export function PhotoArt({ src, at, size: { w, h } }: { src: string; at: Omit<PhotoPlace, "scale">; size: { w: number; h: number } }) {
+  const placed = `translate(${at.x} ${at.y}) rotate(${at.rotate})${at.flipX || at.flipY ? ` scale(${at.flipX ? -1 : 1} ${at.flipY ? -1 : 1})` : ""}`;
+  const box = { x: -w / 2, y: -h / 2, width: w, height: h };
+  const { crop } = at;
+  if (!crop) return <image href={src} transform={placed} {...box} preserveAspectRatio={isUncut(at) ? "none" : "xMidYMid slice"} />;
+  // The whole picture behind a window as large as the box.
+  const [pw, ph] = [w / crop.w, h / crop.h];
+  return (
+    <g transform={placed}>
+      <svg {...box} viewBox={`${-w / 2} ${-h / 2} ${w} ${h}`} preserveAspectRatio="none" overflow="hidden">
+        <image href={src} x={-w / 2 - crop.x * pw} y={-h / 2 - crop.y * ph} width={pw} height={ph} preserveAspectRatio="none" />
+      </svg>
+    </g>
+  );
+}
+
 /** The ink that reads on a page: white over a photo, else the one that suits its colour. */
 export const pageInk = (design: FaceDesign) => (design.image ? "#FFFFFF" : inkOn(design.fill));
 
@@ -210,15 +227,7 @@ export function FaceArt({
         <g transform={`translate(${cx} ${cy}) rotate(${rot})`}>
           {ground === true && <Pattern face={face} design={design} />}
           {(ground === true || ground === "photo") && design.image && (
-            <image
-              href={design.image}
-              transform={`translate(${place.x} ${place.y}) rotate(${place.rotate})${place.flipX || place.flipY ? ` scale(${place.flipX ? -1 : 1} ${place.flipY ? -1 : 1})` : ""}`}
-              x={-photo.w / 2}
-              y={-photo.h / 2}
-              width={photo.w}
-              height={photo.h}
-              preserveAspectRatio={isUncut(place) ? "none" : "xMidYMid slice"}
-            />
+            <PhotoArt src={design.image} at={place} size={photo} />
           )}
           {design.elements.map((el) =>
             el.kind === "sticker" ? (

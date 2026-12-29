@@ -39,6 +39,9 @@ const ALIGN_ICON = {
 };
 const ALIGN_NAME = { left: "Left", center: "Centre", right: "Right" };
 
+/** Two corners laid over each other, as a cropping frame's. */
+const CROP_ICON = <path d="M7 3v10a2 2 0 0 0 2 2h10M3 7h10a2 2 0 0 1 2 2v10" />;
+
 /** A mirror's line with an arrow to either side of it: left and right swapped; a quarter turned, top and bottom. */
 const MIRROR_ICON = <path d="M11 3.5v15M7.8 11H3M5.4 8.4 2.8 11l2.6 2.6M14.2 11H19M16.6 8.4 19.2 11l-2.6 2.6" />;
 
@@ -100,7 +103,7 @@ export const barShell = `${panel} pointer-events-auto flex w-max max-w-full item
  * What the picked text can be set in, floating over the stage while a text is
  * picked: font, ink, bold, italic, underline, alignment, then copy, paste, duplicate and bin.
  * A picked sticker gets the same bar with its ink, a mirror either way and the rest; a text sticker its font too.
- * A picked photo gets the mirrors, copy, paste and bin alone; a page with nothing picked, once something
+ * A picked photo gets a crop mode, on or off, the mirrors, copy, paste and bin alone; a page with nothing picked, once something
  * is copied, paste alone. Each of those shows only when it is passed.
  * Pressing it never takes focus, so a text being written stays in its field; only the fields of a
  * colour being mixed do.
@@ -119,6 +122,8 @@ export function TextBar({
   onDuplicate,
   onDelete,
   onMirror,
+  onCrop,
+  cropping = false,
   layer,
 }: {
   /** The picked text or sticker; none for the photo or the page. */
@@ -142,6 +147,10 @@ export function TextBar({
   onDelete?: () => void;
   /** Mirrors the picked thing left to right ("x") or top to bottom ("y"). */
   onMirror?: (along: "x" | "y") => void;
+  /** Starts cropping the photo, or ends it. */
+  onCrop?: () => void;
+  /** The photo is being cropped. */
+  cropping?: boolean;
   /** Moves the picked thing a layer up or down among the page's things; one left out is at the top or bottom already. */
   layer?: { forward?: () => void; backward?: () => void };
 }) {
@@ -222,6 +231,14 @@ export function TextBar({
         onMouseDown={(e) => e.preventDefault()}
         className={`${panel} pointer-events-auto flex w-max max-w-full items-center justify-center gap-0.5 min-h-[46px] rounded-[23px] px-3 py-0 max-sm:min-h-[38px] max-sm:gap-0 max-sm:px-1.5 max-sm:py-[5px] lg:max-w-[calc(100*var(--vw)-448px-2*var(--side))] motion-safe:animate-[pop_160ms_ease-out]`}
       >
+        {onCrop && (
+          <>
+            <button type="button" aria-label="Crop" data-tip="Crop" aria-pressed={cropping} onClick={onCrop} className={toggle(cropping)}>
+              <Icon>{CROP_ICON}</Icon>
+            </button>
+            <Divider />
+          </>
+        )}
         {mirror}
         {edit}
       </div>

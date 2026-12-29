@@ -294,7 +294,14 @@ export function DesignZone({ at }: { at: DesignAt }) {
     };
   }, [stage, toolCard, viewBar, exportCard, nameField]);
   /** The element picked on the close-up page, if any. */
-  const [active, setActive] = useState<string | null>(null);
+  const [active, setPicked] = useState<string | null>(null);
+  /** The picked photo is being cropped. */
+  const [cropping, setCropping] = useState(false);
+  /** Picking anything, or nothing, ends the cropping. */
+  const setActive = useCallback((id: string | null) => {
+    setPicked(id);
+    setCropping(false);
+  }, []);
   const [noticeClosed, setNoticeClosed] = useState(false);
   /** A short note along the bottom. */
   const [toast, setToast] = useState<string | null>(null);
@@ -388,6 +395,8 @@ export function DesignZone({ at }: { at: DesignAt }) {
   const flat = progress === 0;
 
   const foldTo = (to: number) => {
+    // The photo is cropped on the flat net alone.
+    if (to > 0) setCropping(false);
     if (foldGlide.current !== null) cancelAnimationFrame(foldGlide.current);
     foldGlide.current = null;
     const from = progress;
@@ -451,7 +460,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
       document.removeEventListener("cut", onCopy);
       document.removeEventListener("paste", onPaste);
     };
-  }, [net, design, selected, active, look, clip, turnOf, setDesign]);
+  }, [net, design, selected, active, look, clip, turnOf, setActive, setDesign]);
 
   // Ctrl/⌘ + Z undoes the last change, and again the one before; Ctrl/⌘ + Shift + Z or Ctrl + Y brings it back.
   // While a field is being written in, the keys undo the writing there instead.
@@ -470,7 +479,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [undo, redo, selected, active]);
+  }, [undo, redo, selected, active, setActive]);
 
   // With a text picked: Ctrl/⌘ + B, I and U set it bold, italic or underlined, also while writing it.
   // Delete or Backspace bins it and Escape lets it go, unless it is being written.
@@ -483,8 +492,10 @@ export function DesignZone({ at }: { at: DesignAt }) {
       const onPhotoKey = (e: KeyboardEvent) => {
         if (isTyping()) return;
         if (e.ctrlKey || e.metaKey || e.altKey) return;
-        if (e.key === "Escape") setActive(null);
-        else if (e.key === "Delete" || e.key === "Backspace") {
+        if (e.key === "Escape") {
+          if (cropping) setCropping(false);
+          else setActive(null);
+        } else if (e.key === "Delete" || e.key === "Backspace") {
           e.preventDefault();
           setDesign({ ...design, [pageId]: { ...onPage, image: undefined, photo: undefined } });
           setActive(null);
@@ -514,7 +525,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [design, selected, active, setDesign]);
+  }, [design, selected, active, cropping, setActive, setDesign]);
 
   // The arrow keys move the picked text, sticker, shape or photo; Shift takes bigger steps. A key held down is one step to undo.
   const nudges = useRef(0);
@@ -705,6 +716,12 @@ export function DesignZone({ at }: { at: DesignAt }) {
   const layerAt = activeEl ? current.elements.indexOf(activeEl) : -1;
   const moveLayer = (by: 1 | -1) => activeEl && update({ elements: restack(current.elements, activeEl.id, by) });
   /** The picked sticker or photo as a mirror shows it. */
+  /** Puts the frame to crop the photo on it, with the net laid flat and the page close up, or takes it off. */
+  const cropPicked = () => {
+    if (cropping) return setCropping(false);
+    showPhoto();
+    setCropping(true);
+  };
   const mirrorPicked = (along: "x" | "y") => {
     if (activeEl?.kind === "sticker") update({ elements: current.elements.map((e) => (e === activeEl ? mirrored(activeEl, along) : e)) });
     else if (photoPicked && face) update({ photo: mirrored(placeOf(current, face), along) });
@@ -879,6 +896,8 @@ export function DesignZone({ at }: { at: DesignAt }) {
               onChange={(next, group) => selected && setDesign({ ...design, [selected]: next }, group)}
               active={active}
               onActive={pickElement}
+              cropping={cropping}
+              onCropped={() => setCropping(false)}
               room={room}
               controls={flat ? controls : null}
               className={`absolute inset-0 transition-opacity duration-300 ${flat ? "" : "pointer-events-none invisible opacity-0"}`}
@@ -901,7 +920,12 @@ export function DesignZone({ at }: { at: DesignAt }) {
 
           {/* Over the piece: the bar for the picked text.
               Centred over the same stretch as the fold bar along the bottom, so the two line up. */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center-safe gap-2 px-2 text-center lg:left-[calc(var(--side)+448px)] lg:right-[calc(var(--side)+280px)] lg:top-[calc(var(--edge)+62px)]">
+          <div
+            // Any other button of the bar ends the cropping, before it does its own work. Crop does so itself: in a browser this is
+            // drawn before its own click comes, which would then start the cropping anew.
+            onClickCapture={(e) => !(e.target as Element).closest('[aria-label="Crop"]') && setCropping(false)}
+            className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center-safe gap-2 px-2 text-center lg:left-[calc(var(--side)+448px)] lg:right-[calc(var(--side)+280px)] lg:top-[calc(var(--edge)+62px)]"
+          >
             {(activeEl || photoPicked || (face && clip)) && (
               <TextBar
                 el={activeEl}
@@ -916,6 +940,8 @@ export function DesignZone({ at }: { at: DesignAt }) {
                 onPaste={clip ? pasteClip : undefined}
                 onDuplicate={activeEl ? duplicateElement : undefined}
                 onDelete={activeEl || photoPicked ? deletePicked : undefined}
+                onCrop={photoPicked ? cropPicked : undefined}
+                cropping={cropping}
                 onMirror={activeEl?.kind === "sticker" || photoPicked ? mirrorPicked : undefined}
                 layer={
                   activeEl && current.elements.length > 1

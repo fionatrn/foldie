@@ -417,6 +417,13 @@ describe("a photo put on a turned page", () => {
     expect(newPhotoPlace(face, 0, undefined, { place: stretched })).toEqual({ x: 4, y: 0, scale: 0.5, rotate: 0 });
   });
 
+  it("does not take over what was cropped off the one before", () => {
+    const crop = { x: 0.25, y: 0, w: 0.5, h: 1 };
+    const cropped: PhotoPlace = { x: 0, y: 0, scale: 1, rotate: 0, wide: 1, tall: 1, crop };
+    expect(newPhotoPlace(face, 0, 2, { place: cropped, shape: 4.5 })).not.toHaveProperty("crop");
+    expect(newPhotoPlace(face, 0, undefined, { place: cropped })).not.toHaveProperty("crop");
+  });
+
   it("turns with the page where the one before was only put there whole, and stays where that was moved to by hand", () => {
     const put = { place: newPhotoPlace(face, 90, 2)!, shape: 2 };
     expect(newPhotoPlace(face, 0, 0.5, put)).toEqual(newPhotoPlace(face, 0, 0.5));
