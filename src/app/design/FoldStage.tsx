@@ -5,7 +5,8 @@ import { createPortal } from "react-dom";
 import { FoldedSvg, wholeShape, type Framing } from "@/components/net/FoldedSvg";
 import { PAGE_ROOM } from "@/lib/camera";
 import type { Design } from "@/lib/design";
-import { REST_YAW, foldTransforms, type NetTemplate, type Vec3 } from "@/lib/net";
+import { REST_YAW, type NetTemplate, type Vec3 } from "@/lib/net";
+import { stood } from "@/lib/pieces";
 import { facePage, pagePose, quatFromYawPitch, quatSlerp, SCREEN_RIGHT, SCREEN_UP, toCamera, turnOnScreen, type Quat } from "@/lib/orbit";
 import { ViewControls } from "./ViewControls";
 import { cssBox, cssPoint, zoomOf } from "@/lib/zoom";
@@ -139,7 +140,7 @@ export function FoldStage({ net, design, progress, selected, turnOf, onSelect, o
     (id: string) => {
       const face = net.faces.find((f) => f.id === id);
       if (!face) return;
-      const { normal, up } = pagePose(face, foldTransforms(net, progressRef.current).get(id)!, turnOf(id));
+      const { normal, up } = pagePose(face, stood(net, progressRef.current).get(id)!, turnOf(id));
       setFocusId(id);
       glideTo({ turn: facePage(normal, up), zoom: 1, focus: 1, pan: [0, 0] }, 520);
     },
@@ -207,7 +208,7 @@ export function FoldStage({ net, design, progress, selected, turnOf, onSelect, o
   };
 
   // What is in view: between the whole shape and the picked page, as `focus` says, then zoomed.
-  const transforms = foldTransforms(net, progress);
+  const transforms = stood(net, progress);
   const whole = wholeShape(net, progress);
   const focusFace = focusId ? net.faces.find((f) => f.id === focusId) : undefined;
   let frame: Framing = whole;

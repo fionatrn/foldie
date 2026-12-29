@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { BLANK_FACE, patternColours, shapeLine, type Design, type FaceDesign, type FaceElement, type ShapeElement } from "@/lib/design";
 import { depthOrder } from "@/lib/depthOrder";
 import { pickAt } from "@/lib/elements";
-import { inView } from "@/lib/pieces";
+import { inView, stood } from "@/lib/pieces";
 import { flattenPath } from "@/lib/flatten";
 import { REST_YAW, apply, artFrame, camera, foldTransforms, mul, type Mat, type NetTemplate, type Vec2, type Vec3 } from "@/lib/net";
 import { LINE } from "@/lib/line";
@@ -67,7 +67,7 @@ function boundingSphere(net: NetTemplate, transforms: ReturnType<typeof foldTran
 /** The whole shape, folded as far as `progress`, centred and with a little room around it. */
 export function wholeShape(net: NetTemplate, progress: number): Framing {
   const shown = inView(net, progress);
-  const { mid, radius } = boundingSphere(shown, foldTransforms(shown, progress));
+  const { mid, radius } = boundingSphere(shown, stood(shown, progress));
   return { centre: mid, half: radius * 1.08 };
 }
 
@@ -160,12 +160,12 @@ export function FoldedSvg({
     const own = design[ownerOf(id)] ?? BLANK_FACE;
     return isFlap(id) ? { ...BLANK_FACE, fill: own.fill, pattern: own.pattern, inks: own.inks, patternTurn: own.patternTurn } : own;
   };
-  const transforms = liftLayers(net, liftLocked(net, foldTransforms(net, progress), progress), progress);
+  const transforms = liftLayers(net, liftLocked(net, stood(net, progress), progress), progress);
   const cam = view ?? camera(yaw, pitch);
 
   // Centre on the folded object, sized by its bounding sphere so rotating never zooms.
   const { mid, radius } = boundingSphere(net, transforms);
-  const folded = progress >= 1 ? radius : boundingSphere(net, foldTransforms(net, 1)).radius;
+  const folded = progress >= 1 ? radius : boundingSphere(net, stood(net, 1)).radius;
   // Seen from a set distance in front of the shape's middle: the far end draws smaller than the near one.
   const eyeAt = perspective(apply(cam, mid), folded * EYE_DISTANCE);
   const toScreen = (p: Vec3): Vec2 => {
