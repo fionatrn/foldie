@@ -585,8 +585,23 @@ describe("building a template: whole objects", () => {
     const names = within(screen.getByRole("group", { name: "Closures" })).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
     expect(names).toEqual(["Snap-lock", "Tuck flap", "Tuck flap notch", "Gable with handle", "Mailer lid"]);
     fireEvent.click(screen.getByRole("button", { name: "Mailer lid" }));
-    expect(kept().objects![0].top.kind).toBe("mailer");
+    expect(kept().closures!.map((c) => c.kind)).toEqual(["mailer"]);
     expect(within(yellow()!).getByRole("button", { name: "Closure: Mailer lid" })).toBeInTheDocument();
+  });
+
+  it("keeps a net's own pages under a mailer's lid, each to be deleted, also after coming back from finishing it", () => {
+    const cube = cubeCustomNet();
+    start(cube);
+    const { unmount } = render(<NetEditor />);
+    click(stage().querySelector('[data-page="c2_1"]')!);
+    fireEvent.click(within(yellow()!).getByRole("button", { name: /^Closure: / }));
+    fireEvent.click(screen.getByRole("button", { name: "Mailer lid" }));
+    expect([kept().points, kept().pages]).toEqual([cube.points, cube.pages]);
+    unmount();
+    render(<NetEditor />);
+    click(stage().querySelector('[data-page="c2_1"]')!);
+    fireEvent.keyDown(window, { key: "Delete" });
+    expect(pages()).toEqual(Object.keys(cube.pages).filter((id) => id !== "c2_1"));
   });
 
   it("swaps the snap-lock under a copied ticket dispenser, its sides slanting further up, for a tuck bottom", () => {

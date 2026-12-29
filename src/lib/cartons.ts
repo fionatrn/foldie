@@ -1,7 +1,7 @@
 // Known carton styles, each worked out from its width, depth and height as a net of its own: four walls, what closes them on
 // top and what closes them below. A style is only a pick of the two; the rest is the same for all.
 
-import type { ClosureKind } from "./boxes";
+import { mailerFlaps, type ClosureKind } from "./boxes";
 import { type Tab, type Vec2 } from "./net";
 import { SNAP_SMALLEST } from "./snapLock";
 import { TEMPLATE_DEFAULT, type CustomNet, type Page, type PageFlap } from "./templates";
@@ -66,8 +66,6 @@ const GABLE = { lean: 26, wide: 85, deep: 60, flap: 24, flapRound: 14.5, ear: { 
 const HOLE = { from: 11, to: 26, rim: 3.2, beside: 6, longest: 60 };
 /** The deepest (mm) ears go between double walls or down inside the box. */
 const EAR_DEEPEST = 40;
-/** The deepest (mm) a mailer lid's tongue goes in behind the front. */
-const TONGUE = 20;
 /** The half-moon that locks a bakery box's lid: its width as a share of the edge, at most, and the paper it needs round it. */
 const MOON = { share: 0.4, widest: 40, round: 3.6 };
 
@@ -171,11 +169,7 @@ export function layCarton(c: Carton): CustomNet {
     // A mailer's lid lies on the rims of the double walls.
     hang("top", wall(s), 0, deep, 90, c.top.kind === "mailer" ? 1 : undefined);
     if (isTuck(c.top.kind)) closures.push({ kind: c.top.kind, page: page(wall(s)), edge: 0 });
-    if (c.top.kind === "mailer") {
-      // A tongue in behind the front, and ears down either side.
-      flap("top", 2, "tuck", { depth: Math.min(h - 1, TONGUE) });
-      for (const i of [1, 3]) flap("top", i, "dust", { shape: "taper", depth: Math.min(h - 1, deep * 0.35, wide / 2 - 1, EAR_DEEPEST * 0.6) });
-    }
+    if (c.top.kind === "mailer") for (const { on, kind, ...more } of mailerFlaps(wide, deep, h)) flap("top", on, kind, more);
     if (c.top.kind === "bakery") {
       // A front and two sides glued at their corners, down over the tray's: the front locks with a half-moon.
       const moon = Math.min(wide * MOON.share, MOON.widest);

@@ -41,7 +41,7 @@ export function openingAt(net: CustomNet, at: EndRef): Opening | null {
   // The wall it hangs from; the fold between the two is kept with whichever of them hangs on the other.
   const hangs = end.edges.find((e) => tree.get(lid)?.parent === e.face);
   const wall = hangs?.face ?? end.edges.find((e) => tree.get(e.face)?.parent === lid)!.face;
-  return { wall, folds: Object.fromEntries([[hangs ? lid : wall, LID], ...flapsOn(lid, TONGUE), ...(c ? along(DUST) : [])]) };
+  return { wall, folds: Object.fromEntries([[hangs ? lid : wall, LID], ...flapsOn(lid, TONGUE), ...(c && c.kind !== "mailer" ? along(DUST) : [])]) };
 }
 
 /** The rigid move `m`, undone. */

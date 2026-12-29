@@ -214,7 +214,7 @@ it("a page added beside an object lies clear of its flaps too", () => {
   expect(left).toBeGreaterThan(netBounds(customToTemplate(net)).maxX);
 });
 
-describe("a box built by hand given a gable or a mailer's lid", () => {
+describe("a box built by hand given a gable", () => {
   const upEnd = (net: CustomNet) => {
     const t = customToTemplate(net);
     const world = placed(t);
@@ -226,7 +226,7 @@ describe("a box built by hand given a gable or a mailer's lid", () => {
 
   it("becomes a box worked out from its size, the walls staying where they stood", () => {
     const cube = cubeCustomNet();
-    const made = lidOn(cube, upEnd(cube), "gable");
+    const made = lidOn(cube, upEnd(cube));
     if (typeof made === "string") throw new Error(made);
     const [o] = made.net.objects!;
     expect(o).toMatchObject({ id: made.id, size: [50, 50, 50], top: { kind: "gable" } });
@@ -244,26 +244,17 @@ describe("a box built by hand given a gable or a mailer's lid", () => {
   });
 
   it("works on four walls alone, leaving the bottom open", () => {
-    const made = lidOn(sleeve(), { page: "w0", edge: 0 }, "gable");
+    const made = lidOn(sleeve(), { page: "w0", edge: 0 });
     if (typeof made === "string") throw new Error(made);
     expect(made.net.objects![0].bottom.kind).toBe("open");
     near(box(made.net, WALLS).flat(), box(sleeve(), /./).flat());
-  });
-
-  it("can have a mailer's lid instead, tucking in at the front, whatever closes it below", () => {
-    const cube = cubeCustomNet();
-    const made = lidOn(cube, upEnd(cube), "mailer");
-    if (typeof made === "string") throw new Error(made);
-    expect(made.net.objects![0]).toMatchObject({ size: [50, 50, 50], top: { kind: "mailer" }, bottom: { kind: "plain" } });
-    near(box(made.net, WALLS).flat(), box(cube, /./).flat());
-    expect(customToTemplate(made.net).tabs.filter((t) => t.face === `${made.id}-top`).map((t) => t.kind).sort()).toEqual(["dust", "dust", "tuck"]);
   });
 
   it("keeps a snap-lock or tuck flap below", () => {
     for (const kind of ["snap", "tuck"] as const) {
       const closed = setClosure(sleeve(), { page: "w0", edge: 2 }, kind);
       if (typeof closed === "string") throw new Error(closed);
-      const made = lidOn(closed, { page: "w0", edge: 0 }, "gable");
+      const made = lidOn(closed, { page: "w0", edge: 0 });
       if (typeof made === "string") throw new Error(made);
       expect(made.net.objects![0].bottom.kind).toBe(kind);
     }
@@ -271,7 +262,7 @@ describe("a box built by hand given a gable or a mailer's lid", () => {
 
   it("replaces the gable of a box let go before", () => {
     const { net, id } = addObject(emptyCustomNet(), "gable");
-    const made = lidOn(freeObject(net, id), { page: `${id}-front`, edge: 0 }, "gable");
+    const made = lidOn(freeObject(net, id), { page: `${id}-front`, edge: 0 });
     if (typeof made === "string") throw new Error(made);
     expect(made.net.objects![0]).toMatchObject({ size: [90, 60, 30], bottom: { kind: "snap" } });
     expect(Object.keys(made.net.pages).filter((k) => /handle/.test(k))).toHaveLength(2);
@@ -281,8 +272,8 @@ describe("a box built by hand given a gable or a mailer's lid", () => {
   it("says why not where another page hangs on the box, or there are no four walls", () => {
     const four = sleeve();
     const flag: CustomNet = { ...four, points: { ...four.points, f0: [-30, 0], f1: [-30, 60] }, pages: { ...four.pages, flag: { corners: ["f0", "t0", "b0", "f1"], fold: 30 } } };
-    expect(typeof lidOn(flag, { page: "w0", edge: 0 }, "gable")).toBe("string");
-    expect(typeof lidOn(emptyCustomNet(), { page: "c2_2", edge: 0 }, "gable")).toBe("string");
+    expect(typeof lidOn(flag, { page: "w0", edge: 0 })).toBe("string");
+    expect(typeof lidOn(emptyCustomNet(), { page: "c2_2", edge: 0 })).toBe("string");
   });
 });
 
