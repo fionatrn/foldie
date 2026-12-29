@@ -14,7 +14,7 @@ import { Steps } from "@/components/Steps";
 import { loadPrint, storePrint } from "@/lib/designs";
 import { foldedSize } from "@/lib/net";
 import { cm, DEFAULT_PAPER, fitScale, PAPERS, paperOf, smallestPaper, type Paper } from "@/lib/paper";
-import { inView } from "@/lib/pieces";
+import { inView, stood } from "@/lib/pieces";
 import { useDesign } from "@/lib/useDesign";
 
 const HOW = [
@@ -71,8 +71,9 @@ export function FinishScreen({ id }: { id: string }) {
     update({ paper: next, scale: toLargest ? Math.max(fitScale(net, next), MIN_SCALE) : shown, noCreases });
   const info = sheetInfo(net, shown, paper);
   const standing = inView(net, 1);
-  const size = foldedSize(standing, shown);
-  const base = foldedSize(standing, 1);
+  const upright = stood(standing, 1);
+  const size = foldedSize(standing, shown, upright);
+  const base = foldedSize(standing, 1, upright);
   /** The paper it would fit on, where it is too big for the one chosen. */
   const bigger = info.fits ? null : smallestPaper(net, shown, paper);
   /** A measure typed in cm: the whole shape grows or shrinks to match. */
