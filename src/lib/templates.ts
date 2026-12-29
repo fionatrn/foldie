@@ -1,4 +1,5 @@
-import { AWNING_STRIPE, normalizeDesign, textOn, type Design, type FaceDesign } from "./design";
+import { AWNING_STRIPE, labelOn, normalizeDesign, stickerOn, textOn, type Design, type FaceDesign, type FaceElement, type FontId } from "./design";
+import type { LabelId } from "./labels";
 import cakeBoxDesign from "./examples/cake-box.json";
 import cakeSliceDesign from "./examples/cake-slice.json";
 import classicBoxDesign from "./examples/classic-box.json";
@@ -12,10 +13,11 @@ import { PHOTO_BOOTH, photoBoothDesign } from "./photobooth";
 import { ATM, atmDesign } from "./atm";
 import { MILK_CARTON, milkCartonDesign } from "./milk";
 import { TICKET_DISPENSER, ticketDispenserDesign } from "./tickets";
-import { apply, autoTabs, classifyEdges, foldTransforms, seamEdges, type Face, type FlapKind, type Mat, type Mount, type NetTemplate, type PieceInfo, type Tab, type Vec2, type Vec3 } from "./net";
+import { apply, artFrame, autoTabs, classifyEdges, foldTransforms, seamEdges, type Face, type FlapKind, type Mat, type Mount, type NetTemplate, type PieceInfo, type Tab, type Vec2, type Vec3 } from "./net";
 import { withClosures, type Closure } from "./boxes";
 import type { Carton } from "./cartons";
 import { clampRadius, fullRadius } from "./corners";
+import type { StickerId } from "./stickers";
 import { inside as within, type InnerLine } from "./lines";
 import { fitsOn, type Window, type WindowShape } from "./windows";
 
@@ -408,6 +410,65 @@ function prism(len: number, a: number): NetTemplate {
   };
 }
 
+/** How big the mailer and the snaplock box are, in mm: half the wide box Fiona built in the template editor, so both lie flat on A4. */
+const LOW = [75, 60, 20] as const;
+
+/**
+ * A mailer box, its walls hung on the base and glued at the corners: the lid folds over from the back and tucks in behind the
+ * front, over dust flaps on the side walls, a thumb notch in the front to pull it out by.
+ */
+function mailerBox(w: number, d: number, h: number): NetTemplate {
+  const net: NetTemplate = {
+    slug: "mailer-box",
+    name: "Mailer box",
+    blurb: "A low box with a thumb notch to open it by.",
+    root: "base",
+    faces: [
+      { id: "base", name: "Base", points: rect(0, 0, w, d) },
+      { id: "front", name: "Front", points: rect(0, -h, w, h) },
+      { id: "back", name: "Back", points: rect(0, d, w, h), upright: 180 },
+      { id: "left", name: "Left", points: rect(-h, 0, h, d), upright: -90 },
+      { id: "right", name: "Right", points: rect(w, 0, h, d), upright: 90 },
+      { id: "lid", name: "Lid", points: rect(0, d + h, w, d) },
+    ],
+    tabs: [
+      { face: "front", edge: 1 },
+      { face: "front", edge: 3 },
+      { face: "back", edge: 1 },
+      { face: "back", edge: 3 },
+    ],
+  };
+  return withClosures(net, [{ kind: "tuck-notch", page: "back", edge: 2 }]);
+}
+
+/**
+ * A snaplock box: four walls in a row closed by a glue tab, a snap-lock below that holds without glue, and a lid from the
+ * back with a tuck flap.
+ */
+function snaplockBox(w: number, d: number, h: number): NetTemplate {
+  const net: NetTemplate = {
+    slug: "snaplock-box",
+    name: "Snaplock box",
+    blurb: "A low box whose bottom snaps shut without glue.",
+    root: "front",
+    faces: [
+      { id: "left", name: "Left", points: rect(0, 0, d, h) },
+      { id: "front", name: "Front", points: rect(d, 0, w, h) },
+      { id: "right", name: "Right", points: rect(d + w, 0, d, h) },
+      { id: "back", name: "Back", points: rect(2 * d + w, 0, w, h) },
+      { id: "lid", name: "Lid", points: rect(2 * d + w, -d, w, d), upright: 180 },
+    ],
+    // A little narrower than usual, so the row of walls fits along an A4 sheet.
+    tabs: [{ face: "left", edge: 3, depth: 6 }],
+    // It has no page to stand on: its front stands up from its foot.
+    pieces: [{ root: "front", stands: [[d, h], [d + w, h]] }],
+  };
+  return withClosures(net, [
+    { kind: "snap", page: "front", edge: 2 },
+    { kind: "tuck", page: "back", edge: 0 },
+  ]);
+}
+
 /** The little house: its width, depth, the height of its walls and of its gables over them. */
 const HOUSE = [56, 48, 40, 26] as const;
 
@@ -427,6 +488,8 @@ export const TEMPLATES: NetTemplate[] = [
   house(...HOUSE),
   // Once called the tea box: designs people keep go by the old id.
   tuckBox("tea-box", "Classic box", "A tall carton with a tuck flap at each end.", [54, 34, 100]),
+  mailerBox(...LOW),
+  snaplockBox(...LOW),
 ];
 
 /** Taken off the shelf, but still there for designs already made from them. */
@@ -444,14 +507,29 @@ export function getTemplate(slug: string) {
 // ---------------------------------------------------------------------------
 // Example designs shown on the templates page and used as a starting point.
 
-/** Shorthand for a face's example look, its text placed once the face is known. */
-type Sketch = { fill: string; pattern: FaceDesign["pattern"]; text?: string };
-const f = (fill: string, pattern: FaceDesign["pattern"] = "none", text?: string): Sketch => ({ fill, pattern, text });
+/** Where a sticker or label sits on an example page, from the page's middle, as shares of its upright width and height. */
+type At = [x: number, y: number];
+/**
+ * A sticker on an example page: which, where, how big (a share of the page's shorter side, or of its width and height to
+ * stretch it), its turn in degrees and its ink where not the page's own.
+ */
+type Dab = { sticker: StickerId; at: At; size: number | [w: number, h: number]; rotate?: number; ink?: string };
+/** A text sticker on an example page: its outline, its words, where, how wide (a share of the page's width), its ink. */
+type Tag = { label: LabelId; text: string; at: At; size: number; rotate?: number; ink?: string; font?: FontId };
+/** A text on an example page: its words, its height on the page (a share of it), its size (a share of the shorter side). */
+type Words = { text: string; y?: number; size?: number; font?: FontId; ink?: string };
+/** Shorthand for a face's example look, its texts, stickers and labels placed once the face is known. */
+type Sketch = { fill: string; pattern: FaceDesign["pattern"]; text?: string; words?: Words[]; stickers?: Dab[]; labels?: Tag[] };
+const f = (fill: string, pattern: FaceDesign["pattern"] = "none", text?: string, more: Partial<Sketch> = {}): Sketch => ({ fill, pattern, text, ...more });
+const dab = (sticker: StickerId, x: number, y: number, size: Dab["size"], rotate = 0, ink?: string): Dab => ({ sticker, at: [x, y], size, rotate, ink });
 const PAPER = "#FFFFFF";
 const MIST = "#CFD9E4";
 const DUSK = "#6A83A3";
 const BLUSH = "#F4B6C4";
 const BUTTER = "#EFD58A";
+/** A soft sage, for the snaplock box; and the deep green its leaves are drawn in. */
+const SAGE = "#BFD1B5";
+const MOSS = "#55704C";
 
 const EXAMPLE_SKETCHES: Record<string, Record<string, Sketch>> = {
   cube: {
@@ -484,15 +562,53 @@ const EXAMPLE_SKETCHES: Record<string, Record<string, Sketch>> = {
     "end-left": f(DUSK),
     "end-right": f(DUSK),
   },
+  "mailer-box": {
+    // A parcel for a friend: dusk blue and paper white, a bow on the lid, hearts round the sides.
+    lid: f(MIST, "ribbon-cross", undefined, { stickers: [dab("bow", 0, 0, 0.55, 0, PAPER)] }),
+    front: f(MIST, "none", undefined, { stickers: [dab("heart", -0.38, 0, 0.45, -10, DUSK), dab("heart", 0.38, 0, 0.45, 10, DUSK)] }),
+    back: f(MIST, "none", undefined, { words: [{ text: "happy mail", size: 0.42, font: "script", ink: DUSK }] }),
+    left: f(MIST, "hearts"),
+    right: f(MIST, "hearts"),
+    base: f(PAPER),
+  },
+  "snaplock-box": {
+    // Treats from the garden: sage and paper white, a wreath on the lid.
+    lid: f(SAGE, "none", undefined, { stickers: [dab("wreath", 0, 0, 0.75, 0, MOSS), dab("cherries", 0, 0, 0.28, 0, MOSS)] }),
+    front: f(PAPER, "none", undefined, {
+      words: [{ text: "little treats", size: 0.4, font: "script", ink: MOSS }],
+      stickers: [dab("sprig", -0.42, 0, 0.6, -20, MOSS), dab("sprig", 0.42, 0, 0.6, 20, MOSS)],
+    }),
+    back: f(PAPER, "leaves"),
+    left: f(SAGE, "leaves"),
+    right: f(SAGE, "leaves"),
+  },
 };
 
-/** Turn a face-by-face sketch into a design, placing each text on its face. */
+/** Turn a face-by-face sketch into a design, placing each text, sticker and label on its face. */
 function fromSketch(faces: Face[], sketch: Record<string, Sketch>): Design {
   const byId = new Map(faces.map((face) => [face.id, face]));
   return Object.fromEntries(
-    Object.entries(sketch).map(([id, { fill, pattern, text }]) => {
+    Object.entries(sketch).map(([id, { fill, pattern, text, words = [], stickers = [], labels = [] }]) => {
       const face = byId.get(id);
-      return [id, { fill, pattern, elements: face && text ? [textOn(face, text, `${id}-text`)] : [] }];
+      if (!face) return [id, { fill, pattern, elements: [] }];
+      const { w, h } = artFrame(face);
+      const short = Math.min(w, h);
+      const elements: FaceElement[] = text ? [textOn(face, text, `${id}-text`)] : [];
+      words.forEach((t, i) => {
+        const el = textOn(face, t.text, `${id}-words-${i}`, t.font);
+        elements.push({ ...el, y: (t.y ?? 0) * h, ...(t.size && { size: t.size * short }), ...(t.ink && { color: t.ink }) });
+      });
+      stickers.forEach(({ sticker, at, size, rotate = 0, ink }, i) => {
+        const [sw, sh] = typeof size === "number" ? [short * size, short * size] : [w * size[0], h * size[1]];
+        const el = stickerOn(face, sticker, `${id}-sticker-${i}`);
+        elements.push({ ...el, x: at[0] * w, y: at[1] * h, w: sw, h: sh, rotate, ...(ink && { color: ink }) });
+      });
+      labels.forEach(({ label, text: t, at, size, rotate = 0, ink, font }, i) => {
+        const el = labelOn(face, label, t, `${id}-label-${i}`);
+        const k = (w * size) / el.w;
+        elements.push({ ...el, x: at[0] * w, y: at[1] * h, w: el.w * k, h: el.h * k, rotate, ...(ink && { color: ink }), ...(font && { font }) });
+      });
+      return [id, { fill, pattern, elements }];
     }),
   );
 }
