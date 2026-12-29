@@ -55,6 +55,7 @@ import { defaultName } from "@/lib/designs";
 import { NAME_MAX } from "@/lib/templates";
 import { ColourRow } from "./ColourRow";
 import { FoldStage } from "./FoldStage";
+import { PicturePaste } from "./PicturePaste";
 import { StartOverDialog } from "./StartOverDialog";
 import { TextBar } from "./TextBar";
 import { useDoubleClick } from "./useDoubleClick";
@@ -384,7 +385,8 @@ export function DesignZone({ at }: { at: DesignAt }) {
       setActive(null);
     };
     const onPaste = (e: ClipboardEvent) => {
-      if (!face || isTyping()) return;
+      // Pictures copied elsewhere are taken already, by PicturePaste.
+      if (e.defaultPrevented || !face || isTyping()) return;
       const text = (e.clipboardData?.getData("text/plain") ?? "").trim();
       const mine = clip && (!text || text === clipText(clip).trim()) ? clip : null;
       const from: Clip | null = mine ?? (text ? { kind: "element", el: { ...textOn(face, text.slice(0, 200)), ...look } } : null);
@@ -711,6 +713,13 @@ export function DesignZone({ at }: { at: DesignAt }) {
     if (!file || !face) return;
     const [image] = await readPhotos([file]);
     if (image) putPhoto(face.id, image);
+  };
+  /** Pictures pasted: the first goes on page `faceId`, all join the photos to pick; with no page they only join them. */
+  const pastePhotos = async (files: File[], faceId: string | null) => {
+    const [image] = await readPhotos(files);
+    if (!image) return;
+    if (faceId) putPhoto(faceId, image);
+    else setTool("photo");
   };
   /** The page `target` is on: a page of the flat net, the close-up page's frame, or a side of the folded shape. */
   const pageAt = (target: EventTarget | null) => {
@@ -1228,6 +1237,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
         </div>
       )}
 
+      {!confirming && <PicturePaste pageId={face?.id ?? null} onPictures={pastePhotos} onFail={() => flash("That image couldn't be read")} />}
       {confirming && <StartOverDialog onKeep={closeConfirm} onStartOver={startOver} />}
 
       <PrintSheet net={net} design={design} />
