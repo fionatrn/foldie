@@ -1,5 +1,6 @@
 import { AWNING_STRIPE, labelOn, normalizeDesign, stickerOn, textOn, type Design, type FaceDesign, type FaceElement, type FontId } from "./design";
 import type { LabelId } from "./labels";
+import cakeBoxDesign from "./examples/cake-box.json";
 import cosmeticBoxDesign from "./examples/cosmetic-box.json";
 import heartBox from "./examples/heart-box.json";
 import { gingerbreadDesign } from "./gingerbread";
@@ -474,25 +475,6 @@ const EXAMPLE_SKETCHES: Record<string, Record<string, Sketch>> = {
     right: f(SAGE, "leaves", undefined, { stickers: [dab("blossom", 0, 0, 0.6, 20)] }),
     base: f(SAGE, "leaves"),
   },
-  "cake-box": {
-    lid: f(PAPER, "none", undefined, {
-      words: [{ text: "fresh from the oven", y: -0.4, size: 0.07, font: "serif", ink: CHERRY }],
-      stickers: [
-        dab("cherries", -0.42, 0.42, 0.1, -10, CHERRY),
-        dab("cherries", 0.42, 0.42, 0.1, 10, CHERRY),
-        dab("sparkle", -0.42, -0.42, 0.08, 0, CHERRY),
-        dab("sparkle", 0.42, -0.42, 0.08, 0, CHERRY),
-      ],
-    }),
-    base: f(BLUSH, "checks", undefined, { stickers: [dab("cake", 0, 0, 0.5)] }),
-    front: f(PAPER, "none", undefined, {
-      labels: [{ label: "banner", text: "cake shop", at: [0, -0.12], size: 0.55, ink: CHERRY, font: "serif" }],
-      stickers: [dab("cake", -0.36, 0.22, 0.4, 0, CHERRY), dab("cherries", 0.36, 0.22, 0.38, 0, CHERRY)],
-    }),
-    back: f(BLUSH, "hearts"),
-    left: f(BLUSH, "stripes", undefined, { stickers: [dab("cherries", 0, 0, 0.55, -8)] }),
-    right: f(BLUSH, "stripes", undefined, { stickers: [dab("cake", 0, 0, 0.55)] }),
-  },
   "cake-slice": {
     // After the slice of cake: sponge and cream down the sides, a striped back with a framed note, a leafy heart on top.
     base: f(MIST),
@@ -577,6 +559,7 @@ function fromSketch(faces: Face[], sketch: Record<string, Sketch>): Design {
 export const EXAMPLE_DESIGNS: Record<string, Design> = {
   ...Object.fromEntries(Object.entries(EXAMPLE_SKETCHES).map(([slug, sketch]) => [slug, fromSketch(getTemplate(slug)?.faces ?? [], sketch)])),
   // Fiona's own designs, made in the design zone and kept as they were drawn.
+  "cake-box": normalizeDesign(cakeBoxDesign, getTemplate("cake-box")?.faces ?? []),
   "cosmetic-box": normalizeDesign(cosmeticBoxDesign, getTemplate("cosmetic-box")?.faces ?? []),
   "heart-box": normalizeDesign(heartBox, getTemplate("heart-box")?.faces ?? []),
   "little-house": gingerbreadDesign(...HOUSE),
