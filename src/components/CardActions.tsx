@@ -38,11 +38,11 @@ export function CardActions({ children }: { children: ReactNode }) {
 
 /**
  * The same buttons on a small card, in one white pill at its top right while the mouse is on the card or a key brings
- * the focus there. On a laptop only: on an iPad or a phone they are on the card on the right alone.
+ * the focus there; the circle under the mouse keeps clear of the pill's edge, as in the tool bars (34 px in 46). On a laptop only: on an iPad or a phone they are on the card on the right alone.
  */
 export function TileActions({ children }: { children: ReactNode }) {
   return (
-    <div className="absolute right-2 top-2 hidden items-center rounded-full bg-white opacity-0 shadow-[0_10px_24px_-14px_rgba(58,56,54,0.6)] transition-opacity duration-150 group-hover/tile:opacity-100 has-focus-visible:opacity-100 laptop:flex">
+    <div className="absolute right-2 top-2 hidden h-[46px] items-center gap-1 rounded-full bg-white px-1.5 opacity-0 shadow-[0_10px_24px_-14px_rgba(58,56,54,0.6)] transition-opacity duration-150 group-hover/tile:opacity-100 has-focus-visible:opacity-100 laptop:flex *:size-[34px]!">
       {children}
     </div>
   );
