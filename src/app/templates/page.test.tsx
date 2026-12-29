@@ -31,7 +31,7 @@ describe("templates page", () => {
     render(<TemplatesPage />);
     expect(screen.getByRole("tab", { name: "Templates" })).toHaveAttribute("aria-selected", "true");
     const choices = within(screen.getByRole("tabpanel")).getAllByRole("button").filter((b) => b.hasAttribute("aria-pressed"));
-    const names = ["Cosmetic box", "Photo booth", "Shop box", "Ticket dispenser", "Blind box", "ATM", "Cake box", "Heart box", "Display box", "Cake slice", "Milk carton", "Gingerbread house", "Tea box"];
+    const names = ["Cosmetic box", "Photo booth", "Shop box", "Ticket dispenser", "Blind box", "ATM", "Cake box", "Heart box", "Display box", "Cake slice", "Milk carton", "Gingerbread house", "Classic box"];
     expect(choices).toHaveLength(names.length);
     names.forEach((name, i) => expect(choices[i]).toHaveAccessibleName(name));
     expect(screen.queryByRole("link", { name: /create your own/i })).toBeNull();
@@ -87,11 +87,11 @@ describe("templates page", () => {
     const user = userEvent.setup();
     saveMine(1);
     render(<TemplatesPage />);
-    const change = smallCard("Tea box").getByRole("link", { name: "Change template: Tea box" });
+    const change = smallCard("Classic box").getByRole("link", { name: "Change template: Classic box" });
     expect(change).toHaveAttribute("href", "/templates/new");
     await user.click(change);
     const open = JSON.parse(localStorage.getItem("foldie:custom-net")!);
-    expect(open.name).toBe("My Tea box");
+    expect(open.name).toBe("My Classic box");
     expect(open.id).toBeUndefined();
     expect(JSON.parse(localStorage.getItem(SAVED_KEY)!)).toHaveLength(1);
   });
@@ -99,13 +99,13 @@ describe("templates page", () => {
   it("changes the selected template from its card on the right too, left of the download", async () => {
     const user = userEvent.setup();
     render(<TemplatesPage />);
-    await user.click(within(grid()).getByRole("button", { name: "Tea box" }));
-    const change = within(card()).getByRole("link", { name: "Change template: Tea box" });
-    const download = within(card()).getByRole("button", { name: "Download Tea box" });
+    await user.click(within(grid()).getByRole("button", { name: "Classic box" }));
+    const change = within(card()).getByRole("link", { name: "Change template: Classic box" });
+    const download = within(card()).getByRole("button", { name: "Download Classic box" });
     expect(change.compareDocumentPosition(download)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(within(card()).queryByRole("button", { name: "Delete Tea box" })).toBeNull();
+    expect(within(card()).queryByRole("button", { name: "Delete Classic box" })).toBeNull();
     await user.click(change);
-    expect(JSON.parse(localStorage.getItem("foldie:custom-net")!).name).toBe("My Tea box");
+    expect(JSON.parse(localStorage.getItem("foldie:custom-net")!).name).toBe("My Classic box");
   });
 
   it("edits and deletes the user's own template from its card on the right", async () => {
@@ -189,7 +189,7 @@ describe("templates page", () => {
   it("counts a box's glue tabs apart from its other flaps", async () => {
     const user = userEvent.setup();
     render(<TemplatesPage />);
-    await user.click(within(grid()).getByRole("button", { name: "Tea box" }));
+    await user.click(within(grid()).getByRole("button", { name: "Classic box" }));
     const info = screen.getByRole("complementary", { name: "Selected template" });
     expect(within(info).getByText("Glue tabs").nextSibling).toHaveTextContent("1");
     expect(within(info).getByText("Flaps").nextSibling).toHaveTextContent("6");
@@ -200,12 +200,12 @@ describe("templates page", () => {
     render(<TemplatesPage />);
     expect(screen.getByRole("link", { name: /design it/i })).toHaveAttribute("href", "/design/new/cosmetic-box");
 
-    await user.click(within(grid()).getByRole("button", { name: "Tea box" }));
+    await user.click(within(grid()).getByRole("button", { name: "Classic box" }));
 
-    expect(within(grid()).getByRole("button", { name: "Tea box" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(grid()).getByRole("button", { name: "Classic box" })).toHaveAttribute("aria-pressed", "true");
     expect(within(grid()).getByRole("button", { name: "Cosmetic box" })).toHaveAttribute("aria-pressed", "false");
     const info = screen.getByRole("complementary", { name: "Selected template" });
-    expect(within(info).getByRole("heading", { level: 2 })).toHaveTextContent("Tea box");
+    expect(within(info).getByRole("heading", { level: 2 })).toHaveTextContent("Classic box");
     expect(within(info).queryByText("Size")).toBeNull();
     expect(screen.getByRole("link", { name: /design it/i })).toHaveAttribute("href", "/design/new/tea-box");
   });

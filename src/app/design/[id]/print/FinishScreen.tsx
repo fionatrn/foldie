@@ -15,6 +15,7 @@ import { loadPrint, storePrint } from "@/lib/designs";
 import { foldedSize } from "@/lib/net";
 import { cm, DEFAULT_PAPER, fitScale, PAPERS, paperOf, smallestPaper, type Paper } from "@/lib/paper";
 import { inView } from "@/lib/pieces";
+import { svgFile } from "@/lib/svgFile";
 import { useDesign } from "@/lib/useDesign";
 
 const HOW = [
@@ -89,11 +90,12 @@ export function FinishScreen({ id }: { id: string }) {
   };
 
   /** The sheet as an SVG file; a net printed on several sheets, a file for each. */
-  const downloadSvg = () => {
+  const downloadSvg = async () => {
     const pages = [...document.querySelectorAll("#print-sheet svg[data-sheet]")];
     const svgs = pages.length ? pages : [document.querySelector("#print-sheet svg")].filter((x) => x !== null);
-    svgs.forEach((svg, i) => {
-      const blob = new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" });
+    const files = await Promise.all(svgs.map(svgFile));
+    files.forEach((file, i) => {
+      const blob = new Blob([file], { type: "image/svg+xml" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = svgs.length > 1 ? `foldie-${slug}-${i + 1}.svg` : `foldie-${slug}.svg`;

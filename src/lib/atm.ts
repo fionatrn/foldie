@@ -20,7 +20,7 @@ export const ATM = machine({
 });
 
 // ---------------------------------------------------------------------------
-// Its example design: the tea box's sage and deep green, the ticket dispenser's red and slate, green notes, golden coins.
+// Its example design: sage and deep green, the ticket dispenser's red and slate, green notes, golden coins.
 
 const SAGE = "#BFD1B5";
 const SHADE = "#A3BA98";

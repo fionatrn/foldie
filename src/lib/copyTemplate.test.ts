@@ -45,7 +45,7 @@ describe("a built-in template as a net of the user's own", () => {
   });
 
   it("is called the user's, in a name that fits", () => {
-    expect(copyTemplate(getTemplate("tea-box")!).name).toBe("My Tea box");
+    expect(copyTemplate(getTemplate("tea-box")!).name).toBe("My Classic box");
     for (const t of TEMPLATES) expect(copyTemplate(t).name.length).toBeLessThanOrEqual(24);
   });
 
