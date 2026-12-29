@@ -221,9 +221,11 @@ export const hasWords = (el: FaceElement): el is TextElement | LabelElement => e
 /**
  * Where a page's photo sits, in the face's upright frame: its middle (mm from
  * the face's middle), its size as a share of the face's own box, and its turn
- * in degrees, clockwise. Left out, the photo covers the face.
+ * in degrees, clockwise. Pulled wider or taller alone, `wide` and `tall` say how many times;
+ * the picture fills that box cut to it, never squashed.
+ * Left out, the photo covers the face.
  */
-export type PhotoPlace = { x: number; y: number; scale: number; rotate: number } & Mirrored;
+export type PhotoPlace = { x: number; y: number; scale: number; rotate: number; wide?: number; tall?: number } & Mirrored;
 
 export const PHOTO_COVER: PhotoPlace = { x: 0, y: 0, scale: 1, rotate: 0 };
 
@@ -341,7 +343,8 @@ const renamedFill = (hex: string) => (hex.toUpperCase() === "#F2C4CE" ? "#F4B6C4
 function isPlace(p: unknown): p is PhotoPlace {
   if (!p || typeof p !== "object") return false;
   const q = p as Partial<PhotoPlace>;
-  return [q.x, q.y, q.scale, q.rotate].every((n) => typeof n === "number" && Number.isFinite(n)) && q.scale! > 0;
+  const { wide = 1, tall = 1 } = q;
+  return [q.x, q.y, q.scale, q.rotate, wide, tall].every((n) => typeof n === "number" && Number.isFinite(n)) && q.scale! > 0 && wide > 0 && tall > 0;
 }
 
 function isElement(e: unknown): e is FaceElement {

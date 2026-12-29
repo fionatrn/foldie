@@ -35,7 +35,7 @@ import {
   type PhotoPlace,
   type TextElement,
 } from "@/lib/design";
-import { elementBox, type Grip, labelText, photoBox, resizeElement, resizePhoto, rotateText, stretchElement, textBox } from "@/lib/elements";
+import { elementBox, type Grip, labelText, photoBox, resizeElement, resizePhoto, rotateText, stretchElement, stretchPhoto, textBox } from "@/lib/elements";
 import { LINE } from "@/lib/line";
 import { artFrame, type Face, type NetTemplate, type Vec2 } from "@/lib/net";
 import { labelOf } from "@/lib/labels";
@@ -403,6 +403,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
       const p = toFrame(e);
       const at = d.from;
       if (d.mode === "resize" && face) setPhotoDraft(resizePhoto(at, artFrame(face), d.grip, d.start, p));
+      else if ((d.mode === "width" || d.mode === "height") && face) setPhotoDraft(stretchPhoto(at, artFrame(face), d.grip, p));
       else if (d.mode === "turn") setPhotoDraft(rotateText(at, p, freeHand(e)));
       else setPhotoDraft(movedTo(at, d.start, p, freeHand(e)));
       return;
@@ -568,6 +569,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
                 size={photoBox(photo, artFrame(face))}
                 label="Photo"
                 what="photo"
+                stretch
                 picked={active === PHOTO_ID}
                 handle={handle}
                 onDrag={(e, mode, grip) => startPhotoDrag(e, photo, mode, grip)}
