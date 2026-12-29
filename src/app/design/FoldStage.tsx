@@ -16,6 +16,8 @@ type Props = {
   /** 0 flat, 1 folded. */
   progress: number;
   selected: string | null;
+  /** Degrees a page was last turned, clockwise from its own right way up: how it shows when it is picked. */
+  turnOf: (faceId: string) => number;
   /** A side clicked, or null for a click beside the shape. */
   onSelect: (faceId: string | null) => void;
   /** A text or sticker on a side clicked: the side is picked first. */
@@ -64,7 +66,7 @@ const reducedMotion = () =>
  * it a quarter or freely. Picking a side turns it to face you, the right way
  * up, and zooms in on it, however far the shape is folded.
  */
-export function FoldStage({ net, design, progress, selected, onSelect, onPickElement, onTurned, controls, overview = 0, className = "" }: Props) {
+export function FoldStage({ net, design, progress, selected, turnOf, onSelect, onPickElement, onTurned, controls, overview = 0, className = "" }: Props) {
   const [view, setViewState] = useState(START);
   const viewRef = useRef(view);
   const setView = useCallback((next: View) => {
@@ -126,7 +128,7 @@ export function FoldStage({ net, design, progress, selected, onSelect, onPickEle
     [setView],
   );
 
-  // Picking a side, here or on the flat net: turn it to face the viewer, upright, and close in on it,
+  // Picking a side, here or on the flat net: turn it to face the viewer, the way round it was last turned, and close in on it,
   // folded as far as the shape is now. The page picked when the shape first shows is left be.
   const progressRef = useRef(progress);
   useEffect(() => {
@@ -136,11 +138,11 @@ export function FoldStage({ net, design, progress, selected, onSelect, onPickEle
     (id: string) => {
       const face = net.faces.find((f) => f.id === id);
       if (!face) return;
-      const { normal, up } = pagePose(face, foldTransforms(net, progressRef.current).get(id)!);
+      const { normal, up } = pagePose(face, foldTransforms(net, progressRef.current).get(id)!, turnOf(id));
       setFocusId(id);
       glideTo({ turn: facePage(normal, up), zoom: 1, focus: 1, pan: [0, 0] }, 520);
     },
-    [net, glideTo],
+    [net, turnOf, glideTo],
   );
   const shown = useRef(selected);
   useEffect(() => {

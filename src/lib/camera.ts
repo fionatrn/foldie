@@ -57,10 +57,12 @@ export function fitNet(net: NetTemplate, w: number, h: number): Camera {
   return { x: b.minX + b.w / 2, y: b.minY + b.h / 2, s, r: 0 };
 }
 
-/** One page in the middle, turned the way it reads once folded, as big as the view lets it be, its neighbours around it. */
-export function fitPage(face: Face, w: number, h: number): Camera {
+/** One page in the middle, turned the way it reads once folded, as big as the view lets it be, its neighbours around it; `turn` degrees clockwise from there. */
+export function fitPage(face: Face, w: number, h: number, turn = 0): Camera {
   const { cx, cy, rot, w: fw, h: fh } = artFrame(face);
-  return { x: cx, y: cy, s: Math.min(w / fw, h / fh) / PAGE_ROOM, r: -rot };
+  const t = (turn * Math.PI) / 180;
+  const [c, s] = [Math.abs(Math.cos(t)), Math.abs(Math.sin(t))];
+  return { x: cx, y: cy, s: Math.min(w / (fw * c + fh * s), h / (fw * s + fh * c)) / PAGE_ROOM, r: turn - rot };
 }
 
 /** Turn in (-180, 180]. */

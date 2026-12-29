@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { Design, PatternPicks } from "./design";
-import { defaultName, getDesignInfo, loadDesignPages, loadPicks, newDesignId, storeDesign, storePicks, type DesignInfo } from "./designs";
+import { defaultName, getDesignInfo, loadDesignPages, loadPicks, loadTurns, newDesignId, storeDesign, storePicks, storeTurns, type DesignInfo, type PageTurns } from "./designs";
 import { getSaved, savedId, savedToTemplate } from "./finish";
 import type { NetTemplate } from "./net";
 import { exampleDesign, getTemplate } from "./templates";
@@ -47,6 +47,8 @@ export function useDesign(at: DesignAt) {
   );
   /** The colours last picked for each pattern, for the next page it is put on. */
   const [picks, setPicks] = useState<PatternPicks>(() => (info ? loadPicks(info.id) : {}));
+  /** Which way round each page was last turned: how it is looked at, so no step to undo and nothing to draw anew. */
+  const [turns] = useState<{ now: PageTurns }>(() => ({ now: info ? loadTurns(info.id) : {} }));
   /** The name as written, blank while the field is cleared; kept as soon as it holds something. */
   const [name, setNameState] = useState(() => info?.name ?? (template ? defaultName(template) : ""));
   const [storageOk, setStorageOk] = useState(true);
@@ -64,6 +66,7 @@ export function useDesign(at: DesignAt) {
     setStorageOk(ok);
     if (!ok) return null;
     storePicks(keepAs, picked);
+    storeTurns(keepAs, turns.now);
     if (!kept.current) {
       kept.current = keepAs;
       setId(keepAs);
@@ -106,6 +109,18 @@ export function useDesign(at: DesignAt) {
     keep(next);
     return next.design;
   };
+  /** How far page `faceId` was last turned, in degrees clockwise from its own right way up. */
+  const turnOf = useCallback((faceId: string) => turns.now[faceId] ?? 0, [turns]);
+  /** Remembers page `faceId` turned `deg`; a design not kept yet takes it along from its first change on. */
+  const keepTurn = useCallback(
+    (faceId: string, deg: number) => {
+      const { [faceId]: before = 0, ...others } = turns.now;
+      if (deg === before) return;
+      turns.now = deg ? { ...others, [faceId]: deg } : others;
+      if (kept.current) storeTurns(kept.current, turns.now);
+    },
+    [turns],
+  );
   /** Keeps the design as it is, new ones too; hands back its id, or null where storage is full. */
   const save = () => store(design);
   /** Renames the design as it is written; a blank name waits, and goes back to the default when left blank. */
@@ -118,5 +133,5 @@ export function useDesign(at: DesignAt) {
     setName(defaultName(template));
   };
 
-  return { id, template, net, design, picks, setDesign, undo, redo, save, name, setName, settleName, storageOk };
+  return { id, template, net, design, picks, turnOf, keepTurn, setDesign, undo, redo, save, name, setName, settleName, storageOk };
 }
