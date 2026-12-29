@@ -38,9 +38,13 @@ export function elementBox(el: FaceElement) {
 /** How far past its box an element's ink can reach, in mm: half an outline, and glyphs a little wider than guessed. */
 const INK_PAST_BOX = 1;
 
+/** Something on a page by the turned box it fills: an element, or the photo. */
+type Boxed = { id: string; x: number; y: number; rotate: number; box: { w: number; h: number } };
+const boxedElement = (el: FaceElement): Boxed => ({ id: el.id, x: el.x, y: el.y, rotate: el.rotate, box: elementBox(el) });
+
 /** Where an element reaches on the page, its turned box's corners taken in: left, top, right, bottom. */
-function reach(el: FaceElement) {
-  const { w: bw, h: bh } = elementBox(el);
+function reach(el: Boxed) {
+  const { w: bw, h: bh } = el.box;
   const [w, h] = [bw + 2 * INK_PAST_BOX, bh + 2 * INK_PAST_BOX];
   const t = (el.rotate * Math.PI) / 180;
   const [c, d] = [Math.abs(Math.cos(t)), Math.abs(Math.sin(t))];
@@ -48,7 +52,7 @@ function reach(el: FaceElement) {
   return [el.x - rx, el.y - ry, el.x + rx, el.y + ry];
 }
 
-const touch = (a: FaceElement, b: FaceElement) => {
+const touch = (a: Boxed, b: Boxed) => {
   const [p, q] = [reach(a), reach(b)];
   return p[0] < q[2] && q[0] < p[2] && p[1] < q[3] && q[1] < p[3];
 };
@@ -60,15 +64,58 @@ const touch = (a: FaceElement, b: FaceElement) => {
  * ink could show over or under it counts, see-through insides too. As they are at the top or bottom.
  */
 export function restack(elements: FaceElement[], id: string, by: 1 | -1): FaceElement[] {
-  const i = elements.findIndex((e) => e.id === id);
-  if (i < 0 || i + by < 0 || i + by >= elements.length) return elements;
-  const el = elements[i];
+  const stack = elements.map(boxedElement);
+  const next = moveLayer(stack, id, by);
+  return next === stack ? elements : next.map((b) => elements[stack.indexOf(b)]);
+}
+
+function moveLayer(stack: Boxed[], id: string, by: 1 | -1): Boxed[] {
+  const i = stack.findIndex((b) => b.id === id);
+  if (i < 0 || i + by < 0 || i + by >= stack.length) return stack;
+  const it = stack[i];
   let j = i + by;
-  while (j + by >= 0 && j + by < elements.length && !touch(el, elements[j])) j += by;
-  const next = elements.filter((e) => e !== el);
-  next.splice(j, 0, el);
+  while (j + by >= 0 && j + by < stack.length && !touch(it, stack[j])) j += by;
+  const next = stack.filter((b) => b !== it);
+  next.splice(j, 0, it);
   return next;
 }
+
+/** A page's elements under its photo and over it, each bottom up. */
+export const layersAround = ({ elements }: Pick<FaceDesign, "elements">) => ({ under: elements.filter((e) => e.under), over: elements.filter((e) => !e.under) });
+
+/** What lies on a page, bottom up: its elements' ids, and `PHOTO_ID` where it has a photo. */
+export function layerIds(page: Pick<FaceDesign, "elements" | "image">): string[] {
+  const { under, over } = layersAround(page);
+  return [...under.map((e) => e.id), ...(page.image ? [PHOTO_ID] : []), ...over.map((e) => e.id)];
+}
+
+const lifted = <T extends FaceElement>(el: T): T => {
+  if (!el.under) return el;
+  const next = { ...el };
+  delete next.under;
+  return next;
+};
+
+/** `page`, `size` across, with an element or its photo (`PHOTO_ID`) moved a layer up or down, as `restack` does. */
+export function restackPage(page: FaceDesign, size: { w: number; h: number }, id: string, by: 1 | -1): FaceDesign {
+  const place = page.photo ?? PHOTO_COVER;
+  const byId = new Map(page.elements.map((e) => [e.id, e]));
+  const stack = layerIds(page).map((l): Boxed => {
+    const el = byId.get(l);
+    return el ? boxedElement(el) : { id: PHOTO_ID, x: place.x, y: place.y, rotate: place.rotate, box: photoBox(place, size) };
+  });
+  const next = moveLayer(stack, id, by);
+  if (next === stack) return page;
+  const photoAt = next.findIndex((b) => b.id === PHOTO_ID);
+  const elements = next.flatMap((b, i) => {
+    const el = byId.get(b.id);
+    return el ? [i < photoAt ? { ...el, under: true as const } : lifted(el)] : [];
+  });
+  return { ...page, elements };
+}
+
+/** `page` with its photo taken off, and its elements no longer under one: the next photo lies at the bottom again. */
+export const withoutPhoto = (page: FaceDesign): FaceDesign => ({ ...page, image: undefined, photo: undefined, elements: page.elements.map(lifted) });
 
 /** The element drawn on top at `at`, if any: the last one whose turned box holds the point. Empty text is not there to hit. */
 export function elementAt(elements: FaceElement[], at: Vec2): FaceElement | null {
@@ -84,20 +131,22 @@ export function elementAt(elements: FaceElement[], at: Vec2): FaceElement | null
   return null;
 }
 
-/**
- * What a click at `at` picks on a page `size` across: the topmost element there, else the page's
- * photo (`PHOTO_ID`) where it shows, else nothing.
- */
+/** What a click at `at` picks on a page `size` across: the topmost thing there, an element or the page's photo (`PHOTO_ID`), if any. */
 export function pickAt(page: Pick<FaceDesign, "elements" | "image" | "photo">, size: { w: number; h: number }, at: Vec2): string | null {
-  const el = elementAt(page.elements, at);
+  const { under, over } = layersAround(page);
+  const el = elementAt(over, at);
   if (el) return el.id;
-  if (!page.image) return null;
+  if (page.image && onPhoto(page, size, at)) return PHOTO_ID;
+  return elementAt(under, at)?.id ?? null;
+}
+
+function onPhoto(page: Pick<FaceDesign, "photo">, size: { w: number; h: number }, at: Vec2) {
   const place = page.photo ?? PHOTO_COVER;
   const { w, h } = photoBox(place, size);
   const a = (-place.rotate * Math.PI) / 180;
   const [dx, dy] = [at[0] - place.x, at[1] - place.y];
   const [x, y] = [dx * Math.cos(a) - dy * Math.sin(a), dx * Math.sin(a) + dy * Math.cos(a)];
-  return Math.abs(x) <= w / 2 && Math.abs(y) <= h / 2 ? PHOTO_ID : null;
+  return Math.abs(x) <= w / 2 && Math.abs(y) <= h / 2;
 }
 
 /** `text` broken into `lines` lines of about even length, at spaces. */
@@ -243,7 +292,7 @@ export function resizePhoto(place: PhotoPlace, face: { w: number; h: number }, g
 /**
  * A copy of `el` to paste onto `face`, among the elements already there: a new
  * id, and nudged down and right past any element sitting on the same spot, so a
- * paste never hides under what it was copied from. Kept inside the face.
+ * paste never hides under what it was copied from, nor under the photo. Kept inside the face.
  */
 export function pasteElement<T extends FaceElement>(el: T, face: Face, existing: FaceElement[], id = newElementId()): T {
   const { w, h } = artFrame(face);
@@ -255,5 +304,5 @@ export function pasteElement<T extends FaceElement>(el: T, face: Face, existing:
     x = inside(x + step, w / 2);
     y = inside(y + step, h / 2);
   }
-  return { ...el, id, x, y };
+  return { ...lifted(el), id, x, y };
 }

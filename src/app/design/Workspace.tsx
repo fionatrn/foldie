@@ -35,7 +35,7 @@ import {
   type PhotoPlace,
   type TextElement,
 } from "@/lib/design";
-import { elementBox, type Grip, labelText, photoBox, resizeElement, resizePhoto, rotateText, stretchElement, textBox } from "@/lib/elements";
+import { elementBox, type Grip, labelText, layersAround, photoBox, resizeElement, resizePhoto, rotateText, stretchElement, textBox } from "@/lib/elements";
 import { LINE } from "@/lib/line";
 import { artFrame, type Face, type NetTemplate, type Vec2 } from "@/lib/net";
 import { labelOf } from "@/lib/labels";
@@ -505,6 +505,30 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
   // A text sticker's words are written at the size they are fitted to, refitted with every letter.
   const writing: TextElement | null =
     editingEl?.kind === "text" ? editingEl : editingEl?.kind === "label" ? labelText(editingEl) : null;
+  const { under, over } = layersAround({ elements });
+  const elementBoxOf = (el: FaceElement) => (
+    <ElementBox
+      key={el.id}
+      at={el}
+      size={elementBox(el)}
+      label={
+        el.kind === "text"
+          ? `Text: ${el.text}`
+          : el.kind === "label"
+            ? `Text sticker: ${labelOf(el.label).name}${el.text.trim() ? `, ${el.text}` : ""}`
+            : el.kind === "shape"
+              ? `Shape: ${shapeOf(el.shape).name}`
+              : `Sticker: ${stickerOf(el.sticker).name}`
+      }
+      what={el.kind === "label" ? "text sticker" : el.kind}
+      stretch={el.kind !== "text"}
+      picked={el.id === active}
+      handle={handle}
+      onDrag={(e, mode, grip) => startDrag(e, el, mode, grip)}
+      editing={el.id === editing}
+      turn={frameTurn + el.rotate}
+    />
+  );
   const whole = inRoom((vw, vh) => fitNet(net, vw, vh), size, room);
   const lo = whole.s * MIN_ZOOM;
 
@@ -561,7 +585,8 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
         </g>
         {frame && (
           <g data-page-frame transform={`matrix(${frame.join(" ")})`}>
-            {/* The photo lies under the texts, so they stay on top to pick. */}
+            {/* In the order they lie in, so the one on top is there to pick. */}
+            {under.map(elementBoxOf)}
             {photo && face && (
               <ElementBox
                 at={photo}
@@ -575,29 +600,7 @@ export function Workspace({ net, design, selected, onSelect, onChange, active, o
                 turn={frameTurn + photo.rotate}
               />
             )}
-            {elements.map((el) => (
-              <ElementBox
-                key={el.id}
-                at={el}
-                size={elementBox(el)}
-                label={
-                  el.kind === "text"
-                    ? `Text: ${el.text}`
-                    : el.kind === "label"
-                      ? `Text sticker: ${labelOf(el.label).name}${el.text.trim() ? `, ${el.text}` : ""}`
-                      : el.kind === "shape"
-                        ? `Shape: ${shapeOf(el.shape).name}`
-                        : `Sticker: ${stickerOf(el.sticker).name}`
-                }
-                what={el.kind === "label" ? "text sticker" : el.kind}
-                stretch={el.kind !== "text"}
-                picked={el.id === active}
-                handle={handle}
-                onDrag={(e, mode, grip) => startDrag(e, el, mode, grip)}
-                editing={el.id === editing}
-                turn={frameTurn + el.rotate}
-              />
-            ))}
+            {over.map(elementBoxOf)}
           </g>
         )}
       </svg>
