@@ -223,7 +223,8 @@ export const hasWords = (el: FaceElement): el is TextElement | LabelElement => e
  * Where a page's photo sits, in the face's upright frame: its middle (mm from
  * the face's middle), its size as a share of the face's own box, and its turn
  * in degrees, clockwise. Pulled wider or taller alone, `wide` and `tall` say how many times;
- * the picture fills that box cut to it, never squashed.
+ * the picture is stretched with its box. With neither, from before photos had their own shape, it is
+ * cut to the box instead.
  * Left out, the photo covers the face.
  */
 export type PhotoPlace = { x: number; y: number; scale: number; rotate: number; wide?: number; tall?: number } & Mirrored;

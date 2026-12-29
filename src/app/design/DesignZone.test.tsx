@@ -1772,10 +1772,15 @@ describe("design page: tool rows", () => {
       return [Number(image.getAttribute("width")), Number(image.getAttribute("height"))];
     };
     const [w, h] = size();
+    // From before photos had their own shape: cut to the page's.
+    const fit = () => surface().querySelector("[data-face] image")!.getAttribute("preserveAspectRatio");
+    expect(fit()).toBe("xMidYMid slice");
 
     drag(within(surface()).getByRole("button", { name: "Width of photo" }), [w / 2, 0], [w, 0]);
     expect(size()[0]).toBeGreaterThan(w);
     expect(size()[1]).toBe(h);
+    // The whole picture is stretched with its box, not cut to it.
+    expect(fit()).toBe("none");
     const wide = size()[0];
     drag(within(surface()).getByRole("button", { name: "Height of photo" }), [0, h / 2], [0, h]);
     expect(size()[0]).toBe(wide);

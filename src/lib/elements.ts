@@ -239,8 +239,7 @@ function boxed(place: PhotoPlace, face: { w: number; h: number }, { w, h }: { w:
   delete plain.wide;
   delete plain.tall;
   const full = photoBox(plain, face);
-  const [wide, tall] = [w / full.w, h / full.h];
-  return { ...plain, ...(wide !== 1 && { wide }), ...(tall !== 1 && { tall }) };
+  return { ...plain, wide: w / full.w, tall: h / full.h };
 }
 
 /** A picture of `shape` (its width over its height) put where `place` is, all of it to see: as large as fits in the face's box, scaled. */
@@ -254,12 +253,27 @@ export function wholePhoto(place: PhotoPlace, face: { w: number; h: number }, sh
  * it, so that making it smaller brings that in. Until its `shape` is known, the face's own box.
  */
 export function coveringPhoto(face: { w: number; h: number }, shape: number | undefined): PhotoPlace {
-  return shape ? boxed(PHOTO_COVER, face, { w: Math.max(face.w, face.h * shape), h: Math.max(face.h, face.w / shape) }) : PHOTO_COVER;
+  return uncutPhoto(PHOTO_COVER, face, shape);
 }
 
-/** A photo's place on the face `from` as it is on the face `to`: the same size in mm. */
-export function photoOnto(place: PhotoPlace, from: { w: number; h: number }, to: { w: number; h: number }): PhotoPlace {
-  return from.w === to.w && from.h === to.h ? place : boxed(place, to, photoBox(place, from));
+/**
+ * A place from before photos had their own shape, cut to its page's, with what was cut off back: the
+ * same middle, the picture as large as it was. Any other, or one whose `shape` is not known yet, as it is.
+ */
+export function uncutPhoto(place: PhotoPlace, face: { w: number; h: number }, shape: number | undefined): PhotoPlace {
+  if (!shape || isUncut(place)) return place;
+  const { w, h } = photoBox(place, face);
+  return boxed(place, face, { w: Math.max(w, h * shape), h: Math.max(h, w / shape) });
+}
+
+/** Whether a photo at `place` fills its box whole, stretched to it, rather than cut to it. */
+export const isUncut = (place: PhotoPlace) => place.wide !== undefined || place.tall !== undefined;
+
+/** A photo's place on the face `from` as it is on the face `to`: the same size in mm, all of the picture, once its `shape` is known. */
+export function photoOnto(place: PhotoPlace, from: { w: number; h: number }, to: { w: number; h: number }, shape?: number): PhotoPlace {
+  if (from.w === to.w && from.h === to.h) return place;
+  const whole = uncutPhoto(place, from, shape);
+  return isUncut(whole) ? boxed(whole, to, photoBox(whole, from)) : place;
 }
 
 /** Drag the photo's `grip` corner from `from` to `to`: it scales about the opposite corner, as a sticker does. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PHOTO_COVER, PHOTO_ID, type LabelElement, type PhotoPlace, type ShapeElement, type StickerElement, type TextElement } from "./design";
-import { elementAt, elementBox, labelText, pickAt, pasteElement, coveringPhoto, photoBox, photoOnto, restack, wrapWords, resizeElement, resizePhoto, rotateText, stretchElement, stretchPhoto, textBox, wholePhoto } from "./elements";
+import { elementAt, elementBox, labelText, pickAt, pasteElement, coveringPhoto, photoBox, photoOnto, restack, wrapWords, resizeElement, resizePhoto, rotateText, stretchElement, stretchPhoto, textBox, uncutPhoto, wholePhoto } from "./elements";
 import type { Face } from "./net";
 
 const hello: TextElement = { id: "a", kind: "text", text: "hello", x: 10, y: 5, size: 8, rotate: 0 };
@@ -285,6 +285,15 @@ describe("a photo's whole picture", () => {
     expect(photoBox(coveringPhoto(face, 4), face)).toEqual({ w: 80, h: 20 });
     expect(photoBox(coveringPhoto(face, 1), face)).toEqual({ w: 40, h: 40 });
     expect(photoBox(coveringPhoto(face, undefined), face)).toEqual(face);
+  });
+
+  it("comes back about the same middle for a photo cut to its page's shape before", () => {
+    const cut: PhotoPlace = { x: 5, y: 2, scale: 0.5, rotate: 30 };
+    const whole = uncutPhoto(cut, face, 4);
+    expect(whole).toMatchObject({ x: 5, y: 2, rotate: 30 });
+    expect(photoBox(whole, face)).toEqual({ w: 40, h: 10 });
+    // One pulled out of shape by hand stays so.
+    expect(uncutPhoto({ ...cut, wide: 3 }, face, 4)).toEqual({ ...cut, wide: 3 });
   });
 
   it("keeps its size on another page", () => {
