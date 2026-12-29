@@ -51,8 +51,8 @@ describe("the mystery box, first seen", () => {
     const { container } = render(view);
     const front = drawn(container, "front");
     expect(front).toBeGreaterThan(0);
-    expect(front).toBeGreaterThan(drawn(container, "left") * 1.2);
-    // The wall on its other side is edge-on, not a sliver with squashed print on it.
-    expect(drawn(container, "right")).toBeLessThan(front * 0.01);
+    expect(front).toBeGreaterThan(drawn(container, "left") * 1.6);
+    // The wall on its other side is seen as a wall, not as a sliver.
+    expect(drawn(container, "right")).toBeGreaterThan(front * 0.15);
   });
 });
