@@ -510,9 +510,8 @@ export function camera(yawDeg: number, pitchDeg: number): Mat {
   return [cf, sf, 0, 0, -sp * sf, sp * cf, -cp, 0, cp * sf, -cp * cf, -sp, 0];
 }
 
-/** Outer size of the folded shape in mm (net units are mm), times `scale`: width, depth, height. A bent piece hanging out of it does not count. */
-export function foldedSize(net: NetTemplate, scale = 1): [number, number, number] {
-  const transforms = foldTransforms(net, 1);
+/** Outer size of the folded shape in mm (net units are mm), times `scale`: width, depth, height, its pages where `transforms` has them. A bent piece hanging out of it does not count. */
+export function foldedSize(net: NetTemplate, scale = 1, transforms = foldTransforms(net, 1)): [number, number, number] {
   const lo = [Infinity, Infinity, Infinity];
   const hi = [-Infinity, -Infinity, -Infinity];
   for (const f of net.faces.filter((f) => !f.page))

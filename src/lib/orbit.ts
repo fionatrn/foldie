@@ -47,7 +47,7 @@ export function quatSlerp(a: Quat, b: Quat, t: number): Quat {
 }
 
 /** The rotation matrix of a quaternion. */
-function quatToMat([w, x, y, z]: Quat): Mat {
+export function quatToMat([w, x, y, z]: Quat): Mat {
   return [
     1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y), 0,
     2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x), 0,
@@ -56,7 +56,7 @@ function quatToMat([w, x, y, z]: Quat): Mat {
 }
 
 /** The quaternion of a rotation matrix. */
-function quatFromMat(m: Mat): Quat {
+export function quatFromMat(m: Mat): Quat {
   const [m00, m01, m02, , m10, m11, m12, , m20, m21, m22] = m;
   const tr = m00 + m11 + m22;
   if (tr > 0) {

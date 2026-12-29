@@ -1,6 +1,7 @@
 // Nets of more than one piece: each piece is cut out on its own and folded around its own root page.
 
 import { apply, centroid, classifyEdges, foldTransforms, foldTree, IDENTITY, mul, netBounds, translation, type Mat, type NetTemplate, type Vec2, type Vec3 } from "./net";
+import { quatFromMat, quatSlerp, quatToMat } from "./orbit";
 import { customToTemplate, newId, type CustomNet, type Part } from "./templates";
 
 export type Piece = { root: string; name: string; faces: string[] };
@@ -125,6 +126,36 @@ export function placed(net: NetTemplate): Map<string, Mat> {
     for (const id of piece.faces) out.set(id, mul(down, folded.get(id)!));
   }
   return out;
+}
+
+/**
+ * Where every page of `net` is with folds at `progress`, standing as in the editor: flat it lies as it was laid out, and as it
+ * folds each piece turns and moves to where it was put there. So the way up in the editor is the way up everywhere.
+ */
+export function stood(net: NetTemplate, progress: number): Map<string, Mat> {
+  const folded = foldTransforms(net, progress);
+  if (progress <= 0 || !net.pieces?.some((p) => p.pose)) return folded;
+  const [full, end] = [foldTransforms(net, 1), placed(net)];
+  const faces = new Map(net.faces.map((f) => [f.id, f]));
+  const out = new Map<string, Mat>();
+  for (const piece of netPieces(net)) {
+    // What the editor does to the whole piece once folded: the turn and move that take its root page there.
+    const put = mul(end.get(piece.root)!, inverse(full.get(piece.root)!));
+    const [cx, cy] = centroid(faces.get(piece.root)!.points);
+    const from: Vec3 = [cx, cy, 0];
+    const to = apply(put, from);
+    const turn = quatToMat(quatSlerp([1, 0, 0, 0], quatFromMat(put), progress));
+    const move = translation(from.map((v, i) => v + (to[i] - v) * progress) as Vec3);
+    const now = [move, turn, translation([-cx, -cy, 0])].reduce(mul);
+    for (const id of piece.faces) out.set(id, mul(now, folded.get(id)!));
+  }
+  return out;
+}
+
+/** The turn and move that undo `m`. */
+function inverse(m: Mat): Mat {
+  const back: Mat = [m[0], m[4], m[8], 0, m[1], m[5], m[9], 0, m[2], m[6], m[10], 0];
+  return mul(back, translation([-m[3], -m[7], -m[11]]));
 }
 
 /** Where every page of `net` is folded, each piece where it was put in the editor: a glued-on one where its page is. */
