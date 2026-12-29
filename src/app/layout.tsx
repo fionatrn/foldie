@@ -23,7 +23,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://foldie.fiona-tran.com"),
   title: { default: "foldie · print, fold, gift", template: "%s · foldie" },
   description:
-    "Design printable folding templates: pick a cube, box or little house, decorate every face, print it true to scale, then cut, fold and glue.",
+    "Design printable folding templates: pick a box, photo booth or gingerbread house, decorate every face, print it true to scale, then cut, fold and glue.",
   // Title and description of the card come from the page itself.
   openGraph: { siteName: "foldie", type: "website", locale: "en_US" },
   twitter: { card: "summary_large_image" },

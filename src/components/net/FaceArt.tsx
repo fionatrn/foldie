@@ -9,7 +9,7 @@ import { lineOf, paperParts, pathsOf, pipedParts, solidParts, stickerLine, stret
 /** A page's pattern, about its middle. */
 function Pattern({ face, design }: { face: Face; design: FaceDesign }) {
   const colours = patternColours(design).map((c) => c.css);
-  return pagePattern(design.pattern, face).map((m, i) => <PatternMark key={i} mark={m} d={m.d} colours={colours} width={m.line} />);
+  return pagePattern(design.pattern, face, design.patternTurn).map((m, i) => <PatternMark key={i} mark={m} d={m.d} colours={colours} width={m.line} />);
 }
 
 /** One mark of a pattern along `d`, in one of the page's `colours`, its line `width` wide where it has one. */

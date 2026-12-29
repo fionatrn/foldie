@@ -89,10 +89,10 @@ function patternMarks(id: PatternId, w: number, h: number): Mark[] {
   return marks;
 }
 
-/** The box a page takes in its art's upright frame, about the frame's origin. */
-export function artBox(face: Face): Box {
+/** The box a page takes in its art's upright frame, turned `turn` degrees clockwise about the frame's origin. */
+export function artBox(face: Face, turn = 0): Box {
   const { cx, cy, rot } = artFrame(face);
-  const a = (-rot * Math.PI) / 180;
+  const a = (-(rot + turn) * Math.PI) / 180;
   const at = face.points.map(([x, y]) => [(x - cx) * Math.cos(a) - (y - cy) * Math.sin(a), (x - cx) * Math.sin(a) + (y - cy) * Math.cos(a)]);
   const [xs, ys] = [at.map((p) => p[0]), at.map((p) => p[1])];
   const [x, y] = [Math.min(...xs), Math.min(...ys)];
@@ -101,12 +101,21 @@ export function artBox(face: Face): Box {
 
 /** How much bigger than its page a pattern is laid out: a triangle's middle is not the middle of its box. */
 const PAST = 1.5;
-/** The marks of a page's pattern, about its art's middle. */
-export function pagePattern(id: PatternId, face: Face): Mark[] {
+/** The marks of a page's pattern, about its art's middle, laid `turn` degrees clockwise from the page's own way up. */
+export function pagePattern(id: PatternId, face: Face, turn = 0): Mark[] {
+  if (turn) return kept(id, artBox(face, turn), turnedPattern(turn), `turned ${num(turn)}`);
   if (isTiled(id)) return kept(id, artBox(face), tiledMarks);
   const { w, h } = artFrame(face);
   return patternMarks(id, w * PAST, h * PAST);
 }
+
+/** Lays a pattern over a page's box in a turned frame, and brings its marks back into the page's own. */
+const turnedPattern = (turn: number) => (id: PatternId, b: Box): Mark[] => {
+  // As far from the origin to either side as the page reaches at most.
+  const across = (from: number, size: number) => 2 * Math.max(-from, from + size) * PAST;
+  const marks = isTiled(id) ? tiledMarks(id, b) : patternMarks(id, across(b.x, b.w), across(b.y, b.h));
+  return marks.map((m) => ({ ...m, d: put(m.d, 0, 0, 1, turn) }));
+};
 
 const laid = new Map<string, Mark[]>();
 /** Marks once worked out, as pages keep their size. */
@@ -121,17 +130,17 @@ function kept<T extends string>(id: T, box: Box, make: (id: T, box: Box) => Mark
 }
 
 /** A page's pattern in as few paths as show the same, for drawing it afresh with every turn. */
-export function mergedPattern(id: PatternId, face: Face): Mark[] {
+export function mergedPattern(id: PatternId, face: Face, turn = 0): Mark[] {
   return kept(id, artBox(face), () => {
     const marks: Mark[] = [];
-    for (const m of pagePattern(id, face)) {
+    for (const m of pagePattern(id, face, turn)) {
       // The two ribbons lie on one another: each stays its own, so they show where they cross.
       const same = id === "ribbon-cross" ? undefined : marks.find((k) => k.line === m.line && k.filled === m.filled && k.opacity === m.opacity && k.ink === m.ink && k.mix === m.mix);
       if (same) same.d += m.d;
       else marks.push({ ...m });
     }
     return marks;
-  }, "merged");
+  }, `merged ${num(turn)}`);
 }
 
 /** A path cut once into its letters and numbers. */

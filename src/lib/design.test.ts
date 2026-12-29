@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { blankDesign, labelOn, markFor, normalizeDesign, PALETTE, stickerOn, textOn } from "./design";
 import { elementBox } from "./elements";
 import type { Face } from "./net";
+import { acrossPage, STICKERS } from "./stickers";
 import { EXAMPLE_DESIGNS, getTemplate } from "./templates";
 
 const square: Face = { id: "front", name: "Front", points: [[0, 0], [50, 0], [50, 50], [0, 50]] };
@@ -128,5 +129,15 @@ describe("markFor", () => {
   });
   it("gives text a shade darker than blush a paler pink", () => {
     expect(markFor("#B89AA2")).toBe("#FCE4EA");
+  });
+});
+
+describe("a sticker drawn to run across a page", () => {
+  it("runs from side to side as the page is turned", () => {
+    const wide: Face = { id: "w", name: "W", points: [[0, 0], [90, 0], [90, 40], [0, 40]] };
+    const across = STICKERS.find((s) => acrossPage(s.id))!.id;
+    expect(stickerOn(wide, across).w).toBe(90);
+    expect(stickerOn(wide, across, "s", 90)).toMatchObject({ w: 40, rotate: -90 });
+    expect(stickerOn(wide, across, "s", 180)).toMatchObject({ w: 90, rotate: 180 });
   });
 });
