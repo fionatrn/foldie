@@ -1,7 +1,7 @@
-import { AWNING_STRIPE, labelOn, normalizeDesign, stickerOn, textOn, type Design, type FaceDesign, type FaceElement, type FontId } from "./design";
-import type { LabelId } from "./labels";
+import { AWNING_STRIPE, normalizeDesign, textOn, type Design, type FaceDesign } from "./design";
 import cakeBoxDesign from "./examples/cake-box.json";
 import cakeSliceDesign from "./examples/cake-slice.json";
+import classicBoxDesign from "./examples/classic-box.json";
 import cosmeticBoxDesign from "./examples/cosmetic-box.json";
 import displayBoxDesign from "./examples/display-box.json";
 import heartBox from "./examples/heart-box.json";
@@ -12,11 +12,10 @@ import { PHOTO_BOOTH, photoBoothDesign } from "./photobooth";
 import { ATM, atmDesign } from "./atm";
 import { MILK_CARTON, milkCartonDesign } from "./milk";
 import { TICKET_DISPENSER, ticketDispenserDesign } from "./tickets";
-import { apply, artFrame, autoTabs, classifyEdges, foldTransforms, seamEdges, type Face, type FlapKind, type Mat, type Mount, type NetTemplate, type PieceInfo, type Tab, type Vec2, type Vec3 } from "./net";
+import { apply, autoTabs, classifyEdges, foldTransforms, seamEdges, type Face, type FlapKind, type Mat, type Mount, type NetTemplate, type PieceInfo, type Tab, type Vec2, type Vec3 } from "./net";
 import { withClosures, type Closure } from "./boxes";
 import type { Carton } from "./cartons";
 import { clampRadius, fullRadius } from "./corners";
-import type { StickerId } from "./stickers";
 import { inside as within, type InnerLine } from "./lines";
 import { fitsOn, type Window, type WindowShape } from "./windows";
 
@@ -56,7 +55,7 @@ function box(slug: string, name: string, blurb: string, w: number, d: number, h:
 }
 
 /**
- * A tuck end box, as tea comes in: four walls in a row closed by a glue tab, the lid on the back's top and the base on the
+ * A tuck end box: four walls in a row closed by a glue tab, the lid on the back's top and the base on the
  * front's foot (so they open opposite ways), each with a tuck flap, dust flaps on the side walls under them. `cut` is what
  * window, if any, is cut out of the front, as a share of the front's width, upright.
  */
@@ -426,7 +425,8 @@ export const TEMPLATES: NetTemplate[] = [
   cakeSlice(95, 40, 40),
   MILK_CARTON,
   house(...HOUSE),
-  tuckBox("tea-box", "Tea box", "A tall carton with a tuck flap at each end.", [54, 34, 100]),
+  // Once called the tea box: designs people keep go by the old id.
+  tuckBox("tea-box", "Classic box", "A tall carton with a tuck flap at each end.", [54, 34, 100]),
 ];
 
 /** Taken off the shelf, but still there for designs already made from them. */
@@ -444,29 +444,14 @@ export function getTemplate(slug: string) {
 // ---------------------------------------------------------------------------
 // Example designs shown on the templates page and used as a starting point.
 
-/** Where a sticker or label sits on an example page, from the page's middle, as shares of its upright width and height. */
-type At = [x: number, y: number];
-/**
- * A sticker on an example page: which, where, how big (a share of the page's shorter side, or of its width and height to
- * stretch it), its turn in degrees and its ink where not the page's own.
- */
-type Dab = { sticker: StickerId; at: At; size: number | [w: number, h: number]; rotate?: number; ink?: string };
-/** A text sticker on an example page: its outline, its words, where, how wide (a share of the page's width), its ink. */
-type Tag = { label: LabelId; text: string; at: At; size: number; rotate?: number; ink?: string; font?: FontId };
-/** A text on an example page: its words, its height on the page (a share of it), its size (a share of the shorter side). */
-type Words = { text: string; y?: number; size?: number; font?: FontId; ink?: string };
-/** Shorthand for a face's example look, its texts, stickers and labels placed once the face is known. */
-type Sketch = { fill: string; pattern: FaceDesign["pattern"]; text?: string; words?: Words[]; stickers?: Dab[]; labels?: Tag[] };
-const f = (fill: string, pattern: FaceDesign["pattern"] = "none", text?: string, more: Partial<Sketch> = {}): Sketch => ({ fill, pattern, text, ...more });
-const dab = (sticker: StickerId, x: number, y: number, size: Dab["size"], rotate = 0, ink?: string): Dab => ({ sticker, at: [x, y], size, rotate, ink });
+/** Shorthand for a face's example look, its text placed once the face is known. */
+type Sketch = { fill: string; pattern: FaceDesign["pattern"]; text?: string };
+const f = (fill: string, pattern: FaceDesign["pattern"] = "none", text?: string): Sketch => ({ fill, pattern, text });
 const PAPER = "#FFFFFF";
 const MIST = "#CFD9E4";
 const DUSK = "#6A83A3";
 const BLUSH = "#F4B6C4";
 const BUTTER = "#EFD58A";
-/** The tea box's second colour, a soft sage beside the blush, as on a matcha carton; and the deep green its leaves are drawn in. */
-const SAGE = "#BFD1B5";
-const MOSS = "#55704C";
 
 const EXAMPLE_SKETCHES: Record<string, Record<string, Sketch>> = {
   cube: {
@@ -499,56 +484,15 @@ const EXAMPLE_SKETCHES: Record<string, Record<string, Sketch>> = {
     "end-left": f(DUSK),
     "end-right": f(DUSK),
   },
-  "tea-box": {
-    lid: f(SAGE, "none", undefined, {
-      stickers: [dab("blossom", 0, 0, 0.55), dab("sprig", -0.32, 0.05, 0.45, -70, MOSS), dab("sprig", 0.32, 0.05, 0.45, 70, MOSS)],
-    }),
-    front: f(BLUSH, "none", undefined, {
-      labels: [{ label: "scallop", text: "rose tea", at: [0, -0.12], size: 0.8, font: "serif" }],
-      words: [{ text: "loose leaf", y: 0.43, size: 0.09, font: "typewriter" }],
-      stickers: [
-        dab("blossom", 0.28, -0.4, 0.3, 15),
-        dab("blossom", -0.3, -0.34, 0.2, -10),
-        dab("teacup", 0, 0.22, 0.5),
-        dab("sprig", -0.33, 0.16, 0.3, -25, MOSS),
-      ],
-    }),
-    back: f(BLUSH, "leaves", undefined, {
-      labels: [{ label: "ticket", text: "steep 3 min", at: [0, -0.2], size: 0.8, font: "typewriter" }],
-      words: [{ text: "brew warm,\nsip slowly", y: 0.16, size: 0.1 }],
-      stickers: [dab("sprig", 0, 0.38, 0.34, 0, MOSS)],
-    }),
-    left: f(SAGE, "none", undefined, { stickers: [dab("fern", 0, -0.14, 0.9, 0, MOSS), dab("berries", 0, 0.3, 0.55, 0, MOSS)] }),
-    right: f(SAGE, "leaves", undefined, { stickers: [dab("blossom", 0, 0, 0.6, 20)] }),
-    base: f(SAGE, "leaves"),
-  },
 };
 
-/** Turn a face-by-face sketch into a design, placing each text, sticker and label on its face. */
+/** Turn a face-by-face sketch into a design, placing each text on its face. */
 function fromSketch(faces: Face[], sketch: Record<string, Sketch>): Design {
   const byId = new Map(faces.map((face) => [face.id, face]));
   return Object.fromEntries(
-    Object.entries(sketch).map(([id, { fill, pattern, text, words = [], stickers = [], labels = [] }]) => {
+    Object.entries(sketch).map(([id, { fill, pattern, text }]) => {
       const face = byId.get(id);
-      if (!face) return [id, { fill, pattern, elements: [] }];
-      const { w, h } = artFrame(face);
-      const short = Math.min(w, h);
-      const elements: FaceElement[] = text ? [textOn(face, text, `${id}-text`)] : [];
-      words.forEach((t, i) => {
-        const el = textOn(face, t.text, `${id}-words-${i}`, t.font);
-        elements.push({ ...el, y: (t.y ?? 0) * h, ...(t.size && { size: t.size * short }), ...(t.ink && { color: t.ink }) });
-      });
-      stickers.forEach(({ sticker, at, size, rotate = 0, ink }, i) => {
-        const [sw, sh] = typeof size === "number" ? [short * size, short * size] : [w * size[0], h * size[1]];
-        const el = stickerOn(face, sticker, `${id}-sticker-${i}`);
-        elements.push({ ...el, x: at[0] * w, y: at[1] * h, w: sw, h: sh, rotate, ...(ink && { color: ink }) });
-      });
-      labels.forEach(({ label, text: t, at, size, rotate = 0, ink, font }, i) => {
-        const el = labelOn(face, label, t, `${id}-label-${i}`);
-        const k = (w * size) / el.w;
-        elements.push({ ...el, x: at[0] * w, y: at[1] * h, w: el.w * k, h: el.h * k, rotate, ...(ink && { color: ink }), ...(font && { font }) });
-      });
-      return [id, { fill, pattern, elements }];
+      return [id, { fill, pattern, elements: face && text ? [textOn(face, text, `${id}-text`)] : [] }];
     }),
   );
 }
@@ -560,6 +504,7 @@ export const EXAMPLE_DESIGNS: Record<string, Design> = {
   // Photos, as the user could have put on: files of the site's own, so a design begun from it takes hardly any room in the
   // browser. Designs people keep point to them, so they have to stay where they are.
   "cake-slice": normalizeDesign(cakeSliceDesign, getTemplate("cake-slice")?.faces ?? []),
+  "tea-box": normalizeDesign(classicBoxDesign, getTemplate("tea-box")?.faces ?? []),
   "cosmetic-box": normalizeDesign(cosmeticBoxDesign, getTemplate("cosmetic-box")?.faces ?? []),
   "display-box": normalizeDesign(displayBoxDesign, getTemplate("display-box")?.faces ?? []),
   "heart-box": normalizeDesign(heartBox, getTemplate("heart-box")?.faces ?? []),

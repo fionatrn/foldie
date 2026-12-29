@@ -55,17 +55,17 @@ function fitsA4(slug: string) {
   return Math.max(b.w, b.h) < 277 && Math.min(b.w, b.h) < 190;
 }
 
-describe("the tea box", () => {
+describe("the classic box", () => {
   it("is a tall box closed with a tuck flap at each end, dust flaps under them, and a glue tab down one side", () => {
-    const tea = getTemplate("tea-box")!;
-    expect(tea).toBeDefined();
-    const kinds = tea.tabs.map((t) => t.kind ?? "glue").sort();
+    const box = getTemplate("tea-box")!;
+    expect(box).toBeDefined();
+    const kinds = box.tabs.map((t) => t.kind ?? "glue").sort();
     expect(kinds).toEqual(TUCK_END);
   });
 
   it("folds shut: the lid opposite the base, every flap inside the box", () => {
     const [w, d, h] = foldsShut("tea-box");
-    // Taller than it is wide or deep, as tea boxes are.
+    // Taller than it is wide or deep.
     expect(h).toBeGreaterThan(Math.max(w, d));
   });
 
@@ -74,7 +74,7 @@ describe("the tea box", () => {
   });
 });
 
-/** The tea box's flaps, by kind: a tuck flap at each end, dust flaps under them, a glue tab down one side. */
+/** The classic box's flaps, by kind: a tuck flap at each end, dust flaps under them, a glue tab down one side. */
 const TUCK_END = ["dust", "dust", "dust", "dust", "glue", "tuck", "tuck"];
 const kinds = (slug: string) =>
   getTemplate(slug)!
@@ -82,7 +82,7 @@ const kinds = (slug: string) =>
     .sort();
 
 describe("the heart box", () => {
-  it("is made as the tea box is, with an upright heart cut out of its front", () => {
+  it("is made as the classic box is, with an upright heart cut out of its front", () => {
     const heart = getTemplate("heart-box")!;
     expect(kinds("heart-box")).toEqual(TUCK_END);
     const front = heart.faces.find((f) => f.id === "front")!;
@@ -99,7 +99,7 @@ describe("the heart box", () => {
 });
 
 describe("the display box", () => {
-  it("is made as the tea box is, with an arched window in its front", () => {
+  it("is made as the classic box is, with an arched window in its front", () => {
     expect(kinds("display-box")).toEqual(TUCK_END);
     expect(getTemplate("display-box")!.windows?.map((w) => [w.face, w.shape])).toEqual([["front", "arch"]]);
   });
@@ -117,7 +117,7 @@ describe("the display box", () => {
 describe("the cosmetic box", () => {
   const cosmetic = () => getTemplate("cosmetic-box")!;
 
-  it("is made as the tea box is, 40 × 40 × 115 mm, with a thumb notch at the top of its back to open it by", () => {
+  it("is made as the classic box is, 40 × 40 × 115 mm, with a thumb notch at the top of its back to open it by", () => {
     expect(cosmetic()).toBeDefined();
     expect(kinds("cosmetic-box")).toEqual(TUCK_END);
     expect(foldsShut("cosmetic-box").map((v) => Math.round(v))).toEqual([40, 40, 115]);
@@ -257,14 +257,6 @@ describe("the example designs", () => {
       expect(Object.keys(EXAMPLE_DESIGNS[t.slug] ?? {}).sort(), t.slug).toEqual(t.faces.map((f) => f.id).sort());
   });
 
-  it("decorate the boxes with the stickers drawn for them", () => {
-    const stickers = (slug: string) =>
-      Object.values(EXAMPLE_DESIGNS[slug]).flatMap((f) =>
-        f.elements.flatMap((e) => (e.kind === "sticker" ? [e.sticker] : [])),
-      );
-    expect(stickers("tea-box")).toEqual(expect.arrayContaining(["teacup", "blossom", "sprig", "fern"]));
-  });
-
   it("dress the heart box as Fiona drew it: red and blush, Sweethearts on its front, back and lid, a tag on the back", () => {
     const heart = EXAMPLE_DESIGNS["heart-box"];
     const texts = (face: string) => heart[face].elements.flatMap((e) => (e.kind === "text" ? [e.text] : []));
@@ -373,6 +365,15 @@ describe("the example designs", () => {
     expect(icing.y - box.h / 2).toBeCloseTo(-h / 2);
   });
 
+  it("dress the classic box as Fiona drew it: leopard under deep plum bands all round, plum ends, Foldie on its front, an F on its left", () => {
+    const box = EXAMPLE_DESIGNS["tea-box"];
+    const texts = (face: string) => box[face].elements.flatMap((e) => (e.kind === "text" ? [e.text] : []));
+    expect(["front", "back", "left", "right"].map((f) => [box[f].pattern, box[f].elements.filter((e) => e.kind === "shape" && e.fill === "#631140").length])).toEqual(Array(4).fill(["leopard", 2]));
+    expect([box.lid, box.base].map((p) => [p.fill, p.pattern])).toEqual(Array(2).fill(["#631140", "none"]));
+    expect(texts("front")).toEqual(["F", "oldie", "better than ever."]);
+    expect(texts("left")).toEqual(["F"]);
+  });
+
   it("dress the cake slice as Fiona made it: a strawberry cake in photos, one to a page, that the user can pick, size and take off", () => {
     const slice = EXAMPLE_DESIGNS["cake-slice"];
     for (const [id, page] of Object.entries(slice)) {
@@ -391,7 +392,7 @@ describe("the example designs", () => {
   it("keep every sticker and text within its page", () => {
     // Fiona's designs were drawn by hand in the design zone and are kept as drawn: shapes, bands and lettering run off the edge, a
     // text's box can reach past its words, and the cosmetic box's lip gloss is far slimmer than the square it is drawn in.
-    for (const t of TEMPLATES.filter((t) => !["heart-box", "mystery-box", "cosmetic-box", "cake-box", "shop-box", "display-box"].includes(t.slug)))
+    for (const t of TEMPLATES.filter((t) => !["heart-box", "mystery-box", "cosmetic-box", "cake-box", "shop-box", "display-box", "tea-box"].includes(t.slug)))
       for (const face of t.faces) {
         const { w, h } = artFrame(face);
         for (const el of EXAMPLE_DESIGNS[t.slug]?.[face.id]?.elements ?? []) {
