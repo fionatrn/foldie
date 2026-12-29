@@ -8,10 +8,12 @@ import { DesignZone } from "./DesignZone";
 
 const router = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/design/new/cube" }));
+const readByName = async (file: File) => `data:image/png;base64,${file.name}`;
+const reading = vi.hoisted(() => ({ read: null as unknown as (file: File) => Promise<string> }));
 // Images are read as they are named, with no canvas to shrink them in.
 vi.mock("@/lib/design", async (original) => ({
   ...(await original<typeof import("@/lib/design")>()),
-  readImage: async (file: File) => `data:image/png;base64,${file.name}`,
+  readImage: (file: File) => reading.read(file),
 }));
 
 /** A new design on the cube, as Design it opens it. */
@@ -25,6 +27,7 @@ function kept(pages: unknown): DesignAt {
 beforeEach(() => {
   localStorage.clear();
   router.push.mockClear();
+  reading.read = readByName;
 });
 
 const surface = () => screen.getByRole("application", { name: "Net, zoomable" });
@@ -2646,5 +2649,68 @@ describe("design page: pasting pictures copied elsewhere", () => {
     paste([], { "text/plain": LINK });
     expect(await screen.findByText("That image couldn't be read")).toBeInTheDocument();
     expect(within(surface()).queryByRole("button", { name: /^Text:/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("design page: adding several photos at once", () => {
+  const png = (name: string) => new File(["x"], name, { type: "image/png" });
+  const photoCards = () => within(within(tools()).getByRole("group", { name: "Photos" })).getAllByRole("button").slice(1);
+  const fileInput = () => tools().querySelector<HTMLInputElement>('input[type="file"]')!;
+
+  it("puts the first photo chosen on the picked page and keeps them all to pick, in the order chosen", async () => {
+    const user = userEvent.setup();
+    renderOnLid();
+    await openTool(user, "Photo");
+    await user.upload(fileInput(), [png("a"), png("b"), png("c")]);
+    await screen.findByRole("button", { name: "Photo 3" });
+    expect(photoCards().map((c) => c.querySelector("img")!.getAttribute("src"))).toEqual(["a", "b", "c"].map((n) => `data:image/png;base64,${n}`));
+    expect(photoCards().map((c) => c.getAttribute("aria-pressed"))).toEqual(["true", "false", "false"]);
+    expect(page("Lid").querySelector('image[href="data:image/png;base64,a"]')).toBeInTheDocument();
+  });
+
+  it("keeps what was changed on the page while the photos were loading", async () => {
+    const user = userEvent.setup();
+    let done = () => {};
+    const loading = new Promise<void>((r) => (done = r));
+    reading.read = async (file) => (await loading, readByName(file));
+    renderOnLid();
+    await openTool(user, "Photo");
+    await user.upload(fileInput(), [png("a"), png("b")]);
+    await addText(user);
+    done();
+    await screen.findByRole("button", { name: "Photo 2" });
+    expect(page("Lid").querySelector("image")).toBeInTheDocument();
+    expect(within(surface()).getByRole("button", { name: /^Text:/ })).toBeInTheDocument();
+  });
+
+  it("reads the photos one after another, so many large ones don't fill the memory at once", async () => {
+    const user = userEvent.setup();
+    let open = 0;
+    let most = 0;
+    reading.read = async (file) => {
+      most = Math.max(most, ++open);
+      await new Promise((r) => setTimeout(r, 1));
+      open--;
+      return readByName(file);
+    };
+    renderOnLid();
+    await openTool(user, "Photo");
+    await user.upload(fileInput(), [png("a"), png("b"), png("c")]);
+    await screen.findByRole("button", { name: "Photo 3" });
+    expect(most).toBe(1);
+  });
+
+  it("adds the photos it can read and says how many it couldn't", async () => {
+    const user = userEvent.setup();
+    reading.read = async (file) => {
+      if (file.name.startsWith("broken")) throw new Error("unreadable");
+      return readByName(file);
+    };
+    renderOnLid();
+    await openTool(user, "Photo");
+    await user.upload(fileInput(), [png("broken 1"), png("a"), png("broken 2")]);
+    expect(await screen.findByText("2 images couldn't be read")).toBeInTheDocument();
+    expect(photoCards()).toHaveLength(1);
+    expect(photoCards()[0]).toHaveAttribute("aria-pressed", "true");
   });
 });

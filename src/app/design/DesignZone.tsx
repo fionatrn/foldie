@@ -299,6 +299,11 @@ export function DesignZone({ at }: { at: DesignAt }) {
   const [colours, setColours] = useState<string[]>(() => loadColours());
   /** Photos added this visit, newest first; ones already on pages join them below. */
   const [uploads, setUploads] = useState<string[]>([]);
+  /** The design as it is now, for photos that come in after a while: what changed meanwhile stays. */
+  const now = useRef({ design, setDesign });
+  useLayoutEffect(() => {
+    now.current = { design, setDesign };
+  });
   /** A photo card being dragged from the tool card, to drop on a page. */
   const draggedPhoto = useRef<string | null>(null);
   /** Files are being dragged over the tool card, to drop among the photos. */
@@ -735,8 +740,14 @@ export function DesignZone({ at }: { at: DesignAt }) {
     }
     setBusy(true);
     try {
-      const read = (await Promise.all(images.map((f) => readImage(f).catch(() => null)))).filter((x): x is string => !!x);
-      if (read.length < images.length) flash("That image couldn't be read");
+      // One after another: a phone's photos all opened at once can fill its memory.
+      const read: string[] = [];
+      for (const f of images) {
+        const image = await readImage(f).catch(() => null);
+        if (image) read.push(image);
+      }
+      const failed = images.length - read.length;
+      if (failed) flash(failed > 1 ? `${failed} images couldn't be read` : images.length > 1 ? "1 image couldn't be read" : "That image couldn't be read");
       setUploads((u) => [...read, ...u.filter((x) => !read.includes(x))]);
       return read;
     } finally {
@@ -744,14 +755,15 @@ export function DesignZone({ at }: { at: DesignAt }) {
     }
   };
   /** Page `faceId` with `image` on it, the right way up as the page was last turned. */
-  const withPhoto = (faceId: string, image: string): FaceDesign => {
-    const onPage = design[faceId] ?? BLANK_FACE;
+  const withPhoto = (faceId: string, image: string, on = design): FaceDesign => {
+    const onPage = on[faceId] ?? BLANK_FACE;
     const size = artFrame(net.faces.find((f) => f.id === faceId)!);
     return { ...onPage, image, photo: coverPhoto(size, turnOf(faceId), onPage.image ? onPage.photo : undefined) };
   };
   /** `image` on page `faceId`, picked, with the net laid flat and the page close up. */
   const putPhoto = (faceId: string, image: string) => {
-    setDesign({ ...design, [faceId]: withPhoto(faceId, image) });
+    const { design, setDesign } = now.current;
+    setDesign({ ...design, [faceId]: withPhoto(faceId, image, design) });
     setSelected(faceId);
     setNoticeClosed(false);
     setActive(PHOTO_ID);
@@ -759,9 +771,10 @@ export function DesignZone({ at }: { at: DesignAt }) {
     foldTo(0);
     workspace.current?.zoomToPage(faceId);
   };
-  const onFile = async (file?: File) => {
-    if (!file || !face) return;
-    const [image] = await readPhotos([file]);
+  /** Photos chosen from the device: the first goes on the picked page, all join the photos to pick. */
+  const onFiles = async (files: File[]) => {
+    if (!files.length || !face) return;
+    const [image] = await readPhotos(files);
     if (image) putPhoto(face.id, image);
   };
   /** Pictures pasted: the first goes on page `faceId`, all join the photos to pick; with no page they only join them. */
@@ -1051,11 +1064,12 @@ export function DesignZone({ at }: { at: DesignAt }) {
                         ref={fileInput}
                         type="file"
                         accept="image/*"
+                        multiple
                         className="sr-only"
                         tabIndex={-1}
                         aria-hidden
                         onChange={(e) => {
-                          onFile(e.target.files?.[0]);
+                          onFiles([...(e.target.files ?? [])]);
                           e.target.value = "";
                         }}
                       />
