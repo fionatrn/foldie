@@ -42,7 +42,8 @@ import {
   type ElementStyle,
   type TextLook,
 } from "@/lib/design";
-import { coverPhoto, mirrored, pasteElement, restack } from "@/lib/elements";
+import { coveringPhoto, mirrored, newPhotoPlace, pasteElement, photoOnto, restack } from "@/lib/elements";
+import { photoShape, readPhotoShape } from "@/lib/photoShape";
 import { editSaved, savedId } from "@/lib/finish";
 import { roomAround, sameRoom, type Room } from "@/lib/room";
 import { artFrame, type Face } from "@/lib/net";
@@ -167,12 +168,12 @@ type ToolId = (typeof TOOLS)[number]["id"];
 /** The tool whose card works on each kind of element. */
 const TOOL_OF: Record<FaceElement["kind"], ToolId> = { text: "text", sticker: "stickers", label: "labels", shape: "shapes" };
 
-/** What was copied: a text or sticker kept whole (font, size, turn, colour), or a page's photo with its place. */
-type Clip = { kind: "element"; el: FaceElement } | { kind: "photo"; image: string; photo?: PhotoPlace };
+/** What was copied: a text or sticker kept whole (font, size, turn, colour), or a page's photo with its place and the size of that page. */
+type Clip = { kind: "element"; el: FaceElement } | { kind: "photo"; image: string; photo?: PhotoPlace; from: { w: number; h: number } };
 
 /** What is picked on `onPage`, as it would be copied. */
-function clipOf(onPage: FaceDesign, active: string | null): Clip | null {
-  if (active === PHOTO_ID) return onPage.image ? { kind: "photo", image: onPage.image, photo: onPage.photo } : null;
+function clipOf(onPage: FaceDesign, face: Face | null | undefined, active: string | null): Clip | null {
+  if (active === PHOTO_ID) return face && onPage.image ? { kind: "photo", image: onPage.image, photo: onPage.photo, from: artFrame(face) } : null;
   const el = onPage.elements.find((e) => e.id === active);
   return el ? { kind: "element", el } : null;
 }
@@ -185,9 +186,18 @@ function without(onPage: FaceDesign, active: string): FaceDesign {
   return active === PHOTO_ID ? { ...onPage, image: undefined, photo: undefined } : { ...onPage, elements: onPage.elements.filter((e) => e.id !== active) };
 }
 
+/** Where the photo on `onPage` is. */
+const placeOf = (onPage: FaceDesign, face: Face) => onPage.photo ?? coveringPhoto(artFrame(face), photoShape(onPage.image));
+
+/** `onPage` with the photo `image` on it, all of it to see: the right way up on a page last `turn`ed so, or where the one before was moved to. */
+function withPhoto(onPage: FaceDesign, face: Face, image: string, turn: number): FaceDesign {
+  const before = onPage.image && onPage.photo ? { place: onPage.photo, shape: photoShape(onPage.image) } : undefined;
+  return { ...onPage, image, photo: newPhotoPlace(artFrame(face), turn, photoShape(image), before) };
+}
+
 /** `onPage` with `clip` pasted on, and the id of what was pasted, to pick. A photo takes the place of the page's own. */
 function withPasted(onPage: FaceDesign, face: Face, clip: Clip): [FaceDesign, string] {
-  if (clip.kind === "photo") return [{ ...onPage, image: clip.image, photo: clip.photo }, PHOTO_ID];
+  if (clip.kind === "photo") return [{ ...onPage, image: clip.image, photo: clip.photo && photoOnto(clip.photo, clip.from, artFrame(face)) }, PHOTO_ID];
   const el = pasteElement(clip.el, face, onPage.elements);
   return [{ ...onPage, elements: [...onPage.elements, el] }, el.id];
 }
@@ -367,6 +377,11 @@ export function DesignZone({ at }: { at: DesignAt }) {
     foldGlide.current = requestAnimationFrame(step);
   };
 
+  // The shapes of the photos on the pages, for their frames and for putting them on another page.
+  useEffect(() => {
+    for (const p of Object.values(design)) if (p.image) readPhotoShape(p.image);
+  }, [design]);
+
   // Ctrl/⌘ + C, X and V copy, cut and paste the picked text, sticker or photo, onto this page or another one.
   // Text copied from elsewhere pastes as a new text. While typing, the keys do what they always do.
   useEffect(() => {
@@ -374,7 +389,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
     const pageId = selected;
     const face = net.faces.find((f) => f.id === pageId);
     const onPage = (pageId && design[pageId]) || BLANK_FACE;
-    const picked = clipOf(onPage, active);
+    const picked = clipOf(onPage, face, active);
     const onCopy = (e: ClipboardEvent) => {
       if (!picked || !pageId || !active || isTyping() || window.getSelection()?.toString()) return;
       e.preventDefault();
@@ -472,7 +487,8 @@ export function DesignZone({ at }: { at: DesignAt }) {
   const nudges = useRef(0);
   useEffect(() => {
     const onPage = selected ? design[selected] : undefined;
-    if (!selected || !active || !onPage || confirming) return;
+    const face = net?.faces.find((f) => f.id === selected);
+    if (!face || !selected || !active || !onPage || confirming) return;
     const onKey = (e: KeyboardEvent) => {
       let by = nudgeOf(e);
       if (!by || isTyping() || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -484,13 +500,13 @@ export function DesignZone({ at }: { at: DesignAt }) {
       if (!e.repeat) nudges.current++;
       const next =
         active === PHOTO_ID
-          ? { ...onPage, photo: move(onPage.photo ?? PHOTO_COVER) }
+          ? { ...onPage, photo: move(placeOf(onPage, face)) }
           : { ...onPage, elements: onPage.elements.map((x) => (x.id === active ? move(x) : x)) };
       setDesign({ ...design, [selected]: next }, `nudge:${nudges.current}`);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [design, selected, active, confirming, flat, setDesign]);
+  }, [net, design, selected, active, confirming, flat, setDesign]);
 
   if (!net) {
     return (
@@ -650,11 +666,11 @@ export function DesignZone({ at }: { at: DesignAt }) {
   /** The picked sticker or photo as a mirror shows it. */
   const mirrorPicked = (along: "x" | "y") => {
     if (activeEl?.kind === "sticker") update({ elements: current.elements.map((e) => (e === activeEl ? mirrored(activeEl, along) : e)) });
-    else if (photoPicked) update({ photo: mirrored(current.photo ?? PHOTO_COVER, along) });
+    else if (photoPicked && face) update({ photo: mirrored(placeOf(current, face), along) });
   };
   /** Keeps the picked text, sticker or photo to paste, here or on another page, and puts a text's words on the system clipboard too. */
   const copyPicked = () => {
-    const c = clipOf(current, active);
+    const c = clipOf(current, face, active);
     if (!c) return;
     setClip(c);
     navigator.clipboard?.writeText(clipText(c)).catch(() => {});
@@ -706,15 +722,11 @@ export function DesignZone({ at }: { at: DesignAt }) {
       setBusy(false);
     }
   };
-  /** Page `faceId` with `image` on it, the right way up as the page was last turned. */
-  const withPhoto = (faceId: string, image: string): FaceDesign => {
-    const onPage = design[faceId] ?? BLANK_FACE;
-    const size = artFrame(net.faces.find((f) => f.id === faceId)!);
-    return { ...onPage, image, photo: coverPhoto(size, turnOf(faceId), onPage.image ? onPage.photo : undefined) };
-  };
   /** `image` on page `faceId`, picked, with the net laid flat and the page close up. */
   const putPhoto = (faceId: string, image: string) => {
-    setDesign({ ...design, [faceId]: withPhoto(faceId, image) });
+    const at = net.faces.find((f) => f.id === faceId);
+    if (!at) return;
+    setDesign({ ...design, [faceId]: withPhoto(design[faceId] ?? BLANK_FACE, at, image, turnOf(faceId)) });
     setSelected(faceId);
     setNoticeClosed(false);
     setActive(PHOTO_ID);
@@ -1038,7 +1050,7 @@ export function DesignZone({ at }: { at: DesignAt }) {
                               }}
                               onDragEnd={() => (draggedPhoto.current = null)}
                               onClick={() => {
-                                if (face) update(on ? { image: undefined, photo: undefined } : withPhoto(face.id, src));
+                                if (face) update(on ? { image: undefined, photo: undefined } : withPhoto(current, face, src, turnOf(face.id)));
                                 if (on) setActive(null);
                                 else showPhoto();
                               }}
