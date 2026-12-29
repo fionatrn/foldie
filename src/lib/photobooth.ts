@@ -1,7 +1,7 @@
 // The photo booth: a box with a slot for a photo strip and a sign on its roof, its front wall carried on up into the sign's
-// front, so the sign is part of the booth and has no bottom. The curtain and the photo strip are cut out on their own and
-// glued on (see pieces.ts); everything else (the grey band, the sign's panel, the instructions, sample strips, the mirror)
-// is printed on.
+// front, so the sign is part of the booth and has no bottom. The booth closes below with a snap-lock. The curtain and the
+// photo strip are cut out on their own and glued on (see pieces.ts); everything else (the grey band, the sign's panel, the
+// instructions, sample strips, the mirror) is printed on.
 
 import type { Design, FaceElement, FontId, ShapeElement, StickerElement, TextElement } from "./design";
 import type { Face, NetTemplate, Vec2 } from "./net";
@@ -35,10 +35,13 @@ const BAND = 7;
 const CURTAIN = { x: 21, top: -H / 2 + BAND + 1, bottom: 14, w: 24 };
 /** The photo strip: three frames of one size, a photo in each. */
 const STRIP = { w: 22, segments: [21, 21, 21] };
-const STRIP_AT: Vec2 = [200, 100];
+/** Where it lies on the flat net, the curtain beside it: clear of the booth, level with its walls. */
+const STRIP_AT: Vec2 = [2 * (W + D) + 20, Y];
 
 function photoBooth(): NetTemplate {
   const curtainH = CURTAIN.bottom - CURTAIN.top;
+  /** Where the back starts, along the flat net. */
+  const back = 2 * D + W;
   // The photo strip in segments, one under the next, each folding down a little more as it comes out.
   let y = STRIP_AT[1];
   const strip: Face[] = STRIP.segments.map((h, i) => {
@@ -55,7 +58,7 @@ function photoBooth(): NetTemplate {
     slug: "photo-booth",
     name: "Photo booth",
     blurb: "A little booth with a sign on top, a curtain and a photo strip.",
-    root: "base",
+    root: "front",
     faces: [
       // The sign: its back, top and front in a column over the booth's front, its ends either side of its front.
       { id: "sign-back", name: "Sign back", points: rect(D, 0, W, SIGN.h), upright: 180 },
@@ -64,23 +67,26 @@ function photoBooth(): NetTemplate {
       { id: "sign-front", name: "Sign", points: rect(D, SIGN.h + SIGN.d, W, SIGN.h), fold: 0 },
       { id: "sign-left", name: "Sign left", points: rect(D - SIGN.d, SIGN.h + SIGN.d, SIGN.d, SIGN.h) },
       { id: "sign-right", name: "Sign right", points: rect(D + W, SIGN.h + SIGN.d, SIGN.d, SIGN.h) },
+      // The walls in a row, round to the back.
       { id: "front", name: "Front", points: rect(D, Y, W, H) },
       { id: "left", name: "Left", points: rect(0, Y, D, H) },
       { id: "right", name: "Right", points: rect(D + W, Y, D, H) },
-      { id: "base", name: "Base", points: rect(D, Y + H, W, D) },
-      { id: "back", name: "Back", points: rect(D, Y + H + D, W, H), upright: 180 },
+      { id: "back", name: "Back", points: rect(back, Y, W, H) },
       // The roof, off the back's top: the sign stands on it.
-      { id: "lid", name: "Roof", points: rect(D, Y + 2 * H + D, W, D), upright: 180 },
+      { id: "lid", name: "Roof", points: rect(back, Y - D, W, D) },
       { id: "curtain", name: "Curtain", points: rect(STRIP_AT[0] + 30, STRIP_AT[1], CURTAIN.w, curtainH) },
       ...strip,
     ],
     tabs: [
-      { face: "base", edge: 1 },
-      { face: "base", edge: 3 },
+      // The row closed round, glued to the left side.
       { face: "back", edge: 1 },
-      { face: "back", edge: 3 },
+      // A snap-lock below: the recess on the back, the tongue on the front, a hook on either side.
+      { face: "back", edge: 2, kind: "snap", part: "notch", across: D },
+      { face: "right", edge: 2, kind: "snap", part: "side", across: W, mirror: true },
+      { face: "left", edge: 2, kind: "snap", part: "side", across: W },
+      { face: "front", edge: 2, kind: "snap", part: "tongue", across: D },
+      { face: "lid", edge: 0, depth: 6 },
       { face: "lid", edge: 1 },
-      { face: "lid", edge: 2, depth: 6 },
       { face: "lid", edge: 3 },
       // The sign's back glued down onto the roof, its ends onto its back, its top onto its ends.
       { face: "sign-back", edge: 0, depth: 6 },
@@ -91,7 +97,8 @@ function photoBooth(): NetTemplate {
     ],
     lines: [{ id: "slot", face: "front", kind: "slit", a: onFront(SLOT.x - SLOT.w / 2, SLOT.y), b: onFront(SLOT.x + SLOT.w / 2, SLOT.y) }],
     pieces: [
-      { root: "base", name: "Booth" },
+      // It has no page to stand on: its front stands up from its foot.
+      { root: "front", name: "Booth", stands: [[D, Y + H], [D + W, Y + H]] },
       { root: "curtain", name: "Curtain", on: { face: "front", at: onFront(CURTAIN.x, CURTAIN.top + curtainH / 2) } },
       // Its top in the slot, coming out nearly level, then curling down.
       { root: "strip", name: "Photo strip", on: { face: "front", at: onFront(SLOT.x, SLOT.y), from: [STRIP_AT[0] + STRIP.w / 2, STRIP_AT[1]], tilt: 72 } },
@@ -189,7 +196,6 @@ export function photoBoothDesign(): Design {
     left: page(BODY, [band(D, H)]),
     right: page(BODY, [band(D, H), sticker("latch", -11, 12, 6, 16, 0, "#6E6B67")]),
     back: page(BODY, [band(W, H)]),
-    base: page(BODY),
     lid: page(ROOF),
     "sign-front": page(INK, [area(0, 0.4, W - 6, SIGN.h - 5, PAPER, 0.8), text("PHOTO BOOTH", 0, 0.6, 7.4, { font: "round", bold: true })]),
     "sign-back": page(INK),
