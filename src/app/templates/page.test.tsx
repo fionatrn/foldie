@@ -31,7 +31,7 @@ describe("templates page", () => {
     render(<TemplatesPage />);
     expect(screen.getByRole("tab", { name: "Templates" })).toHaveAttribute("aria-selected", "true");
     const choices = within(screen.getByRole("tabpanel")).getAllByRole("button").filter((b) => b.hasAttribute("aria-pressed"));
-    const names = ["Cosmetic box", "Photo booth", "Shop box", "Ticket dispenser", "Mystery box", "ATM", "Cake box", "Heart box", "Display box", "Cake slice", "Milk carton", "Gingerbread house", "Tea box"];
+    const names = ["Cosmetic box", "Photo booth", "Shop box", "Ticket dispenser", "Blind box", "ATM", "Cake box", "Heart box", "Display box", "Cake slice", "Milk carton", "Gingerbread house", "Tea box"];
     expect(choices).toHaveLength(names.length);
     names.forEach((name, i) => expect(choices[i]).toHaveAccessibleName(name));
     expect(screen.queryByRole("link", { name: /create your own/i })).toBeNull();
