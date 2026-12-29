@@ -410,26 +410,26 @@ function prism(len: number, a: number): NetTemplate {
 /** The little house: its width, depth, the height of its walls and of its gables over them. */
 const HOUSE = [56, 48, 40, 26] as const;
 
-/** The templates on the shelf: the cube first, then the newest first. */
+/** The templates on the shelf, in the order Fiona gave them; the first is the one picked when the page opens. */
 export const TEMPLATES: NetTemplate[] = [
-  box("cube", "Cube", "Six equal squares. The classic photo cube.", 50, 50, 50),
-  mysteryBox(30, 90),
   cosmeticBox(40, 40, 115),
-  MILK_CARTON,
-  ATM,
-  TICKET_DISPENSER,
   PHOTO_BOOTH,
   shopBox(7 * AWNING_STRIPE, 34, 80),
-  tuckBox("display-box", "Display box", "A tall carton with an arched window.", [54, 34, 100], { shape: "arch", size: 0.6, y: 0.5 }),
-  cakeSlice(95, 40, 40),
+  TICKET_DISPENSER,
+  mysteryBox(30, 90),
+  ATM,
   cakeBox(80, 40),
   tuckBox("heart-box", "Heart box", "A tall carton with a heart window.", [54, 34, 100], { shape: "heart", size: 0.62, y: 0.46 }),
-  tuckBox("tea-box", "Tea box", "A tall carton with a tuck flap at each end.", [54, 34, 100]),
+  tuckBox("display-box", "Display box", "A tall carton with an arched window.", [54, 34, 100], { shape: "arch", size: 0.6, y: 0.5 }),
+  cakeSlice(95, 40, 40),
+  MILK_CARTON,
   house(...HOUSE),
+  tuckBox("tea-box", "Tea box", "A tall carton with a tuck flap at each end.", [54, 34, 100]),
 ];
 
 /** Taken off the shelf, but still there for designs already made from them. */
 const RETIRED: NetTemplate[] = [
+  box("cube", "Cube", "Six equal squares. The classic photo cube.", 50, 50, 50),
   box("gift-box", "Gift box", "A flat rectangular box for small presents.", 70, 45, 30),
   pyramid(60, 58),
   prism(96, 42),
@@ -468,8 +468,6 @@ const MOSS = "#55704C";
 /** The cake slice's sponge and cream, and the chocolate its layers are drawn in. */
 const CREAM = "#F6E7D2";
 const COCOA = "#7A4E2D";
-/** Deep cherry, for the shop box's awning and its words. */
-const CHERRY = "#B23A48";
 
 const EXAMPLE_SKETCHES: Record<string, Record<string, Sketch>> = {
   cube: {
