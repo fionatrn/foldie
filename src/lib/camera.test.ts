@@ -40,6 +40,14 @@ describe("camera", () => {
     expect(fitPage(face("front"), 300, 1200).s).toBeCloseTo(square / 2);
   });
 
+  it("fits a page turned on its side by that side, the way it was turned", () => {
+    const long = { id: "p", name: "P", points: [[0, 0], [100, 0], [100, 20], [0, 20]] as [number, number][] };
+    const [flat, turned] = [fitPage(long, 600, 200), fitPage(long, 600, 200, 90)];
+    expect(turned.r - flat.r).toBe(90);
+    expect(flat.s).toBeCloseTo(600 / 100 / 1.6);
+    expect(turned.s).toBeCloseTo(200 / 100 / 1.6);
+  });
+
   it("settles a turn on 0, 90, 180 or 270 degrees when it comes close", () => {
     expect(snapTurn(5)).toBe(0);
     expect(snapTurn(-6)).toBe(0);

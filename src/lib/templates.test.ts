@@ -113,6 +113,87 @@ describe("the display box", () => {
   });
 });
 
+describe("the cosmetic box", () => {
+  const cosmetic = () => getTemplate("cosmetic-box")!;
+
+  it("is made as the tea box is, 40 × 40 × 115 mm, with a thumb notch at the top of its back to open it by", () => {
+    expect(cosmetic()).toBeDefined();
+    expect(kinds("cosmetic-box")).toEqual(TUCK_END);
+    expect(foldsShut("cosmetic-box").map((v) => Math.round(v))).toEqual([40, 40, 115]);
+    expect(cosmetic().profiles).toEqual([{ face: "back", edge: 0, profile: "thumb" }]);
+  });
+
+  it("has its lid and its base both on the front, which faces you, the notch behind", () => {
+    const hangsOn = (id: string) => classifyEdges(cosmetic()).flatMap((e) => (e.kind !== "fold" || !e.other ? [] : e.face === id ? [e.other.face] : e.other.face === id ? [e.face] : []));
+    expect([...new Set([...hangsOn("lid"), ...hangsOn("base")])]).toEqual(["front"]);
+    const pages = folded("cosmetic-box");
+    const y = (id: string) => pages.get(id)!.reduce((sum, p) => sum + p[1], 0) / 4;
+    expect(y("back") - y("front")).toBeCloseTo(40);
+  });
+
+  it("lies flat on an A4 sheet", () => {
+    expect(fitsA4("cosmetic-box")).toBe(true);
+  });
+});
+
+describe("the blind box", () => {
+  const mystery = () => getTemplate("mystery-box")!;
+  const SIDES = ["back-left", "left", "front", "right", "back-right", "back"];
+
+  it("is called Blind box, under the id it first had, so designs saved on it still open", () => {
+    expect(mystery().name).toBe("Blind box");
+  });
+
+  it("stands on a hexagon: six walls 30 mm wide and 90 mm tall round it, a lid and a base of six corners", () => {
+    expect(mystery()).toBeDefined();
+    const corners = Object.fromEntries(mystery().faces.map((f) => [f.id, f.points.length]));
+    expect(corners).toEqual({ ...Object.fromEntries(SIDES.map((id) => [id, 4])), lid: 6, base: 6 });
+    // A hexagon with 30 mm sides is 60 mm across its corners and 52 mm across its sides.
+    expect(foldsShut("mystery-box").map((v) => Math.round(v))).toEqual([60, 52, 90]);
+    const pages = folded("mystery-box");
+    const middle = (id: string) => pages.get(id)!.reduce(([x, y], p) => [x + p[0] / 4, y + p[1] / 4], [0, 0]);
+    const walls = SIDES.map(middle);
+    const centre = [0, 1].map((i) => walls.reduce((sum, p) => sum + p[i] / 6, 0));
+    for (const p of walls) expect(Math.hypot(p[0] - centre[0], p[1] - centre[1])).toBeCloseTo(26, 0);
+    // The front faces you, the back behind it.
+    expect(middle("back")[1] - middle("front")[1]).toBeCloseTo(52, 0);
+  });
+
+  it("opens at both ends: lid and base hang on the front and tuck in behind the back, over flaps on the walls between", () => {
+    const hangsOn = (id: string) => classifyEdges(mystery()).flatMap((e) => (e.kind !== "fold" ? [] : e.face === id ? [e.other!.face] : e.other!.face === id ? [e.face] : []));
+    const pages = folded("mystery-box");
+    const back = pages.get("back")![0][1];
+    for (const id of ["lid", "base"]) {
+      expect(hangsOn(id), id).toEqual(["front"]);
+      const tuck = mystery().tabs.filter((t) => t.face === id);
+      expect(tuck.map((t) => t.kind), id).toEqual(["tuck"]);
+      for (const p of pages.get(flapId(id, tuck[0].edge))!) expect(Math.abs(p[1] - back), id).toBeLessThan(0.5);
+    }
+    const dust = mystery().tabs.filter((t) => t.kind === "dust");
+    expect(dust.map((t) => t.face).sort()).toEqual(["back-left", "back-left", "back-right", "back-right", "left", "left", "right", "right"]);
+  });
+
+  it("is glued down one side only", () => {
+    expect(mystery().tabs.filter((t) => (t.kind ?? "glue") === "glue").map((t) => t.face)).toEqual(["back"]);
+  });
+
+  it("lies flat with none of its pages and flaps over another", () => {
+    const flat = withFlaps(mystery()).faces;
+    flat.forEach((a, i) => flat.slice(i + 1).forEach((b) => expect(overlap(a.points, b.points), `${a.id} ${b.id}`).toBe(false)));
+  });
+
+  it("has flaps that lie beside each other under the lid, none over the next", () => {
+    const pages = folded("mystery-box");
+    const tops = mystery().tabs.filter((t) => t.kind === "dust" && t.edge === 0).map((t) => pages.get(flapId(t.face, t.edge))!.map(([x, y]) => [x, y] as [number, number]));
+    expect(tops).toHaveLength(4);
+    tops.forEach((a, i) => tops.slice(i + 1).forEach((b) => expect(overlap(a, b)).toBe(false)));
+  });
+
+  it("lies flat on an A4 sheet", () => {
+    expect(fitsA4("mystery-box")).toBe(true);
+  });
+});
+
 describe("the cake slice", () => {
   const slice = () => getTemplate("cake-slice")!;
 
@@ -181,10 +262,7 @@ describe("the example designs", () => {
         f.elements.flatMap((e) => (e.kind === "sticker" ? [e.sticker] : [])),
       );
     expect(stickers("tea-box")).toEqual(expect.arrayContaining(["teacup", "blossom", "sprig", "fern"]));
-    expect(stickers("cake-box")).toEqual(expect.arrayContaining(["cake", "cherries"]));
     expect(stickers("cake-slice")).toEqual(expect.arrayContaining(["layers", "frame", "wreath"]));
-    expect(stickers("display-box")).toEqual(expect.arrayContaining(["moon", "bow", "sparkle"]));
-    expect(stickers("shop-box")).toEqual(expect.arrayContaining(["cherries", "cake"]));
   });
 
   it("dress the heart box as Fiona drew it: red and blush, Sweethearts on its front, back and lid, a tag on the back", () => {
@@ -195,6 +273,75 @@ describe("the example designs", () => {
     expect(texts("front")).toContain("LOVE \nYA");
     expect([heart.lid.fill, heart.base.fill, heart.front.fill, heart.back.fill, heart.left.fill]).toEqual(["#D21C32", "#D21C32", "#FFFFFF", "#FFFFFF", "#F4B6C4"]);
     expect(heart.front.elements.filter((e) => e.kind === "shape" && e.shape === "heart")).toHaveLength(4);
+  });
+
+  it("dress the cosmetic box as Fiona drew it: foldie down the front of a lip gloss carton, fading to pink, the way in on the lid", () => {
+    const box = EXAMPLE_DESIGNS["cosmetic-box"];
+    const texts = (face: string) => box[face].elements.flatMap((e) => (e.kind === "text" ? [e.text.trim()] : []));
+    const stickers = (face: string) => box[face].elements.flatMap((e) => (e.kind === "sticker" ? [e.sticker as string] : []));
+    expect(texts("front").slice(0, 7)).toEqual(["f", "o", "l", "d", "i", "e", "LIP GLOSS"]);
+    expect(texts("lid")).toEqual(["OPEN HERE"]);
+    expect([stickers("left"), stickers("right"), stickers("back")]).toEqual([["lip-gloss"], ["coin"], ["barcode"]]);
+    for (const wall of ["front", "right", "back", "left"]) expect(box[wall], wall).toMatchObject({ pattern: "fade", fill: "#FBF3F0", patternTurn: -180 });
+    expect([box.lid.fill, box.base.fill]).toEqual(["#DC5583", "#FBF3F0"]);
+  });
+
+  it("dress the cake box as Fiona drew it: zebra walls between two bands of blue, stars on two of them, Made with Love on a blue lid", () => {
+    const box = EXAMPLE_DESIGNS["cake-box"];
+    const shapes = (face: string, shape: string) => box[face].elements.filter((e) => e.kind === "shape" && e.shape === shape);
+    for (const wall of ["front", "back", "left", "right"]) {
+      expect(box[wall], wall).toMatchObject({ pattern: "zebra", fill: "#F3F0E5", inks: ["#3A3836"] });
+      expect(shapes(wall, "square"), wall).toHaveLength(2);
+    }
+    expect(["front", "back", "left", "right", "lid"].map((f) => shapes(f, "star").length)).toEqual([2, 0, 3, 0, 2]);
+    // The left wall's stripes lie the other way up, as they were laid on the net.
+    expect(box.left.patternTurn).toBe(-180);
+    expect(box.lid.elements.flatMap((e) => (e.kind === "text" ? [e.text] : []))).toEqual(["Made with Love"]);
+    expect([box.lid.fill, box.base.fill]).toEqual(["#7FF9FF", "#7FF9FF"]);
+  });
+
+  it("dress the shop box as Fiona drew it: a candy shop with fawn walls, a pink striped awning, hearts on the back and right, cherries on the right", () => {
+    const shop = EXAMPLE_DESIGNS["shop-box"];
+    for (const page of ["front", "back", "left", "right", "base"]) expect(shop[page], page).toMatchObject({ pattern: "fawn", fill: "#D1B391" });
+    expect(shop.awning).toMatchObject({ pattern: "awning", fill: "#FBDFE5", inks: ["#F4B6C4"] });
+    for (const page of ["lid", "awning-left", "awning-right"]) expect(shop[page], page).toMatchObject({ pattern: "none", fill: "#F4B6C4" });
+    expect(shop.front.elements.flatMap((e) => (e.kind === "text" ? [e.text] : []))).toEqual(["Candy Shop"]);
+    const stickers = (page: string) => shop[page].elements.flatMap((e) => (e.kind === "sticker" ? [e.sticker] : []));
+    expect(stickers("back")).toEqual(["heart", "heart"]);
+    expect(stickers("right")).toEqual(["cherries", "heart", "heart"]);
+    // The band under the awning runs on around the three walls behind it.
+    for (const page of ["back", "left", "right"])
+      expect(shop[page].elements.filter((e) => e.kind === "shape" && e.shape === "square" && e.fill === "#F4B6C4"), page).toHaveLength(1);
+  });
+
+  it("dress the blind box as Fiona drew it: dotted blush, a secret star in front, the six figures to collect beside it", () => {
+    const box = EXAMPLE_DESIGNS["mystery-box"];
+    const texts = (face: string) => box[face].elements.flatMap((e) => (e.kind === "text" ? [e.text] : []));
+    expect(texts("front")).toEqual(["Blind", "Box", "?", "Mini Figure", "Foldie"]);
+    expect(texts("left")).toEqual(expect.arrayContaining(["Collect them all!", "1", "2", "3", "4", "5", "6"]));
+    expect(box.left.elements.filter((e) => e.kind === "shape" && e.shape === "star")).toHaveLength(7);
+    expect(box.back.elements.some((e) => e.kind === "sticker" && e.sticker === "barcode")).toBe(true);
+    for (const id of ["back-left", "left", "front", "right", "back-right", "back", "lid"]) expect(box[id], id).toMatchObject({ fill: "#F5CCD5", pattern: "dots", inks: ["#F8E8EB"] });
+    expect(box.base).toMatchObject({ fill: "#F4B6C4", pattern: "none" });
+  });
+
+  it("dress the display box as Fiona drew it: dusty blue and cream, Foldie on its front and back, stars on the left, three flowers on the right, a moon on the lid", () => {
+    const display = EXAMPLE_DESIGNS["display-box"];
+    const texts = (page: string) => display[page].elements.flatMap((e) => (e.kind === "text" ? [e.text] : []));
+    const stickers = (page: string) => display[page].elements.flatMap((e) => (e.kind === "sticker" ? [e.sticker] : []));
+    const shapes = (page: string, shape: string) => display[page].elements.filter((e) => e.kind === "shape" && e.shape === shape);
+    for (const page of ["front", "back", "left", "right", "lid", "base"]) {
+      expect(display[page], page).toMatchObject({ pattern: "none", fill: "#95ADC6" });
+      // A thin cream frame runs round every page but the back; the front's holds its greeting.
+      expect(shapes(page, "square").filter((e) => e.color === "#FBF3F0").length > 0, page).toBe(page !== "back");
+    }
+    expect(texts("front")).toEqual(["oldie", "LATEST COLLECTION", "F", "A GIFT ONLY FOR YOU!"]);
+    expect(texts("back")).toEqual(["Foldie"]);
+    expect(texts("right")).toEqual(["NATURAL", "PURE", "ORGANIC"]);
+    expect(stickers("right")).toEqual(["blossom", "flower", "leaf"]);
+    expect(shapes("left", "star")).toHaveLength(7);
+    expect(stickers("left")).toEqual(["barcode"]);
+    expect(stickers("lid")).toEqual(["moon", "sparkle", "sparkle"]);
   });
 
   it("dress the little house as a gingerbread house: icing on every wall, a lattice roof, a door in front, a gingerbread man behind", () => {
@@ -237,8 +384,9 @@ describe("the example designs", () => {
   });
 
   it("keep every sticker and text within its page", () => {
-    // The heart box's design was drawn by hand in the design zone and is kept as drawn, its shapes running off the edge.
-    for (const t of TEMPLATES.filter((t) => t.slug !== "heart-box"))
+    // Fiona's designs were drawn by hand in the design zone and are kept as drawn: shapes, bands and lettering run off the edge, a
+    // text's box can reach past its words, and the cosmetic box's lip gloss is far slimmer than the square it is drawn in.
+    for (const t of TEMPLATES.filter((t) => !["heart-box", "mailer-box", "mystery-box", "cosmetic-box", "cake-box", "shop-box", "display-box"].includes(t.slug)))
       for (const face of t.faces) {
         const { w, h } = artFrame(face);
         for (const el of EXAMPLE_DESIGNS[t.slug]?.[face.id]?.elements ?? []) {
@@ -337,7 +485,7 @@ describe("the shop box", () => {
 
 describe("templates taken off the shelf", () => {
   it("still open designs made from them, but are not offered", () => {
-    for (const slug of ["gift-box", "pyramid", "tent-card"]) {
+    for (const slug of ["cube", "gift-box", "pyramid", "tent-card"]) {
       expect(getTemplate(slug)?.slug).toBe(slug);
       expect(TEMPLATES.some((t) => t.slug === slug)).toBe(false);
     }

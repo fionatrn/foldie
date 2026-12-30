@@ -4,7 +4,7 @@
 import { apply, foldTransforms, foldTree, type Mat, type NetTemplate, type Slot, type Tab, type Vec2, type Vec3 } from "./net";
 import { CUSTOM_NET_KEY } from "./design";
 import { cubeCustomNet, customToTemplate, NAME_MAX, newId, getTemplate, readCustomNet, withParts, type CustomNet } from "./templates";
-import { copyTemplate } from "./copyTemplate";
+import { copyTemplate, withOwnFlaps } from "./copyTemplate";
 import { fitsOn, type Window } from "./windows";
 import { inside, isLineKind, keepOn, type InnerLine } from "./lines";
 import type { EdgeShape } from "./edges";
@@ -249,6 +249,25 @@ export function loadCustomNet(): CustomNet | null {
     return null;
   }
 }
+
+/**
+ * The net to open the template editor with: with the flaps it was finished with, where its shape is still the one that was.
+ * They are kept on the net from here on, the saved one too: taken off in the editor, they stay off.
+ */
+export function loadNetToEdit(): CustomNet | null {
+  const net = loadCustomNet();
+  const saved = net?.id ? getSaved(net.id) : null;
+  if (!net || !saved || shapeOf(saved.net) !== shapeOf(net)) return net;
+  const own = withOwnFlaps(net, saved.tabs);
+  if (own === net || !storeSaved({ ...saved, net: withOwnFlaps(saved.net, saved.tabs) })) return own;
+  try {
+    localStorage.setItem(CUSTOM_NET_KEY, JSON.stringify(own));
+  } catch {
+    /* the editor keeps it with the next change */
+  }
+  return own;
+}
+
 export const newSavedId = () => newId("t");
 
 /** The net's shape alone and how its ends are closed, its name left out: a saved template keeps its tabs and cuts while this stays the same. */
@@ -338,6 +357,8 @@ export function editSaved(slug: string) {
   if (!saved) return;
   try {
     localStorage.setItem(CUSTOM_NET_KEY, JSON.stringify({ ...saved.net, id: saved.id }));
+    // Its flaps go onto the net now, not while the editor draws for the first time with the shelf still there.
+    loadNetToEdit();
   } catch {
     /* storage full: the editor opens on what it had */
   }

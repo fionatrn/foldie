@@ -16,12 +16,12 @@ import { TurnHint } from "@/components/TurnHint";
 import { iconStroke } from "@/lib/line";
 import { SHARP } from "@/lib/corners";
 import { CUSTOM_NET_KEY, textOn, type Design } from "@/lib/design";
-import { boxesOf, boxOf, endCorners, type ClosureKind } from "@/lib/boxes";
+import { boxesOf, boxOf, endCorners, gablePages, type BoxEnd, type ClosureKind } from "@/lib/boxes";
 import { cartonPage, FRONT, wallPage, type BottomKind, type Carton, type TopKind } from "@/lib/cartons";
-import { closureAt, endAt, facing, setClosure, settleClosures, turnClosure, type EndRef } from "@/lib/closures";
+import { closureAt, endAt, facing, setClosure, settleClosures, turnClosure, turnsClosure, type EndRef } from "@/lib/closures";
 import { classifyEdges, foldTree, seamEdges, tabOf } from "@/lib/net";
 import { netLengths, sameLength, setEdgeLength } from "@/lib/lengths";
-import { addObject, freeObject, lidOn, objectOf, removeObject, resizeObject, setObjectEnd, turnObjectEnd, turnsEnd } from "@/lib/objects";
+import { addObject, freeObject, objectOf, removeObject, resizeObject, setObjectEnd, turnObjectEnd, turnsEnd } from "@/lib/objects";
 import { openingAt } from "@/lib/opening";
 import { addPiece, holdStill, keepFolds, movePiece, netPieces, putPiece } from "@/lib/pieces";
 import {
@@ -41,9 +41,9 @@ import {
   type CustomNet,
   type Page,
 } from "@/lib/templates";
-import { keepCustomNet, loadCustomNet } from "@/lib/finish";
+import { keepCustomNet, loadNetToEdit } from "@/lib/finish";
 import { AddMenu, type Addition } from "./AddMenu";
-import { BOTTOMS, ClosureBar, SIDES, TOPS, type EndKind } from "./ClosureBar";
+import { BOTTOMS, ClosureBar, SIDES, TOPS } from "./ClosureBar";
 import { NetStage, NUMBER, PICKED, type Corner, type End, type Spot } from "./NetStage";
 
 /** A field has the keys: the shortcuts here leave them to it. A slider needs only the arrows, so it is none. */
@@ -78,7 +78,7 @@ const HISTORY = 80;
 
 export function NetEditor() {
   const router = useRouter();
-  const [net, setNetState] = useState<CustomNet>(() => loadCustomNet() ?? cubeCustomNet());
+  const [net, setNetState] = useState<CustomNet>(() => loadNetToEdit() ?? cubeCustomNet());
   /** The net as it is now, also between a change and the render it brings: a drag may change it twice in one go. */
   const netRef = useRef(net);
   /** The pages picked: a click picks one, Shift or Ctrl/⌘ + click adds or takes away. */
@@ -221,9 +221,20 @@ export function NetEditor() {
     else setPicked([id]);
   };
 
+  /** The gables on boxes built by hand, each by its pages. */
+  const gables = (net.closures ?? []).flatMap((c) => {
+    const pages = c.kind === "gable" ? gablePages(template, c.page, c.edge) : null;
+    return pages ? [{ ...c, ...pages, walls: endAt(net, c)!.edges.map((e) => e.face), all: [...pages.roofs, ...pages.handles, ...pages.sides] }] : [];
+  });
   const removePicked = () => {
     if (!cells.length) return;
-    const next = keepFolds(net, removePages(net, cells));
+    // What a gable has on a wall goes with it, and its handle with the roof it hangs on.
+    const gone = new Set(cells);
+    for (const { roofs, handles, sides, walls } of gables) {
+      [roofs[0], sides[0], roofs[1], sides[1]].forEach((id, i) => gone.has(walls[i]) && gone.add(id));
+      roofs.forEach((id, i) => gone.has(id) && gone.add(handles[i]));
+    }
+    const next = keepFolds(net, removePages(net, [...gone]));
     if (!Object.keys(next.pages).length) return flash("A net needs at least one page");
     if (netPieces(customToTemplate(next)).length > netPieces(template).length) return flash("That would cut the net in two");
     setNet(next);
@@ -247,12 +258,14 @@ export function NetEditor() {
   const touched = cells.at(-1) ?? edge?.slice(0, edge.lastIndexOf(":")) ?? (corner ? pagesAt(net, corner)[0] : endPick?.page);
   const box = touched && net.pages[touched] ? boxOf(template, touched) : null;
   const has = (at: EndRef) => (e: { face: string; edge: number }) => e.face === at.page && e.edge === at.edge;
+  /** The pages that close an end: one, or all of a gable. */
+  const coversOf = (e: BoxEnd) => (e.cover ? [e.cover] : (gables.find((g) => e.edges.some(has(g)))?.all ?? []));
   /** The end picked: on its own, or with the page that closes it. */
-  const end = box?.ends.find((e) => (endPick ? e.edges.some(has(endPick)) : one && !corner && !edge && e.cover === one)) ?? null;
+  const end = box?.ends.find((e) => (endPick ? e.edges.some(has(endPick)) : one && !corner && !edge && coversOf(e).includes(one))) ?? null;
   const endRef: EndRef | null = end && { page: end.edges[0].face, edge: end.edges[0].edge };
   const closure = endRef && closureAt(net, endRef);
   /** What the end picked can be closed with, by the way it faces. */
-  // A gable or a mailer's lid makes the box an object, all its walls rectangles: not where they slant or bend.
+  // A gable or a mailer's lid goes on a box whose walls are all rectangles: not where they slant or bend.
   const whole = !!end && boxesOf(template).some((b) => b.ends.length === 2 && b.ends.some((e) => e.edges.some((x) => x.face === end.edges[0].face && x.edge === end.edges[0].edge)));
   const endChoices = (end ? { up: TOPS, down: BOTTOMS, side: SIDES }[facing(template, end)] : SIDES).filter((c) => whole || !["gable", "mailer"].includes(c.kind));
   /** Every end to draw something for: both ends of that box, and any with a snap-lock, which can be picked at any time. An object's are its own, below. */
@@ -265,7 +278,7 @@ export function NetEditor() {
   ].map((e) => ({
     key: `${e.edges[0].face}:${e.edges[0].edge}`,
     edges: e.edges.map((x) => `${x.face}:${x.edge}`),
-    covers: e.cover ? [e.cover] : [],
+    covers: coversOf(e),
     corners: endCorners(e),
     marked: !!box?.ends.includes(e),
     picked: e === end,
@@ -298,14 +311,6 @@ export function NetEditor() {
     setCorner(null);
     setEdge(null);
   };
-  /** The end picked closed by `kind`: a gable or a mailer's lid makes the box an object, that end picked still. */
-  const chooseEnd = (at: EndRef, kind: EndKind) => {
-    if (kind !== "gable" && kind !== "mailer") return closeEnd(at, setClosure(net, at, kind as ClosureKind));
-    const made = lidOn(net, at, kind);
-    if (typeof made === "string") return flash(made);
-    setNet(made.net);
-    pickObject(made.id, "top");
-  };
   /** What closes the picked end of the object, taken away; the end stays picked, to be closed again. */
   const objectEnd = object && objectPick!.end;
   const endIsOpen = !!objectEnd && object[objectEnd].kind === "open";
@@ -313,9 +318,11 @@ export function NetEditor() {
     if (!object || !objectEnd || endIsOpen) return;
     setNet(objectEnd === "top" ? setObjectEnd(net, object.id, "top", "open") : setObjectEnd(net, object.id, "bottom", "open"));
   };
-  const removeSnap = () => endRef && closeEnd(endRef, setClosure(net, endRef, null));
+  /** What the bin takes off an end picked on its own: what closes it other than a page. */
+  const bin = closure === "snap" ? "snap-lock" : closure === "gable" ? "gable" : null;
+  const removeClosure = () => endRef && closeEnd(endRef, setClosure(net, endRef, null));
 
-  const remove = () => (objectEnd ? removeObjectEnd() : object ? removeWhole() : corner ? removePickedCorner() : cells.length ? removePicked() : removeSnap());
+  const remove = () => (objectEnd ? removeObjectEnd() : object ? removeWhole() : corner ? removePickedCorner() : cells.length ? removePicked() : removeClosure());
 
   /** How round the picked corner can be (0: not at all, pages meet there) and how round it is. */
   const full = corner ? fullRound(net, corner) : 0;
@@ -375,7 +382,7 @@ export function NetEditor() {
         else if (endPick) setEndPick(null);
         else if (objectPick?.end) setObjectPick({ ...objectPick, end: null });
         else letGo();
-      } else if ((e.key === "Delete" || e.key === "Backspace") && (object || corner || cells.length || closure === "snap")) {
+      } else if ((e.key === "Delete" || e.key === "Backspace") && (object || corner || cells.length || (!!endPick && !!bin))) {
         e.preventDefault();
         remove();
       }
@@ -457,7 +464,7 @@ export function NetEditor() {
   const preview = withParts(template, net);
 
   /** What the bar above the shape is for: the picked object, else the picked corner, else the picked edge, else the picked pages. */
-  const bar = object ? "Box" : corner ? "Corner" : pickedSpot ? "Edge" : cells.length ? (one ? "Page" : "Pages") : closure === "snap" ? "Snap-lock" : null;
+  const bar = object ? "Box" : corner ? "Corner" : pickedSpot ? "Edge" : cells.length ? (one ? "Page" : "Pages") : endPick && bin ? (bin === "gable" ? "Gable" : "Snap-lock") : null;
 
   return (
     <div className={`${appPage} max-lg:h-page max-lg:max-h-page max-lg:overflow-hidden`}>
@@ -588,8 +595,8 @@ export function NetEditor() {
                     </button>
                   </>
                 )}
-                {bar === "Snap-lock" && (
-                  <button type="button" aria-label="Delete snap-lock" data-tip="Delete snap-lock · Del" onClick={removeSnap} className={`${toggle(false)} ${deleteHover}`}>
+                {(bar === "Snap-lock" || bar === "Gable") && (
+                  <button type="button" aria-label={`Delete ${bin}`} data-tip={`Delete ${bin} · Del`} onClick={removeClosure} className={`${toggle(false)} ${deleteHover}`}>
                     <BarIcon>{BIN}</BarIcon>
                   </button>
                 )}
@@ -599,9 +606,9 @@ export function NetEditor() {
                 <ClosureBar
                   key={`${endRef.page}:${endRef.edge}`}
                   closure={closure ?? (end?.cover ? "plain" : null)}
-                  turns={!!closure}
+                  turns={turnsClosure(net, endRef)}
                   choices={endChoices}
-                  onChoose={(kind) => chooseEnd(endRef, kind)}
+                  onChoose={(kind) => closeEnd(endRef, setClosure(net, endRef, kind as ClosureKind))}
                   onTurn={() => closeEnd(endRef, turnClosure(net, endRef))}
                 />
               )}

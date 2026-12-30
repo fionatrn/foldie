@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { camera, foldTransforms, type Vec3 } from "./net";
 import { facePage, fromCamera, pagePose, quatFromYawPitch, quatSlerp, SCREEN_RIGHT, SCREEN_UP, toCamera, toScreen, turnOnScreen } from "./orbit";
-import { TEMPLATES } from "./templates";
+import { getTemplate } from "./templates";
 
 const close = (a: number[], b: number[]) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 6));
-const cube = TEMPLATES.find((t) => t.slug === "cube")!;
+const cube = getTemplate("cube")!;
 
 /** The world point that sits straight in front of the viewer for an orientation. */
 const front = (q: ReturnType<typeof quatFromYawPitch>): Vec3 => {

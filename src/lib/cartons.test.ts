@@ -178,3 +178,23 @@ describe("a carton worked out from its width, depth and height", () => {
     expect(customToTemplate(net).faces).toHaveLength(5);
   });
 });
+
+it("a mailer box is put down closed with a tuck flap and a thumb notch in its front", () => {
+  expect(cartonNet("mailer", [90, 70, 25]).objects![0].top.kind).toBe("tuck-notch");
+});
+
+describe("a mailer box closed with a tuck flap instead of its lid", () => {
+  for (const kind of ["tuck", "tuck-notch"] as const)
+    it(`keeps its double side walls, locking in the base, under a ${kind}`, () => {
+      const net = made(cartonNet("mailer", [120, 80, 30], { top: { kind, side: 0 } }));
+      const on = (k: string) => net.tabs.filter((t) => t.kind === k).map((t) => t.face.replace(/^.*-/, "")).sort();
+      expect(on("wall")).toEqual(["left", "right"]);
+      expect(net.tabs.filter((t) => t.kind === "wall").every((t) => t.lock)).toBe(true);
+      expect(net.locks).toHaveLength(4);
+      // Nothing is glued: the front's and back's flaps go between the double walls.
+      expect(net.tabs.filter((t) => !t.kind)).toEqual([]);
+      expect(on("tuck")).toEqual(["top"]);
+      expect(on("dust")).toEqual(["back", "back", "front", "front"]);
+      expect(net.profiles ?? []).toEqual(kind === "tuck-notch" ? [{ face: "o-front", edge: 0, profile: "thumb" }] : []);
+    });
+});

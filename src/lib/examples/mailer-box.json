@@ -1,0 +1,54 @@
+{
+  "base": {
+    "fill": "#F2CBDA",
+    "pattern": "piped",
+    "inks": ["#F4DADF", "#F4DADF"],
+    "elements": []
+  },
+  "front": {
+    "fill": "#F2CBDA",
+    "pattern": "piped",
+    "inks": ["#F4DADF", "#F4DADF"],
+    "elements": []
+  },
+  "back": {
+    "fill": "#F2CBDA",
+    "pattern": "piped",
+    "inks": ["#F4DADF", "#F4DADF"],
+    "elements": [
+      {"id": "543e8833-3456-4fa5-985d-7f2ee31d9652", "kind": "shape", "shape": "square", "x": 0, "y": -17.2662, "w": 36.0957, "h": 36.8633, "rotate": 0, "filled": true, "outline": false, "fill": "#F3F0E5"}
+    ]
+  },
+  "left": {
+    "fill": "#F2CBDA",
+    "pattern": "piped",
+    "inks": ["#F4DADF", "#F4DADF"],
+    "elements": []
+  },
+  "right": {
+    "fill": "#F2CBDA",
+    "pattern": "piped",
+    "inks": ["#F4DADF", "#F4DADF"],
+    "elements": []
+  },
+  "lid": {
+    "fill": "#F2CBDA",
+    "pattern": "piped",
+    "inks": ["#F4DADF", "#F4DADF"],
+    "elements": [
+      {"id": "b6fca42b-ab44-4301-b01b-ac6c134a26e5", "kind": "shape", "shape": "square", "x": 0.0435, "y": -12.4685, "w": 37.6821, "h": 52.5871, "rotate": 0, "filled": true, "outline": false, "fill": "#F3F0E5"},
+      {"id": "stamp", "kind": "photo", "image": "/examples/mailer-box/stamp.webp", "x": 10.8192, "y": -21.2761, "w": 12.5457, "h": 12.5457, "rotate": 0},
+      {"id": "croissant", "kind": "photo", "image": "/examples/mailer-box/croissant.webp", "x": -2.5646, "y": -12.1288, "w": 22.2539, "h": 19.7227, "rotate": 0},
+      {"id": "027814b6-123a-4642-8f0d-76e0ae8c2c9d", "kind": "text", "text": "Your Parcel", "x": -5.5989, "y": -11.2931, "size": 5.0752, "rotate": 0, "font": "elegant", "bold": true},
+      {"id": "b0d1a4b9-9955-4eed-8a70-1d5ce01b36e6", "kind": "text", "text": "Lorem ipsum dolor sit amet, consetetur \nsadipscing elitr, sed diam nonumy \neirmod tempor invidunt ut labore et dolore \nmagna aliquyam.", "x": 5.0104, "y": -2.6768, "size": 1.6735, "rotate": 0, "font": "round", "bold": true, "align": "left"},
+      {"id": "52546f92-06f7-4053-a98e-4d3389ff9e93", "kind": "shape", "shape": "line", "x": 0.0596, "y": 3.7255, "w": 32.1576, "rotate": 0, "h": 4, "line": 0.15},
+      {"id": "b1a4d620-89bd-410c-bde1-259951edf6c1", "kind": "shape", "shape": "line", "x": -8.7521, "y": 8.1088, "w": 5.8967, "rotate": 90, "h": 4, "line": 0.15},
+      {"id": "d59ac087-aae8-48b6-98eb-58a78d6bb3f9", "kind": "text", "text": "MADE WITH LOTS OF\nLOVE!", "x": 7.6636, "y": 8.0, "size": 1.4, "rotate": 0, "font": "typewriter"},
+      {"id": "492d92c0-3739-4c19-bbf5-f9e5fd29c5ed", "kind": "sticker", "sticker": "berries", "x": -5.0706, "y": 7.4054, "w": 4.4277, "h": 4.4277, "rotate": 0, "line": 0.1},
+      {"id": "4f609e13-abc2-4176-aa87-ac49133acbd2", "kind": "sticker", "sticker": "cake", "x": -12.9099, "y": 7.1459, "w": 4.3625, "h": 4.3625, "rotate": 0, "line": 0.1},
+      {"id": "908db5a1-f7ce-4fb0-b0a1-f62a93cf1422", "kind": "text", "text": "FRESH", "x": -5.1014, "y": 9.9971, "size": 1.4, "rotate": 0, "font": "typewriter"},
+      {"id": "f6d2ffeb-f9cc-4017-a7b2-37aada4f83bd", "kind": "text", "text": "TASTY", "x": -12.7332, "y": 10.0992, "size": 1.4, "rotate": 0, "font": "typewriter"},
+      {"id": "41b9666c-5d6c-404b-873d-453618d9d723", "kind": "shape", "shape": "line", "x": -1.4018, "y": 8.0511, "w": 5.8967, "rotate": 90, "h": 4, "line": 0.15}
+    ]
+  }
+}

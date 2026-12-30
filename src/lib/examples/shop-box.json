@@ -1,0 +1,67 @@
+{
+  "front": {
+    "fill": "#D1B391",
+    "pattern": "fawn",
+    "elements": [
+      {"id": "b623ba56-9205-4853-a7e3-d36f148c3d8f", "kind": "shape", "shape": "square", "x": 0.1763067271755432, "y": 31.999994594532012, "w": 50.424238982607875, "h": 10.5785122390621, "rotate": 0, "filled": true, "fill": "#FBDFE5", "color": "#FBDFE5", "radius": 3.9, "outline": false},
+      {"id": "front-words-0", "kind": "text", "text": "Candy Shop", "x": -0.4203304003772992, "y": 31.414097605816373, "size": 7.587922578713516, "rotate": 0, "font": "elegant", "color": "#B23A48", "bold": false}
+    ]
+  },
+  "awning": {
+    "fill": "#FBDFE5",
+    "pattern": "awning",
+    "inks": ["#F4B6C4"],
+    "elements": []
+  },
+  "awning-left": {
+    "fill": "#F4B6C4",
+    "pattern": "none",
+    "elements": []
+  },
+  "awning-right": {
+    "fill": "#F4B6C4",
+    "pattern": "none",
+    "elements": []
+  },
+  "lid": {
+    "fill": "#F4B6C4",
+    "pattern": "none",
+    "elements": []
+  },
+  "back": {
+    "fill": "#D1B391",
+    "pattern": "fawn",
+    "elements": [
+      {"id": "2fcdbaca-56bd-4c97-aea2-fed17b0409c1", "kind": "shape", "shape": "circle", "x": -17.842951952471, "y": 23.172236634529657, "w": 9.250439560931246, "h": 9.250439560931246, "rotate": 0, "filled": true, "outline": false, "fill": "#FBDFE5"},
+      {"id": "back-sticker-0", "kind": "sticker", "sticker": "heart", "x": -17.773527563363977, "y": 23.259597924158392, "w": 7.4972346973418755, "h": 7.4972346973418755, "rotate": -12, "color": "#B23A48"},
+      {"id": "9ec3a238-d4ed-467e-891d-e5ab771d132e", "kind": "shape", "shape": "circle", "x": -11.713936344580311, "y": 29.91148484230004, "w": 5.639790865334036, "h": 5.639790865334036, "rotate": 0, "filled": true, "outline": false, "fill": "#FBDFE5"},
+      {"id": "back-sticker-1", "kind": "sticker", "sticker": "heart", "x": -11.749912326175398, "y": 30.040210232875587, "w": 4.270772276413732, "h": 4.270772276413732, "rotate": 12, "color": "#B23A48"},
+      {"id": "e4fe2c0c-302d-418f-85cf-1270b8f58d37", "kind": "shape", "shape": "square", "x": -1.5867719203645265, "y": -33.523615531211945, "w": 62.41323835199506, "h": 15.38882246133042, "rotate": 0, "filled": true, "outline": false, "fill": "#F4B6C4"}
+    ]
+  },
+  "left": {
+    "fill": "#D1B391",
+    "pattern": "fawn",
+    "elements": [
+      {"id": "9864ed1b-b8f5-4452-8a9c-fcc838246350", "kind": "shape", "shape": "square", "x": 0, "y": -33.523615531211945, "w": 40.160158931427475, "h": 15.38882246133042, "rotate": 0, "filled": true, "outline": false, "fill": "#F4B6C4"}
+    ]
+  },
+  "right": {
+    "fill": "#D1B391",
+    "pattern": "fawn",
+    "elements": [
+      {"id": "144b717a-5fe5-4cbd-8fb5-42a0fae74a70", "kind": "shape", "shape": "square", "x": 0, "y": -33.523615531211945, "w": 40.160158931427475, "h": 15.38882246133042, "rotate": 0, "filled": true, "outline": false, "fill": "#F4B6C4"},
+      {"id": "237b53a7-e06c-46f4-8a14-2fea29241bbd", "kind": "shape", "shape": "circle", "x": 7.792080146872401, "y": -7.167399993668603, "w": 15.030681165342411, "h": 15.030681165342411, "rotate": 0, "filled": true, "outline": false, "fill": "#FBDFE5"},
+      {"id": "right-sticker-1", "kind": "sticker", "sticker": "cherries", "x": 7.295391910323939, "y": -7.215602191399434, "w": 12.117276460808943, "h": 11.239144297355574, "rotate": 10, "color": "#B23A48"},
+      {"id": "dfeec785-932e-40a7-9b7e-23f48adbf79c", "kind": "shape", "shape": "circle", "x": -9.355654905857456, "y": 24.601332232148415, "w": 9.250439560931246, "h": 9.250439560931246, "rotate": 0, "filled": true, "outline": false, "fill": "#FBDFE5"},
+      {"id": "50fe5d94-0d87-48b8-9931-b67d3159d794", "kind": "sticker", "sticker": "heart", "x": -9.368776854958796, "y": 24.61437964461289, "w": 7.4972346973418755, "h": 7.4972346973418755, "rotate": -12, "color": "#B23A48"},
+      {"id": "4af00a2b-3e5b-4007-bc33-59f71e109d57", "kind": "shape", "shape": "circle", "x": -2.6739294607367707, "y": 31.729569725909684, "w": 5.639790865334036, "h": 5.639790865334036, "rotate": 0, "filled": true, "outline": false, "fill": "#FBDFE5"},
+      {"id": "0e6f8bdd-0488-49da-911d-65a73964ec75", "kind": "sticker", "sticker": "heart", "x": -2.698854589936346, "y": 31.77473344632432, "w": 4.270772276413732, "h": 4.270772276413732, "rotate": 12, "color": "#B23A48"}
+    ]
+  },
+  "base": {
+    "fill": "#D1B391",
+    "pattern": "fawn",
+    "elements": []
+  }
+}

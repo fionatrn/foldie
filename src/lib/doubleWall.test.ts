@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { flapPolygon, lockSlots, SLOT_WIDTH, withFlaps } from "./flaps";
+import { flapPolygon, lockSlots, slotOutline, withFlaps } from "./flaps";
 import { apply, foldTransforms, type NetTemplate, type Tab } from "./net";
 
 /** A tray's front: the base and the front wall standing on it, 30 high; the wall's free top edge (edge 2) carries `tabs`. */
@@ -51,15 +51,14 @@ describe("a double wall, folded", () => {
 });
 
 describe("a double wall's lock slots", () => {
-  it("are cut in the base just inside its fold to the wall, one for each nub", () => {
+  it("are cut in the base 0.3 mm off its fold to the wall and half a millimetre wide, as thin as paper is, one for each nub", () => {
     const slots = lockSlots(tray([{ ...wall, lock: true }]));
     expect(slots).toHaveLength(2);
     for (const s of slots) {
       expect(s.face).toBe("base");
-      for (const p of [s.a, s.b]) {
-        expect(p[1]).toBeLessThan(50 - SLOT_WIDTH / 2);
-        expect(p[1]).toBeGreaterThan(46);
-      }
+      const ys = slotOutline(s).map((p) => p[1]);
+      expect(Math.max(...ys)).toBeCloseTo(49.7);
+      expect(Math.min(...ys)).toBeCloseTo(49.2);
     }
     const middles = slots.map((s) => (s.a[0] + s.b[0]) / 2).sort((x, y) => x - y);
     expect(middles[0]).toBeCloseTo(15);
